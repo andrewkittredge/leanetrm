@@ -20,7 +20,20 @@ ZONE = ZoneInfo("America/New_York")
 
 
 def request(manifest, snapshot, known, membership: str, product, start: str, end: str):
-    """A draft power valuation request for `membership` hours of `product`."""
+    """A draft power valuation request for `membership` hours of `product`.
+
+    Args:
+        manifest: Fixture manifest supplying the profile terms and revisions.
+        snapshot: Id of the snapshot to value at.
+        known: Knowledge cutoff of the request.
+        membership: Hour membership, or "all" for every hour without a product.
+        product: TOU product whose id, version and calendar select the hours.
+        start: Start of the coverage.
+        end: End of the coverage.
+
+    Returns:
+        The draft PPA preview request body.
+    """
     terms = profile_terms(manifest)
     hours = terms["memberships"][0]["side"]["quantity"]["hours"]
     hours.update(
@@ -51,14 +64,31 @@ def request(manifest, snapshot, known, membership: str, product, start: str, end
 
 
 def delivery(result: dict[str, Any]):
-    """The energy delivery side's measures in a valuation `result`."""
+    """The energy delivery side's measures in a valuation `result`.
+
+    Args:
+        result: PPA valuation result.
+
+    Returns:
+        The measures of the first binding's energy delivery side.
+    """
     return next(
         s for s in result["bindings"][0]["sides"] if s["role"] == "energy_delivery"
     )["measures"]
 
 
 def check_rows(result, expected_starts: list, price: Callable[..., Any], state: str):
-    """Asserts unit-quantity delivery rows priced by `price`; returns them."""
+    """Asserts unit-quantity delivery rows priced by `price`; returns them.
+
+    Args:
+        result: PPA valuation result.
+        expected_starts: Expected start instant of each delivery row.
+        price: Returns the expected unit price for a row start.
+        state: Expected resolution state of every price component.
+
+    Returns:
+        The delivery rows.
+    """
     rows = delivery(result)["rows"]
     assert [instant(r["interval"]["start"]) for r in rows] == expected_starts
     assert all(fraction(r["quantity"]) == 1 for r in rows)
@@ -82,7 +112,15 @@ def forward_products(
     frame: dict[str, Any],
     product,
 ):
-    """Checks TOU product forwards resolve exact hours, marks and cutoffs."""
+    """Checks TOU product forwards resolve exact hours, marks and cutoffs.
+
+    Args:
+        client: Preview client; the checks switch its profile as needed.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        frame: Market snapshot frame the requests value at.
+        product: Published TOU product whose hours are resolved.
+    """
     assert (
         query(
             "SELECT NOT has_function_privilege('openetrm_runtime','security.power_interval_products(uuid,uuid,timestamptz)','EXECUTE') AND NOT has_function_privilege('openetrm_risk_worker','security.power_interval_products(uuid,uuid,timestamptz)','EXECUTE');"
@@ -210,7 +248,15 @@ OFF = "test_product_off"
 
 
 def prepare_market(market, manifest: dict[str, Any]):
-    """Adds the product hub, index, sources and an ended frame to the fixture."""
+    """Adds the product hub, index, sources and an ended frame to the fixture.
+
+    Args:
+        market: Seed SQL with the reference and market revision updates.
+        manifest: Fixture manifest; gains the product source and an ended frame.
+
+    Returns:
+        The seed SQL with the product rows inserted.
+    """
     from tools.interval_curve_fixture import HOLIDAYS
     from tools.preview_fixture import M, R, identity
 
@@ -275,7 +321,15 @@ def actual_products(
     frame: dict[str, Any],
     product: dict[str, Any],
 ):
-    """Use ordinary physical lookup and captured-price rules, with no forward marks."""
+    """Use ordinary physical lookup and captured-price rules, with no forward marks.
+
+    Args:
+        client: Preview client; the checks switch its profile as needed.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        frame: Market snapshot frame the requests value at.
+        product: Published TOU product whose hours are resolved.
+    """
     from datetime import date, datetime
     from uuid import uuid4
 

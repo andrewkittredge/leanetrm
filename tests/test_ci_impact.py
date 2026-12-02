@@ -17,7 +17,15 @@ class ImpactTests(unittest.TestCase):
     """Tests for check group selection from changed paths and events."""
 
     def groups(self, *paths, event: str = "pull_request"):
-        """Returns the check groups `plan` selects for `paths` and `event`."""
+        """Returns the check groups `plan` selects for `paths` and `event`.
+
+        Args:
+            *paths: Changed repository paths to plan for.
+            event: Workflow event that triggered the run.
+
+        Returns:
+            The `groups` list from the plan.
+        """
         return plan(paths, event=event)["groups"]
 
     def test_documentation_and_site_only_need_repository_checks(self):
@@ -157,19 +165,35 @@ class GitChangesTests(unittest.TestCase):
         self.base = self.git("rev-parse", "HEAD").strip()
 
     def git(self, *args):
-        """Runs `git` in the temporary repository and returns its output."""
+        """Runs `git` in the temporary repository and returns its output.
+
+        Args:
+            *args: Arguments passed to `git`.
+
+        Returns:
+            The command's standard output text.
+        """
         return subprocess.check_output(
             ["git", *args], cwd=self.repo, text=True, stderr=subprocess.PIPE
         )
 
     def write(self, path: str, value: str):
-        """Writes `value` to `path` in the repository, creating parents."""
+        """Writes `value` to `path` in the repository, creating parents.
+
+        Args:
+            path: File path relative to the repository root.
+            value: Text content to write.
+        """
         target = self.repo / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(value)
 
     def commit(self):
-        """Commits all changes and returns the new `HEAD` revision."""
+        """Commits all changes and returns the new `HEAD` revision.
+
+        Returns:
+            The full commit hash of the new `HEAD`.
+        """
         self.git("add", "--all")
         self.git("commit", "-qm", "Synthetic change")
         return self.git("rev-parse", "HEAD").strip()

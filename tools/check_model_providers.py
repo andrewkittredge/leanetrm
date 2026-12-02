@@ -27,7 +27,15 @@ def check_wait_authority(
     contexts: Contexts,
     check: Callable[..., None],
 ):
-    """Checks provider operations that wait on a lock refuse once authority expires."""
+    """Checks provider operations that wait on a lock refuse once authority expires.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        psql: Command that opens a separate database session.
+        environment: Environment for that session.
+        contexts: Request contexts of the preview administrator.
+        check: Records a named check that must hold.
+    """
     # Exercise the granted SQL entry point directly: the API's final permission
     # check must not be the only thing preventing an expired database operation.
     provider = query("SELECT id FROM assistant.providers WHERE vendor='anthropic';")
@@ -91,8 +99,20 @@ def run_checks(
 ):
     """Runs in the administrator session `admin`.
 
-    Returns the viewer session and a second administrator session it opens,
-    which the later page-assistant modules reuse.
+    Args:
+        url: Base URL of the preview API for the sessions it opens.
+        query: Runs SQL on the preview database and returns its text output.
+        psql: Command that opens a separate database session.
+        manifest: Preview manifest for the request contexts.
+        temporary: Preview run directory holding the database and API logs.
+        environment: Environment for separate sessions and the checks process,
+            naming the credential key files.
+        dotnet: Path of the dotnet executable.
+        admin: Administrator session the checks run in.
+
+    Returns:
+        The viewer session and a second administrator session it opens,
+            which the later page-assistant modules reuse.
     """
     contexts = Contexts(query, manifest)
     passed = 0

@@ -21,7 +21,23 @@ def checks(
     *,
     after_counterparts: Callable[..., Any] | None = None,
 ):
-    """Checks operator source corrections, counterparts, use choices and cashout."""
+    """Checks operator source corrections, counterparts, use choices and cashout.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+        after_writer: Optional extra checks run after the cashout writer checks, with the
+            query, manifest, call, capture, read, record and amend helpers and the packet.
+        after_counterparts: Optional extra checks run after the counterpart cases, with the
+            same arguments as `after_writer`.
+
+    Returns:
+        The packet of account, policy, claim, operation and context ids, terms and case results.
+
+    Raises:
+        AssertionError: When a claim outside the retained knowledge prefix reads successfully,
+            or the cashout writer accepts an unsupported stock-use selection.
+    """
     # Preserve the original title, loan, cashout and ordinary valuation oracles
     # before introducing any correction to their source-known counterparts.
     owned_checks(query, manifest, form_source_counterexamples=False)

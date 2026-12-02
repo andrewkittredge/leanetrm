@@ -19,7 +19,16 @@ from tools.price_publication_fixture import index_binding
 
 
 def prepare(market, manifest: dict[str, Any]):
-    """Adds near-future and sparse frames and extends the fixture's revision period."""
+    """Adds near-future and sparse frames and extends the fixture's revision period.
+
+    Args:
+        market: Market fixture SQL whose revision period is extended.
+        manifest: Synthetic fixture manifest; gains the near-future and sparse
+            frames.
+
+    Returns:
+        The market fixture SQL prepared for the power product checks.
+    """
     frame = deepcopy(manifest["frames"][0])
     frame["at"] = (datetime.now(UTC) + timedelta(minutes=3)).isoformat()
     manifest["powerSettlementAt"] = frame["at"]
@@ -73,7 +82,18 @@ def run_checks(
     published: dict[str, Any],
     binding,
 ):
-    """Checks captured-hour pricing, ended captures and day-ahead corrections."""
+    """Checks captured-hour pricing, ended captures and day-ahead corrections.
+
+    Args:
+        client: Preview client; switches profiles as the checks need.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, interval curves and the power
+            settlement instant.
+        frame: Market frame the publications are read and previewed at.
+        original: Custom curve definition the settled definition is copied from.
+        published: Published custom curve the settled definition replaces.
+        binding: Physical power output binding whose delivery period is valued.
+    """
     client.call("profile", {"profile": "editor"})
     privileges = query(
         "SELECT bool_or(has_function_privilege(role_name,signature,'EXECUTE')) FROM unnest(ARRAY['openetrm_runtime','openetrm_risk_worker']) role_name CROSS JOIN unnest(ARRAY['power_data.read_prices_pre_portfolio_worker(uuid,timestamptz,timestamptz,timestamptz)','power_data.read_prices_pre_portfolio_worker(uuid,timestamptz,timestamptz,timestamptz,timestamptz)']) signature;"

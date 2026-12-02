@@ -23,7 +23,14 @@ from tools.owned_lifecycle_browser import run as run_browser
 
 
 def fixture(root: Path):
-    """Returns the physical fixture with the preview identity issuer set."""
+    """Returns the physical fixture with the preview identity issuer set.
+
+    Args:
+        root: Repository root that holds the fixture sources.
+
+    Returns:
+        The reference, market and security SQL and the manifest.
+    """
     reference, market, security, manifest = physical_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest

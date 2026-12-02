@@ -7,7 +7,12 @@ from tools.preview_client import PreviewClient
 
 
 def seed_ppa(url: str, manifest: dict[str, Any]):
-    """Revises the PPA shape and forecast series with synthetic November 2031 values."""
+    """Revises the PPA shape and forecast series with synthetic November 2031 values.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Preview manifest with the PPA interval series ids.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

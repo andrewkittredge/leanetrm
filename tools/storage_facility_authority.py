@@ -27,7 +27,24 @@ def checks(
     before_definition,
     rejected: Callable[[Any, str], None],
 ):
-    """Checks storage authority, receipt sealing, deadlines and shared admission."""
+    """Checks storage authority, receipt sealing, deadlines and shared admission.
+
+    Args:
+        fixture: Storage facility fixture with its database, catalog and
+            command helpers.
+        facility: Storage facility id under test.
+        plan_operation: Operation id of the accepted plan.
+        plan_body: Command body of that plan.
+        accepted: The plan's accepted outcome, which recovery must return.
+        historical: Bound historical market context id.
+        before_definition: Market context id captured before the facility was
+            defined.
+        rejected: Calls an action and asserts it fails with the given error code.
+
+    Raises:
+        AssertionError: When the producer returns before the intended
+            post-producer authority expiry window.
+    """
     query, manifest, catalog = fixture.query, fixture.manifest, fixture.catalog
     role = query("SELECT id FROM security.roles WHERE code='trader';")
 

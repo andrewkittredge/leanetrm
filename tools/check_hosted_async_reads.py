@@ -23,7 +23,19 @@ def run_checks(
     psql: list[Path | str] | None,
     environment: dict[str, str] | None,
 ):
-    """Runs hosted sign-in, sign-out and expiry checks for async read channels."""
+    """Runs hosted sign-in, sign-out and expiry checks for async read channels.
+
+    Args:
+        Client: Hosted API client class; each instance is a new session.
+        provision: Creates a hosted account with the given roles and returns its
+            id.
+        query: Runs SQL on the preview database and returns its text output.
+        origin: HTTPS origin of the hosted API.
+        tls: SSL context that trusts the hosted certificate.
+        password: Password of the provisioned accounts.
+        psql: psql command line of the owned database controller.
+        environment: Environment of that psql process.
+    """
     assert psql and environment, (
         "Hosted async checks require the owned database controller"
     )

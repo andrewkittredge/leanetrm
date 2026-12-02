@@ -19,7 +19,14 @@ from tools.owned_lifecycle_browser import run as run_browser
 
 
 def number(value: Decimal):
-    """Formats `value` as plain decimal text without trailing zeros."""
+    """Formats `value` as plain decimal text without trailing zeros.
+
+    Args:
+        value: Decimal amount, or text convertible to one.
+
+    Returns:
+        The plain decimal text, `0` for zero.
+    """
     return "0" if Decimal(value) == 0 else format(Decimal(value).normalize(), "f")
 
 

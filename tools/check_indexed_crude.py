@@ -15,7 +15,15 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 @contextmanager
 def browser_prices(query: Callable[..., Any]):
-    """Publish only the fixed synthetic assessment used by this owned browser run."""
+    """Publish only the fixed synthetic assessment used by this owned browser run.
+
+    Args:
+        query: Runs SQL on the preview database; records each published
+            correction.
+
+    Yields:
+        The loopback URL that publishes a correction of 74 or 72 when POSTed.
+    """
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
 
@@ -65,7 +73,21 @@ def run_checks(
     run_browser: Callable[[Any], Any] | None = None,
     run_assistant: Callable[[Any], Any] | None = None,
 ):
-    """Checks indexed crude booking, determinations, payments and allocations."""
+    """Checks indexed crude booking, determinations, payments and allocations.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the tenant and workspace ids.
+        run_worker: Runs the risk worker once to process queued jobs.
+        run_browser: Runs the browser checks with the price-publishing URL, or
+            None to skip them.
+        run_assistant: Runs the assistant checks on the booking body, or None to
+            skip them.
+
+    Returns:
+        The booking receipt of the indexed crude trade.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -942,7 +964,17 @@ def check_delivery_masters(
     context: dict[str, str],
     booking: dict[str, Any],
 ):
-    """The ordinary resolver's exact delivery masters survive receipt and cash."""
+    """The ordinary resolver's exact delivery masters survive receipt and cash.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database; withdraws and restores the
+            delivery catalog scope.
+        manifest: Preview manifest with the tenant and workspace ids.
+        context: Crude trading context the resolver and operations read in.
+        booking: Indexed crude booking body whose terms are booked again on the
+            mapped delivery.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

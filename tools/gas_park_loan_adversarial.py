@@ -27,7 +27,20 @@ def checks(
     command: Callable[..., Any],
     partial_return: dict[str, str | None],
 ):
-    """Checks Park and Loan correction ordering, current authority and refusals."""
+    """Checks Park and Loan correction ordering, current authority and refusals.
+
+    Args:
+        f: Park and Loan fixture with its query, call and capture helpers.
+        booking: Booking request of the trade.
+        booked: Booking receipt with the trade id.
+        accepted: Outcome of the original advance command.
+        operation: Operation id of the original advance.
+        original_context: Context the original advance was recorded at.
+        advance: Body of the original advance.
+        read: Reads the trade's Park and Loan state, optionally at a context.
+        command: Records a Park and Loan action with its body.
+        partial_return: Body of the accepted partial return.
+    """
     catalog, trade = f.catalog, booked["tradeId"]
     original_at, original_day = f.at, f.day
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"

@@ -30,7 +30,34 @@ def configure(
     mark_definition_revision_id=None,
     mark_curve: str | None = None,
 ):
-    """Saves an owned account, delivery policy and futures delivery profile."""
+    """Saves an owned account, delivery policy and futures delivery profile.
+
+    Args:
+        query: Runs SQL on the owned database as owner and returns its text.
+        manifest: Preview fixture manifest naming the catalog and revisions.
+        call: Runs SQL as the trader and returns its text result.
+        capture: Captures a fresh market context and returns its id.
+        curve: Code of the delivered contract's curve.
+        contract: Id of the delivered futures contract.
+        book: Book id of the owned inventory account.
+        entity: Legal entity id of the account.
+        entity_revision: Revision of that legal entity.
+        mark_contract: Contract id that marks the account's inventory.
+        account_code: Code of the owned inventory account.
+        account_effective_at: Time the account takes effect.
+        as_of: Business time of the account and profile writes.
+        delivery_from: Start of the delivery window.
+        delivery_to: End of the delivery window.
+        cash_due: Time the delivery cash is due.
+        carrying: Principal carrying policy of the delivery profile.
+        policy_from: Start of the manual delivery action policy.
+        policy_until: End of the manual delivery action policy.
+        mark_definition_revision_id: Definition revision of the mark; the manifest's when None.
+        mark_curve: Curve of the mark; `curve` when None.
+
+    Returns:
+        The account id and terms, action policy, delivery profile and its save request.
+    """
     catalog = manifest["catalogId"]
 
     def lit(value: dict[str, Any]):

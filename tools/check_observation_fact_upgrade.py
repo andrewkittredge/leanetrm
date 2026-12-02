@@ -9,7 +9,15 @@ from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
-    """Checks the 0211 upgrade refuses selected-fact dependency and policy drift."""
+    """Checks the 0211 upgrade refuses selected-fact dependency and policy drift.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        migration: Path of migration 0211.
+
+    Raises:
+        AssertionError: When the upgrade accepts changed observation policies.
+    """
     text = migration.read_text()
     signatures = re.findall(r"^\s*\('([^']+)','[a-f0-9]{64}'", text, re.MULTILINE)
     assert len(signatures) == 4

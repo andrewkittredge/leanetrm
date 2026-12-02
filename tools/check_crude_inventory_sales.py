@@ -16,7 +16,14 @@ def run_checks(
     manifest: dict[str, Any],
     booked: dict[str, Any],
 ):
-    """Checks owned-lot disposals and sales cash against independent oracles."""
+    """Checks owned-lot disposals and sales cash against independent oracles.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        booked: Booked crude receipt whose terms the purchase and sale copy.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

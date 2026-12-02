@@ -17,7 +17,18 @@ def run_checks(
     statistical: dict[str, Any],
     run_worker: Callable[..., Any],
 ):
-    """Checks EOD price history fallback, DST windows and worker parity."""
+    """Checks EOD price history fallback, DST windows and worker parity.
+
+    Args:
+        c: Preview client used for the blotter and risk reads.
+        query: Runs SQL on the preview database and returns its text output.
+        scope: Risk scope whose context is pinned to the day-end frame.
+        catalog: Risk catalog with the history profiles and pricing policy.
+        original_history: Price history manifest whose first factor gains
+            trader marks.
+        statistical: Parametric risk request the aligned history is applied to.
+        run_worker: Runs the risk worker once to complete the queued job.
+    """
     factor = original_history["manifest"]["columns"][0]["mapping"]["factor"]
     series, refs = factor["input"]["series"], factor["source"]["revision"]
     for date, at, value in [

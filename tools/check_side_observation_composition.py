@@ -22,7 +22,16 @@ def run_checks(
     weighted: dict[str, dict[str, Any] | str],
     booking: dict[str, Any],
 ):
-    """Books a swap with two observed floating sides and checks each side's plan."""
+    """Books a swap with two observed floating sides and checks each side's plan.
+
+    Args:
+        client: Trader client that prices, books and amends the swap.
+        query: Runs SQL on the preview database and returns its text result.
+        context: Workspace context of the editor reads.
+        draft: Swap pricing request whose floating terms form the second side.
+        weighted: Weighted floating terms that form the first side.
+        booking: Booking command fields reused by the composed swap.
+    """
     first = {**weighted, "spread": "0.1"}
     second = {
         **draft["floating"],

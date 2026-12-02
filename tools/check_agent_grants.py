@@ -52,6 +52,13 @@ def check_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0068 applies: it refuses to start while any delegation is unrevoked, and refuses changed helpers.
 
     Any unrevoked delegation counts, since a grant is a delegation with a grant record.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        migration: SQL text of migration 0068, applied only in rolled-back transactions.
+
+    Raises:
+        AssertionError: When the migration applies while a delegation is unrevoked.
     """
     body = migration_body(migration)
     tenant, workspace, agent, user = uuid4(), uuid4(), uuid4(), uuid4()
@@ -111,7 +118,12 @@ def check_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_workspace_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0079 applies: it refuses a changed definition or privilege of the authority helper its read relies on."""
+    """Before 0079 applies: it refuses a changed definition or privilege of the authority helper its read relies on.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        migration: SQL text of migration 0079, applied only in rolled-back transactions.
+    """
     check_guard(
         query,
         migration,
@@ -135,7 +147,17 @@ def run_checks(
     admin: PreviewClient,
     viewer,
 ):
-    """`admin` and `viewer` are sessions of the preview administrator and the viewer, shared with the other modules."""
+    """`admin` and `viewer` are sessions of the preview administrator and the viewer, shared with the other modules.
+
+    Args:
+        url: Base URL of the preview API for new sessions.
+        query: Runs SQL on the preview database and returns its text result.
+        psql: psql command line used for concurrent sessions that hold locks.
+        manifest: Preview manifest with the catalog and reference ids.
+        environment: Environment for the psql processes.
+        admin: Preview administrator session.
+        viewer: Viewer session.
+    """
     contexts = Contexts(query, manifest)
     passed = 0
 

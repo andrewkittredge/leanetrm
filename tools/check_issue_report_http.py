@@ -21,7 +21,15 @@ BODY = "Steps: open a synthetic trade, amend it, compare the totals.\nExpected: 
 def run_checks(
     url: str, query: Callable[[str], Any], tracker: FakeIssueTracker, log: Path
 ):
-    """Checks issue report submission, uncertain outcomes and bounds."""
+    """Checks issue report submission, uncertain outcomes and bounds.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        tracker: Loopback synthetic issue tracker that records requests and
+            issues.
+        log: Application log that must not contain the installation token.
+    """
     answers = []
 
     def client(profile: str):

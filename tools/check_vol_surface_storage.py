@@ -20,7 +20,13 @@ RECORD = "trading.record_vol_surface_revision(uuid,uuid,uuid,jsonb,date,text,tex
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks surface revisions record once, stay immutable and read at a cutoff."""
+    """Checks surface revisions record once, stay immutable and read at a cutoff.
+
+    Args:
+        query: Runs SQL on the exchange example database and returns its text result.
+        manifest: Exchange manifest with the catalog, reference, frames, tenant,
+            workspace and identity issuer.
+    """
     catalog = manifest["catalogId"]
     frame_at = manifest["frames"][0]["at"]
     day = frame_at[:10]
@@ -73,6 +79,22 @@ def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
 
         It runs here as the owning connection, at a working snapshot unless a close is named;
         `null` names one argument passed as SQL NULL.
+
+        Args:
+            request: Request id of the recording.
+            inputs: Observation ids pinned as the surface's inputs.
+            surface: Fitted surface document.
+            sha: Stated surface digest; defaults to the digest of `surface`.
+            frame: Snapshot frame id.
+            close: Close id, or None for a working snapshot.
+            valuation: Valuation instant.
+            model: Surface model version.
+            null: Name of one argument to pass as SQL NULL.
+            policy: Numerical policy of the revision.
+            key: Product key JSON; defaults to the first product.
+
+        Returns:
+            The SELECT statement that records the revision.
         """
         arguments = {
             "catalog": f"'{catalog}'",
@@ -94,7 +116,16 @@ def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
         return f"SELECT trading.record_vol_surface_revision({','.join(arguments.values())})"
 
     def rejection(body: str, code: str | None, state: str = "P0001"):
-        """A block that fails unless body raises this SQLSTATE (and message)."""
+        """A block that fails unless body raises this SQLSTATE (and message).
+
+        Args:
+            body: PL/pgSQL statement expected to fail.
+            code: Expected error message, or None to accept any.
+            state: Expected SQLSTATE.
+
+        Returns:
+            The DO block.
+        """
         guard = "" if code is None else f"IF SQLERRM<>'{code}' THEN RAISE;END IF;"
         return f"DO $$ BEGIN {body};RAISE EXCEPTION 'Expected rejection';EXCEPTION WHEN SQLSTATE '{state}' THEN {guard}END $$;"
 
@@ -139,7 +170,19 @@ def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
         valuation=frame_at,
         pins=observations,
     ):
-        """A read at a close, or at a working snapshot when none is named, a valuation instant and the frame's pins."""
+        """A read at a close, or at a working snapshot when none is named, a valuation instant and the frame's pins.
+
+        Args:
+            key: Product key JSON; defaults to the first product.
+            date: Business date; defaults to the frame's date.
+            model: Surface model version.
+            close: Close id, or None for a working snapshot.
+            valuation: Valuation instant.
+            pins: Observation ids pinned by the frame.
+
+        Returns:
+            The read function call expression.
+        """
         located = f"'{close}'" if close else "NULL"
         pinned = "ARRAY[" + ",".join(f"'{o}'" for o in pins) + "]::uuid[]"
         return f"security.read_vol_surface('{catalog}','{manifest['revisionId']}','{key or product}'::jsonb,'{date or day}','{model}',{located}::uuid,'{valuation}'::timestamptz,{pinned})"

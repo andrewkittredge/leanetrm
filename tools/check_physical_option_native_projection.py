@@ -18,7 +18,14 @@ from tools.preview_fixture import futures_brokers_sql
 
 
 def fixture(root: Path):
-    """Returns the native fixture with a synthetic past option series added."""
+    """Returns the native fixture with a synthetic past option series added.
+
+    Args:
+        root: Repository root the fixture files are read from.
+
+    Returns:
+        The reference, market, security and manifest fixture, with the option series.
+    """
     reference, market, security, manifest = unique_reference(native_sources(root))
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
     ref_catalog, ref_revision = (
@@ -69,7 +76,20 @@ def option_child(
     contract,
     mark,
 ):
-    """Checks a native option exercise adopts its child at the original strike."""
+    """Checks a native option exercise adopts its child at the original strike.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        call: Runs SQL in a runtime context for a profile.
+        capture: Resolves the operation context for 16 October 2026.
+        delivery: Configured futures delivery settings of the underlying.
+        margin: Futures margin policy the option profile uses.
+        book: Id of the book the option is booked to.
+        booking: Legal entity and counterparty of the booking.
+        contract: Id of the underlying futures contract with a listed option series.
+        mark: Inventory mark contract id; not read by this check.
+    """
     catalog = manifest["catalogId"]
     definition = manifest["revisionId"]
 

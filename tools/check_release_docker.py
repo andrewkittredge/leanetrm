@@ -23,14 +23,23 @@ from tools.release_bundle import require, sha256, unpack
 
 
 def port():
-    """Returns a free loopback TCP port."""
+    """Returns a free loopback TCP port.
+
+    Returns:
+        The port number the operating system assigned to a briefly bound socket.
+    """
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         return listener.getsockname()[1]
 
 
 def main():
-    """Verifies the release attestation and qualifies it in disposable Docker."""
+    """Verifies the release attestation and qualifies it in disposable Docker.
+
+    Raises:
+        RuntimeError: When the owned database or baseline API does not become ready, or
+            the prior image does not recover on rollback.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--attestation", type=Path, required=True)

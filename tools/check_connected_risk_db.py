@@ -10,7 +10,14 @@ from tools.native_read_transport import select_owned_inputs
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any], job_id):
-    """Checks a completed job retains its connected markets and curve pins."""
+    """Checks a completed job retains its connected markets and curve pins.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers for the catalog, tenant and
+            workspace.
+        job_id: Identifier of the completed risk job to inspect.
+    """
     assert query("SELECT to_regclass('risk.job_custom_curves') IS NOT NULL") == "t", (
         "Connected risk retention is missing"
     )

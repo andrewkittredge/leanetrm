@@ -30,7 +30,15 @@ REFERENCE_POINT = "synthetic_charge_reference"
 
 
 def utc_instant(value):
-    """Parses an ISO instant into UTC seconds and its exact fractional part."""
+    """Parses an ISO instant into UTC seconds and its exact fractional part.
+
+    Args:
+        value: ISO-8601 instant with a `Z` or numeric offset.
+
+    Returns:
+        The instant truncated to whole seconds in UTC, and the fractional
+            second as an exact `Fraction` with every digit kept.
+    """
     # Retain all fractional digits, including ticks finer than a Python microsecond.
     parts = re.fullmatch(
         r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})", value
@@ -43,7 +51,17 @@ def utc_instant(value):
 
 
 def add_quote_fixture(reference: str, market, security, manifest: dict[str, Any]):
-    """Adds a synthetic quote, settlement index and mapped point fixture."""
+    """Adds a synthetic quote, settlement index and mapped point fixture.
+
+    Args:
+        reference: Reference fixture SQL.
+        market: Market fixture SQL that receives the added rows.
+        security: Security fixture SQL.
+        manifest: Preview manifest updated for the added location.
+
+    Returns:
+        The updated `(reference, market, security, manifest)`.
+    """
     # Publish a distinct quote, settlement index and mapped point with the same
     # explicit pipeline clock and authority as the ordinary location fixture.
     prefix = "synthetic_charge"
@@ -86,7 +104,18 @@ def add_quote_fixture(reference: str, market, security, manifest: dict[str, Any]
 
 
 def add_reference_fixture(reference: str, market, security, manifest: dict[str, Any]):
-    """Adds an eastern-clock location, reference frames and reference point."""
+    """Adds an eastern-clock location, reference frames and reference point.
+
+    Args:
+        reference: Reference fixture SQL.
+        market: Market fixture SQL that receives the added rows.
+        security: Security fixture SQL.
+        manifest: Preview manifest whose frames gain the reference dates.
+
+    Returns:
+        The updated `(reference, market, security, manifest)` with the
+            reference location added.
+    """
     clock = "synthetic_charge_east"
     refs = f"""INSERT INTO ref_data.clock_rules VALUES({R},'{clock}','fixed_offset',50400,NULL,NULL);
         INSERT INTO ref_data.calendars VALUES({R},'synthetic_charge_year_one','{clock}',0,'0001-01-01','0001-03-01');"""
@@ -124,7 +153,21 @@ def add_reference_fixture(reference: str, market, security, manifest: dict[str, 
 
 
 def reference_routes(c, query, manifest, body, run_worker, admin_load):
-    """Checks charge values across closes, payments, scale and risk bumps."""
+    """Checks charge values across closes, payments, scale and risk bumps.
+
+    Args:
+        c: Trader session for the gas routes.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        body: Base charge composition booking request.
+        run_worker: Runs the risk worker once to finish a queued risk job.
+        admin_load: Loads an in-term composition as administrator and returns
+            the completed process.
+
+    Raises:
+        AssertionError: When a payment is admitted before the first 15:00
+            gas-day end.
+    """
     workspace = c.call("workspace")
     frames = [initial_frame(workspace, at[:10]) for at in REFERENCE_DATES]
     assert [(utc_instant(f["at"]), f["originCloseId"]) for f in frames] == [
@@ -598,7 +641,18 @@ def billing_refusal(
     held: dict[str, Any],
     context: dict[str, str],
 ):
-    """Checks that final billing admits fixed consideration but not charges."""
+    """Checks that final billing admits fixed consideration but not charges.
+
+    Args:
+        c: Trader session for the billing routes.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        held: Booked charge trade, read by `tradeId`.
+        context: Trading context for the billing reads.
+
+    Raises:
+        AssertionError: When native final billing accepts a charge.
+    """
     trade = held["tradeId"]
     day = "2021-04-01"
     selection = c.call(
@@ -688,7 +742,21 @@ def run_checks(
     admin_load,
     check_boundary: Callable[[Any], None],
 ):
-    """Checks gas charge terms, payments, booked values, replay and refusals."""
+    """Checks gas charge terms, payments, booked values, replay and refusals.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        run_worker: Runs the risk worker once.
+        admin_load: Loads an in-term composition as administrator.
+        check_boundary: Checks the gas-day clock boundary of the given
+            eastern-clock booking request.
+
+    Raises:
+        AssertionError: When a charge may reference a payment as its physical
+            clock.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -921,7 +989,15 @@ def run_checks(
 def non_unit_quote_checks(
     c: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any], context, body
 ):
-    """Checks a multiplier-two quote's price, units, schedule and refusals."""
+    """Checks a multiplier-two quote's price, units, schedule and refusals.
+
+    Args:
+        c: Trader session for the gas routes.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        context: Trading context for catalog and editor reads.
+        body: Base charge composition booking request.
+    """
     point = next(
         p
         for p in c.call("gas/catalog", context)["locations"]
@@ -998,7 +1074,22 @@ def payment_checks(
     context,
     currency,
 ):
-    """Checks charge payment admission, replay and signed nominal amounts."""
+    """Checks charge payment admission, replay and signed nominal amounts.
+
+    Args:
+        c: Trader session for the gas routes.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        body: Base charge composition booking request.
+        booked: Booked charge trade whose payments are recorded by default.
+        context: Trading context for editor reads.
+        currency: Currency of the recorded payments.
+
+    Raises:
+        AssertionError: When an unended capacity day is paid, the deferred
+            allocation check accepts an opposite-direction payment, or a payment
+            contradicts the signed nominal amount.
+    """
     lump = body["chargeSides"][0]
 
     # The first owned capacity day lies after physical delivery. Its boundary, to the
@@ -1092,7 +1183,14 @@ def rejection_checks(
     manifest: dict[str, Any],
     body: dict[str, Any],
 ):
-    """Checks that invalid charge sides refuse as `gas_composition_input`."""
+    """Checks that invalid charge sides refuse as `gas_composition_input`.
+
+    Args:
+        c: Trader session for the gas routes.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        body: Base charge composition booking request.
+    """
     lump = body["chargeSides"][0]
     bad = []
     for changes in [
@@ -1149,7 +1247,17 @@ def lifecycle_admission(
     body: dict[str, Any],
     calendar_policy: dict[str, dict[str, None] | str],
 ):
-    """Checks schedule completion and lifecycle refusals for charge bookings."""
+    """Checks schedule completion and lifecycle refusals for charge bookings.
+
+    Args:
+        c: Trader session for the gas routes.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        context: Trading context for catalog and editor reads.
+        body: Base charge composition booking request.
+        calendar_policy: Side calendar policy for the added cash consideration
+            side.
+    """
     lump, capacity = body["chargeSides"]
     # An ordinary payment is matched to the same physical term, quantity and
     # selected source. The sealed two-month fixed program belongs only to a charge.
@@ -1241,7 +1349,15 @@ def exercise_premium(
     body: dict[str, Any],
     calendar_policy: dict[str, dict[str, None] | str],
 ):
-    """Checks that a charge adds exactly its premium to an exercise right."""
+    """Checks that a charge adds exactly its premium to an exercise right.
+
+    Args:
+        c: Trader session that books the exercise compositions.
+        url: Base URL of the preview API for the second session.
+        context: Trading context for the editor reads.
+        body: Base charge composition booking request.
+        calendar_policy: Side calendar policy for the strike cash side.
+    """
     lump = body["chargeSides"][0]
     exercise = deepcopy(body)
     exercise["chargeSides"] = [lump]
@@ -1315,7 +1431,16 @@ def amendment_checks(
     context,
     body: dict[str, Any],
 ):
-    """Checks future gas charge replacement refusals and completed replay."""
+    """Checks future gas charge replacement refusals and completed replay.
+
+    Args:
+        c: Trader session for the gas routes.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        context: Trading context; its snapshot is replaced by the amendment
+            close's frame.
+        body: Base charge composition booking request.
+    """
     # At this close the selected 15:00 gas day starts exactly at the amendment instant.
     at = REFERENCE_DATES[1]
     context = {

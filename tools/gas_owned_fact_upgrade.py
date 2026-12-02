@@ -6,7 +6,15 @@ from typing import Any
 
 
 def checks(query: Callable[..., Any], migration: Path):
-    """Checks migration 0314 refuses drifted fact acknowledgement helpers."""
+    """Checks migration 0314 refuses drifted fact acknowledgement helpers.
+
+    Args:
+        query: Runs SQL on the disposable database; raises `RuntimeError` when it fails.
+        migration: Path of the migration about to apply; only 0314 is checked.
+
+    Raises:
+        AssertionError: When the migration accepts a changed or pre-existing helper.
+    """
     if migration.name != "0314_gas_owned_financial_fact_acknowledgements.sql":
         return
     from tools.assistant_context import migration_body

@@ -11,7 +11,13 @@ from tools.check_fact_anchor_upgrade import run_checks as check_helpers
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
-    """Checks helper drift refusal and, for installation, preserved prompt text."""
+    """Checks helper drift refusal and, for installation, preserved prompt text.
+
+    Args:
+        query: Runs SQL on the disposable database and returns its output.
+        migration: Prompt or context migration file under test; its name selects
+            the installation check.
+    """
     number = migration.name[:4]
     installation = migration.name.endswith("_assistant_installation_prompts.sql")
     contracts = json.loads(migration.read_text().split("$assistant_helpers$")[1])

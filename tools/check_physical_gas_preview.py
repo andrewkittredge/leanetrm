@@ -16,7 +16,15 @@ def run_checks(
     *,
     extra_locations: int = 0,
 ):
-    """A gas purchase of one physical side, its payment and a usage fee: the trade a single-point booking is, entered as its composition."""
+    """A gas purchase of one physical side, its payment and a usage fee: the trade a single-point booking is, entered as its composition.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database; when given, the completion admission
+            checks also run.
+        manifest: Synthetic fixture manifest naming the catalog; needed with `query`.
+        extra_locations: Gas locations the preview holds beyond the five fixture points.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -205,7 +213,13 @@ def run_checks(
 def run_shape_checks(
     query: Callable[[str], Any], manifest: dict[str, Any], *, extra_locations: int = 0
 ):
-    """Alter only owned disposable rows inside rolled-back subtransactions."""
+    """Alter only owned disposable rows inside rolled-back subtransactions.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+        extra_locations: Gas locations the preview holds beyond the five fixture points.
+    """
     catalog = manifest["catalogId"]
     from tools.check_booked_side_programs import runtime_query
 
@@ -368,7 +382,13 @@ if __name__ == "__main__":
 
 
 def check_completion_admission(query: Callable[..., Any], manifest, receipt):
-    """Checks native admission refuses a forged gas completion or delivery clock."""
+    """Checks native admission refuses a forged gas completion or delivery clock.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+        receipt: Booking receipt of the gas trade whose instrument identity is forged.
+    """
     catalog = manifest["catalogId"]
     instrument = receipt["instrumentId"]
     cases = [

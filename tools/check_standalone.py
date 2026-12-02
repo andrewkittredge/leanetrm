@@ -9,7 +9,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    """Checks managed projects stay within the standalone dependency boundary."""
+    """Checks managed projects stay within the standalone dependency boundary.
+
+    Raises:
+        SystemExit: When a project reference leaves the repository, a project adds a package,
+            import or exec, the browser dependencies change, or a native manifest appears.
+    """
     projects = [
         project
         for directory in ("src", "tests", "tools")

@@ -18,7 +18,14 @@ def run_checks(
     manifest: dict[str, Any],
     receipt: dict[str, Any],
 ):
-    """Checks retained LNG execution uses stored programmes and exact pins."""
+    """Checks retained LNG execution uses stored programmes and exact pins.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog id.
+        receipt: Booking receipt of the retained LNG cargo trade.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

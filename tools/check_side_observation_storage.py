@@ -16,7 +16,17 @@ def run_checks(
     weighted: dict[str, Any],
     paired: dict[str, Any],
 ):
-    """Checks Side observation keys, quantities, RLS and immutable records."""
+    """Checks Side observation keys, quantities, RLS and immutable records.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant, workspace and
+            reference revision.
+        observed: Fixed/floating swap booking whose floating Side has an
+            observation schedule.
+        weighted: Swap booking whose floating observations are quantity-weighted.
+        paired: Floating/floating composition of the two floating Sides.
+    """
     catalog = manifest["catalogId"]
     reference = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]

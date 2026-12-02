@@ -28,18 +28,42 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def instant(value):
-    """Parses an ISO 8601 date-time."""
+    """Parses an ISO 8601 date-time.
+
+    Args:
+        value: ISO 8601 date-time text.
+
+    Returns:
+        The parsed datetime.
+    """
     return datetime.fromisoformat(value)
 
 
 def exact(value: Fraction | int):
-    """Exports `value` as decimal-string numerator and denominator."""
+    """Exports `value` as decimal-string numerator and denominator.
+
+    Args:
+        value: Exact value to export.
+
+    Returns:
+        The `numerator` and `denominator` in lowest terms, as decimal text.
+    """
     value = Fraction(value)
     return {"numerator": str(value.numerator), "denominator": str(value.denominator)}
 
 
 def expected(fixture: dict[str, Any]):
-    """Computes every oracle path of the synthetic PPA cases exactly."""
+    """Computes every oracle path of the synthetic PPA cases exactly.
+
+    Args:
+        fixture: Synthetic oracle inputs with their `schema` and `cases`.
+
+    Returns:
+        The exact value of each `case/name` oracle path.
+
+    Raises:
+        ValueError: When the fixture schema is not `synthetic_ppa_oracle_v1`.
+    """
     if fixture["schema"] != "synthetic_ppa_oracle_v1":
         raise ValueError("Unsupported fixture schema")
     result = {}
@@ -356,7 +380,20 @@ def expected(fixture: dict[str, Any]):
 
 
 def compare(actual: dict[str, Any], oracle: dict[str, Any], require_all: bool = False):
-    """Raises on any unknown or differing path; returns a coverage report."""
+    """Raises on any unknown or differing path; returns a coverage report.
+
+    Args:
+        actual: Exported values by oracle path.
+        oracle: Expected values by oracle path, from `expected`.
+        require_all: Requires `actual` to cover exactly the oracle's paths.
+
+    Returns:
+        The compared and available output counts, the case groups and the compared paths.
+
+    Raises:
+        ValueError: When `actual` is empty or not an object, misses or adds paths under
+            `require_all`, names an unknown path, or differs from the oracle.
+    """
     if not isinstance(actual, dict) or not actual:
         raise ValueError(
             "Comparison requires a nonempty object of exported oracle paths"

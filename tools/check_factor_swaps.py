@@ -19,7 +19,15 @@ def run_checks(
     manifest: dict[str, Any],
     run_worker: Callable[[], None] | None = None,
 ):
-    """Checks typed-factor swap booking, risk, settlement and cash oracles."""
+    """Checks typed-factor swap booking, risk, settlement and cash oracles.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog and reference scope.
+        run_worker: Runs the worker that completes queued risk jobs; None skips
+            the queued-job check.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

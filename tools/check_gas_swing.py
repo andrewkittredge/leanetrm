@@ -38,7 +38,15 @@ def overload_guard(
     guard: str,
     signatures: list[str],
 ):
-    """Checks the migration guard refuses a boolean overload of each signature."""
+    """Checks the migration guard refuses a boolean overload of each signature.
+
+    Args:
+        query: Runs SQL on the database being upgraded.
+        migration: Migration file whose guard is exercised.
+        number: Migration number the guard reports.
+        guard: Name of the migration guard.
+        signatures: Function signatures to shadow with a boolean overload.
+    """
     changes = [
         (
             f"CREATE FUNCTION {signature.split('(')[0]}(boolean) RETURNS boolean LANGUAGE sql AS 'SELECT $1';",
@@ -50,7 +58,12 @@ def overload_guard(
 
 
 def predecessor(query: Callable[..., Any], migration):
-    """Runs the 0403 gas swing upgrade guard checks for the writer."""
+    """Runs the 0403 gas swing upgrade guard checks for the writer.
+
+    Args:
+        query: Runs SQL on the database being upgraded.
+        migration: The 0403 migration file.
+    """
     overload_guard(query, migration, "0403", "gas_swing_upgrade", [WRITER])
     check_upgrade_guard(
         query, migration, number="0403", guard="gas_swing_upgrade", signatures=[WRITER]
@@ -58,7 +71,19 @@ def predecessor(query: Callable[..., Any], migration):
 
 
 def period_predecessor(query: Callable[..., Any], migration: Path):
-    """Checks the 0405 guards and rolled-back activation; returns the shape source."""
+    """Checks the 0405 guards and rolled-back activation; returns the shape source.
+
+    Args:
+        query: Runs SQL on the database being upgraded.
+        migration: The 0405 migration file.
+
+    Returns:
+        The source of the gas program shape function after the checks.
+
+    Raises:
+        AssertionError: When the forced activation rollback commits.
+        RuntimeError: When the forced activation fails for another reason.
+    """
     activated = [
         WRITER,
         SHAPE,
@@ -123,7 +148,17 @@ def overlapping_upgrade(
     base,
     right: dict[str, Any],
 ):
-    """Checks swing programs sealed by the predecessor writer survive the upgrade."""
+    """Checks swing programs sealed by the predecessor writer survive the upgrade.
+
+    Args:
+        client: Trader session that books the predecessor programs.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        prior: Shape function source returned by `period_predecessor`.
+        context: Trading context for the post-upgrade book checks.
+        base: Base gas composition booking request.
+        right: Swing right copied into the fixed-volume amendment.
+    """
     from tools.check_gas_exercise import amend_rights
     from tools.check_gas_swing_routes import upgraded_book_checks
 
@@ -189,7 +224,23 @@ def run_checks(
     check_prefix: Callable[[Any], None],
     book_native,
 ):
-    """Runs the HTTP and native physical gas swing booking checks."""
+    """Runs the HTTP and native physical gas swing booking checks.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        period_prior: Shape function source returned by `period_predecessor`.
+        run_worker: Runs the risk worker once.
+        browse: Runs the browser checks on the booked trades; skipped when None.
+        check_prefix: Rehearses the upgrade prefixes with the base request.
+        book_native: Books a request through the native writer and returns the
+            receipt.
+
+    Raises:
+        AssertionError: When a gas swing table accepts a delete.
+        Exception: The browser check failure, re-raised after the other checks.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -821,7 +872,15 @@ def run_checks(
 
 
 def observed_operation(operation: Callable[[], Any], read: Callable[[], Any]):
-    """Sample only the disposable fixture's own evidence while an ordinary operation is in flight."""
+    """Sample only the disposable fixture's own evidence while an ordinary operation is in flight.
+
+    Args:
+        operation: Operation to run on a worker thread.
+        read: Reads one evidence sample; empty samples are dropped.
+
+    Returns:
+        The operation's result, its elapsed seconds and the samples taken.
+    """
     from concurrent.futures import ThreadPoolExecutor
     from time import monotonic, sleep
 
@@ -838,7 +897,16 @@ def observed_operation(operation: Callable[[], Any], read: Callable[[], Any]):
 
 
 def workload_routes(url, query, manifest, run_worker, api_pid, length):
-    """Runs route workloads while sampling API RSS, then checks values and memory."""
+    """Runs route workloads while sampling API RSS, then checks values and memory.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest passed to the workload.
+        run_worker: Runs the risk worker once.
+        api_pid: Process id of the API whose RSS is sampled.
+        length: Workload length in days; 90 and 365 when unset.
+    """
     import subprocess
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
@@ -893,7 +961,18 @@ def workload_routes(url, query, manifest, run_worker, api_pid, length):
 
 
 def cancellation_elapsed(start: float, observed: float):
-    """Returns the cancellation latency, raising if it exceeds one second."""
+    """Returns the cancellation latency, raising if it exceeds one second.
+
+    Args:
+        start: Monotonic time the cancellation was requested.
+        observed: Monotonic time the acknowledgement was observed.
+
+    Returns:
+        The elapsed seconds.
+
+    Raises:
+        AssertionError: When the latency exceeds one second.
+    """
     elapsed = observed - start
     if elapsed > 1:
         raise AssertionError(
@@ -903,7 +982,16 @@ def cancellation_elapsed(start: float, observed: float):
 
 
 def require_host_memory(api_kib: int, workers_kib: dict[str, Any]):
-    """Requires positive worker RSS within 1 GiB and API RSS within 2 GiB."""
+    """Requires positive worker RSS within 1 GiB and API RSS within 2 GiB.
+
+    Args:
+        api_kib: Peak API RSS in KiB.
+        workers_kib: Peak RSS in KiB of each worker job.
+
+    Raises:
+        AssertionError: When the API exceeds 2 GiB, or a worker has no positive
+            observation or exceeds 1 GiB.
+    """
     if api_kib > 2 * 1024**2:
         raise AssertionError(
             f"API RSS {api_kib} KiB exceeded the 2 GiB qualification threshold"
@@ -918,7 +1006,26 @@ def require_host_memory(api_kib: int, workers_kib: dict[str, Any]):
 
 
 def workload_values(url, query, manifest, run_worker, samples, lengths):
-    """Qualify single-binding seasonal and monthly jobs under the ordinary preview budgets."""
+    """Qualify single-binding seasonal and monthly jobs under the ordinary preview budgets.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database; its `raw` form bypasses the
+            read transport.
+        manifest: Preview manifest; unused by these checks.
+        run_worker: Runs the risk worker once; `measure=True` returns its peak
+            RSS.
+        samples: Shared `(time, RSS KiB)` API samples taken while the jobs run.
+        lengths: Workload lengths in days.
+
+    Returns:
+        The `(days, value, changes)` values to verify independently, and the
+            peak RSS of each worker job.
+
+    Raises:
+        AssertionError: When the running cancellation workload cannot be
+            observed.
+    """
     from time import monotonic
 
     from tools.check_gas_swing_activation import january
@@ -1342,7 +1449,16 @@ def workload_values(url, query, manifest, run_worker, samples, lengths):
 
 
 def kernel_workloads(root: Path, dotnet: str, no_build):
-    """Runs the Release swing kernel workloads and checks time, memory and values."""
+    """Runs the Release swing kernel workloads and checks time, memory and values.
+
+    Args:
+        root: Repository root containing the checks project.
+        dotnet: Path of the dotnet executable.
+        no_build: Skips the Release build.
+
+    Raises:
+        RuntimeError: When a kernel workload process exits with an error.
+    """
     import os
     import platform
     import subprocess

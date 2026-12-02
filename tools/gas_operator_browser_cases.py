@@ -21,7 +21,19 @@ def seed(
     *,
     zero: bool,
 ):
-    """Configures the active or `zero` operator browser case."""
+    """Configures the active or `zero` operator browser case.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        call: Runs SQL in an issued trader runtime context and returns its output.
+        capture: Resolves an operation context for a day and returns its id.
+        record: Records an owned gas action on the operator account.
+        zero: Configure the zero-quantity case instead of the active one.
+
+    Returns:
+        The configured case's ids, time and economic session.
+    """
     catalog = manifest["catalogId"]
 
     def read(claim, context):
@@ -54,7 +66,20 @@ def prepare(
     *,
     zero: bool,
 ):
-    """Records corrected evidence and adds the form's claims to `state`."""
+    """Records corrected evidence and adds the form's claims to `state`.
+
+    Args:
+        query: Runs SQL on the preview database; not used here.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        call: Runs SQL in an issued trader runtime context and returns its output.
+        capture: Resolves an operation context for a day and returns its id.
+        record: Records an owned gas action on the operator account.
+        state: Case state from `seed`, updated in place.
+        zero: Prepare the zero-quantity withdrawal instead of the active correction.
+
+    Returns:
+        `state` with the form's claims and consumptions added.
+    """
     catalog = manifest["catalogId"]
     at = "2020-12-23T16:00:00Z"
 
@@ -192,7 +217,15 @@ def verify(
     capture: Callable[..., Any],
     state: dict[str, Any],
 ):
-    """Checks the operator source and holdings after the browser correction."""
+    """Checks the operator source and holdings after the browser correction.
+
+    Args:
+        query: Runs SQL on the preview database; not used here.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        call: Runs SQL in an issued trader runtime context and returns its output.
+        capture: Resolves an operation context for a day and returns its id.
+        state: Case state from `prepare`.
+    """
     catalog = manifest["catalogId"]
     at = "2020-12-23T16:00:00Z"
     context = capture("2020-12-23")

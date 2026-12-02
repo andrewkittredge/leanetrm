@@ -17,7 +17,14 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[[], None],
 ):
-    """Checks a custom projection through drafts, booking, amendment and risk."""
+    """Checks a custom projection through drafts, booking, amendment and risk.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Preview manifest with the synthetic fixture identifiers.
+        query: Runs SQL on the preview database and returns its text result.
+        run_worker: Runs the risk worker once to process queued jobs.
+    """
     assert query("SELECT to_regclass('risk.job_custom_curves') IS NOT NULL") == "t", (
         "Connected job retention is missing"
     )

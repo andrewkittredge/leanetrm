@@ -12,7 +12,15 @@ from tools.point_trader_mark_fixture import PointTraderMarkFixture, literal
 
 
 def rejected(work: Callable[[], Any], code: str):
-    """Asserts `work` raises a `RuntimeError` mentioning `code`."""
+    """Asserts `work` raises a `RuntimeError` mentioning `code`.
+
+    Args:
+        work: Action expected to be refused.
+        code: Refusal code the error message must contain.
+
+    Raises:
+        AssertionError: When `work` completes without raising.
+    """
     try:
         work()
     except RuntimeError as error:
@@ -22,7 +30,12 @@ def rejected(work: Callable[[], Any], code: str):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks point mark publication keeps one immutable revision stream."""
+    """Checks point mark publication keeps one immutable revision stream.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the reference catalog and revisions.
+    """
     f = PointTraderMarkFixture(query, manifest)
     context = f.market_context()
     proof = json.loads(

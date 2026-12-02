@@ -12,7 +12,16 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks native LNG references, pricing, booking replay and inspection."""
+    """Checks native LNG references, pricing, booking replay and inspection.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the reference catalog.
+
+    Returns:
+        The booking receipt.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

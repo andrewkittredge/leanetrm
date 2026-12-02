@@ -6,7 +6,11 @@ from tools.risk_worker_pool import specification
 
 
 def profile():
-    """Returns a valid synthetic risk worker pool profile."""
+    """Returns a valid synthetic risk worker pool profile.
+
+    Returns:
+        A fresh profile dictionary that tests may modify.
+    """
     return {
         "protocol": "bounded_native_risk_pool_v1",
         "id": "54000000-0000-0000-0000-000000000001",

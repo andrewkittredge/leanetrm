@@ -10,7 +10,19 @@ from tools.rate_curve_fixture import dated_curve
 
 
 def install(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Loads the demo reference and market bundle; returns its identities."""
+    """Loads the demo reference and market bundle; returns its identities.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Fixture manifest; gains the demo market and its frames.
+
+    Returns:
+        The demo's context, revision, delivery, payment, mapping, currency and frames.
+
+    Raises:
+        ValueError: When the manifest has no original market frames or no compatible
+            outright indexed quote exists.
+    """
     cat, ref, original = [
         str(UUID(manifest[k]))
         for k in ("catalogId", "referenceCatalogId", "referenceRevisionId")

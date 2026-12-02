@@ -11,7 +11,13 @@ from tools.seed_preview_positions import BOOKS, seed_positions
 
 
 def run_checks(url: str, run_id: str, owned_root: Path):
-    """Checks seeded demo holdings are weekday-dated, idempotent and knowledge-bound."""
+    """Checks seeded demo holdings are weekday-dated, idempotent and knowledge-bound.
+
+    Args:
+        url: Base URL of the preview application.
+        run_id: Run id the owned preview must report.
+        owned_root: Directory of the owned preview.
+    """
     passed = 0
 
     def check(name: str, condition: bool):
@@ -105,7 +111,12 @@ def run_checks(url: str, run_id: str, owned_root: Path):
 
 
 def run_swap_book_checks(client: PreviewClient, seeded: list):
-    """Verify the fixture's mixed Book B and separate futures-only Book A scopes."""
+    """Verify the fixture's mixed Book B and separate futures-only Book A scopes.
+
+    Args:
+        client: Signed-in preview client.
+        seeded: Booking receipts of the seeded swaps.
+    """
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-18")
     context = {

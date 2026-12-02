@@ -15,7 +15,13 @@ from tools.gas_loan_withdrawal import checks as withdraw
 
 
 def checks(query: Callable[..., Any], manifest, *, state=None):
-    """Withdraws a gas loan and checks its PV and fee-only cash in managed checks."""
+    """Withdraws a gas loan and checks its PV and fee-only cash in managed checks.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text result.
+        manifest: Fixture manifest with the catalog, tenant, workspace and issuer.
+        state: Configured loan fixture state; None configures a new one.
+    """
     state = loan_checks(query, manifest) if state is None else state
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

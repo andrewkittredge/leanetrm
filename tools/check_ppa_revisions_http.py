@@ -20,7 +20,14 @@ if TYPE_CHECKING:
 def run_checks(
     url: str, query: Callable[..., Any], manifest: dict[str, Any], fixture: HttpFixture
 ):
-    """Checks PPA bundle amendments, mixed books and refusals over HTTP."""
+    """Checks PPA bundle amendments, mixed books and refusals over HTTP.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the PPA bundle and frames.
+        fixture: PPA HTTP fixture whose client books and revises meter readings.
+    """
     client = fixture.client
     frames = client.call("ppa/frames")
     bundle = manifest["ppaR3"]["bundle"]

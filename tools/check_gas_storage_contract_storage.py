@@ -18,7 +18,14 @@ GAS = identity("5", 8)
 
 
 def gas_day(day: int):
-    """Returns the synthetic February 2021 gas-day row for `day`."""
+    """Returns the synthetic February 2021 gas-day row for `day`.
+
+    Args:
+        day: Single-digit day of February 2021.
+
+    Returns:
+        The gas day's bounds, payment instant and injection and withdrawal contracts.
+    """
     return {
         "gasDay": f"2021-02-0{day}",
         "startsAt": f"2021-02-0{day}T00:00:00.000000Z",
@@ -30,7 +37,16 @@ def gas_day(day: int):
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks gas storage booking, plan revisions and position reads."""
+    """Checks gas storage booking, plan revisions and position reads.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` when it fails.
+        manifest: Preview manifest naming the tenant, workspace, catalogs and revisions.
+
+    Raises:
+        AssertionError: When a retained storage fact is rewritten or positions are
+            read without a selected knowledge context.
+    """
     catalog = manifest["catalogId"]
 
     def runtime(sql: str, actor: str = "trader"):

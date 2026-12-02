@@ -10,7 +10,15 @@ from tools.typed_recipe_fixture import author_token, draft_recipe, publish_recip
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks retained custom projection bindings, their policy and worker scope."""
+    """Checks retained custom projection bindings, their policy and worker scope.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest.
+
+    Raises:
+        AssertionError: When an invalid projection binding is accepted.
+    """
     assert (
         query(
             "SELECT to_regclass('trading.custom_curve_projection_bindings') IS NOT NULL"
@@ -85,7 +93,13 @@ def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
 
 
 def run_booking_checks(query: Callable[..., Any], manifest: dict[str, Any], trade_id):
-    """Exercise the canonical SQL command from a real accepted booking."""
+    """Exercise the canonical SQL command from a real accepted booking.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest.
+        trade_id: Id of the accepted swap booking whose first revision is replayed.
+    """
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

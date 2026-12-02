@@ -26,7 +26,16 @@ FRAME = "2026-10-16T16:00:00Z"
 
 
 def fixture(root: Path):
-    """Adds a European call and put on the cash option fixture's future."""
+    """Adds a European call and put on the cash option fixture's future.
+
+    Args:
+        root: Repository root passed to the cash option fixture.
+
+    Returns:
+        The reference, market and security SQL and the manifest, with the
+            European settlements appended and the new contracts recorded under
+            `europeanOptionContracts`.
+    """
     # The cash option fixture supplies a cash-settled future valued at synthetic daily settlements and an American call
     # on it. This adds a European product on the same future, cloned from that product: a call and a put struck at 3.10,
     # each settling 0.2 above its intrinsic value in every frame.
@@ -91,7 +100,17 @@ def fixture(root: Path):
 
 
 def checks(query, manifest: dict[str, Any]):
-    """Checks the European product's storage, booking, value, exercise and expiry."""
+    """Checks the European product's storage, booking, value, exercise and expiry.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, tenant, workspace,
+            identity issuer and definition revision.
+
+    Raises:
+        RuntimeError: When the API read check process exits with an error.
+        AssertionError: When the event primitive records a European exercise.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

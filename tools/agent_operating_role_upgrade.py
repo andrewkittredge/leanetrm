@@ -6,7 +6,16 @@ from typing import Any
 
 
 def checks(query: Callable[..., Any], migration: Path):
-    """Asserts migration 0311 refuses drifted helper metadata, bodies and grants."""
+    """Asserts migration 0311 refuses drifted helper metadata, bodies and grants.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        migration: Migration file under check; checks run only for 0311.
+
+    Raises:
+        AssertionError: When the migration accepts a drifted helper or keeps
+            an unauthorized grant on a pre-existing entry point.
+    """
     if migration.name != "0311_agent_operating_roles.sql":
         return
     body = (

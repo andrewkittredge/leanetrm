@@ -6,7 +6,15 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any], child, parent):
-    """Checks published source bindings, storage, completeness and revocation."""
+    """Checks published source bindings, storage, completeness and revocation.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, reference catalog,
+            tenant and workspace.
+        child: Id of the saved curve whose draft is forked with invalid sources.
+        parent: Id of the published parent curve at the root of the depth chain.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

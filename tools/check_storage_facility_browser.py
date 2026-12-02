@@ -17,12 +17,26 @@ from tools.storage_facility_fixture import StorageFacilityFixture
 
 
 def instant(value):
-    """An ISO 8601 timestamp as a UTC `datetime`."""
+    """An ISO 8601 timestamp as a UTC `datetime`.
+
+    Args:
+        value: ISO 8601 timestamp text with an offset.
+
+    Returns:
+        The instant converted to UTC.
+    """
     return datetime.fromisoformat(value).astimezone(UTC)
 
 
 def utc(value: datetime):
-    """A UTC `datetime` as an ISO 8601 string with a `Z` suffix."""
+    """A UTC `datetime` as an ISO 8601 string with a `Z` suffix.
+
+    Args:
+        value: Timezone-aware UTC instant.
+
+    Returns:
+        The ISO 8601 text with `Z` in place of `+00:00`.
+    """
     return value.isoformat().replace("+00:00", "Z")
 
 

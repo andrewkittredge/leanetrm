@@ -19,7 +19,16 @@ def run_checks(
     url: str,
     client: PreviewClient | None = None,
 ):
-    """Checks business operations refuse a revoked reference catalog."""
+    """Checks business operations refuse a revoked reference catalog.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog, reference, tenant and
+            workspace ids.
+        url: Base URL of the preview API, used when no client is given.
+        client: Optional existing client, bootstrapped and switched to the
+            trader profile.
+    """
     catalog, ref, revision, tenant, workspace = (
         manifest[k]
         for k in (

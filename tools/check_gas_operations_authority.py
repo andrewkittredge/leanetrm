@@ -16,7 +16,16 @@ def check(
     calculation: dict[str, str | None],
     context,
 ):
-    """Checks gas operations recheck authority after observed storage waits."""
+    """Checks gas operations recheck authority after observed storage waits.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` when it fails.
+        manifest: Preview manifest naming the catalog, tenant and workspace.
+        nomination: Recorded nomination command replayed and read by status.
+        application: Reviewed imbalance application command recorded anew.
+        calculation: Calculation basis recorded with the application.
+        context: Id of the certified context the application records under.
+    """
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]

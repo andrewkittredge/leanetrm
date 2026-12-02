@@ -21,7 +21,13 @@ HISTORICAL = {
 def run_checks(
     c: PreviewClient, check: Callable[..., None], direct_reads: Callable[..., Any]
 ):
-    """Checks page views, navigation catalogs and price source reads stay bounded."""
+    """Checks page views, navigation catalogs and price source reads stay bounded.
+
+    Args:
+        c: Preview session that reads the pages.
+        check: Records a named pass, or raises when its condition is false.
+        direct_reads: Runs the managed direct-read checks on the recorded page and trade views.
+    """
     c.call("profile", {"profile": PROFILE})
     views = [
         page_view(c, "working"),

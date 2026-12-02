@@ -12,7 +12,16 @@ from zoneinfo import ZoneInfo
 
 
 def hours(first: date, last: date, zone: str = "America/New_York"):
-    """Yields each UTC hour from `first` to `last` with its civil time in `zone`."""
+    """Yields each UTC hour from `first` to `last` with its civil time in `zone`.
+
+    Args:
+        first: First civil date, included from its local midnight.
+        last: Civil date whose local midnight ends the range.
+        zone: IANA time zone of the civil dates.
+
+    Yields:
+        Each hour's UTC start and the same instant in `zone`.
+    """
     clock = ZoneInfo(zone)
     start = datetime.combine(first, datetime.min.time(), clock).astimezone(UTC)
     end = datetime.combine(last, datetime.min.time(), clock).astimezone(UTC)
@@ -35,6 +44,19 @@ def shaped_prices(
     Synthetic peak is weekdays 07:00–23:00, excluding explicitly listed holidays.
     marks and optional bump are keyed 'peak'/'off'; shape accepts the UTC instant
     and civil hour, independently of the API's returned point memberships.
+
+    Args:
+        first: First civil delivery date.
+        last: Civil date that ends the delivery period.
+        marks: Peak and off-peak marks.
+        method: `additive` adds the shape's deviation from its mean; any other
+            value scales the mark by the shape's ratio to its mean.
+        shape: Shape value for a UTC instant and civil hour.
+        holidays: Civil dates excluded from peak.
+        bump: Optional peak and off-peak shifts added to the marks.
+
+    Returns:
+        The exact price of each hour by its UTC start.
     """
     members = {"peak": [], "off": []}
     for utc, civil in hours(first, last):
@@ -58,7 +80,12 @@ def shaped_prices(
 
 
 def compare(points, expected: dict):
-    """Compare every point's exact numerator and denominator, including coverage."""
+    """Compare every point's exact numerator and denominator, including coverage.
+
+    Args:
+        points: Interval curve points from the HTTP response.
+        expected: Exact price of each hour by its UTC start.
+    """
     actual = {
         datetime.fromisoformat(p["interval"]["start"]): Fraction(
             int(p["price"]["numerator"]), int(p["price"]["denominator"])

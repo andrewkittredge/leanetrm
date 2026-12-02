@@ -41,7 +41,20 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
-    """Runs each operator proof probe and fails listing any accepted defect."""
+    """Runs each operator proof probe and fails listing any accepted defect.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog.
+        call: Runs SQL in a trader request context and returns its text output.
+        capture: Resolves an operation context for a business day.
+        read: Reads the operator quantity reconciliation of a claim in a context.
+        record: Records a gas owned action and returns its receipt.
+        amend: Reconciles operator quantities with a body, operation id and
+            context and returns the receipt.
+        packet: Retained reconciliation fixture with the account, policy, claims,
+            body and outcome.
+    """
     failures = []
     for label, probe in [
         ("read publication", _read_publication),

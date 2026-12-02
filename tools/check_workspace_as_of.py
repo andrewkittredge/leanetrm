@@ -15,7 +15,15 @@ from tools.preview_client import PreviewClient
 
 
 def open_tab(account: PreviewClient, identifier: UUID | None = None):
-    """One account cookie and CSRF identity, independent page headers for GET and POST."""
+    """One account cookie and CSRF identity, independent page headers for GET and POST.
+
+    Args:
+        account: Signed-in client whose cookies and session the tab shares.
+        identifier: Page view id the tab sends; a new one when None.
+
+    Returns:
+        The bootstrapped tab client.
+    """
     tab = PreviewClient(account.url)
     tab.jar = account.jar
     tab.session = account.session
@@ -26,14 +34,29 @@ def open_tab(account: PreviewClient, identifier: UUID | None = None):
 
 
 def prepare(tab: PreviewClient, day: str, mode: str = "current", at: str | None = None):
-    """The date-schedule context `tab` resolves for `day`, `mode` and `at`."""
+    """The date-schedule context `tab` resolves for `day`, `mode` and `at`.
+
+    Args:
+        tab: Tab client that resolves the context.
+        day: Effective business date.
+        mode: Knowledge mode, `current` or `at`.
+        at: Knowledge cutoff for mode `at`.
+
+    Returns:
+        The resolved context.
+    """
     return tab.call(
         "date-schedules/context", {"effectiveOn": day, "mode": mode, "knownAt": at}
     )["context"]
 
 
 def select(tab: PreviewClient, context: dict[str, Any]):
-    """Applies `context` as the tab's market cutoff, asserting it is unchanged."""
+    """Applies `context` as the tab's market cutoff, asserting it is unchanged.
+
+    Args:
+        tab: Tab client whose market context changes.
+        context: Resolved context to apply.
+    """
     result = tab.call(
         "market/context",
         {
@@ -49,7 +72,16 @@ def select(tab: PreviewClient, context: dict[str, Any]):
 
 
 def priced(tab: PreviewClient, day: str):
-    """The tab's context, the origin of its `day` close and that close's prices."""
+    """The tab's context, the origin of its `day` close and that close's prices.
+
+    Args:
+        tab: Tab client that reads the close.
+        day: Business date of the close.
+
+    Returns:
+        The tab's navigation context, the close's origin id and its (contract id,
+        value) points.
+    """
     navigation = tab.call("workspace/navigation")
     matching = [
         row
@@ -72,7 +104,13 @@ def priced(tab: PreviewClient, day: str):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks tab-local selection, exact replay and historical discovery."""
+    """Checks tab-local selection, exact replay and historical discovery.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the trading catalog.
+    """
     catalog = manifest["catalogId"]
 
     def counts():
@@ -208,7 +246,15 @@ def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
 
 
 def history_counts(query: Callable[..., Any], catalog: str):
-    """Whether each retained-context table exists, as 1 or 0."""
+    """Whether each retained-context table exists, as 1 or 0.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        catalog: Unused.
+
+    Returns:
+        One integer per table, in a fixed order.
+    """
     tables = (
         "market_data.temporal_contexts",
         "market_data.market_contexts",
@@ -227,7 +273,19 @@ def read_trading_workspace(
     statement: str,
     known_at=None,
 ):
-    """Read populated trade facts in a fresh transaction at an unretained workspace cutoff."""
+    """Read populated trade facts in a fresh transaction at an unretained workspace cutoff.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        runtime: Runs SQL in a runtime session of a profile and returns its text output.
+        catalog: Id of the catalog read.
+        as_of: Workspace instant; its date is the business day.
+        statement: SQL that reads the facts as JSON.
+        known_at: Knowledge cutoff; None reads current knowledge.
+
+    Returns:
+        The statement's JSON result.
+    """
     before = history_counts(query, catalog)
     day = as_of[:10]
     knowledge = "NULL" if known_at is None else f"'{known_at}'"
@@ -257,7 +315,15 @@ def saved_mapping(
     query: Callable[..., Any],
     catalog: str,
 ):
-    """Checks a saved date mapping keeps its coordinates and retries once."""
+    """Checks a saved date mapping keeps its coordinates and retries once.
+
+    Args:
+        first: Tab that previews and saves the mapping.
+        second: Tab of the same account that replays the save.
+        late_day: Business date of the saved context.
+        query: Runs SQL on the preview database and returns its text output.
+        catalog: Id of the market catalog that holds the mapping.
+    """
 
     def counts():
         return history_counts(query, catalog)

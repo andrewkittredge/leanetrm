@@ -15,7 +15,11 @@ if TYPE_CHECKING:
 
 
 def role_checks(f: ParkLoanFixture):
-    """Checks fee cash for each park/loan kind, perspective and fee direction."""
+    """Checks fee cash for each park/loan kind, perspective and fee direction.
+
+    Args:
+        f: Park/loan fixture with its accounts and native evidence.
+    """
     # Fee direction is selected independently of the four principal mappings.
     for kind, perspective, fee_direction in [
         ("loan", "customer", "pay"),
@@ -143,7 +147,11 @@ def role_checks(f: ParkLoanFixture):
 
 
 def rounding_checks(f: ParkLoanFixture):
-    """Checks cumulative fee rounding ties, a zero rate and microsecond timing."""
+    """Checks cumulative fee rounding ties, a zero rate and microsecond timing.
+
+    Args:
+        f: Park/loan fixture with its accounts and native evidence.
+    """
     # Rounding each period gives .00+.00 or .01+.01; cumulative difference must
     # instead determine total .01 after two half-cent hours under either rule.
     for tie, first_total in [("to_even", "0"), ("away_from_zero", "-0.01")]:
@@ -195,7 +203,11 @@ def rounding_checks(f: ParkLoanFixture):
 
 
 def correction_check(f: ParkLoanFixture):
-    """Checks a later evidence correction must reconcile before new fee cash."""
+    """Checks a later evidence correction must reconcile before new fee cash.
+
+    Args:
+        f: Park/loan fixture with its accounts and native evidence.
+    """
     s = BalanceFeeService(f, "balance_source_correction")
     s.advance()
     first_body = s.selection("2020-12-20T11:00:00Z", "synthetic_first")
@@ -250,7 +262,11 @@ def correction_check(f: ParkLoanFixture):
 
 
 def envelope_checks(f: ParkLoanFixture):
-    """Checks booking bounds the maximum cumulative rounded fee cash."""
+    """Checks booking bounds the maximum cumulative rounded fee cash.
+
+    Args:
+        f: Park/loan fixture with its accounts and native evidence.
+    """
     owned, book = f.account("balance_cash_envelope")
     f.at, f.day = "2020-12-19T16:00:00Z", "2020-12-19"
     body = booking(f, owned, None, book)

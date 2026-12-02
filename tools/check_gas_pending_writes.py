@@ -11,7 +11,12 @@ from tools.check_reference_editing import main
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Before 0277, checks its guard refuses drifted writer function definitions."""
+    """Before 0277, checks its guard refuses drifted writer function definitions.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Migration about to be applied; the checks run only before 0277.
+    """
     if migration.name != "0277_gas_applied_source_reconciliation.sql":
         return
     from tools.assistant_context import check_guard
@@ -67,7 +72,12 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks new gas facts are gated on current, resolved source revisions."""
+    """Checks new gas facts are gated on current, resolved source revisions.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+    """
     applied_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

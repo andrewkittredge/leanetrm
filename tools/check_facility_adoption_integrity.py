@@ -7,7 +7,17 @@ from tools.check_booked_side_programs import runtime_query
 
 
 def check(query: Callable[..., Any], manifest: dict[str, Any], ledger, plan):
-    """Checks that an adoption omitting accepted targets is refused unwritten."""
+    """Checks that an adoption omitting accepted targets is refused unwritten.
+
+    Args:
+        query: Runs SQL on the preview database as its owner.
+        manifest: Preview manifest with the catalog id and runtime login.
+        ledger: Facility quantity ledger whose adoption is revised.
+        plan: Plan the incomplete adoption header names.
+
+    Raises:
+        AssertionError: When the incomplete adoption is admitted.
+    """
     catalog = manifest["catalogId"]
     query("""CREATE FUNCTION security.synthetic_incomplete_adoption(cat uuid,ledger uuid,plan uuid) RETURNS void
       LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $test$

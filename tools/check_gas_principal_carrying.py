@@ -16,7 +16,14 @@ from tools.role_fixture import hold_without, person
 
 
 def fixture(root: Path):
-    """Returns the action fixture with two synthetic carrying rate inputs."""
+    """Returns the action fixture with two synthetic carrying rate inputs.
+
+    Args:
+        root: Repository root holding the schema and fixture sources.
+
+    Returns:
+        The reference, market, security SQL and manifest of the fixture.
+    """
     return action_fixture(
         root,
         rate_inputs=[("2026-12-31", Decimal("0.04")), ("2027-06-30", Decimal("0.045"))],
@@ -24,7 +31,19 @@ def fixture(root: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], *, carrying: str):
-    """Checks carrying profile lineage in SQL, then runs the native carrying check."""
+    """Checks carrying profile lineage in SQL, then runs the native carrying check.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest with the catalog, tenant, workspace and issuer.
+        carrying: Principal carrying source the saved delivery profile must
+            retain, such as `currency_curve_v1` or `nominal_mark_v1`.
+
+    Raises:
+        AssertionError: When a risk analyst without the grant reads the profile
+            holdings.
+        RuntimeError: When the native carrying check exits unsuccessfully.
+    """
     delivery_checks(query, manifest, carrying=carrying)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

@@ -35,7 +35,14 @@ UI_CAPABILITIES = {
 
 
 def financial(report: dict[str, Any]):
-    """Returns the report without UI flags or cache-sensitive work counters."""
+    """Returns the report without UI flags or cache-sensitive work counters.
+
+    Args:
+        report: Portfolio risk report to compare across runs.
+
+    Returns:
+        A deep copy without UI capability flags and physical curve-graph work counters.
+    """
     result = deepcopy(
         {key: value for key, value in report.items() if key not in UI_CAPABILITIES}
     )
@@ -70,12 +77,26 @@ def financial(report: dict[str, Any]):
 
 
 def identity(row: dict[str, Any]):
-    """Returns the row's trade and binding identity."""
+    """Returns the row's trade and binding identity.
+
+    Args:
+        row: Holding or risk position row.
+
+    Returns:
+        The `(tradeId, bindingId)` pair.
+    """
     return row["tradeId"], row["bindingId"]
 
 
 def partition(row: dict[str, Any]):
-    """Returns the row's measure, book, currency and unit partition key."""
+    """Returns the row's measure, book, currency and unit partition key.
+
+    Args:
+        row: Risk position or total row.
+
+    Returns:
+        Tuple of measure, book id, canonical currency JSON, delta unit and gamma unit.
+    """
     values = row["values"]
     return (
         row["measure"],
@@ -87,7 +108,15 @@ def partition(row: dict[str, Any]):
 
 
 def rounded(value: Fraction, places: int):
-    """Independent exact nearest-even display oracle; no floating point."""
+    """Independent exact nearest-even display oracle; no floating point.
+
+    Args:
+        value: Exact amount to round.
+        places: Number of decimal places to keep.
+
+    Returns:
+        `value` rounded half to even at `places` decimals.
+    """
     scale = 10**places
     whole, remainder = divmod(abs(value.numerator) * scale, value.denominator)
     if (
@@ -105,7 +134,14 @@ def reconcile(
     check: Callable[..., None],
     label: str,
 ):
-    """Checks the report retains every holding and reconciles exact factor totals."""
+    """Checks the report retains every holding and reconciles exact factor totals.
+
+    Args:
+        report: Portfolio risk report under test.
+        holdings: Blotter read whose holdings the report must cover.
+        check: Asserts a named condition and prints its pass line.
+        label: Prefix naming this report in check messages.
+    """
     rows = {identity(row): row for row in holdings["holdings"]}
     check(
         label + " retains every selected binding and the shared financial context",
@@ -188,7 +224,14 @@ def reconcile(
 
 
 def run_checks(Client, check, run_worker, query=None):
-    """Runs the mixed portfolio risk checks over the futures and swaps fixture."""
+    """Runs the mixed portfolio risk checks over the futures and swaps fixture.
+
+    Args:
+        Client: Preview client class; each instance is a separate session.
+        check: Asserts a named condition and prints its pass line.
+        run_worker: Runs the risk worker once to process queued jobs.
+        query: Runs SQL on the preview database; None skips the hidden-trade checks.
+    """
     risk = Client()
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})
@@ -482,7 +525,17 @@ def run_checks(Client, check, run_worker, query=None):
 def book_supplemental_swap(
     client: PreviewClient, frame: dict[str, Any], book_id: str, manifest: dict[str, Any]
 ):
-    """Books a daily gas swap on a supplemental market; returns its index and trade."""
+    """Books a daily gas swap on a supplemental market; returns its index and trade.
+
+    Args:
+        client: Preview API client with trading authority.
+        frame: Workspace frame whose snapshot the booking uses.
+        book_id: Book that receives the swap.
+        manifest: Preview manifest; the index must not be on its main revision.
+
+    Returns:
+        The selected `daily_gas` swap index and the booking response.
+    """
     from tools.preview_fixture import trade_booking
 
     swap_context = {
@@ -551,7 +604,15 @@ def run_supplemental_scope(
     manifest: dict[str, Any],
     run_worker: Callable[[], None],
 ):
-    """One held supplemental partition must not require an unheld primary graph."""
+    """One held supplemental partition must not require an unheld primary graph.
+
+    Args:
+        Client: Preview client class; each instance is a separate session.
+        check: Asserts a named condition and prints its pass line.
+        query: Runs SQL on the preview database to publish the new book.
+        manifest: Preview manifest naming the catalog and main revision.
+        run_worker: Runs the risk worker once to process queued jobs.
+    """
     book_id = str(uuid4())
     catalog_id = manifest["catalogId"]
     query(f"""BEGIN;
@@ -657,7 +718,18 @@ def run_supplemental_scope(
 def check_trade_selection(
     risk, context, holdings, request, whole, check, run_worker, query
 ):
-    """Exact selected trades, before pricing, with the same bindings and retained scope."""
+    """Exact selected trades, before pricing, with the same bindings and retained scope.
+
+    Args:
+        risk: Preview client signed in with the risk profile.
+        context: Retained trading context for scope and catalog reads.
+        holdings: Blotter read of every holding in that context.
+        request: Whole-book portfolio risk request to narrow by trade.
+        whole: Whole-book risk report the subset must match.
+        check: Asserts a named condition and prints its pass line.
+        run_worker: Runs the risk worker once to process queued jobs.
+        query: Runs SQL on the preview database; None skips the hidden-trade checks.
+    """
     choices = risk.call(
         "portfolio/risk/scope",
         {

@@ -19,12 +19,27 @@ from tools.preview_fixture import futures_brokers_sql
 
 
 def literal(value: dict[str, int | str]):
-    """Returns `value` as a quoted SQL `jsonb` literal."""
+    """Returns `value` as a quoted SQL `jsonb` literal.
+
+    Args:
+        value: JSON object to encode.
+
+    Returns:
+        The SQL literal text.
+    """
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 def runtime(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Returns a function that runs SQL in a runtime context for a profile."""
+    """Returns a function that runs SQL in a runtime context for a profile.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Fixture manifest naming the identity issuer, tenant and workspace.
+
+    Returns:
+        A `call(sql, profile="trader")` function returning the SQL output.
+    """
 
     def call(sql: str, profile: str = "trader"):
         token = query(
@@ -46,7 +61,19 @@ def record_source(
     curves: list[str],
     retained: list[tuple[Any, str]] | tuple = (),
 ):
-    """Registers a market close over the saved pins; returns it and its session."""
+    """Registers a market close over the saved pins; returns it and its session.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Fixture manifest naming the catalog and primary revision.
+        saved: Saved worker packet whose pins and time the close records.
+        call: Runs SQL in a runtime context for a profile.
+        curves: Curves of the primary revision the close session covers.
+        retained: Retained (definition revision, curve) pairs the close also covers.
+
+    Returns:
+        The recorded close id and its close session code.
+    """
     catalog = manifest["catalogId"]
     primary = manifest["revisionId"]
     source_session = "synthetic_valuation_source"
@@ -111,7 +138,22 @@ def run_application(
     browser,
     children: list[Any],
 ):
-    """Runs the risk worker and valuation browser test without changing any facts."""
+    """Runs the risk worker and valuation browser test without changing any facts.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        packet: Saved worker packet in the owned socket folder.
+        frozen: Folder of frozen API binaries the worker runs from.
+        target: Browser target naming the kind, close and trades to value.
+        login: Worker login whose saved configuration is used.
+        dotnet: dotnet executable that runs the worker.
+        browser: Chromium-compatible executable for the browser test.
+        children: Owned child processes, stopped when the run ends.
+
+    Raises:
+        RuntimeError: When the run fails; it carries the worker log and risk jobs.
+    """
     counts = "SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM market_data.observations),(SELECT count(*) FROM settlement_data.futures_margin_runs),(SELECT count(*) FROM trading.gas_owned_positions),(SELECT count(*) FROM trading.gas_futures_delivery_performances),(SELECT count(*) FROM trading.gas_futures_delivery_principal_runs))::text;"
     before = query(counts)
     directory = packet.parent.resolve()
@@ -182,7 +224,18 @@ def browser_checks(
     browser,
     children,
 ):
-    """Books a future and option profile, then runs the physical valuation UI test."""
+    """Books a future and option profile, then runs the physical valuation UI test.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        packet: Saved worker packet with the booked option and pins.
+        frozen: Folder of frozen API binaries the worker runs from.
+        setup: Option booking, margin policy id and foreign trade id from the check.
+        dotnet: dotnet executable that runs the worker.
+        browser: Chromium-compatible executable for the browser test.
+        children: Owned child processes, stopped when the run ends.
+    """
     saved = json.loads(packet.read_text())
     catalog = manifest["catalogId"]
     primary = manifest["revisionId"]
@@ -281,7 +334,17 @@ def cash_browser_checks(
     browser,
     children,
 ):
-    """Saves a cash option profile, then runs the cash valuation UI test."""
+    """Saves a cash option profile, then runs the cash valuation UI test.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        packet: Saved worker packet with the cash option and pins.
+        frozen: Folder of frozen API binaries the worker runs from.
+        dotnet: dotnet executable that runs the worker.
+        browser: Chromium-compatible executable for the browser test.
+        children: Owned child processes, stopped when the run ends.
+    """
     saved = json.loads(packet.read_text())
     catalog = manifest["catalogId"]
     call = runtime(query, manifest)

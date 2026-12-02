@@ -8,7 +8,19 @@ from uuid import uuid4
 
 
 def checks(query: Callable[..., Any], call: Callable[..., Any], state, manifest):
-    """Checks a fee-only account after full principal retirement; returns its case."""
+    """Checks a fee-only account after full principal retirement; returns its case.
+
+    Args:
+        query: Runs SQL on the preview database as owner and returns its text.
+        call: Runs SQL as the trader and returns its text result.
+        state: Earlier fixture ids: the account, book, loan, funding lot and
+            the reconciliation and dispatch policies.
+        manifest: Preview manifest naming the trading catalog.
+
+    Returns:
+        The fee-only valuation case: context id, time, book, expected PV and
+        economic session.
+    """
     catalog, account = manifest["catalogId"], state["account"]
     at = "2020-12-21T16:00:00Z"
 

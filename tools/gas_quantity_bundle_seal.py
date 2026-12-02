@@ -22,7 +22,27 @@ def source_check(
     continuation: dict[str, list | str],
     literal: Callable[[dict[str, Any]], str],
 ):
-    """Checks a bundle with a bank fact after its captured source is refused."""
+    """Checks a bundle with a bank fact after its captured source is refused.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        call: Runs a statement as the trader in a request context, rolling back
+            when `rollback` is set.
+        capture: Resolves a fresh operation context and returns its id.
+        catalog: Trading catalog id.
+        account: Physical account whose unchanged counterpart and payment
+            policy are selected.
+        ordinary: Ordinary quantity correction body of the bundle.
+        correction: Physical correction placed beside the unchanged counterpart.
+        at: Command time and payment time.
+        ordinary_policy: Policy id of the ordinary correction.
+        physical_policy: Policy id of the physical correction.
+        continuation: Principal continuation of the physical corrections.
+        literal: Renders a JSON value as a SQL jsonb literal.
+
+    Raises:
+        AssertionError: When the bundle bypasses the counterpart's source fence.
+    """
     selected = json.loads(
         query(
             "SELECT jsonb_build_object('positionId',p.position_id,'performanceId',p.id,'expectedRevision',q.revision,"
@@ -94,7 +114,19 @@ def source_check(
 def checks(
     query: Callable[..., Any], call: Callable[..., Any], command: str, catalog: str
 ):
-    """Checks the bundle seal refuses each injected fault in a stored receipt."""
+    """Checks the bundle seal refuses each injected fault in a stored receipt.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        call: Runs a statement as the trader in a request context, rolling back
+            when `rollback` is set.
+        command: SQL of the mixed quantity correction command.
+        catalog: Trading catalog whose publications must not advance.
+
+    Raises:
+        AssertionError: When a malformed stored receipt is accepted at immediate
+            constraints or at COMMIT.
+    """
     faults = {
         "missing_ordinary": "NEW.request=NEW.request#-ARRAY['body','ordinary'];",
         "wrong_policy": "NEW.request=jsonb_set(NEW.request,ARRAY['physicalPolicyRevision'],'2'::jsonb);",
@@ -169,7 +201,19 @@ def checks(
 def acknowledgement_checks(
     query: Callable[..., Any], call: Callable[..., Any], command: str, catalog: str
 ):
-    """Checks emptied acknowledgement bodies and outcomes cannot bypass the seal."""
+    """Checks emptied acknowledgement bodies and outcomes cannot bypass the seal.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        call: Runs a statement as the trader in a request context, rolling back
+            when `rollback` is set.
+        command: SQL of the mixed quantity correction command.
+        catalog: Trading catalog whose publications must not advance.
+
+    Raises:
+        AssertionError: When emptied acknowledgement bodies and outcomes bypass
+            the seal.
+    """
     before = query(
         f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"
     )
@@ -220,7 +264,16 @@ def acknowledgement_checks(
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Checks the 0302 upgrade refuses changed writers and seal functions."""
+    """Checks the 0302 upgrade refuses changed writers and seal functions.
+
+    Args:
+        query: Runs SQL on the database being upgraded.
+        migration: Migration being applied; checked by the predecessor checks,
+            and here only when it is the 0302 migration.
+
+    Raises:
+        AssertionError: When the migration accepts a changed writer or seal.
+    """
     from tools.check_gas_quantity_reconciliation import upgrade_checks as prior
 
     prior(query, migration)

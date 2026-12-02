@@ -13,7 +13,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def sql_text(expression: str):
-    """The value of a concatenation of SQL string literals."""
+    """The value of a concatenation of SQL string literals.
+
+    Args:
+        expression: SQL text of string literals joined by `||`.
+
+    Returns:
+        The concatenated string with doubled quotes unescaped.
+
+    Raises:
+        AssertionError: When `expression` is not only string literals joined by
+            `||`.
+    """
     literal = r"E?'(?:[^']|'')*'"
     if not re.fullmatch(rf"\s*{literal}(\s*\|\|\s*{literal})*\s*", expression):
         raise AssertionError("Not a concatenation of string literals: " + expression)
@@ -24,7 +35,18 @@ def sql_text(expression: str):
 
 
 def condition_of(statement: str):
-    """The condition PL/pgSQL reads from `IF <condition> THEN ...`: up to the first THEN outside parentheses and literals."""
+    """The condition PL/pgSQL reads from `IF <condition> THEN ...`: up to the first THEN outside parentheses and literals.
+
+    Args:
+        statement: PL/pgSQL text that starts with `IF `.
+
+    Returns:
+        The condition text, stripped.
+
+    Raises:
+        AssertionError: When no THEN outside parentheses and literals ends the
+            condition.
+    """
     assert statement.startswith("IF ")
     depth, position = 0, 3
     while position < len(statement):

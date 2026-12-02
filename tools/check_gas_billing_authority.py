@@ -16,7 +16,16 @@ def check(
     calculation: dict[str, str],
     context,
 ):
-    """Checks billing refuses or rolls back when `AmendTrade` expires mid-wait."""
+    """Checks billing refuses or rolls back when `AmendTrade` expires mid-wait.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+        original: Recorded billing command that is replayed and whose status is read.
+        pending: Billing command not yet recorded, submitted as a new determination.
+        calculation: Calculation recorded with the new determination.
+        context: Preview context whose inputs and id the billing calls use.
+    """
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]

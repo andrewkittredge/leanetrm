@@ -7,7 +7,13 @@ from typing import Any
 
 
 def run_checks(query: Callable[[str], Any], root: Path, retained: list):
-    """Checks the five gas migrations keep populated prior-schema rows unchanged."""
+    """Checks the five gas migrations keep populated prior-schema rows unchanged.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        root: Repository root holding `db/migrations`.
+        retained: Prior-schema fixture SQL loaded before the migrations.
+    """
 
     def body(sql: str):
         return re.sub(r"(?m)^(BEGIN|COMMIT);\s*$", "", sql)

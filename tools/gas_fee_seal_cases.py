@@ -12,7 +12,20 @@ def checks(
     body,
     capture: Callable[..., Any],
 ):
-    """Checks the loan fee seal rejects a producer-corrupted outcome."""
+    """Checks the loan fee seal rejects a producer-corrupted outcome.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        call: Runs SQL as the trader, rolling back when asked.
+        command: Builds the fee-terms amendment SQL for a selection, operation id
+            and context.
+        body: Fee-terms amendment selection.
+        capture: Captures a current operation context.
+
+    Raises:
+        AssertionError: When the corrupted outcome is accepted at immediate
+            validation or at COMMIT.
+    """
     original = query(
         "SELECT pg_get_functiondef('security.amend_gas_loan_fee_terms(uuid,uuid,uuid,jsonb,timestamptz,uuid,uuid,integer,boolean)'::regprocedure);"
     )

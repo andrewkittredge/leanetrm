@@ -19,12 +19,28 @@ from tools.rate_curve_fixture import discount_default
 
 
 def fixture(root: Path):
-    """Returns the physical delivery fixture with a second inventory source."""
+    """Returns the physical delivery fixture with a second inventory source.
+
+    Args:
+        root: Repository root the physical delivery fixture is built from.
+
+    Returns:
+        The reference, market and security SQL and the manifest, with the second
+        source added.
+    """
     return inventory_fixture(physical_fixture(root))
 
 
 def inventory_fixture(source):
-    """Clones the far contract, curve and rates into a second sealed source."""
+    """Clones the far contract, curve and rates into a second sealed source.
+
+    Args:
+        source: Reference, market and security SQL and the manifest to extend.
+
+    Returns:
+        The same tuple with the second source in the market SQL and its revision
+        in the manifest as `physicalSecondaryRevision`.
+    """
     reference, market, security, manifest = source
     calendar = "'source_business_days','test_utc',96,'2026-10-13','2026-10-17'"
     assert market.count(calendar) == 1
@@ -84,7 +100,23 @@ def checks(
     | None = None,
     option_value: Callable[..., Any] | None = None,
 ):
-    """Checks physical future PV through historical and Monte Carlo workers."""
+    """Checks physical future PV through historical and Monte Carlo workers.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text output.
+        manifest: Preview manifest with the catalogs, tenant, workspace, issuer and
+            second source revision.
+        configuration_checks: Called with `query`, `manifest` and the booked setup
+            instead of the value checks; None runs them.
+        option_value: Called with the prepared setup instead of booking the future;
+            None books and values the future.
+
+    Returns:
+        What `option_value` returns, when given.
+
+    Raises:
+        RuntimeError: When the native check or a risk worker run fails.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

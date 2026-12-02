@@ -17,7 +17,18 @@ def run_checks(
     owned_root: Path,
     repository: Path,
 ):
-    """Checks a mismatched worker configuration cannot claim financial work."""
+    """Checks a mismatched worker configuration cannot claim financial work.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text result.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        claim: Existing pilot run whose fence and ownership must not change.
+        worker_command: Command line that runs the pilot worker once.
+        worker_environment: Environment of the correctly configured worker.
+        owned_root: Owned preview root; receives the mismatched configuration
+            files.
+        repository: Repository root the worker runs in.
+    """
     root = Path(owned_root)
     other = str(uuid4())
     query(

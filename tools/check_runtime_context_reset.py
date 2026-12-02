@@ -7,7 +7,16 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
-    """Checks the context cutover migration refuses changed predecessors atomically."""
+    """Checks the context cutover migration refuses changed predecessors atomically.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Runtime-context cutover migration file.
+
+    Raises:
+        AssertionError: When the cutover accepts a pre-existing financial request binding, a changed consumer, a
+            changed clock issuer, predecessor clock attestations or a changed same-fact consumer.
+    """
     sql = migration.read_text()
     assert sql.count("\nBEGIN;") == 1 and sql.rstrip().endswith("COMMIT;")
     candidate = (

@@ -11,7 +11,13 @@ from tools.preview_fixture import gas_purchase, held_gas_measures
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks gas setup drafts, publication, contextual reads and price pins."""
+    """Checks gas setup drafts, publication, contextual reads and price pins.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the reference catalog revision.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

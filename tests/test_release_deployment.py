@@ -21,12 +21,28 @@ REPOSITORY = "sample/pilot"
 
 
 def digest(data: bytes):
-    """Returns the SHA-256 hex digest of `data`."""
+    """Returns the SHA-256 hex digest of `data`.
+
+    Args:
+        data: Bytes to hash.
+
+    Returns:
+        The lowercase hexadecimal digest.
+    """
     return hashlib.sha256(data).hexdigest()
 
 
 def applied(memory: float | str, cpus: float | str, pids: float | str):
-    """The limits as Docker records them in a container's HostConfig."""
+    """The limits as Docker records them in a container's HostConfig.
+
+    Args:
+        memory: Memory limit in bytes.
+        cpus: CPU limit in whole CPUs.
+        pids: Process count limit.
+
+    Returns:
+        The `Memory`, `NanoCpus` and `PidsLimit` HostConfig values.
+    """
     return {
         "Memory": int(memory),
         "NanoCpus": round(float(cpus) * 10**9),
@@ -35,7 +51,13 @@ def applied(memory: float | str, cpus: float | str, pids: float | str):
 
 
 def archive(path: Path, entries: list[Any]):
-    """Writes `entries` to a gzip tar at `path`; string values become symlinks."""
+    """Writes `entries` to a gzip tar at `path`; string values become symlinks.
+
+    Args:
+        path: Archive file to create.
+        entries: `(name, value)` pairs; bytes become regular files and strings
+            become symlink targets.
+    """
     with tarfile.open(path, "w:gz", format=tarfile.USTAR_FORMAT) as output:
         for name, value in entries:
             item = tarfile.TarInfo(name)
@@ -49,7 +71,14 @@ def archive(path: Path, entries: list[Any]):
 
 
 def release_entries(migration_count: int = 1):
-    """Synthetic release bundle entries led by their matching manifest."""
+    """Synthetic release bundle entries led by their matching manifest.
+
+    Args:
+        migration_count: Number of baseline migration files to include.
+
+    Returns:
+        `(name, bytes)` pairs starting with `release.json`.
+    """
     files = {
         "compose.yaml": b"name: synthetic\n",
         "LICENSE": b"Synthetic fixture\n",
@@ -90,7 +119,14 @@ class BundleChecks(unittest.TestCase):
         self.directory.cleanup()
 
     def unpack(self, entries: list[tuple[str, bytes]]):
-        """Archives `entries` and unpacks them for the expected source and run."""
+        """Archives `entries` and unpacks them for the expected source and run.
+
+        Args:
+            entries: `(name, bytes)` pairs to archive.
+
+        Returns:
+            The release manifest `bundle.unpack` admitted.
+        """
         archive(self.artifact, entries)
         return bundle.unpack(self.artifact, self.destination, REPOSITORY, COMMIT, 17, 1)
 
@@ -432,7 +468,14 @@ class ApiResourceChecks(unittest.TestCase):
 
     @staticmethod
     def resources(**api):
-        """Returns the resource limits of a Compose API service with `api` keys."""
+        """Returns the resource limits of a Compose API service with `api` keys.
+
+        Args:
+            **api: Compose settings of the `api` service.
+
+        Returns:
+            The limits `deploy.api_resources` derives from the service.
+        """
         return deploy.api_resources({"services": {"api": api}})
 
     def test_positive_whole_limits_are_the_containers_limits(self):
@@ -533,7 +576,15 @@ class EgressFenceChecks(unittest.TestCase):
         ]
 
     def command(self, args, **kwargs):
-        """Answers the fence's `nft` and `docker network inspect` calls."""
+        """Answers the fence's `nft` and `docker network inspect` calls.
+
+        Args:
+            args: Command line the fence runs.
+            **kwargs: Ignored subprocess options.
+
+        Returns:
+            The live chain listing or the network inspection as bytes.
+        """
         if args == ["nft", "list", "chain", "inet", "openetrm_egress", "api_egress"]:
             return "\n".join(self.live).encode()
         if args == ["docker", "network", "inspect", "synthetic-ingress"]:
@@ -541,7 +592,11 @@ class EgressFenceChecks(unittest.TestCase):
         self.fail("unexpected command: " + repr(args))
 
     def guarded(self, **changes):
-        """Runs `egress_fence` with the recorded guard settings and `changes`."""
+        """Runs `egress_fence` with the recorded guard settings and `changes`.
+
+        Args:
+            **changes: `egressGuard` settings that override the recorded ones.
+        """
         settings = {
             "ingressNetwork": "synthetic-ingress",
             "egressGuard": {
@@ -719,11 +774,24 @@ class StateMachineChecks(unittest.TestCase):
         )
 
     def state(self):
-        """Returns the persisted deployment state."""
+        """Returns the persisted deployment state.
+
+        Returns:
+            The decoded `state.json`.
+        """
         return json.loads((self.root / "state.json").read_text())
 
     def download(self, url: str, target, maximum):
-        """Copies the synthetic bundle or attestation, or fails transiently."""
+        """Copies the synthetic bundle or attestation, or fails transiently.
+
+        Args:
+            url: Asset URL; ignored.
+            target: File to write; a `.sigstore.json` target receives `{}`.
+            maximum: Byte limit; ignored.
+
+        Raises:
+            URLError: When a transient download failure is simulated.
+        """
         if self.transient_download:
             raise urllib.error.URLError("synthetic temporary outage")
         if str(target).endswith(".sigstore.json"):
@@ -732,7 +800,15 @@ class StateMachineChecks(unittest.TestCase):
             shutil.copyfile(self.artifact, target)
 
     def api(self, repository, suffix: str):
-        """Answers the repository API reads for commits, releases and runs."""
+        """Answers the repository API reads for commits, releases and runs.
+
+        Args:
+            repository: Repository read; must be the synthetic one.
+            suffix: API path after the repository.
+
+        Returns:
+            The synthetic commit, release, workflow runs or run attempt.
+        """
         self.assertEqual(repository, REPOSITORY)
         if suffix.startswith("commits/"):
             self.head_reads += 1
@@ -766,7 +842,16 @@ class StateMachineChecks(unittest.TestCase):
         self.fail("unexpected API read: " + suffix)
 
     def http(self, origin, *, port=None, certificate=None):
-        """Checks readiness calls; candidate checks see the old serving image."""
+        """Checks readiness calls; candidate checks see the old serving image.
+
+        Args:
+            origin: Public origin; must be the synthetic one.
+            port: Local candidate port, or None for the serving origin.
+            certificate: CA certificate path; ignored.
+
+        Raises:
+            ReleaseError: When a candidate readiness failure is simulated.
+        """
         self.assertEqual(origin, "https://synthetic.invalid")
         if port is not None:
             self.assertEqual(port, 18081)
@@ -775,7 +860,20 @@ class StateMachineChecks(unittest.TestCase):
                 raise deploy.ReleaseError("synthetic candidate readiness failure")
 
     def command(self, args, **kwargs):
-        """Simulates the `gh` and Docker commands the deployer runs, recording each."""
+        """Simulates the `gh` and Docker commands the deployer runs, recording each.
+
+        Args:
+            args: Command line the deployer runs.
+            **kwargs: Ignored subprocess options.
+
+        Returns:
+            The command's synthetic output as bytes.
+
+        Raises:
+            InfrastructureError: When the candidate container is inspected but
+                does not exist.
+            PowerLoss: When a power loss is simulated at the configured step.
+        """
         self.commands.append(args)
         if args[:2] == ["/synthetic/gh", "attestation"]:
             return json.dumps(

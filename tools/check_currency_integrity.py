@@ -6,7 +6,14 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[..., Any]):
-    """Checks discount defaults match their currency and the upgrade keeps rows."""
+    """Checks discount defaults match their currency and the upgrade keeps rows.
+
+    Args:
+        query: Runs SQL on the regional database; raises `RuntimeError` when it fails.
+
+    Raises:
+        AssertionError: When the upgrade constraint accepts an invalid mapping.
+    """
 
     def rejects(change: str):
         # Each attempt is rolled back, including an unexpectedly accepted insert.

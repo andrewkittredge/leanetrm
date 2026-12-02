@@ -17,7 +17,17 @@ def checks(
     selected: dict[str, Any],
     policy: str,
 ):
-    """Checks ordinary gas correction resources and source-capacity interpretation."""
+    """Checks ordinary gas correction resources and source-capacity interpretation.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        call: Runs SQL as the trader under a fresh request context.
+        capture: Resolves and returns a new operation context id.
+        catalog: Id of the trading catalog.
+        account: Id of the gas owned account being reconciled.
+        selected: Selected reconciliation facts: time, book, stock, dispatch and request body.
+        policy: Id of the bound quantity reconciliation policy.
+    """
     at = selected["at"]
     preserve = "preserve_unallocated_source_quantity_v1"
     withdraw = "withdraw_all_source_allocations_v1"

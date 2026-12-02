@@ -22,6 +22,14 @@ def page_view(c: PreviewClient, name: str, context: dict[str, Any] | None = None
     """Record the selected view's page reads in an existing session, so no session is spent.
 
     A historical view refuses current-only TOU definitions; that refusal is its page read.
+
+    Args:
+        c: Signed-in client whose session issues the reads.
+        name: Label of the recorded view, such as `working` or `historical`.
+        context: Selected historical context, or None for the working view.
+
+    Returns:
+        The view's name, context, selected frame and each page read's response.
     """
     full = c.call("workspace")
     effective = context["effectiveOn"] if context else "2020-12-17"
@@ -87,6 +95,12 @@ def trade_view(c: PreviewClient):
     The workspace over working data captured now with two summaries, a re-read of that capture and a
     selected historical context, and the booking directory, a pivoted Blotter and trade detail under
     the re-read.
+
+    Args:
+        c: Signed-in client switched to the trader profile for the reads.
+
+    Returns:
+        The trading requests and responses, including the historical view.
     """
     c.call("profile", {"profile": TRADER})
     full = c.call("workspace")
@@ -182,7 +196,18 @@ def run_checks(
     directory: Path,
     query: Callable[[str], Any],
 ):
-    """Runs the managed direct-read and stream-fault checks on recorded pages."""
+    """Runs the managed direct-read and stream-fault checks on recorded pages.
+
+    Args:
+        views: Page reads recorded by `page_view`.
+        trades: Trading page reads recorded by `trade_view`.
+        dotnet: Path of the dotnet executable that runs the API checks.
+        environment: Environment for the API check processes.
+        directory: Owned preview directory holding `manifest.json`; receives the
+            recorded fixture.
+        query: Runs SQL on the preview database; injects and restores the read
+            fault.
+    """
     from tools.assistant_context import Contexts
     from tools.native_read_transport import select_context_inputs
 

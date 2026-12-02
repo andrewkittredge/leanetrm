@@ -18,7 +18,15 @@ PREFIX_SERIES = identity("9", 879001)
 
 
 def prepare(market, manifest: dict[str, Any]):
-    """Adds the `future_prefix` curve, led by a later-listed prompt contract."""
+    """Adds the `future_prefix` curve, led by a later-listed prompt contract.
+
+    Args:
+        market: Market fixture SQL that receives the reference and curve rows.
+        manifest: Synthetic fixture manifest; gains the curve's example schedule.
+
+    Returns:
+        The market fixture SQL with the prefix curve definitions added.
+    """
     manifest["schedules"].append(
         dict(
             curve="future_prefix",
@@ -73,7 +81,15 @@ def run(
     template: dict[str, Any],
     query: Callable[..., Any],
 ):
-    """Checks a prompt offset cannot skip the ineligible prompt prefix in SQL."""
+    """Checks a prompt offset cannot skip the ineligible prompt prefix in SQL.
+
+    Args:
+        c: Preview client signed in as a trader.
+        context: Swap context; not used by this check.
+        template: Scheduled swap preview request whose second floating period is
+            adapted.
+        query: Runs SQL on the preview database and returns its text output.
+    """
     body = deepcopy(template)
     floating = body["scheduled"]["second"]["periods"][0]["floating"]
     floating["curve"] = "future_prefix"
@@ -136,7 +152,13 @@ END $check$;""",
 
 
 def reject_stale_actual_pin(template: dict[str, Any], query: Callable[..., Any]):
-    """Current write admission must not retain a superseded historical fixing."""
+    """Current write admission must not retain a superseded historical fixing.
+
+    Args:
+        template: Scheduled swap request whose second floating period is
+            prepared.
+        query: Runs SQL on the preview database and returns its text output.
+    """
     floating = deepcopy(template["scheduled"]["second"]["periods"][0]["floating"])
     floating["calendarPolicy"] = template["scheduled"]["second"]["calendarPolicy"]
     stale = identity("7", 8700001)

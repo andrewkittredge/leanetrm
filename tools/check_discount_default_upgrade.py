@@ -13,7 +13,18 @@ KEY = (
 
 
 def run_checks(query: Callable[[str], Any], retained: list, migration: str):
-    """Apply the migration after loading retained fixtures; every case rolls back."""
+    """Apply the migration after loading retained fixtures; every case rolls back.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        retained: Retained fixture SQL scripts loaded before the migration.
+        migration: SQL text of the discount-default migration.
+
+    Raises:
+        AssertionError: When the migration admits tied retained defaults or an
+            unreviewed lookup definition.
+        RuntimeError: When a refused case fails for an unexpected reason.
+    """
 
     def body(sql: str):
         return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")

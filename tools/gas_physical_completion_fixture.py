@@ -20,7 +20,23 @@ def execute(
     at: str,
     business_date: str,
 ):
-    """Performs one native physical completion and returns its outcome."""
+    """Performs one native physical completion and returns its outcome.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest passed to the managed completion.
+        capture: Captures an operation context for a business date.
+        position: Delivery position whose action policy authorizes the completion.
+        body: Completion selection.
+        at: Instant of the completion.
+        business_date: Business date of the captured context.
+
+    Returns:
+        The native completion outcome.
+
+    Raises:
+        RuntimeError: When the managed completion fails.
+    """
     root = Path(__file__).resolve().parents[1]
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory.name.startswith("oetrm-ref-")
@@ -70,7 +86,14 @@ def complete(
     call: Callable[[str], Any],
     capture: Callable[..., Any],
 ):
-    """Completes the long and short delivery positions to zero remaining."""
+    """Completes the long and short delivery positions to zero remaining.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        call: Runs SQL as the trader in one committed transaction.
+        capture: Captures an operation context for a business date.
+    """
     catalog = manifest["catalogId"]
     at = "2026-11-07T16:00:00Z"
 

@@ -25,7 +25,15 @@ VIEW = {
 
 
 def trading_context(frame: dict[str, Any], retained: dict[str, Any] | None = None):
-    """Returns a trading workspace context, retained when `retained` is given."""
+    """Returns a trading workspace context, retained when `retained` is given.
+
+    Args:
+        frame: Market frame to read at.
+        retained: Retained context to pin, or None for current knowledge.
+
+    Returns:
+        The trading workspace context.
+    """
     return {
         "snapshotId": frame["id"],
         "convention": "trading_workspace_v1",
@@ -37,7 +45,16 @@ def trading_context(frame: dict[str, Any], retained: dict[str, Any] | None = Non
 def trading_workspace(
     c: PreviewClient, context: dict[str, str], catalog: str = "priced_contracts"
 ):
-    """Returns the trading workspace read for `context` and booking `catalog`."""
+    """Returns the trading workspace read for `context` and booking `catalog`.
+
+    Args:
+        c: Preview client that reads the workspace.
+        context: Trading workspace context to read at.
+        catalog: Booking catalog to include.
+
+    Returns:
+        The trading workspace response.
+    """
     return c.call(
         "trading/workspace",
         {"context": context, "view": VIEW, "bookingCatalog": catalog},
@@ -45,7 +62,16 @@ def trading_workspace(
 
 
 def legacy_trading_reads(c: PreviewClient, context: dict[str, str], convention: str):
-    """What a trading workspace read that asks for no summaries combines."""
+    """What a trading workspace read that asks for no summaries combines.
+
+    Args:
+        c: Preview client that reads the catalog and blotter.
+        context: Trading workspace context to read at.
+        convention: Futures convention for the catalog read.
+
+    Returns:
+        The futures catalog, the blotter and no summaries.
+    """
     return {
         "catalog": c.call("futures/catalog", {**context, "convention": convention}),
         "blotter": c.call("trading/blotter", {"context": context, "view": VIEW}),
@@ -74,7 +100,14 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
-    """Checks exact primary pins and certified supplemental market corrections."""
+    """Checks exact primary pins and certified supplemental market corrections.
+
+    Args:
+        c: Preview client; switches profiles as the checks need.
+        check: Records a named check that passes when its condition holds.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Not used.
+    """
     c.call("profile", {"profile": "editor"})
     c.call("market/current", {})
     data = c.call("workspace")
@@ -271,7 +304,14 @@ def run_supplemental_checks(
     query: Callable[[str], Any],
     manifest: dict[str, Any],
 ):
-    """Invoke after the existing swap fixture has booked supplemental daily trades."""
+    """Invoke after the existing swap fixture has booked supplemental daily trades.
+
+    Args:
+        c: Preview client; the checks run as a trader.
+        check: Records a named check that passes when its condition holds.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, revision and input markets.
+    """
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
     data = c.call("workspace")

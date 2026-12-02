@@ -33,7 +33,21 @@ def run_checks(
     environment: dict[str, str],
     owned_root: Path,
 ):
-    """Checks assistant physical reads, previews and approved native writes."""
+    """Checks assistant physical reads, previews and approved native writes.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+        fake: Fake model provider that scripts assistant turns and records requests.
+        demo: Seeded gas demo with its contexts, ledger, source and trades.
+        dotnet: Path of the .NET SDK executable that runs managed checks.
+        environment: Environment for managed check processes.
+        owned_root: Root directory of the owned preview cluster.
+
+    Returns:
+        The published physical assistant agent (`agent`) and the `demo` fields.
+    """
 
     def client(profile: str):
         c = PreviewClient(url)

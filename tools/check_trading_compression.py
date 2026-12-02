@@ -16,7 +16,23 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def _raw(client, origin, csrf, path, body=None, encoding=None, headers=None, tls=None):
-    """Reuse the client's cookies; omit Accept-Encoding literally when requested."""
+    """Reuse the client's cookies; omit Accept-Encoding literally when requested.
+
+    Args:
+        client: Session whose cookies are sent and whose read references are
+            updated from the response.
+        origin: Scheme, host and port the request is sent to.
+        csrf: CSRF token sent with a POST.
+        path: Absolute path, or an API route prefixed with `/api/`.
+        body: JSON body that makes the request a POST; a GET when None.
+        encoding: Accept-Encoding value; the header is omitted when None.
+        headers: Extra request headers.
+        tls: TLS context for an HTTPS origin.
+
+    Returns:
+        The status, the response headers keyed in lower case, and the raw
+            response body.
+    """
     target = path if path.startswith("/") else "/api/" + path
     payload = None if body is None else json.dumps(body).encode()
     if not hasattr(client, "read_references"):
@@ -189,7 +205,14 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
-    """Check encoded trading responses, then that gzip confers no viewer authority."""
+    """Check encoded trading responses, then that gzip confers no viewer authority.
+
+    Args:
+        c: Session switched between the trader and viewer profiles.
+        check: Records a named check that must hold.
+        query: Runs SQL on the preview database; unused by these checks.
+        manifest: Preview manifest; unused by these checks.
+    """
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
     data = c.call("workspace")
@@ -213,7 +236,14 @@ def run_checks(
 
 
 def run_hosted_checks(client, origin, certificate: Path, workspace: dict[str, Any]):
-    """Call in the existing owned TLS/forwarded-header fixture before its empty reset."""
+    """Call in the existing owned TLS/forwarded-header fixture before its empty reset.
+
+    Args:
+        client: Signed-in session of the hosted fixture.
+        origin: HTTPS origin of the hosted fixture.
+        certificate: CA certificate that verifies the fixture's TLS.
+        workspace: Workspace whose 2020-12-18 frame is read.
+    """
     tls = ssl.create_default_context(cafile=str(certificate))
     passed = 0
 

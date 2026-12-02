@@ -16,12 +16,23 @@ from tools.native_read_transport import select_owned_inputs
 
 
 def literal(value: dict[str, Any]):
-    """Returns `value` as a quoted SQL `jsonb` literal."""
+    """Returns `value` as a quoted SQL `jsonb` literal.
+
+    Args:
+        value: JSON object to quote.
+
+    Returns:
+        The SQL literal.
+    """
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 def request():
-    """Returns an economic risk request with explicit empty cash selections."""
+    """Returns an economic risk request with explicit empty cash selections.
+
+    Returns:
+        A request with a new snapshot id and no bumps, stresses or factors.
+    """
     return {
         "context": {"snapshotId": str(uuid4())},
         "bumps": [],
@@ -62,7 +73,16 @@ def request():
 
 
 def before_migration(query: Callable[..., Any], migration: Path):
-    """Checks the 0292 predecessor refuses v2 and the migration refuses drift."""
+    """Checks the 0292 predecessor refuses v2 and the migration refuses drift.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Migration file being applied; only 0292 is checked.
+
+    Raises:
+        AssertionError: When the predecessor admits the new funding profile or
+            the migration admits a changed custody helper.
+    """
     if migration.name != "0292_portfolio_cash_accumulation.sql":
         return
     try:
@@ -122,7 +142,16 @@ def before_migration(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks the upgraded funding envelope, then runs the futures worker checks."""
+    """Checks the upgraded funding envelope, then runs the futures worker checks.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+
+    Raises:
+        AssertionError: When malformed economic settings or a new selection field
+            on the legacy profile are accepted.
+    """
     assert (
         query(
             "SELECT bool_and(oid=signature::regprocedure::oid)FROM public.synthetic_cash_upgrade_oids;"
@@ -204,7 +233,17 @@ def checks(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def custody_checks(query: Callable[..., Any], manifest: dict[str, Any], jobs):
-    """Checks cash custody refuses altered inputs and keeps its original authority."""
+    """Checks cash custody refuses altered inputs and keeps its original authority.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        jobs: Retained risk jobs; the first one's inputs are altered.
+
+    Raises:
+        AssertionError: When an altered cash input is retained or a cash-source
+            read outlives its original authority.
+    """
     original = json.loads(
         query(f"SELECT to_jsonb(j)FROM risk.jobs j WHERE id='{jobs[0]['id']}';")
     )
@@ -350,7 +389,18 @@ def custody_checks(query: Callable[..., Any], manifest: dict[str, Any], jobs):
 def funding_source(
     query: Callable[..., Any], manifest: dict[str, Any], frame: dict[str, Any]
 ):
-    """Seeds a synthetic funding curve and returns its selection and oracle."""
+    """Seeds a synthetic funding curve and returns its selection and oracle.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog and reference revisions.
+        frame: Market frame whose instant and observations the funding source
+            uses.
+
+    Returns:
+        The snapshot id, cash accumulation selection, source inputs and the
+        independent funding oracle.
+    """
     from tools.rate_curve_fixture import admitted_curve, by_schema, discount_default
     from tools.seed_fixture_market import load_market
 

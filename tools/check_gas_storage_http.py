@@ -19,7 +19,13 @@ if TYPE_CHECKING:
 def run_checks(
     client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any]
 ):
-    """Checks gas storage booking, plan admission, valuation and adoption."""
+    """Checks gas storage booking, plan admission, valuation and adoption.
+
+    Args:
+        client: Authenticated client that books and values the storage trades.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the reference catalog and revisions.
+    """
     client.call("market/current", {})
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-15")["id"]

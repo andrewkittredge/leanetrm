@@ -13,7 +13,16 @@ TOLERANCE = D("0.00000001")
 
 
 def distribution(durations: list[int], spacing: int):
-    """Distribution of the factor displacement from the beginning of this block."""
+    """Distribution of the factor displacement from the beginning of this block.
+
+    Args:
+        durations: Seconds elapsed in each lattice step of the block.
+        spacing: Lattice spacing in seconds that scales each step's move
+            probability.
+
+    Returns:
+        `(displacement, probability)` pairs centred on zero.
+    """
     weights = [D(1)]
     for elapsed in durations:
         side = D(elapsed) / (6 * spacing)
@@ -26,7 +35,15 @@ def distribution(durations: list[int], spacing: int):
 
 
 def reference(case: dict[str, Any], spacing):
-    """Exact swing value of `case` by backward induction on the block lattice."""
+    """Exact swing value of `case` by backward induction on the block lattice.
+
+    Args:
+        case: Fixture case from `fixture`.
+        spacing: Lattice spacing in seconds between decision ticks.
+
+    Returns:
+        The exact swing value.
+    """
     days = case["Days"]
     ends = [d["Seconds"] for d in days]
     ticks = sorted({0, *ends, *range(ends[0] % spacing, ends[-1] + 1, spacing)})
@@ -73,7 +90,17 @@ def reference(case: dict[str, Any], spacing):
 
 
 def day(amount: int | str, fixed: int, vol: str, seconds: int):
-    """One fixture day: uncertain and certain amounts, volatility and stop time."""
+    """One fixture day: uncertain and certain amounts, volatility and stop time.
+
+    Args:
+        amount: Amount scaled by the uncertain factor.
+        fixed: Amount paid regardless of the factor.
+        vol: Volatility as decimal text.
+        seconds: Decision time in seconds from the start.
+
+    Returns:
+        The day row keyed as `reference` reads it.
+    """
     return {
         "Uncertain": str(amount),
         "Certain": str(fixed),
@@ -90,7 +117,19 @@ def fixture(
     maximum: int = 1,
     committed: int = 0,
 ):
-    """A swing fixture case with its daily rows and quantity bounds."""
+    """A swing fixture case with its daily rows and quantity bounds.
+
+    Args:
+        days: Daily rows from `day`.
+        low: Smallest daily choice.
+        high: Largest daily choice.
+        minimum: Smallest admissible total.
+        maximum: Largest admissible total.
+        committed: Quantity already used before the first day.
+
+    Returns:
+        The case keyed as `reference` reads it.
+    """
     return {
         "Days": days,
         "Low": low,
@@ -102,7 +141,15 @@ def fixture(
 
 
 def analytic(forward: float, strike: float):
-    """Undiscounted 30-day Black call value on 10,000 units at 50% volatility."""
+    """Undiscounted 30-day Black call value on 10,000 units at 50% volatility.
+
+    Args:
+        forward: Forward price.
+        strike: Strike price.
+
+    Returns:
+        The call value.
+    """
     vol_time = 0.5 * math.sqrt(30 / 365)
     d1 = math.log(forward / strike) / vol_time + vol_time / 2
 
@@ -126,6 +173,18 @@ def marked_period(
     Strip the unconditional expected base parcel using the martingale property.
     Only the incremental hundred-unit choices remain. Continue between decision dates
     with the nine displacement probabilities of four trinomial transitions.
+
+    Args:
+        first_day: Offset from 1 January 2041 of the period's first day.
+        length: Number of days in the period.
+        election: Offset of an already elected day, which is left out; the
+            remaining choice starts from the reserved state.
+        forward_shift: `(month, amount)` added to that month's forward.
+        vol_shift: `(month, amount)` added to that month's volatility.
+        clock_offset: Days subtracted from each offset when placing its tick.
+
+    Returns:
+        The expected base parcel plus the optimal incremental choices.
     """
     from datetime import date, timedelta
     from decimal import localcontext
@@ -230,7 +289,19 @@ def marked_period(
 def long_period(
     first: int, length: int, election, price, volatility, clock_offset: int
 ):
-    """Cached `marked_period` value of one month of a long reference."""
+    """Cached `marked_period` value of one month of a long reference.
+
+    Args:
+        first: Offset from 1 January 2041 of the month's first day.
+        length: Number of days in the month.
+        election: Offset of an already elected day.
+        price: Forward shift passed to `marked_period`.
+        volatility: Volatility shift passed to `marked_period`.
+        clock_offset: Days subtracted from each offset when placing its tick.
+
+    Returns:
+        The month's `marked_period` value.
+    """
     return marked_period(
         first,
         length,
@@ -244,7 +315,20 @@ def long_period(
 def long_reference(
     length: int, *, price=None, volatility=None, election=None, missed: bool = False
 ):
-    """Exact long-term swing reference as a total and its monthly parts."""
+    """Exact long-term swing reference as a total and its monthly parts.
+
+    Args:
+        length: Term in days; 90 is one period, otherwise the 2041 calendar
+            months.
+        price: `(month, amount)` forward shift for that month, or for the whole
+            90-day period.
+        volatility: `(month, amount)` volatility shift, applied the same way.
+        election: Offset of an already elected day.
+        missed: Leaves out January and moves the clock two days.
+
+    Returns:
+        The total and the tuple of monthly parts.
+    """
     from calendar import monthrange
     from decimal import localcontext
 
@@ -276,7 +360,20 @@ def long_reference(
 
 
 def check_long_value(length: int, actual: str, **changes):
-    """Asserts `actual` matches the long reference within its error bound."""
+    """Asserts `actual` matches the long reference within its error bound.
+
+    Args:
+        length: Term in days.
+        actual: Reported value for 1,000 units, as decimal text.
+        **changes: Shifts, election or missed flag passed to `long_reference`.
+
+    Returns:
+        The reference's monthly parts.
+
+    Raises:
+        AssertionError: When the value or the sum of rounded monthly parts
+            falls outside its error bound.
+    """
     from decimal import localcontext
 
     with localcontext() as ctx:

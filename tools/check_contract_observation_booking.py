@@ -11,7 +11,16 @@ from tools.preview_fixture import CAT, REV, R, identity
 
 
 def prepare(market, manifest: dict[str, Any]):
-    """Adds the carry curve, a fixing-instant frame and daily settlements."""
+    """Adds the carry curve, a fixing-instant frame and daily settlements.
+
+    Args:
+        market: Market fixture SQL to extend.
+        manifest: Preview fixture manifest; the new frame and schedules are
+            appended to it in place.
+
+    Returns:
+        The market SQL with the carry curve, settlements and SQL-parity rows.
+    """
     partial = next(
         f for f in manifest["frames"] if f["at"].startswith("2021-01-15T08:00:00")
     )
@@ -83,7 +92,16 @@ END $fixture$;
 
 
 def run(c, context, template, query, run_worker=None, *, manifest):
-    """Books a dated-contract swap and checks its daily cash against oracles."""
+    """Books a dated-contract swap and checks its daily cash against oracles.
+
+    Args:
+        c: Authenticated client that previews, books and reads the swap.
+        context: Snapshot and knowledge context of the swap reads.
+        template: Scheduled swap booking whose first periods are adapted.
+        query: Runs SQL on the preview database; None skips the SQL checks.
+        run_worker: Runs the worker that completes queued risk jobs.
+        manifest: Preview fixture manifest for the projection parity check.
+    """
     body = deepcopy(template)
     body["operationId"] = str(uuid4())
     for name in ("first", "second"):

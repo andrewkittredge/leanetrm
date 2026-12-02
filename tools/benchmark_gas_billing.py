@@ -23,7 +23,14 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def measurement_client(url: str):
-    """Return a freshly bootstrapped trader client for one measured phase."""
+    """Return a freshly bootstrapped trader client for one measured phase.
+
+    Args:
+        url: Base URL of the preview API.
+
+    Returns:
+        A new client signed in with the trader profile.
+    """
     # Fixture preparation may use most of the preview's 30-minute login. Each
     # measured phase gets ordinary fresh authority before selecting its inputs.
     client = PreviewClient(url)
@@ -33,7 +40,20 @@ def measurement_client(url: str):
 
 
 def measure_claim(query: Callable[..., Any], manifest: dict[str, Any], dotnet):
-    """Claim the next lifecycle job and time its managed child execution."""
+    """Claim the next lifecycle job and time its managed child execution.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text result.
+        manifest: Preview manifest passed to the worker packet.
+        dotnet: Path of the dotnet executable that runs the check project.
+
+    Returns:
+        The claim, the child's elapsed milliseconds and its reported managed
+        processing measurement.
+
+    Raises:
+        RuntimeError: When the child process exits with a nonzero status.
+    """
     host = Path(query("SHOW unix_socket_directories;"))
     assert (host / ".openetrm-preview").is_file()
     claim = json.loads(
@@ -93,7 +113,18 @@ def measure_discovery_page(
     *,
     dotnet,
 ):
-    """Execute one maximum-sized page, then cancel its unexecuted sample jobs."""
+    """Execute one maximum-sized page, then cancel its unexecuted sample jobs.
+
+    Args:
+        c: Authenticated client that enrolls and cancels the jobs.
+        query: Runs SQL on the owned preview database and returns its text result.
+        manifest: Preview manifest passed to the worker packet.
+        source: Billing enrollment source with page limit 8 and dispatch limit 4.
+        dotnet: Path of the dotnet executable that runs the check project.
+
+    Returns:
+        The page's assessed, dispatched and executed counts with its timings.
+    """
     assert source["pageLimit"] == 8 and source["dispatchLimit"] == 4
     now = datetime.now(UTC)
     accepted = c.call(
@@ -164,7 +195,22 @@ def measure_discovery_page(
 
 
 def run(c, query: Callable[..., Any], manifest, terms, *, dotnet, api_pid):
-    """Measure gas billing discovery scans and a separate child-execution sample."""
+    """Measure gas billing discovery scans and a separate child-execution sample.
+
+    Args:
+        c: Authenticated client whose URL measured phases reuse.
+        query: Runs SQL on the owned preview database and returns its text result.
+        manifest: Preview manifest with the catalog id.
+        terms: Gas composition booking request copied for each synthetic trade.
+        dotnet: Path of the dotnet executable that runs the check project.
+        api_pid: Process id of the API whose RSS is sampled.
+
+    Returns:
+        The benchmark report with workload, environment and measured results.
+
+    Raises:
+        ValueError: When the database is not the owned disposable preview.
+    """
     catalog = manifest["catalogId"]
     owned = Path(query("SHOW unix_socket_directories;"))
     if not (owned / ".openetrm-preview").is_file():

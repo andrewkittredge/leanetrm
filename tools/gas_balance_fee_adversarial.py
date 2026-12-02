@@ -12,7 +12,13 @@ if TYPE_CHECKING:
 
 
 def acknowledgement_checks(f: ParkLoanFixture, checkpoint: dict[str, Any]):
-    """Checks a deferred fee acknowledgement needs reference scope and actor."""
+    """Checks a deferred fee acknowledgement needs reference scope and actor.
+
+    Args:
+        f: Park and Loan fixture that owns the queries and trader context.
+        checkpoint: Accepted fee determination whose changed command is
+            acknowledged again.
+    """
     query, catalog = f.query, f.catalog
     # The future producer intentionally omits source/actor admission. Table guards
     # must protect the same financial contract independently of the public producer.
@@ -70,7 +76,13 @@ def acknowledgement_checks(f: ParkLoanFixture, checkpoint: dict[str, Any]):
 
 
 def uncommitted_source_check(f: ParkLoanFixture, trade, selection: dict[str, str]):
-    """Checks a source certificate cannot include its uncommitted fee publication."""
+    """Checks a source certificate cannot include its uncommitted fee publication.
+
+    Args:
+        f: Park and Loan fixture that owns the queries and trader context.
+        trade: Park and Loan trade whose fee is determined.
+        selection: Fee determination body recorded in the same transaction.
+    """
     context = f.capture()
     rejected(
         lambda: f.call(
@@ -88,7 +100,19 @@ def uncommitted_source_check(f: ParkLoanFixture, trade, selection: dict[str, str
 def typed_fact_probe(
     f: ParkLoanFixture, trade, head: dict[str, Any], through: str, effective: str
 ):
-    """Installs a test-only fee fact writer; returns a function that attempts it."""
+    """Installs a test-only fee fact writer; returns a function that attempts it.
+
+    Args:
+        f: Park and Loan fixture that owns the queries and trader context.
+        trade: Park and Loan trade whose fee facts are written.
+        head: Current fee determination the written fact revises.
+        through: Instant the written fact determines the fee through.
+        effective: Instant the written fact takes effect.
+
+    Returns:
+        A function of a context, a probe mode and an expected refusal code that
+        runs the writer, rolling back when no refusal is expected.
+    """
     catalog = f.catalog
     name = "synthetic_balance_fee_fact_" + head["id"].replace("-", "")[:12]
     f.query(
@@ -143,7 +167,13 @@ def typed_fact_probe(
 
 
 def typed_fact_checks(f: ParkLoanFixture, trade, head):
-    """Checks deferred fee proof refuses wrong totals, members and receipts."""
+    """Checks deferred fee proof refuses wrong totals, members and receipts.
+
+    Args:
+        f: Park and Loan fixture that owns the queries and trader context.
+        trade: Park and Loan trade whose fee facts are written.
+        head: Current fee determination the probes revise.
+    """
     attempt = typed_fact_probe(
         f, trade, head, "2020-12-20T13:00:00Z", "2020-12-20T13:10:00Z"
     )

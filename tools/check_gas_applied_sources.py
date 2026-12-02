@@ -14,7 +14,15 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Corrects applied dispatch and cashout sources, then runs the native check."""
+    """Corrects applied dispatch and cashout sources, then runs the native check.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, tenant and workspace.
+
+    Raises:
+        RuntimeError: When the native applied-source check fails.
+    """
     # This financial counterfactual starts with clear accepted source facts.
     # The standalone owned-holdings qualifier separately tests form discovery
     # with an unrelated contract and a deliberately nonfinal correction head.

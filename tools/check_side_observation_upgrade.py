@@ -16,7 +16,16 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str] | None,
 ):
-    """Checks the observation upgrade keeps prior rows and receipts exact."""
+    """Checks the observation upgrade keeps prior rows and receipts exact.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line; a new scratch database replaces its database.
+        environment: Environment of that psql process.
+
+    Raises:
+        AssertionError: When a statement in the scratch database fails.
+    """
     root = Path(__file__).resolve().parents[1]
     name = "openetrm_observation_upgrade_" + uuid4().hex
     target = list(psql)

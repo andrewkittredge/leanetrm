@@ -10,7 +10,15 @@ from tools.native_read_transport import select_owned_inputs
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: str):
-    """Checks the migration refuses an altered `risk.axis_commands` helper."""
+    """Checks the migration refuses an altered `risk.axis_commands` helper.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        migration: SQL text of the historical risk migration.
+
+    Raises:
+        AssertionError: When the migration accepts a changed helper.
+    """
     guard = migration[
         : migration.index("CREATE OR REPLACE FUNCTION risk.axis_commands")
     ]
@@ -44,7 +52,17 @@ def upgrade_checks(query: Callable[[str], Any], migration: str):
 
 
 def admission_checks(query: Callable[..., Any], manifest: dict[str, Any], job_id):
-    """Checks malformed historical risk requests refuse without side effects."""
+    """Checks malformed historical risk requests refuse without side effects.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+        job_id: Id of a completed historical risk job whose request is varied.
+
+    Raises:
+        AssertionError: When an invalid historical admission is accepted.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

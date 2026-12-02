@@ -23,7 +23,18 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks mixed PPA and heat-rate bindings in blotter, risk and worker."""
+    """Checks mixed PPA and heat-rate bindings in blotter, risk and worker.
+
+    Args:
+        url: Base URL of the owned preview API.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        query: Runs SQL on the preview database and returns its text output.
+        run_worker: Runs one risk worker pass over the queued jobs.
+        owned_root: Root directory of the owned preview, holding its owner marker and API log.
+        run_id: Preview run id the owner marker must hold.
+        psql: psql command line for the owned database.
+        environment: Process environment for the psql sessions.
+    """
     seed_ppa(url, manifest)
     c = PreviewClient(url)
     c.bootstrap()

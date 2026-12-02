@@ -42,7 +42,16 @@ FAILED = "fail: "
 def pivot(
     view: dict[str, Any], *dimensions, convention: str = "trading_blotter_totals_v1"
 ):
-    """A pivot of the view's own books and portfolios."""
+    """A pivot of the view's own books and portfolios.
+
+    Args:
+        view: Trades view whose books and portfolios the pivot keeps.
+        *dimensions: Dimensions the pivot groups by, in order.
+        convention: Pivot totals convention to request.
+
+    Returns:
+        The view as a pivot over the dimensions.
+    """
     return {
         **view,
         "mode": "pivot",
@@ -57,17 +66,32 @@ class Streams:
     """Streams and their workspace oracle; every frame read is kept to check the shape of any error frame."""
 
     def __init__(self, c: PreviewClient):
-        """Stores the client and starts with no frames read."""
+        """Stores the client and starts with no frames read.
+
+        Args:
+            c: Authenticated client that reads the streams.
+        """
         self.c, self.frames = c, []
 
     def read(self, body: dict[str, Any]):
-        """Reads one stream to its end, keeping and returning its frames."""
+        """Reads one stream to its end, keeping and returning its frames.
+
+        Args:
+            body: Stream request body.
+
+        Returns:
+            The stream's frames, in arrival order.
+        """
         frames = list(self.c.stream(STREAM, body))
         self.frames.extend(frames)
         return frames
 
     def errors(self):
-        """The error frames read so far."""
+        """The error frames read so far.
+
+        Returns:
+            Every error frame among the frames read.
+        """
         return [f for f in self.frames if f["type"] == "error"]
 
 
@@ -81,7 +105,14 @@ class Reader:
         streams: Streams | None = None,
         timeout: int = 20,
     ):
-        """Starts reading the stream on a daemon thread."""
+        """Starts reading the stream on a daemon thread.
+
+        Args:
+            c: Authenticated client that reads the stream.
+            body: Stream request body.
+            streams: Collector that also keeps each frame; None keeps them here only.
+            timeout: Seconds the stream read may take.
+        """
         self.frames, self.error, self.done = [], None, False
         self.changed = threading.Condition()
         self.thread = threading.Thread(
@@ -105,7 +136,15 @@ class Reader:
                 self.changed.notify_all()
 
     def until(self, arrived: Callable[[Any], Any], timeout: int = 20):
-        """The index of the first frame for which arrived holds; fails if the stream ends or times out first."""
+        """The index of the first frame for which arrived holds; fails if the stream ends or times out first.
+
+        Args:
+            arrived: Predicate over one frame.
+            timeout: Seconds to wait for the frame.
+
+        Returns:
+            Index of the first matching frame.
+        """
         deadline = time.perf_counter() + timeout
         with self.changed:
             while True:
@@ -122,7 +161,14 @@ class Reader:
                 self.changed.wait(remaining)
 
     def finish(self, timeout: int = 20):
-        """Joins the reader, asserting a clean end, and returns its stamped frames."""
+        """Joins the reader, asserting a clean end, and returns its stamped frames.
+
+        Args:
+            timeout: Seconds to wait for the reader thread to end.
+
+        Returns:
+            The (arrival time, frame) pairs read.
+        """
         self.thread.join(timeout)
         assert not self.thread.is_alive(), "the stream did not end in time"
         assert self.error is None, self.error
@@ -130,14 +176,31 @@ class Reader:
 
 
 def lock_waiters(query: Callable[[Any], Any], table: str):
-    """The backends waiting for a lock on table."""
+    """The backends waiting for a lock on table.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        table: Qualified name of the table.
+
+    Returns:
+        Comma-separated process ids of the waiting backends, empty when none waits.
+    """
     return query(
         f"SELECT string_agg(pid::text,',' ORDER BY pid) FROM pg_locks WHERE relation='{table}'::regclass AND NOT granted;"
     )
 
 
 def until(condition: Callable[..., Any], seconds: int, message: str):
-    """Polls condition; returns the seconds it took to hold."""
+    """Polls condition; returns the seconds it took to hold.
+
+    Args:
+        condition: Called until it returns a true value.
+        seconds: Seconds to wait before failing.
+        message: Assertion message when the condition does not hold in time.
+
+    Returns:
+        Seconds elapsed until the condition held.
+    """
     began = time.monotonic()
     while not condition():
         assert time.monotonic() - began < seconds, message
@@ -146,7 +209,11 @@ def until(condition: Callable[..., Any], seconds: int, message: str):
 
 
 def grammar(frames: list):
-    """Start, one or more rows frames, then complete; valued rises to the announced positions; final members come last."""
+    """Start, one or more rows frames, then complete; valued rises to the announced positions; final members come last.
+
+    Args:
+        frames: Frames of one stream, in arrival order.
+    """
     types = [f["type"] for f in frames]
     assert (
         types[0] == "start"
@@ -168,12 +235,23 @@ def grammar(frames: list):
 
 
 def rows(frames: list):
-    """The rows of every rows frame, in stream order."""
+    """The rows of every rows frame, in stream order.
+
+    Args:
+        frames: Frames of one stream, in arrival order.
+
+    Returns:
+        Every streamed row, in stream order.
+    """
     return [row for f in frames if f["type"] == "rows" for row in f["rows"]]
 
 
 def whole(frames: list):
-    """No trade is split across frames."""
+    """No trade is split across frames.
+
+    Args:
+        frames: Frames of one stream, in arrival order.
+    """
     seen = {}
     for index, f in enumerate(frames):
         for trade in {r["tradeId"] for r in f.get("rows", []) if f["type"] == "rows"}:
@@ -184,7 +262,12 @@ def whole(frames: list):
 
 
 def equals_workspace(frames: list, workspace: dict[str, Any]):
-    """Rows, blotter, summaries, catalog and the start rights are the workspace's."""
+    """Rows, blotter, summaries, catalog and the start rights are the workspace's.
+
+    Args:
+        frames: Frames of one stream, in arrival order.
+        workspace: The trading/workspace response for the same request.
+    """
     start, complete = frames[0], frames[-1]
     blotter = {k: v for k, v in workspace["blotter"].items() if k != "holdings"}
     assert complete["blotter"] == blotter, (
@@ -216,6 +299,17 @@ def run_checks(
 
     `context` is current knowledge on working data; `original_context` the retained context before the later
     bookings; `log` is the API's log file.
+
+    Args:
+        c: Authenticated client that reads the stream and the workspace.
+        context: Current-knowledge context on working data.
+        view: Trades view naming the checked books and portfolios.
+        workspace_rows: Workspace rows for `view`, the oracle of the streamed rows.
+        original_context: Retained context from before the later bookings.
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line of the session that holds the PPA values lock.
+        environment: Environment for the lock-holding psql session.
+        log: API log file, checked for errors while a stream is aborted.
     """
     s = Streams(c)
 
@@ -463,7 +557,14 @@ def run_checks(
     assert 0 < before < len(workspace_rows)
 
     def blocked(work: Callable[..., Any]):
-        """Runs work while the PPA valuation waits on its values, once every earlier position has been sent."""
+        """Runs work while the PPA valuation waits on its values, once every earlier position has been sent.
+
+        Args:
+            work: Called while the lock is held.
+
+        Returns:
+            What `work` returns.
+        """
         return holding(
             psql, environment, f"LOCK TABLE {PPA_VALUES} IN ACCESS EXCLUSIVE MODE", work
         )
@@ -582,7 +683,12 @@ def run_checks(
 
 
 def run_valuation_status_checks(c: PreviewClient, frame: dict[str, Any]):
-    """D220 at a close that cannot value every position: the stream sends the same unvalued rows and totals as the workspace."""
+    """D220 at a close that cannot value every position: the stream sends the same unvalued rows and totals as the workspace.
+
+    Args:
+        c: Authenticated client that reads the stream and the workspace.
+        frame: Close frame at which some positions cannot be valued.
+    """
     s = Streams(c)
     view = {
         "mode": "trades",
@@ -656,6 +762,14 @@ def run_hosted_checks(
     Sign-out revokes under the security epoch, so it waits for the read's transaction; a session reaching its end does
     not. Here it ends while the read waits on a lock before start, so the refusal is the check before start, an ordinary
     HTTP 403. The same check runs before every rows frame.
+
+    Args:
+        session: Hosted client signed in with the session that ends.
+        principal: Principal id of the signed-in session.
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line of the session that holds the books lock.
+        environment: Environment for the lock-holding psql session.
+        frame: Workspace frame whose snapshot the stream reads.
     """
     view = {
         "mode": "trades",

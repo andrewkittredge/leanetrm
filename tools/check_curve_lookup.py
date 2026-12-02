@@ -18,7 +18,14 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[[], None],
 ):
-    """Runs the saved curve lookup interpolation, booking and worker checks."""
+    """Runs the saved curve lookup interpolation, booking and worker checks.
+
+    Args:
+        url: Base URL of the preview application.
+        manifest: Preview manifest with the synthetic catalog and revision ids.
+        query: Runs SQL on the owned preview database and returns its output.
+        run_worker: Runs the risk worker once.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

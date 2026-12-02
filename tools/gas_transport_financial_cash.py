@@ -8,7 +8,13 @@ from tools.gas_transport_financial_fixture import literal
 
 
 def provider_and_cash(f, customer, rejected: Callable[[Any, str], None]):
-    """Checks provider marks, fee owners and bank payment histories for transport."""
+    """Checks provider marks, fee owners and bank payment histories for transport.
+
+    Args:
+        f: Financial transport fixture.
+        customer: Booking outcome of the customer transport trade.
+        rejected: Requires an operation to fail naming an error code.
+    """
     from tools.gas_transport_financial_managed import value
 
     original_book, original_entitlement, original_version, original_at = (

@@ -10,7 +10,15 @@ from uuid import uuid4
 
 
 def financial_state(query: Callable[..., Any], catalog: str):
-    """Returns the catalog's loan, fee and receipt rows as canonical JSON text."""
+    """Returns the catalog's loan, fee and receipt rows as canonical JSON text.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        catalog: Trading catalog whose rows are read.
+
+    Returns:
+        A JSON object text keyed by table name, each row list in canonical order.
+    """
     tables = (
         "publications",
         "knowledge_receipts",
@@ -43,7 +51,21 @@ def checks(
     call: Callable[[str], Any],
     capture: Callable[[], Any],
 ):
-    """Checks the published gas agent's loan and fixed-fee reviews; returns packets."""
+    """Checks the published gas agent's loan and fixed-fee reviews; returns packets.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest naming the trading catalog.
+        base: Shared agent packet fields, including the `at` time and acting
+            `principal`.
+        invoke: Runs the agent for a named case and packet and returns the
+            packet file path.
+        call: Runs SQL as the delegated principal and returns its text result.
+        capture: Captures a fresh market context and returns its id.
+
+    Returns:
+        The packet paths of the loan and fee reviews, in that order.
+    """
     catalog = manifest["catalogId"]
     at = base["at"]
     actor = base["principal"]

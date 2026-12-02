@@ -7,12 +7,23 @@ from typing import Any
 
 
 def encoded(value: dict[str, Any]):
-    """Returns `value` as an escaped SQL `jsonb` literal."""
+    """Returns `value` as an escaped SQL `jsonb` literal.
+
+    Args:
+        value: JSON object to encode.
+
+    Returns:
+        The SQL literal text.
+    """
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 def run_checks(query: Callable[[str], Any]):
-    """Checks PPA side schedule tables, references and slot mask constraints."""
+    """Checks PPA side schedule tables, references and slot mask constraints.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+    """
     assert (
         query("SELECT to_regclass('trading.ppa_side_schedules') IS NOT NULL;") == "t"
     ), "PPA sides must retain their own concrete delivery shape"
@@ -165,7 +176,15 @@ def run_storage_checks(
     catalog: str,
     instrument,
 ):
-    """Checks saved PPA side schedules keep bound masks and reuse exact retries."""
+    """Checks saved PPA side schedules keep bound masks and reuse exact retries.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        request: Saved PPA booking request; a peak-hours copy is booked.
+        save: Saves a PPA booking request and returns its result.
+        catalog: Id of the trading catalog.
+        instrument: Id of the saved PPA instrument whose Sides are inspected.
+    """
     from uuid import uuid4
 
     from tools.interval_curve_fixture import tou_product

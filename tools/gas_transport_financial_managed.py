@@ -67,7 +67,26 @@ def checkpoint(
     effective=None,
     changed: bool = True,
 ):
-    """Runs a managed financial read or command checkpoint on the trade."""
+    """Runs a managed financial read or command checkpoint on the trade.
+
+    Args:
+        f: Financial transport fixture.
+        trade: Id of the trade checked.
+        mode: `read` or `command`.
+        context: Operation context; captured for the business date when None.
+        at: Checkpoint time; the fixture's valuation time when None.
+        business_date: Business date; the date of `at` when None.
+        status: Expected financial state status of a read.
+        reason: Expected unpriced reason of a read.
+        operation: Operation id of a command.
+        command: Financial command body.
+        effective: Command effective time; `at` when None.
+        changed: Whether the command is expected to change state.
+
+    Raises:
+        ValueError: When `mode` is neither `read` nor `command`.
+        RuntimeError: When the managed check process fails.
+    """
     root, directory = _environment(f)
     when = at or f.valuation_at
     day = when[:10] if business_date is None else business_date
@@ -135,7 +154,24 @@ def value(
     at: str | None = None,
     mark: dict[str, Any] | None = None,
 ):
-    """Checks the managed valuation gives one expected value, reason or refusal."""
+    """Checks the managed valuation gives one expected value, reason or refusal.
+
+    Args:
+        f: Financial transport fixture.
+        trade: Id of the trade valued.
+        rate_ids: Rate observation ids the valuation may read.
+        expected: Expected exact USD value.
+        reason: Expected unpriced reason.
+        refusal: Expected complete-value refusal code.
+        context: Operation context; captured for the valuation date when None.
+        at: Valuation time; the fixture's valuation time when None.
+        mark: Mark observation with its curve and contract, added to the reads.
+
+    Raises:
+        ValueError: When other than one of `expected`, `reason` and `refusal`
+            is given.
+        RuntimeError: When the managed valuation process fails.
+    """
     root, directory = _environment(f)
     if sum(selected is not None for selected in (expected, reason, refusal)) != 1:
         raise ValueError(
@@ -192,7 +228,23 @@ def value(
 
 
 def lifecycle_checkpoint(f, trade, state: str, policy: str, *, context, at: str):
-    """Runs a managed lifecycle action and returns its one native outcome."""
+    """Runs a managed lifecycle action and returns its one native outcome.
+
+    Args:
+        f: Financial transport fixture.
+        trade: Id of the trade acted on.
+        state: Expected current financial state id.
+        policy: Lifecycle policy id.
+        context: Operation context of the action.
+        at: Action time and effective time.
+
+    Returns:
+        The native outcome.
+
+    Raises:
+        RuntimeError: When the managed check process fails or reports other
+            than one outcome.
+    """
     root, directory = _environment(f)
     from uuid import uuid4
 

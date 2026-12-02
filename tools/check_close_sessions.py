@@ -9,7 +9,15 @@ from tools.preview_client import PreviewClient
 
 
 def client(url: str, profile: str):
-    """Returns a preview client signed in with `profile`."""
+    """Returns a preview client signed in with `profile`.
+
+    Args:
+        url: Base URL of the preview API.
+        profile: Synthetic preview profile to select, such as "editor".
+
+    Returns:
+        The bootstrapped, signed-in client.
+    """
     value = PreviewClient(url)
     value.bootstrap()
     value.call("profile", {"profile": profile})
@@ -17,7 +25,13 @@ def client(url: str, profile: str):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks close session publication, versioning and recording grants."""
+    """Checks close session publication, versioning and recording grants.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+    """
 
     def issue():
         return query(

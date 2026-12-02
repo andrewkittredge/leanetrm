@@ -17,7 +17,17 @@ SIGNATURE = "settlement_data.read_futures_delivery_settings(uuid,uuid,timestampt
 def configured(
     query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]
 ):
-    """Checks bounded account discovery, retained settings and revoked authority."""
+    """Checks bounded account discovery, retained settings and revoked authority.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest.
+        setup: Booked physical delivery setup, including its trading time `at`.
+
+    Raises:
+        AssertionError: When delivery settings disclose accounts after reference
+            access is revoked.
+    """
     catalog = manifest["catalogId"]
 
     def call(sql: str):
@@ -199,12 +209,22 @@ def configured(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the physical delivery checks with the delivery settings checks."""
+    """Runs the physical delivery checks with the delivery settings checks.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest.
+    """
     physical_checks(query, manifest, configuration_checks=configured)
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Checks the 0313 probes migration refuses delivery settings drift."""
+    """Checks the 0313 probes migration refuses delivery settings drift.
+
+    Args:
+        query: Runs SQL on the database under upgrade and returns its output.
+        migration: Migration being applied; only 0313 is checked.
+    """
     if migration.name == "0313_futures_delivery_settings_probes.sql":
         from tools.assistant_context import check_guard
         from tools.check_fact_anchor_upgrade import run_checks

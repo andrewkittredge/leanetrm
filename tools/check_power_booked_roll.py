@@ -23,7 +23,15 @@ def in_term_booking(
     frame: dict[str, Any],
     product,
 ):
-    """Checks fixed and shaped in-term power admission, refusals and retries."""
+    """Checks fixed and shaped in-term power admission, refusals and retries.
+
+    Args:
+        client: Preview client; the checks run as a trader.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest supplying the profile terms.
+        frame: Market frame the bookings are valued at.
+        product: TOU product whose peak hours are booked.
+    """
     client.call("profile", {"profile": "trader"})
     draft = request(
         manifest,
@@ -189,7 +197,14 @@ def in_term_booking(
 def booked_forward(
     client: PreviewClient, manifest: dict[str, Any], frame: dict[str, Any], product
 ):
-    """Checks a booked peak power forward retains its schedule and output."""
+    """Checks a booked peak power forward retains its schedule and output.
+
+    Args:
+        client: Preview client; the checks run as a trader.
+        manifest: Synthetic fixture manifest supplying the profile terms.
+        frame: Market frame the booking is valued at.
+        product: TOU product whose peak hours are booked.
+    """
     client.call("profile", {"profile": "trader"})
     known = client.call("interval-series")["knownAt"]
     draft = request(
@@ -249,7 +264,15 @@ def booked_forward(
 def shaped_forward(
     client: PreviewClient, manifest: dict[str, Any], frame: dict[str, Any], product
 ):
-    """Checks a booked MW-shaped forward matches its draft across DST."""
+    """Checks a booked MW-shaped forward matches its draft across DST.
+
+    Args:
+        client: Preview client; the checks run as a trader.
+        manifest: Synthetic fixture manifest supplying the profile terms.
+        frame: Market frame the booking is valued at.
+        product: TOU product of the draft request; it selects no hours, as
+            every hour is booked.
+    """
     client.call("profile", {"profile": "trader"})
     draft = request(
         manifest,
@@ -315,7 +338,16 @@ def daily_price_shape(
     frame,
     lookup_body: dict[str, dict[str, Any]],
 ):
-    """A saved mixed-tenor lookup uses the exact existing additive-series reader."""
+    """A saved mixed-tenor lookup uses the exact existing additive-series reader.
+
+    Args:
+        client: Preview client; the series are saved as an editor.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers and interval curves.
+        frame: Not used.
+        lookup_body: Saved custom curve lookup request copied as the shaped
+            product lookup.
+    """
     from datetime import datetime, timedelta
     from fractions import Fraction
     from zoneinfo import ZoneInfo

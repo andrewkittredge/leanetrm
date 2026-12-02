@@ -12,7 +12,16 @@ from tools.preview_fixture import trade_booking
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Books fixed-volume crude over HTTP and checks volume, signs and authority."""
+    """Books fixed-volume crude over HTTP and checks volume, signs and authority.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+
+    Returns:
+        The booked crude receipt.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -367,7 +376,13 @@ def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
 def run_shape_checks(
     query: Callable[[str], Any], manifest: dict[str, Any], receipt: dict[str, Any]
 ):
-    """Attack final admission in rolled-back owned rows, separately from byte seals."""
+    """Attack final admission in rolled-back owned rows, separately from byte seals.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        receipt: Booked crude receipt whose admitted rows are attacked.
+    """
     import json
 
     from tools.check_booked_side_programs import runtime_query
@@ -549,7 +564,17 @@ def check_publication_expiry(
     principal,
     grants,
 ):
-    """Let an independent market grant expire specifically inside Rights materialization."""
+    """Let an independent market grant expire specifically inside Rights materialization.
+
+    Args:
+        client: Trader's API session.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the tenant and workspace.
+        positions: Trading positions request that must be refused.
+        principal: Trader's principal id.
+        grants: Quoted, comma-separated ids of the trader's live role grants;
+            they are revoked during the check and restored after it.
+    """
     read_role, market_role, read_grant, market_grant = [str(uuid4()) for _ in range(4)]
     original = query(
         "SELECT pg_get_functiondef('security.has_permission(text)'::regprocedure);"

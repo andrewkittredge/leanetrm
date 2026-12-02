@@ -34,7 +34,16 @@ SETTLEMENT_VALUES = {
 
 
 def held_row(c: LifecycleSwapClient, context: dict[str, Any], trade):
-    """A trade's Blotter row at the close of a swap context."""
+    """A trade's Blotter row at the close of a swap context.
+
+    Args:
+        c: Lifecycle swap client of the trader.
+        context: Swap context whose close is read.
+        trade: Id of the trade.
+
+    Returns:
+        The trade's Blotter holding.
+    """
     report = c.call(
         "trading/blotter",
         {"context": {**context, "convention": "trading_workspace_v1"}, "view": TRADES},
@@ -45,7 +54,13 @@ def held_row(c: LifecycleSwapClient, context: dict[str, Any], trade):
 def check_settlement_keeps_facts(
     projected: dict[str, Any], settled: dict[str, Any], what: str
 ):
-    """The row of a swap before its first determination and after it differ only in what the lifecycle values."""
+    """The row of a swap before its first determination and after it differ only in what the lifecycle values.
+
+    Args:
+        projected: Blotter row before the first determination.
+        settled: Blotter row after it.
+        what: Name of the swap in failure messages.
+    """
     changed = sorted(
         k
         for k in projected.keys() | settled.keys()
@@ -68,7 +83,14 @@ def check_stated_sides(
     trade,
     expected: list[dict[str, int | str]],
 ):
-    """A read with no pure valuation, as a swap valued by its lifecycle has, states each membership's kind and direction (D207)."""
+    """A read with no pure valuation, as a swap valued by its lifecycle has, states each membership's kind and direction (D207).
+
+    Args:
+        c: Lifecycle swap client of the trader.
+        context: Swap context of the editor read.
+        trade: Id of the trade.
+        expected: Kind and direction of each membership.
+    """
     read = c.call(
         "swaps/editor", {"context": context, "tradeId": trade, "revision": None}
     )
@@ -84,7 +106,15 @@ def check_pnl_scope(
     context: dict[str, str],
     at: str,
 ):
-    """Exact selected trades are independent; a hidden head cannot reveal older terms."""
+    """Exact selected trades are independent; a hidden head cannot reveal older terms.
+
+    Args:
+        c: Lifecycle swap client of the trader.
+        query: Runs SQL on the preview database and returns its text output.
+        body: Scheduled swap booking request the trades copy.
+        context: Swap context of the opening and closing reads.
+        at: Instant the amendment takes effect.
+    """
     selected = c.call("swaps/book", {**deepcopy(body), "operationId": str(uuid4())})
     unrelated = deepcopy(body)
     unrelated["operationId"] = str(uuid4())
@@ -161,7 +191,19 @@ def run_foundation(
     before_at,
     currency,
 ):
-    """Checks settlement continuity and the closing-context amendment bridge."""
+    """Checks settlement continuity and the closing-context amendment bridge.
+
+    Args:
+        c: Lifecycle swap client of the trader.
+        query: Runs SQL on the preview database and returns its text output, or
+            None to skip the database checks.
+        url: Base URL of the preview API, for the racing sessions.
+        body: Scheduled swap booking request the trades copy.
+        before: Swap context of the opening close.
+        after: Swap context of the later settlement close.
+        before_at: Instant of the opening close; the amendment takes effect then.
+        currency: Settlement currency.
+    """
     terms = deepcopy(body)
     terms["operationId"] = str(uuid4())
     booked = c.call("swaps/book", terms)
@@ -344,7 +386,15 @@ def run_lifecycle(
     trade,
     currency,
 ):
-    """Checks a complete swap lifecycle from final fixing to reconciled P&L."""
+    """Checks a complete swap lifecycle from final fixing to reconciled P&L.
+
+    Args:
+        c: Lifecycle swap client of the trader.
+        workspace: Workspace read with its frames.
+        context: Swap context whose snapshot each step replaces.
+        trade: Id of the booked swap.
+        currency: Settlement currency.
+    """
     frames = {f["at"][:19]: f for f in workspace["frames"]}
 
     def at(day: str):
@@ -576,7 +626,16 @@ def run_late_cash(
     currency,
     opening_at,
 ):
-    """Checks late-recorded cash stays separate from period cash in the bridge."""
+    """Checks late-recorded cash stays separate from period cash in the bridge.
+
+    Args:
+        c: Lifecycle swap client of the trader.
+        monthly_body: Booking request of a monthly swap.
+        opening_context: Swap context of the opening close.
+        closing_context: Swap context of the closing close.
+        currency: Settlement currency.
+        opening_at: Instant the late-recorded payment takes effect.
+    """
     body = {**monthly_body, "operationId": str(uuid4())}
     booked = c.call("swaps/book", body)
     preview = {
@@ -664,7 +723,14 @@ def run_future_boundary(
     before: dict[str, str],
     after: dict[str, str],
 ):
-    """Independent side ranges must not make completed fixed terms amendable."""
+    """Independent side ranges must not make completed fixed terms amendable.
+
+    Args:
+        c: Lifecycle swap client of the trader.
+        body: Scheduled swap booking request the trade copies.
+        before: Swap context of the booking.
+        after: Later swap context the amendment is made in.
+    """
     terms = deepcopy(body)
     terms["operationId"] = str(uuid4())
     first = terms["scheduled"]["first"]
@@ -729,7 +795,14 @@ def run_future_boundary(
 def run_cross_market_bridge(
     c: LifecycleSwapClient, legacy: dict[str, Any], context: dict[str, str]
 ):
-    """Checks an amendment resolves prior and revised markets independently."""
+    """Checks an amendment resolves prior and revised markets independently.
+
+    Args:
+        c: Lifecycle swap client of the trader.
+        legacy: Ordinary swap booking request; the trade is booked on the daily
+            gas index and amended back to these terms.
+        context: Swap context of the booking and amendment.
+    """
     catalog = c.call("swaps/catalog", context)
     source = next(i for i in catalog["indices"] if i["curve"] == "daily_gas")
     terms = deepcopy(legacy)
@@ -794,7 +867,13 @@ def run_cross_market_bridge(
 def run_newtrade_basis_refusal(
     c: LifecycleSwapClient, body: dict[str, Any], context: dict[str, str]
 ):
-    """Checks an amended new trade refuses an intervening basis transformation."""
+    """Checks an amended new trade refuses an intervening basis transformation.
+
+    Args:
+        c: Lifecycle swap client of the trader.
+        body: Scheduled swap booking request the trade copies.
+        context: Swap context of the booking and amendment.
+    """
     opening = c.call("swaps/catalog", context)
     terms = deepcopy(body)
     terms["operationId"] = str(uuid4())

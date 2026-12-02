@@ -18,7 +18,13 @@ if TYPE_CHECKING:
 def run_checks(
     client: PreviewClient, query: Callable[[str], Any], manifest: dict[str, Any]
 ):
-    """Checks retained swap projection reads stay bounded and refuse hidden quotes."""
+    """Checks retained swap projection reads stay bounded and refuse hidden quotes.
+
+    Args:
+        client: Trader's API session.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+    """
     client.call("profile", {"profile": "trader"})
     client.call("market/current", {})
     frame = next(
@@ -122,7 +128,15 @@ def _projection_rows(
     statement: str,
     expected,
 ):
-    """Contracts and weights come from the same selected projection rows."""
+    """Contracts and weights come from the same selected projection rows.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the tenant and workspace.
+        bind: SQL that binds the market and trading contexts.
+        statement: SQL that selects the projection rows.
+        expected: Rows the statement must return.
+    """
     query(
         "CREATE FUNCTION public.synthetic_swap_projection_visit() RETURNS boolean "
         "LANGUAGE plpgsql VOLATILE AS $$BEGIN RETURN true;END$$;"
@@ -162,7 +176,15 @@ def _projection_rows(
 
 
 def _upgrade(query: Callable[..., Any], read: Callable[[], Any]):
-    """Upgrade populated predecessor data; an unexpected predecessor stays intact."""
+    """Upgrade populated predecessor data; an unexpected predecessor stays intact.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        read: Reads the projection rows in a runtime context.
+
+    Raises:
+        AssertionError: When the upgrade accepts an unexpected predecessor view.
+    """
     root = Path(__file__).resolve().parents[1]
     original = (root / "db/migrations/0148_swap_program_admission.sql").read_text()
     start = original.index("CREATE VIEW trading.swap_revision_projection")

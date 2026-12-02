@@ -14,7 +14,19 @@ def run_checks(
     manifest: dict[str, Any],
     regional: dict[str, Any],
 ):
-    """Checks derived curve publication keeps output currencies apart."""
+    """Checks derived curve publication keeps output currencies apart.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, tenant and workspace.
+        regional: Regional source definition whose revision supplies the GBP and
+            EUR quoted curves.
+
+    Raises:
+        AssertionError: When a direct native publication accepts a graph that
+            mixes currencies.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

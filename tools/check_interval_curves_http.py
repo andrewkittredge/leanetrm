@@ -39,17 +39,38 @@ ENDING_FROM, ENDING_TO = "2020-12-15T15:00:00Z", "2020-12-16T05:00:00Z"
 
 
 def display(value: Fraction):
-    """The value rounded to six decimal places, as text."""
+    """The value rounded to six decimal places, as text.
+
+    Args:
+        value: Exact value to show.
+
+    Returns:
+        The rounded value as text.
+    """
     return str(rounded(value, 6))
 
 
 def price(point: dict[str, Any]):
-    """The exact price of a curve point."""
+    """The exact price of a curve point.
+
+    Args:
+        point: Curve point as the API returns it.
+
+    Returns:
+        The point's price as a fraction.
+    """
     return fraction(point["price"])
 
 
 def mean(points):
-    """The exact duration-weighted mean price of the points."""
+    """The exact duration-weighted mean price of the points.
+
+    Args:
+        points: Curve points with an interval and price each.
+
+    Returns:
+        The weighted mean as a fraction.
+    """
     hours = [
         Fraction(
             int(
@@ -65,7 +86,14 @@ def mean(points):
 
 
 def segments(value: Callable[[Any], str]):
-    """One value per local hour of the shaped months, from its New York hour of day."""
+    """One value per local hour of the shaped months, from its New York hour of day.
+
+    Args:
+        value: Maps a New York hour of day to the hour's value.
+
+    Returns:
+        One segment per shaped range, with its start and hourly values.
+    """
     zone, result = ZoneInfo("America/New_York"), []
     for start, end in SHAPE_RANGES:
         first, last = instant(start), instant(end)
@@ -83,7 +111,16 @@ def segments(value: Callable[[Any], str]):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks interval-curve catalog, values, windows and corrections over HTTP."""
+    """Checks interval-curve catalog, values, windows and corrections over HTTP.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest with the catalogs and interval-curve fixture.
+
+    Returns:
+        The number of checks that passed.
+    """
     curves = manifest["intervalCurves"]
     marked, observations = curves["marked"], curves["observations"]
     ordinals = {start: n for n, (start, *_) in enumerate(marked_hours())}
@@ -101,7 +138,15 @@ def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
         print("PASS interval curves http: " + name, flush=True)
 
     def marks(start: str, end: str):
-        """The fixture marks and mark observations of the marked curve's hours in [start, end)."""
+        """The fixture marks and mark observations of the marked curve's hours in [start, end).
+
+        Args:
+            start: Inclusive start instant.
+            end: Exclusive end instant.
+
+        Returns:
+            The hours' marks, and a one-observation list per hour.
+        """
         hours = [
             n
             for at, n in sorted(ordinals.items())

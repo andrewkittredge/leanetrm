@@ -12,7 +12,13 @@ from tools.check_reference_editing import main
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the operating schedule staging grammar checks."""
+    """Runs the operating schedule staging grammar checks.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers for the catalogs, tenant and
+            workspace.
+    """
     catalog, definition, reference, revision, tenant, workspace = [
         manifest[k]
         for k in (
@@ -134,7 +140,17 @@ def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def before_migration(query: Callable[..., Any], migration: Path):
-    """Asserts migration 0346 refuses drifted predecessor function contracts."""
+    """Asserts migration 0346 refuses drifted predecessor function contracts.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Path of the migration about to be applied; checks run only
+            for 0346.
+
+    Raises:
+        AssertionError: When the migration accepts an altered predecessor
+            helper.
+    """
     if migration.name != "0346_operating_retained_programs.sql":
         return
     body = migration_body(migration.read_text())

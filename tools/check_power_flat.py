@@ -15,7 +15,14 @@ def run_checks(
     *,
     booked_roll: bool = False,
 ):
-    """Runs the flat power product, binding, history and HTTP checks."""
+    """Runs the flat power product, binding, history and HTTP checks.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+        booked_roll: Also runs the in-term, booked forward and shaped forward roll checks.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

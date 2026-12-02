@@ -14,18 +14,41 @@ from tools.preview_client import PreviewClient
 
 
 def instant(value: str):
-    """Returns the ISO instant `value` in canonical form."""
+    """Returns the ISO instant `value` in canonical form.
+
+    Args:
+        value: ISO 8601 timestamp text.
+
+    Returns:
+        The same instant formatted by `datetime.isoformat`.
+    """
     return datetime.fromisoformat(value).isoformat()
 
 
 def snapshot(who: PreviewClient, at: str):
-    """A snapshot the session offers at an instant: a recorded close in force or a working snapshot."""
+    """A snapshot the session offers at an instant: a recorded close in force or a working snapshot.
+
+    Args:
+        who: Preview session whose workspace is read.
+        at: ISO instant of the wanted frame.
+
+    Returns:
+        The first workspace frame at `at`.
+    """
     workspace = who.call("workspace")
     return next(f for f in workspace["frames"] if instant(f["at"]) == instant(at))
 
 
 def client(url: str, profile: str):
-    """A bootstrapped preview session switched to `profile`."""
+    """A bootstrapped preview session switched to `profile`.
+
+    Args:
+        url: Base URL of the preview API.
+        profile: Preview profile to select, such as `viewer` or `approver`.
+
+    Returns:
+        The bootstrapped client.
+    """
     value = PreviewClient(url)
     value.bootstrap()
     value.call("profile", {"profile": profile})
@@ -33,7 +56,13 @@ def client(url: str, profile: str):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks regional close recording, the close in force and history over HTTP."""
+    """Checks regional close recording, the close in force and history over HTTP.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the market catalog and revision.
+    """
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     viewer, editor, approver, admin = (
         client(url, p) for p in ("viewer", "editor", "approver", "admin")

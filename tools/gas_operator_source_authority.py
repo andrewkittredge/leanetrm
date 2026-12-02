@@ -45,7 +45,22 @@ def checks(
     claim,
     context,
 ):
-    """Checks an expired operator source read refuses at its final return."""
+    """Checks an expired operator source read refuses at its final return.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        call: Runs a statement as the trader in a committed request context.
+        read: Reads the quantity reconciliation source of a position in a
+            context.
+        manifest: Preview manifest naming the catalog, tenant and workspace.
+        claim: Id of the operator claim position to read; a random id covers
+            the no-rows path.
+        context: Operation context the reads use.
+
+    Raises:
+        AssertionError: When the reader never reaches its final helper under
+            the original grant.
+    """
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

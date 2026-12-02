@@ -20,7 +20,17 @@ def run_checks(
     query: Callable[..., Any],
     stamp: str,
 ):
-    """Checks opt-in history search is owner-bound, retry-stable and authorized."""
+    """Checks opt-in history search is owner-bound, retry-stable and authorized.
+
+    Args:
+        ask: Runs a turn on the fake provider; returns it, its tool results and calls.
+        check: Asserts a named condition and prints its pass.
+        owner: Admin session that owns the agent and the searched history.
+        trader: Another person's session, whose history stays separate.
+        agent: Published assistant agent the turns run as.
+        query: Runs SQL on the preview database and returns its text output.
+        stamp: Unique run suffix that keeps the synthetic search phrases distinct.
+    """
 
     def search_preference(enabled: bool):
         saved = owner.call("settings/preferences")

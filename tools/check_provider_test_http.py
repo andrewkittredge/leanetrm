@@ -54,7 +54,28 @@ def run_checks(
     viewer: PreviewClient,
     again,
 ):
-    """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules."""
+    """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line for the owned database.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        environment: Process environment of the API and workers, naming its credential key file.
+        log: API log file the checks read.
+        fake: Fake model provider that scripts responses and records requests.
+        trap: Listener counting connections that must never be made.
+        admin: First administrator session.
+        viewer: Viewer session.
+        again: Second administrator session.
+
+    Returns:
+        The number of checks passed.
+
+    Raises:
+        AssertionError: When the aborted test answers before its client leaves.
+        HTTPError: When the aborted test is answered with an HTTP error.
+    """
     passed = 0
     responses = []
 
@@ -144,7 +165,15 @@ def run_checks(
         return int(query("SELECT generation FROM assistant.worker_generation;"))
 
     def logged(line: str, since: int):
-        """Whether the API logs `line` past the first `since` characters of its log, which its logger writes shortly."""
+        """Whether the API logs `line` past the first `since` characters of its log, which its logger writes shortly.
+
+        Args:
+            line: Text the log must contain.
+            since: Log length before the logged action.
+
+        Returns:
+            True when the line appears within five seconds.
+        """
         deadline = time.monotonic() + 5
         while line not in log.read_text(errors="replace")[since:]:
             if time.monotonic() > deadline:
@@ -585,7 +614,15 @@ def run_checks(
     )
 
     def finished(operation: str, limit: int = 15):
-        """The outcome a retry returns once the test is closed."""
+        """The outcome a retry returns once the test is closed.
+
+        Args:
+            operation: Operation id of the test to retry.
+            limit: Seconds to keep retrying while the test is in progress.
+
+        Returns:
+            The retried test's outcome.
+        """
         deadline = time.monotonic() + limit
         while True:
             try:

@@ -43,14 +43,28 @@ CORS = (
 
 
 def jar(client):
-    """The cookie jar of `client`'s opener."""
+    """The cookie jar of `client`'s opener.
+
+    Args:
+        client: Preview client whose cookies are wanted.
+
+    Returns:
+        The cookie jar.
+    """
     return next(
         h for h in client.opener.handlers if isinstance(h, HTTPCookieProcessor)
     ).cookiejar
 
 
 def cookies(client: PreviewClient):
-    """The `Cookie` header value carrying `client`'s session cookies."""
+    """The `Cookie` header value carrying `client`'s session cookies.
+
+    Args:
+        client: Preview client whose cookies are sent.
+
+    Returns:
+        The `name=value` pairs joined with semicolons.
+    """
     return "; ".join(f"{c.name}={c.value}" for c in jar(client))
 
 
@@ -64,7 +78,16 @@ class Stream:
     def __init__(
         self, client, conversation, after, last_event_id=None, headers=None, timeout=25
     ):
-        """Sends the stream request and records the response status and headers."""
+        """Sends the stream request and records the response status and headers.
+
+        Args:
+            client: Session whose URL and cookies the request uses.
+            conversation: Id of the conversation to stream.
+            after: Event sequence to stream after.
+            last_event_id: `Last-Event-ID` header value, or None to omit it.
+            headers: Header overrides; a None value leaves that header out.
+            timeout: Connection timeout in seconds.
+        """
         address = urlsplit(client.url)
         self.connection = http.client.HTTPConnection(
             address.hostname, address.port, timeout=timeout
@@ -92,13 +115,21 @@ class Stream:
         self.lines = []
 
     def refusal(self):
-        """The JSON answer of a stream refused before it began."""
+        """The JSON answer of a stream refused before it began.
+
+        Returns:
+            The parsed refusal body; the stream is closed.
+        """
         body = json.loads(self.response.read())
         self.close()
         return body
 
     def frame(self):
-        """The next frame: an event's fields with its data parsed, or a comment; None once the stream has ended."""
+        """The next frame: an event's fields with its data parsed, or a comment; None once the stream has ended.
+
+        Returns:
+            The next frame, or None at the end of the stream.
+        """
         fields, comment = {}, None
         while True:
             raw = self.response.readline()
@@ -122,7 +153,14 @@ class Stream:
             fields[name] = value.removeprefix(" ")
 
     def until(self, predicate: Callable[[Any], Any]):
-        """The frames up to and including the first that `predicate` accepts."""
+        """The frames up to and including the first that `predicate` accepts.
+
+        Args:
+            predicate: Accepts the frame to stop at.
+
+        Returns:
+            The frames read, ending with the accepted one.
+        """
         frames = []
         while True:
             frame = self.frame()
@@ -132,7 +170,11 @@ class Stream:
                 return frames
 
     def rest(self):
-        """Every frame until the stream ends, which it must do."""
+        """Every frame until the stream ends, which it must do.
+
+        Returns:
+            The remaining frames; the stream is closed.
+        """
         frames = []
         while (frame := self.frame()) is not None:
             frames.append(frame)
@@ -145,7 +187,14 @@ class Stream:
 
 
 def events(frames: list[Any]):
-    """The frames that are events, without comments."""
+    """The frames that are events, without comments.
+
+    Args:
+        frames: Stream frames, events and comments.
+
+    Returns:
+        The event frames.
+    """
     return [f for f in frames if "event" in f]
 
 
@@ -160,7 +209,22 @@ def run_checks(
     admin: PreviewClient,
     trader: PreviewClient,
 ):
-    """Runs the event stream checks in the given sessions and returns them."""
+    """Runs the event stream checks in the given sessions and returns them.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line for the locking and worker sessions.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        environment: Process environment for those psql sessions.
+        fake: Fake model provider that scripts the streamed responses.
+        trap: Proxy trap that must receive no connections.
+        admin: Admin session.
+        trader: Trader session.
+
+    Returns:
+        The admin and trader sessions, with their cookies unchanged.
+    """
     assert not fake.script, "An earlier suite left responses scripted."
     contexts = Contexts(query, manifest)
     passed = 0
@@ -242,7 +306,14 @@ def run_checks(
         return current
 
     def stalling(text: str = "Partial "):
-        """A response that streams `text` and then waits until released."""
+        """A response that streams `text` and then waits until released.
+
+        Args:
+            text: Text streamed before the response stalls.
+
+        Returns:
+            The event that releases the rest of the response.
+        """
         release = threading.Event()
         stalled.append(release)
         fake.respond(
@@ -263,6 +334,14 @@ def run_checks(
 
         They match in order, without a gap or a repeat, each with its stored kind and payload, its turn and its hidden
         marker, and the terminal event with whether the turn is incomplete.
+
+        Args:
+            turn: Turn whose stored events are compared.
+            frames: Frames streamed for the turn.
+            session: Session that reads the stored turn.
+
+        Returns:
+            True when the streamed events match the stored ones.
         """
         current, stored = read(turn, session)
         streamed = [f for f in events(frames) if f["event"] in STORED]
@@ -407,7 +486,15 @@ def run_checks(
     )
 
     def anonymous(path: str, body: dict[str, Any] | None = None):
-        """A GET without a cookie, or a POST with the page's origin and request token from a session the server does not know."""
+        """A GET without a cookie, or a POST with the page's origin and request token from a session the server does not know.
+
+        Args:
+            path: API path below `/api/`.
+            body: JSON body to POST, or None for a GET.
+
+        Returns:
+            The response status, refusal code and whether no cookie was set.
+        """
         connection = http.client.HTTPConnection(
             urlsplit(url).hostname, urlsplit(url).port, timeout=20
         )

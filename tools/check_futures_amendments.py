@@ -19,7 +19,19 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks futures amendments, retained state and concurrent writers."""
+    """Checks futures amendments, retained state and concurrent writers.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        psql: psql command line for the lock-holding and waiting sessions.
+        environment: Environment of those psql sessions.
+
+    Raises:
+        AssertionError: When the lock-holding session fails, the amendment does
+            not wait on the publication gate or its capability does not expire.
+    """
     from tools.preview_client import PreviewClient
 
     Client = lambda: PreviewClient(url)

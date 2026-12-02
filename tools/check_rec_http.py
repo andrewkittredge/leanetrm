@@ -14,7 +14,18 @@ from tools.preview_client import PreviewClient, initial_frame
 def run_checks(
     client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any]
 ):
-    """Checks REC booking, serial ownership evidence and shared delivery capacity."""
+    """Checks REC booking, serial ownership evidence and shared delivery capacity.
+
+    Args:
+        client: Signed-in preview client.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+
+    Returns:
+        Browser fixture for the REC trade: its ids, reference, account, lot,
+        delivery, product, quote, dates and capacity ranges.
+    """
     client.call("market/current", {})
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-15")["id"]

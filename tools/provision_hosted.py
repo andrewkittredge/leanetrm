@@ -27,6 +27,14 @@ def credential_keys(directory, uid: int, gid: int):
     The directory is owned by the account the API runs as and readable by it alone (docs/ai-assistant.md §5.2, §11).
     Each file holds a 32-byte key and appears only once complete: written to a temporary file, flushed to disk and
     linked into place, which never replaces a file. Neither may exist already, and no key is shown.
+
+    Args:
+        directory: Private directory that receives the key files.
+        uid: Owner user id of the key files.
+        gid: Owner group id of the key files.
+
+    Raises:
+        FileExistsError: When a key file already exists.
     """
     directory = Path(directory)
     paths = [directory / name for name in KEY_FILES]
@@ -75,7 +83,27 @@ def prepare(
     *,
     clock_publication: tuple | None = None,
 ):
-    """Writes the catalog seed, manifest, owner invitation and credential keys."""
+    """Writes the catalog seed, manifest, owner invitation and credential keys.
+
+    Args:
+        origin: Exact HTTPS origin, without path or trailing slash.
+        installation: Installation id, a UUID.
+        tzdb: Qualified runtime tzdb release of the IANA clocks.
+        directory: New private directory that receives the files.
+        collection: Collection configuration whose sources and jobs are seeded;
+            none when None.
+        clock_publication: `(first date, last date, renderer)` of the published
+            clock coverage; the renderer writes the capture SQL for a request
+            file. Required with `collection`.
+
+    Returns:
+        The generated tenant, workspace, catalog, revision, owner, portfolio
+            and book ids by name.
+
+    Raises:
+        ValueError: When the origin, tzdb release or clock coverage is invalid,
+            or a collection lacks clock coverage.
+    """
     parsed = urlparse(origin)
     if (
         parsed.scheme != "https"

@@ -12,7 +12,18 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 
 def initial_frame(workspace: dict[str, Any], effective_on):
-    """Select one exact original fixture frame, a built-in close or working frame, excluding saved variants."""
+    """Select one exact original fixture frame, a built-in close or working frame, excluding saved variants.
+
+    Args:
+        workspace: Workspace read with its frames and initial frame ids.
+        effective_on: Business date of the frame, as `YYYY-MM-DD`.
+
+    Returns:
+        The one initial frame on that date.
+
+    Raises:
+        AssertionError: When there is not exactly one initial frame on that date.
+    """
     initial_ids = set(workspace["initialFrameIds"])
     frames = [
         frame
@@ -38,7 +49,16 @@ class PreviewClient:
     }
 
     def __init__(self, url: str, example: str = "baseline"):
-        """Validate the loopback `url` and set up an empty cookie session."""
+        """Validate the loopback `url` and set up an empty cookie session.
+
+        Args:
+            url: Preview origin, `http://127.0.0.1:<port>` with no path or query.
+            example: Preview example, `baseline` or `exchange`.
+
+        Raises:
+            ValueError: When `url` is not an explicit loopback origin or
+                `example` is not a configured example.
+        """
         address = urlsplit(url)
         if (
             address.scheme != "http"
@@ -67,7 +87,11 @@ class PreviewClient:
         self.last_status = None
 
     def remember_inputs(self, value):
-        """Record the input coordinates of each complete context in `value`."""
+        """Record the input coordinates of each complete context in `value`.
+
+        Args:
+            value: Decoded response, searched recursively.
+        """
         if isinstance(value, dict):
             keys = ("contextId", "effectiveOn", "knownAt", "knownThrough")
             if all(value.get(key) is not None for key in keys):
@@ -81,7 +105,16 @@ class PreviewClient:
                 self.remember_inputs(child)
 
     def reference_headers(self, body: dict[str, Any] | None, path: str = ""):
-        """Return the read-reference header for proofs named in `body` or `path`."""
+        """Return the read-reference header for proofs named in `body` or `path`.
+
+        Args:
+            body: Request body, decoded first when it is JSON bytes.
+            path: Request path, searched for remembered identifiers.
+
+        Returns:
+            The header carrying the selected proofs, or no header when none is
+            named.
+        """
         selected = {}
 
         def visit(value: dict[str, Any] | None):
@@ -113,7 +146,22 @@ class PreviewClient:
         headers: dict[str, Any] | None = None,
         timeout: int = 20,
     ):
-        """POST a body, serialized unless it is already bytes, or GET without one."""
+        """POST a body, serialized unless it is already bytes, or GET without one.
+
+        Args:
+            path: Route under the example's API prefix.
+            body: Request body, or None for a GET.
+            expected: HTTP status, or statuses, the call must answer with.
+            headers: Additional request headers.
+            timeout: Seconds to wait for the response.
+
+        Returns:
+            The decoded response, with a chunked risk result artifact assembled
+            into its `result`, or None for an empty response.
+
+        Raises:
+            AssertionError: When the status is not expected.
+        """
         request_headers = {
             "Origin": self.url,
             **self.reference_headers(body, path),
@@ -199,7 +247,19 @@ class PreviewClient:
         return parsed
 
     def stream(self, path: str, body: dict[str, Any], timeout: int = 20):
-        """POST and yield each NDJSON frame as parsed; closing the generator closes the response (a client abort)."""
+        """POST and yield each NDJSON frame as parsed; closing the generator closes the response (a client abort).
+
+        Args:
+            path: Route under the example's API prefix.
+            body: Request body.
+            timeout: Seconds to wait for the response.
+
+        Yields:
+            Each decoded NDJSON frame.
+
+        Raises:
+            AssertionError: When the request fails or the response is not NDJSON.
+        """
         headers = {
             "Origin": self.url,
             "Content-Type": "application/json",
@@ -237,13 +297,25 @@ class PreviewClient:
                 yield frame
 
     def bootstrap(self):
-        """Fetch the bootstrap and keep its CSRF token for later posts."""
+        """Fetch the bootstrap and keep its CSRF token for later posts.
+
+        Returns:
+            The decoded bootstrap.
+        """
         boot = self.call("bootstrap")
         self.token = boot["csrfToken"]
         return boot
 
     def select_inputs(self, context):
-        """Explicitly select supplied coordinates under this client's own authority."""
+        """Explicitly select supplied coordinates under this client's own authority.
+
+        Args:
+            context: Context whose effective date and knowledge instant are
+                selected.
+
+        Returns:
+            The selected context, equal to `context`.
+        """
         selected = self.call(
             "date-schedules/context",
             {

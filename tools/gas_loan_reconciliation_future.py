@@ -16,7 +16,17 @@ def checks(
     lender: dict[str, Any],
     policy: str,
 ):
-    """Checks a future-effective loan creates no opening stock or debt early."""
+    """Checks a future-effective loan creates no opening stock or debt early.
+
+    Args:
+        query: Runs SQL on the owned database as owner and returns its text.
+        call: Runs SQL as the trader and returns its text result.
+        catalog: Trading catalog id.
+        account: Id of the loan account the facts are recorded for.
+        original: Owned inventory account row whose book and return mark the loan uses.
+        lender: Id and revision of the lender.
+        policy: Id of the loan borrow action policy.
+    """
     at = "2020-12-21T16:00:00Z"
     when = "2020-12-21T10:00:00Z"
 

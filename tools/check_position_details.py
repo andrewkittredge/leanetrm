@@ -21,7 +21,17 @@ def run_checks(
     earlier: dict[str, str],
     owned_root: Path,
 ):
-    """Checks exact selected-position pricing, isolation and required authority."""
+    """Checks exact selected-position pricing, isolation and required authority.
+
+    Args:
+        client: Preview API client signed in with the trader profile.
+        context: Current trading context naming the snapshot.
+        view: Blotter view whose books scope the reads.
+        expected: Blotter holdings that position reads must reproduce exactly.
+        query: Runs SQL on the preview database to remove and restore retained schedules.
+        earlier: Exact earlier trading context that predates the bookings.
+        owned_root: Root of the owned disposable preview, verified before database edits.
+    """
     root = Path(owned_root)
     assert (root / ".openetrm-preview").is_file() and (
         root / "data/postmaster.pid"

@@ -29,7 +29,20 @@ def run_checks(
     preview: Callable[..., Any],
     exact: Callable[[Any], Fraction],
 ):
-    """Books and values a physical ticket on a direct mixed daily/monthly curve."""
+    """Books and values a physical ticket on a direct mixed daily/monthly curve.
+
+    Args:
+        client: Signed-in preview client; its profile is switched as each step needs.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        query: Runs SQL on the preview database and returns its text output.
+        run_worker: Runs one risk worker pass.
+        frame: Market snapshot frame the curves and ticket are valued at.
+        mixed: Published spliced curve with daily points before its monthly ones.
+        daily_graph: Daily parent graph copied into a published alternate source.
+        publish: Saves and publishes a curve graph, returning the published curve.
+        preview: Previews a curve graph at the frame and returns its points.
+        exact: Converts a previewed point's price to an exact Fraction.
+    """
     alternate = deepcopy(daily_graph)
     alternate.update(
         code="gas_alternate_source", name="Synthetic alternate gas forecast"

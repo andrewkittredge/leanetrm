@@ -10,7 +10,13 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks old versions stay readable and edits require the current one."""
+    """Checks old versions stay readable and edits require the current one.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the synthetic catalog identifiers.
+    """
     editor, publisher = PreviewClient(url), PreviewClient(url)
     for client, profile in ((editor, "editor"), (publisher, "approver")):
         client.bootstrap()

@@ -50,7 +50,12 @@ DEMO_WINDOW = ("2020-01-01T00:00:00Z", "2040-01-01T00:00:00Z")
 
 
 def stale_worker_assemblies():
-    """API assemblies whose copy beside the built worker differs from the API build; the worker runs the API's operations."""
+    """API assemblies whose copy beside the built worker differs from the API build; the worker runs the API's operations.
+
+    Returns:
+        Sorted names of the differing assemblies, or a single note when the
+        worker is not built.
+    """
     if not WORKER_DLL.is_file():
         return ["OpenEtrm.Worker.dll (not built)"]
     return sorted(
@@ -62,7 +67,19 @@ def stale_worker_assemblies():
 
 
 def provision(query: Callable[[str], Any], manifest: dict[str, Any], prefix: str):
-    """Create one catalog's scheduler and runtime logins and their service principal; return both logins."""
+    """Create one catalog's scheduler and runtime logins and their service principal; return both logins.
+
+    Args:
+        query: Runs SQL on the preview database as owner.
+        manifest: Preview manifest naming the tenant, workspace and catalog.
+        prefix: Lowercase identifier prefixing the logins and service role.
+
+    Returns:
+        The scheduler login and the lifecycle runtime login.
+
+    Raises:
+        ValueError: When `prefix` is not a lowercase identifier.
+    """
     if not re.fullmatch(r"[a-z][a-z0-9_]*", prefix):
         raise ValueError("A scheduler prefix must be a lowercase identifier")
     tenant, workspace, catalog = (
@@ -91,7 +108,19 @@ def environment(
     *,
     application: str,
 ):
-    """Write the scheduler's and runtime's private connection files beside the socket; return the worker's environment."""
+    """Write the scheduler's and runtime's private connection files beside the socket; return the worker's environment.
+
+    Args:
+        base: Environment to copy, without database, preview and web host
+            variables.
+        socket_directory: Database socket directory that receives the files.
+        logins: Scheduler login and runtime login.
+        manifest_file: Preview manifest file the worker reads.
+        application: Database application name for both connections.
+
+    Returns:
+        The worker's environment variables.
+    """
     files = []
     for login in logins:
         path = Path(socket_directory) / f"{login}.connection"
@@ -118,7 +147,14 @@ def environment(
 
 
 def seed_policies(url: str, example: str, catalog: str):
-    """Save this example's demo policies through the ordinary operation; a repeat returns the first outcomes (D238)."""
+    """Save this example's demo policies through the ordinary operation; a repeat returns the first outcomes (D238).
+
+    Args:
+        url: Preview API base URL.
+        example: Preview example, `baseline` or `exchange`, selecting the
+            policies.
+        catalog: Trading catalog id that seeds the stable policy ids.
+    """
     client = PreviewClient(url, example)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -142,7 +178,15 @@ def seed_policies(url: str, example: str, catalog: str):
 
 
 def tail(log: Path, lines: int = 40):
-    """Return the last `lines` lines of `log`, or `(no log)` when absent."""
+    """Return the last `lines` lines of `log`, or `(no log)` when absent.
+
+    Args:
+        log: Log file to read.
+        lines: Number of trailing lines kept.
+
+    Returns:
+        The trailing lines joined by newlines, or `(no log)`.
+    """
     path = Path(log)
     return (
         "\n".join(path.read_text(errors="replace").splitlines()[-lines:])
@@ -159,7 +203,22 @@ def start(
     *,
     ready_seconds: int = 60,
 ):
-    """Start the real scheduler and return once its host has started; a startup failure raises with its log."""
+    """Start the real scheduler and return once its host has started; a startup failure raises with its log.
+
+    Args:
+        dotnet: Path of the .NET runtime executable.
+        worker_dll: Worker assembly to run.
+        worker_env: Worker environment from `environment`.
+        log: File receiving the worker's output.
+        ready_seconds: Seconds to wait for the host to start.
+
+    Returns:
+        The running scheduler process.
+
+    Raises:
+        RuntimeError: When the scheduler exits during startup or does not
+            start in time.
+    """
     with open(log, "w") as output:
         process = subprocess.Popen(
             [str(dotnet), str(worker_dll)],
@@ -186,7 +245,14 @@ def start(
 
 
 def watch(process: Popen[bytes], log: Path, label: str, stopping: Event):
-    """Report a scheduler that stops before `stopping` is set, with its log, since its work would otherwise wait unseen."""
+    """Report a scheduler that stops before `stopping` is set, with its log, since its work would otherwise wait unseen.
+
+    Args:
+        process: Running scheduler process to wait on.
+        log: Scheduler log whose tail is reported.
+        label: Catalog label named in the warning.
+        stopping: Set when the stop is intended, suppressing the warning.
+    """
 
     def report():
         code = process.wait()
@@ -203,7 +269,21 @@ def watch(process: Popen[bytes], log: Path, label: str, stopping: Event):
 def native(
     query: Callable[..., Any], manifest: dict[str, Any], prefix: str, *, dotnet: str
 ):
-    """Give a native check database a real scheduler; return its login and a function that runs it once."""
+    """Give a native check database a real scheduler; return its login and a function that runs it once.
+
+    Args:
+        query: Runs SQL on the native check database as owner and returns its
+            text.
+        manifest: Preview manifest naming the tenant, workspace and catalog.
+        prefix: Lowercase identifier prefixing the logins and files.
+        dotnet: Path of the .NET runtime executable.
+
+    Returns:
+        The scheduler login and a function that runs one worker pass.
+
+    Raises:
+        RuntimeError: When the built worker carries stale API assemblies.
+    """
     if stale := stale_worker_assemblies():
         raise RuntimeError("Rebuild src/OpenEtrm.Worker: " + ", ".join(stale))
     socket_directory = query("SHOW unix_socket_directories;")

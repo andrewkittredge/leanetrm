@@ -15,7 +15,12 @@ from tools.preview_fixture import futures_brokers_sql
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Checks migrations 0274 and 0275 refuse drifted guarded functions."""
+    """Checks migrations 0274 and 0275 refuse drifted guarded functions.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        migration: Migration file about to be applied.
+    """
     common_upgrade_checks(query, migration)
     if migration.name == "0274_gas_futures_delivery_principal.sql":
         groups = [
@@ -78,7 +83,16 @@ def checks(
     *,
     carrying: str = "currency_curve_v1",
 ):
-    """Checks physical futures delivery, cumulative principal and payments."""
+    """Checks physical futures delivery, cumulative principal and payments.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview fixture manifest with the catalog, tenant, workspace and identity issuer.
+        carrying: Principal carrying policy of the delivery profile.
+
+    Raises:
+        RuntimeError: When the native gas futures delivery check project fails.
+    """
     physical_checks(query, manifest, carrying=carrying)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

@@ -21,7 +21,16 @@ AT = "2020-12-18T16:00:00Z"
 
 
 def assert_replay(field: str, queued, live):
-    """Raises with a diff when the queued `field` differs from the live result."""
+    """Raises with a diff when the queued `field` differs from the live result.
+
+    Args:
+        field: Name of the compared result field, used in the message.
+        queued: Value from the queued job result.
+        live: Value from the synchronous route result.
+
+    Raises:
+        AssertionError: When `queued` differs from `live`; it shows the first diff lines.
+    """
     if queued != live:
 
         def lines(value):
@@ -42,7 +51,20 @@ def pnl_report(
     known_at,
     refusal: str | None = None,
 ):
-    """Returns the trade's P&L report, or asserts the expected `refusal`."""
+    """Returns the trade's P&L report, or asserts the expected `refusal`.
+
+    Args:
+        risk: Risk session that runs the P&L route.
+        policies: Offered P&L policies: accounting, attribution, factors, factor bump and clock.
+        trade: Booked trade whose `tradeId` scopes the report.
+        opening: Trading context whose snapshot is the opening endpoint.
+        closing: Trading context whose snapshot is the closing endpoint.
+        known_at: Knowledge cutoff of both endpoints.
+        refusal: Expected refusal code; the run must then answer 422 with it.
+
+    Returns:
+        The P&L report, or None when the expected refusal was returned.
+    """
 
     def endpoint(ctx: dict[str, Any]):
         return {
@@ -93,14 +115,37 @@ def pnl_values(
     known_at,
     refusal: str | None = None,
 ):
-    """Returns the trade's P&L total values, or asserts the expected `refusal`."""
+    """Returns the trade's P&L total values, or asserts the expected `refusal`.
+
+    Args:
+        risk: Risk session that runs the P&L route.
+        policies: Offered P&L policies: accounting, attribution, factors, factor bump and clock.
+        trade: Booked trade whose `tradeId` scopes the report.
+        opening: Trading context whose snapshot is the opening endpoint.
+        closing: Trading context whose snapshot is the closing endpoint.
+        known_at: Knowledge cutoff of both endpoints.
+        refusal: Expected refusal code; the run must then answer 422 with it.
+
+    Returns:
+        The first total's values, or None when the expected refusal was returned.
+    """
     report = pnl_report(risk, policies, trade, opening, closing, known_at, refusal)
     if report is not None:
         return report["totals"][0]["values"]
 
 
 def book_coverage_case(c: PreviewClient, context, body: dict[str, Any]):
-    """A missed Jan 30 blocks Jan 31, while Feb 1 has its own monthly budget."""
+    """A missed Jan 30 blocks Jan 31, while Feb 1 has its own monthly budget.
+
+    Args:
+        c: Trader session that books and records the swing.
+        context: Trading context for swing reads and records.
+        body: Gas composition booking body to copy and adjust.
+
+    Returns:
+        The position selection with its trade reference and Jan 30 withdrawal revision id,
+        and the context cut at Jan 31.
+    """
     body = deepcopy(body)
     body["operationId"] = str(uuid4())
     body["physicalSides"][0].update(
@@ -168,7 +213,14 @@ def book_coverage_case(c: PreviewClient, context, body: dict[str, Any]):
 def check_coverage_ticket(
     c: PreviewClient, fixture: dict[str, Any], context, *, priced: bool
 ):
-    """Checks the ticket has a withdrawn missed day, a blocked peer and an open day."""
+    """Checks the ticket has a withdrawn missed day, a blocked peer and an open day.
+
+    Args:
+        c: Trader session that reads the ticket.
+        fixture: Position selection and withdrawal revision from `book_coverage_case`.
+        context: Trading context the ticket is read at.
+        priced: Whether exercise marks exist, so the ticket prices the swing schedule.
+    """
     selection = {k: fixture[k] for k in ("tradeId", "bindingId", "revision")}
     ticket = c.call("tickets/trade", dict(context=context, **selection))
     days = ticket["actions"]["recordSwing"]["days"]
@@ -212,7 +264,18 @@ def check_coverage_ticket(
 def paid_coverage_view(
     c: PreviewClient, context, trade: dict[str, Any], cutoff: str, *, withdrawn: bool
 ):
-    """The single January payment follows the elected Jan 2 amount through both clocks."""
+    """The single January payment follows the elected Jan 2 amount through both clocks.
+
+    Args:
+        c: Trader session that reads tickets, editor valuations and schedules.
+        context: Trading context whose snapshot is replaced by each endpoint's frame.
+        trade: Booked trade with its trade and instrument ids.
+        cutoff: Knowledge cutoff of the schedule contexts and the P&L run.
+        withdrawn: Whether the Jan 2 election has been withdrawn.
+
+    Returns:
+        The P&L total values between the Jan 1 and Jan 31 endpoints.
+    """
     workspace = c.call("workspace")
     opening, closing = [
         dict(context, snapshotId=initial_frame(workspace, day)["id"])
@@ -322,7 +385,11 @@ def paid_coverage_view(
 
 
 def check_graph_work(work: dict[str, Any]):
-    """Requires exactly the five graph work counters as non-negative integers."""
+    """Requires exactly the five graph work counters as non-negative integers.
+
+    Args:
+        work: Graph work counters reported by a valuation.
+    """
     counters = {
         "evaluatedNodes",
         "reusedReads",
@@ -336,7 +403,12 @@ def check_graph_work(work: dict[str, Any]):
 
 
 def check_swing_display_lanes(position: dict[str, Any], lanes: tuple):
-    """Checks each lane's single swing right has well-typed counts and work."""
+    """Checks each lane's single swing right has well-typed counts and work.
+
+    Args:
+        position: Risk position with swing rights per value lane.
+        lanes: Names of the value lanes to check.
+    """
     for lane in lanes:
         (right,) = position["swingRights"][lane]
         assert right["counted"] is None or isinstance(right["counted"], str), lane
@@ -350,7 +422,13 @@ def check_swing_display_lanes(position: dict[str, Any], lanes: tuple):
 
 
 def check_reserved_lanes(row: dict[str, Any], amounts: dict[str, Any], revision: str):
-    """Checks each lane's exact value and that its third day carries `revision`."""
+    """Checks each lane's exact value and that its third day carries `revision`.
+
+    Args:
+        row: Risk position row with values and swing rights per lane.
+        amounts: Expected exact value per lane.
+        revision: Election revision id the third day must carry.
+    """
     for lane, amount in amounts.items():
         assert Fraction(row["values"][lane]) == Fraction(amount), (
             lane,
@@ -362,7 +440,12 @@ def check_reserved_lanes(row: dict[str, Any], amounts: dict[str, Any], revision:
 
 
 def check_portfolio_groups(trades: list[Any], groups: list[Any]):
-    """Checks portfolio/measure groups match their holdings' counts and subtotals."""
+    """Checks portfolio/measure groups match their holdings' counts and subtotals.
+
+    Args:
+        trades: Blotter holdings with portfolio, measure, trade, unassessed days and value.
+        groups: Pivot groups by portfolio and measure.
+    """
     # This gas book has a single instrument type and currency. Its money pivot partitions by portfolio and measure.
     expected = {}
     for holding in trades:
@@ -398,7 +481,15 @@ def upgraded_book_checks(
     swing: dict[str, Any],
     companion: dict[str, Any],
 ):
-    """Checks the upgraded book refuses the sealed swing and values the companion."""
+    """Checks the upgraded book refuses the sealed swing and values the companion.
+
+    Args:
+        c: Trader session that reads the Blotter.
+        ctx: Trading context of the Blotter and risk reads.
+        book: Id of the book holding both trades.
+        swing: Booked swing trade with sealed monthly-only terms.
+        companion: Ordinary booked trade in the same book.
+    """
     shared = {**ctx, "convention": "trading_workspace_v1"}
     view = {
         "mode": "trades",
@@ -498,7 +589,18 @@ def route_checks(
     book: str,
     cashout: dict[str, Any],
 ):
-    """Runs the joint swing value checks through the trading and risk routes."""
+    """Runs the joint swing value checks through the trading and risk routes.
+
+    Args:
+        c: Trader session that books and reads the swings.
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+        context: Trading context for swing reads and records.
+        template: Gas composition booking body with one swing right.
+        run_worker: Runs the risk worker over queued jobs.
+        book: Id of the book the swing strips are booked in.
+        cashout: Booked swing trade with a daily index cashout side and a premium charge.
+    """
     risk = PreviewClient(c.url)
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})
@@ -1536,7 +1638,15 @@ def reported_cash_checks(
     context: dict[str, Any],
     trade,
 ):
-    """Checks a same-source swing correction keeps statement amounts and payments."""
+    """Checks a same-source swing correction keeps statement amounts and payments.
+
+    Args:
+        c: Trader session that records elections and operations.
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+        context: Trading context for swing reads and records.
+        trade: Booked swing trade with a daily index cashout side and a premium charge.
+    """
     from tools.check_booked_side_programs import runtime_query
     from tools.check_gas_imbalance import browser_authority
     from tools.preview_fixture import CURRENCY

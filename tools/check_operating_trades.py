@@ -13,7 +13,20 @@ def run_checks(
     psql: list[Path | str] | None = None,
     environment: dict[str, str] | None = None,
 ):
-    """Checks native operating-right admission and returns the pass count."""
+    """Checks native operating-right admission and returns the pass count.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` when it fails.
+        manifest: Preview manifest naming the tenant, workspace, catalogs and revisions.
+        psql: Unused.
+        environment: Unused.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When a check fails or an invalid booking is accepted.
+    """
     catalog = manifest["catalogId"]
     from tools.preview_fixture import trade_booking, trading_fixture
 
@@ -537,7 +550,12 @@ def run_checks(
 
 
 def before_migration(query: Callable[..., Any], migration):
-    """Plants a manual read grant and guards the 0356 composition upgrade."""
+    """Plants a manual read grant and guards the 0356 composition upgrade.
+
+    Args:
+        query: Runs SQL on the disposable database and returns its text output.
+        migration: Path of the migration about to apply.
+    """
     if migration.name == "0389_operating_role_grants.sql":
         # An installation may already have granted the read capability by hand; the migration keeps that grant.
         query(

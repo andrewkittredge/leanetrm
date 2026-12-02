@@ -25,7 +25,19 @@ from tools.owned_process import stop_owned_groups
 
 
 def browser_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture: Path):
-    """Runs the worker checks, then drives the real economic app in a browser."""
+    """Runs the worker checks, then drives the real economic app in a browser.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest copied, with the selected frames, for the
+            owned API.
+        fixture: Fixture file in the owned run directory.
+
+    Raises:
+        RuntimeError: When the owned API stops during startup or the browser
+            run fails.
+        AssertionError: When the owned API does not become ready.
+    """
     worker_checks(query, manifest, fixture)
     directory = fixture.parent.resolve()
     f = json.loads(fixture.read_text())
@@ -169,7 +181,12 @@ def browser_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture:
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the gas checks with the economic browser checks as the worker step."""
+    """Runs the gas checks with the economic browser checks as the worker step.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest passed to the gas checks.
+    """
     gas_checks(query, manifest, economic_worker=browser_checks)
 
 

@@ -91,7 +91,15 @@ def run_checks(
     environment: dict[str, str],
     job,
 ):
-    """Checks job details refuse when ReadTrades expires during the payload read."""
+    """Checks job details refuse when ReadTrades expires during the payload read.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the tenant and workspace.
+        psql: Command that opens a separate database session.
+        environment: Environment for that session.
+        job: Id of the pilot job whose owner's ReadTrades expires.
+    """
     owner = query(f"SELECT owner_id FROM automation.jobs WHERE id='{job}';")
     roles = json.loads(
         query(
@@ -164,7 +172,16 @@ def run_context_checks(
     claim: dict[str, Any],
     token,
 ):
-    """Checks run details refuse when the lease expires during the payload read."""
+    """Checks run details refuse when the lease expires during the payload read.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the tenant and workspace.
+        psql: Command that opens a separate database session.
+        environment: Environment for that session.
+        claim: Claimed pilot run, read by `id`.
+        token: Pilot request context issued for the claimed run.
+    """
     run = claim["id"]
     original = query(f"SELECT lease_until::text FROM automation.runs WHERE id='{run}';")
     before = query(

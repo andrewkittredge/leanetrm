@@ -16,14 +16,32 @@ from tools.preview_fixture import fixture as base_fixture
 
 
 def fixture(root: Path):
-    """Returns the preview fixture with the synthetic identity issuer recorded."""
+    """Returns the preview fixture with the synthetic identity issuer recorded.
+
+    Args:
+        root: Repository root that holds the fixture sources.
+
+    Returns:
+        The reference, market and security SQL and the manifest with its
+            identity issuer.
+    """
     reference, market, security, manifest = base_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks a delegated gas agent records once and replays refuse after revocation."""
+    """Checks a delegated gas agent records once and replays refuse after revocation.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant, workspace and
+            identity issuer.
+
+    Raises:
+        AssertionError: When the native role boundary accepts a non-agent gas
+            operator or an ordinary role on an agent.
+    """
     metadata = json.loads(
         query("""SELECT jsonb_agg(jsonb_build_object('signature',p.oid::regprocedure::text,'sourceHash',md5(p.prosrc),
       'language',l.lanname,'owner',r.rolname,'securityDefiner',p.prosecdef,'config',p.proconfig,'volatility',p.provolatile,

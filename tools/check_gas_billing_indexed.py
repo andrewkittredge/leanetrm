@@ -25,7 +25,13 @@ MONTHLY_FIXING = identity("7", 94610 * 100 + 90)
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks indexed gas billing with fixings and quantity corrections."""
+    """Checks indexed gas billing with fixings and quantity corrections.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -542,6 +548,11 @@ def point_checks(c: PreviewClient, context: dict[str, str], trade):
 
     The in-term fixture receives 100 a day and pays the location's daily index, fixed at 3.19 for 4 November 2026,
     with no spread, on the tenth of the next month. December, on the location's monthly period, has not started.
+
+    Args:
+        c: Preview client signed in to read and record billing.
+        context: Selected context the billing reads and records use.
+        trade: Id of the booked in-term point trade.
     """
     read = c.call("gas/billing/read", {"context": context, "tradeId": trade})
     claims = {row["day"]: row for row in read["claims"]}

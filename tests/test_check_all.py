@@ -129,7 +129,16 @@ POINT_TRADER_MARKS = {
 
 
 def gas_helpers(group: str, helpers: set[str]):
-    """Returns the subset of `helpers` that a gas `group` should run."""
+    """Returns the subset of `helpers` that a gas `group` should run.
+
+    Args:
+        group: CI group name: `all`, `gas-native`, `gas-browser` or another group.
+        helpers: Gas helper module names, browser helpers ending in `_browser`.
+
+    Returns:
+        All helpers for `all`, the non-browser or browser helpers for the gas
+            groups, and none for any other group.
+    """
     if group == "all":
         return helpers
     if group == "gas-native":

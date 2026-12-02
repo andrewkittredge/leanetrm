@@ -54,7 +54,16 @@ UNMAPPED = {
 
 
 def verify(rows: list[dict[str, str]], *outside_plan):
-    """Runs `verify_instrument_dates` with `rows` as the stored contracts."""
+    """Runs `verify_instrument_dates` with `rows` as the stored contracts.
+
+    Args:
+        rows: Contract rows the stubbed query returns for the stored contracts.
+        *outside_plan: Optional list of contract ids that carry their own dates,
+            passed on as `outside_plan`.
+
+    Returns:
+        The result of `verify_instrument_dates`.
+    """
 
     def query(sql: str):
         return json.dumps(rows if "market_data.contracts" in sql else PILLARS)

@@ -15,7 +15,13 @@ if TYPE_CHECKING:
 
 
 def run_checks(Client: type, check: Callable[..., None], query: Callable[[str], Any]):
-    """Checks recorded default shock revisions and the catalog's offered sizes."""
+    """Checks recorded default shock revisions and the catalog's offered sizes.
+
+    Args:
+        Client: Preview client class; one signed-in instance per profile.
+        check: Records a named passing condition or raises `AssertionError`.
+        query: Runs SQL on the preview database; reads the curve's quote tick.
+    """
 
     def client(profile: str):
         value = Client()
@@ -71,7 +77,14 @@ def run_checks(Client: type, check: Callable[..., None], query: Callable[[str], 
     )
 
     def setup(who: PreviewClient):
-        """The defaults editor's own read of the close: its certified context, within the session that records."""
+        """The defaults editor's own read of the close: its certified context, within the session that records.
+
+        Args:
+            who: Signed-in client whose session opens the editor.
+
+        Returns:
+            The editor setup with its context, `asOf`, edit right and owner states.
+        """
         return who.call(
             "curve-shock-defaults/setup", {"snapshotId": frame["id"], "owners": [owner]}
         )

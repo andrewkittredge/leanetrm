@@ -15,7 +15,11 @@ if TYPE_CHECKING:
 
 
 def cancelling_rates(f: TransportCapacityFixture):
-    """Checks exact hourly rates for claims with large cancelling denominators."""
+    """Checks exact hourly rates for claims with large cancelling denominators.
+
+    Args:
+        f: Transport capacity fixture that defines, plans and reads capacity.
+    """
     primes = []
     candidate = 100003
     while len(primes) < 220:

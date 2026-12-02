@@ -22,7 +22,17 @@ def checkpoint(
     service_components: int,
     name: str,
 ):
-    """Runs the native park-loan PV and scenario checkpoint when DOTNET is set."""
+    """Runs the native park-loan PV and scenario checkpoint when DOTNET is set.
+
+    Args:
+        f: Park-loan fixture holding the database, market inputs and context capture.
+        booked: Booking receipt of the park-loan trade.
+        book: Book id of the trade.
+        exposure: PV per unit of mark; the expected base, up and down PVs are 3, 4 and 2 times it plus `unpaid`.
+        unpaid: Unpaid amount included in each expected PV.
+        service_components: Expected number of service components.
+        name: Name of the checkpoint.
+    """
     dotnet = os.environ.get("DOTNET")
     if not dotnet:
         return

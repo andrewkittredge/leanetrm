@@ -25,7 +25,16 @@ class CommitAckProxy:
         runtime_user: str = "pilot_fixture_runtime",
         port: int = 55439,
     ):
-        """Stores the upstream socket, proxy path, commit probe and runtime user."""
+        """Stores the upstream socket, proxy path, commit probe and runtime user.
+
+        Args:
+            upstream_socket: Unix socket of the owned PostgreSQL server.
+            directory: New private directory that holds the proxy socket.
+            committed: Returns durable evidence once the expected report and
+                terminal state have committed, or nothing before then.
+            runtime_user: Login whose COMMIT acknowledgement may be dropped.
+            port: Port number in the proxy socket's name.
+        """
         self.upstream = str(upstream_socket)
         self.directory = Path(directory)
         self.path = self.directory / f".s.PGSQL.{port}"
@@ -42,7 +51,18 @@ class CommitAckProxy:
 
     @staticmethod
     def read_exact(connection, length: int):
-        """Reads exactly `length` bytes, raising `EOFError` if the peer closes."""
+        """Reads exactly `length` bytes, raising `EOFError` if the peer closes.
+
+        Args:
+            connection: Socket to read from.
+            length: Number of bytes to read.
+
+        Returns:
+            The bytes read.
+
+        Raises:
+            EOFError: When the peer closes before `length` bytes arrive.
+        """
         chunks = bytearray()
         while len(chunks) < length:
             chunk = connection.recv(length - len(chunks))
@@ -52,7 +72,11 @@ class CommitAckProxy:
         return bytes(chunks)
 
     def __enter__(self):
-        """Creates the proxy socket and starts accepting connections."""
+        """Creates the proxy socket and starts accepting connections.
+
+        Returns:
+            The running proxy.
+        """
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=False)
         self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.listener.bind(str(self.path))
@@ -77,7 +101,11 @@ class CommitAckProxy:
             thread.start()
 
     def connection(self, client):
-        """Relays one session, dropping the first confirmed runtime COMMIT reply."""
+        """Relays one session, dropping the first confirmed runtime COMMIT reply.
+
+        Args:
+            client: Accepted client socket.
+        """
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         with self.lock:
             self.connections.update((client, server))
@@ -147,7 +175,12 @@ class CommitAckProxy:
 
     @staticmethod
     def forward_client(client, server):
-        """Copies client bytes to the server until the client closes."""
+        """Copies client bytes to the server until the client closes.
+
+        Args:
+            client: Client socket to read from.
+            server: Upstream server socket to write to.
+        """
         try:
             while True:
                 payload = client.recv(65536)
@@ -163,7 +196,11 @@ class CommitAckProxy:
                 pass
 
     def __exit__(self, *_):
-        """Stops the proxy, closes open connections and removes its socket."""
+        """Stops the proxy, closes open connections and removes its socket.
+
+        Args:
+            *_: Exception type, value and traceback; ignored.
+        """
         self.stopping.set()
         self.listener.close()
         with self.lock:

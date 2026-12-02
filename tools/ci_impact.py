@@ -40,7 +40,14 @@ ROOT_DOCUMENTS = frozenset(("README.md", "CONTRIBUTING.md", "CLA.md", "SECURITY.
 
 
 def consumers(path: str):
-    """Returns the CI groups that consume a changed repository path."""
+    """Returns the CI groups that consume a changed repository path.
+
+    Args:
+        path: Repository-relative POSIX path of a changed file.
+
+    Returns:
+        Names of the CI groups that consume `path`.
+    """
     parts = PurePosixPath(path).parts
     if path in ROOT_DOCUMENTS or (path.startswith("docs/") and path.endswith(".md")):
         return ("repository",)
@@ -72,7 +79,16 @@ def consumers(path: str):
 
 
 def plan(paths: list[Any] | tuple | None, *, event: str):
-    """Selects CI groups consuming a PR's paths; anything else runs every group."""
+    """Selects CI groups consuming a PR's paths; anything else runs every group.
+
+    Args:
+        paths: Changed paths; every group runs when `None` or empty.
+        event: CI event name; only `pull_request` can select fewer groups.
+
+    Returns:
+        The selected `groups` in declared order, whether the plan is `full` and
+        the `reason`.
+    """
     selected = {"repository"}
     reason = "Selected the union of declared path consumers."
     if event != "pull_request" or not paths:
@@ -86,7 +102,17 @@ def plan(paths: list[Any] | tuple | None, *, event: str):
 
 
 def changed_paths(root: Path, event: str, payload: dict[str, Any]):
-    """Lists paths changed by a pull request or push, or `None` if unknown."""
+    """Lists paths changed by a pull request or push, or `None` if unknown.
+
+    Args:
+        root: Repository checkout in which git runs.
+        event: CI event name, `pull_request` or `push`.
+        payload: CI event payload holding the commit identities.
+
+    Returns:
+        The changed paths, or `None` for another event or when a commit identity
+        or the diff is unavailable.
+    """
 
     def git(*arguments):
         return subprocess.check_output(

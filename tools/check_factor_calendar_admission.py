@@ -13,7 +13,13 @@ from tools.synthetic_schedule_stage import copy_stage
 def run_checks(
     query: Callable[..., Any], manifest: dict[str, Any], request: dict[str, Any]
 ):
-    """Checks native factor publication accepts the control and refuses mutations."""
+    """Checks native factor publication accepts the control and refuses mutations.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        request: Saved scheduled factor swap request copied for each probe.
+    """
     catalog = manifest["catalogId"]
     source = request["operationId"]
     accepted = []

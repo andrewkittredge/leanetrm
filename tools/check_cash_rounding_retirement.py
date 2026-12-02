@@ -5,7 +5,15 @@ from typing import Any
 
 
 def run_checks(query: Callable[[str], Any], migration: str):
-    """Checks that unsafe cash rounding retirement refuses atomically."""
+    """Checks that unsafe cash rounding retirement refuses atomically.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: SQL text of the retirement migration.
+
+    Raises:
+        AssertionError: When an unsafe retirement succeeds.
+    """
 
     def reject(prefix: str, code: str):
         try:

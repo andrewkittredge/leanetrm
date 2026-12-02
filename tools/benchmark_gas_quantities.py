@@ -19,7 +19,15 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run(url: str, query: Callable[[str], Any], manifest: dict[str, Any], api_pid: int):
-    """Seeds revised gas quantities, times their reads and prints the report."""
+    """Seeds revised gas quantities, times their reads and prints the report.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database to seed revisions and compare
+            batch reads.
+        manifest: Preview fixture manifest with the catalog id.
+        api_pid: Process id of the preview API whose RSS is sampled.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

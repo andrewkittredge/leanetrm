@@ -12,7 +12,14 @@ def run_checks(
     manifest: dict[str, Any],
     migration: str,
 ):
-    """Seed only the owned pre-upgrade fixture and roll back the entire probe."""
+    """Seed only the owned pre-upgrade fixture and roll back the entire probe.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        retained: Pre-upgrade fixture SQL scripts seeded inside the probe transaction.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        migration: SQL of the close book risk migration under test.
+    """
 
     def body(sql: str):
         return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")

@@ -7,7 +7,18 @@ from uuid import UUID, uuid4
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks exact PPA reference storage, sealing and consumer coverage."""
+    """Checks exact PPA reference storage, sealing and consumer coverage.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest with the PPA fixture.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When storage accepts an invalid PPA definition.
+    """
     catalog, revision, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (

@@ -9,7 +9,14 @@ from uuid import uuid4
 
 
 def malformed_report_window(today: date):
-    """Returns the latest past day clear of the DST oracle dates, with its offset."""
+    """Returns the latest past day clear of the DST oracle dates, with its offset.
+
+    Args:
+        today: Current UTC date.
+
+    Returns:
+        The selected day and its negative offset in days from `today`.
+    """
     # Keep the live worker's calendar separate from the fixed Eastern DST oracles.
     offset = -1
     while (today + timedelta(days=offset)).isoformat() in ("2026-11-01", "2026-11-02"):
@@ -24,7 +31,20 @@ def run_checks(
     root: Path,
     environment: dict[str, str],
 ):
-    """Runs the service-only power collection and correction checks."""
+    """Runs the service-only power collection and correction checks.
+
+    Args:
+        query: Runs SQL on the owned database; raises `RuntimeError` on failure.
+        manifest: Manifest with the reference catalog, tenant and workspace ids.
+        dotnet: Path of the dotnet executable that runs the collector.
+        root: Owned database socket directory, which also holds the collector
+            check files.
+        environment: Environment for the dotnet processes.
+
+    Raises:
+        AssertionError: When a divergent operating day is admitted, an invalid raw
+            collection operation is accepted or a stale job generation publishes.
+    """
     assert query("SELECT to_regclass('power_data.sources') IS NOT NULL;") == "t"
     assert (
         query(

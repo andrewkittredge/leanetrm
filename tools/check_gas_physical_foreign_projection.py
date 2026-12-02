@@ -22,7 +22,14 @@ from tools.preview_fixture import futures_brokers_sql
 
 
 def fixture(root: Path):
-    """Returns the principal inventory fixture with a zero-rate B source."""
+    """Returns the principal inventory fixture with a zero-rate B source.
+
+    Args:
+        root: Repository root holding the fixture sources.
+
+    Returns:
+        The reference, market and security fixture SQL and the manifest.
+    """
     reference, market, security, manifest = inventory_fixture(principal_fixture(root))
     original = "x.value+CASE WHEN x.role='parameter' THEN 0.04 ELSE 1.2 END"
     assert market.count(original) == 1
@@ -37,7 +44,18 @@ def fixture(root: Path):
 def configured(
     query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]
 ):
-    """Records title and dispatch, then runs the managed projection checks."""
+    """Records title and dispatch, then runs the managed projection checks.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant, workspace,
+            issuer and secondary revision ids.
+        state: Fixture state with the delivery account and policy, margin policy,
+            book and booking terms.
+
+    Raises:
+        RuntimeError: When the managed projection check fails.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

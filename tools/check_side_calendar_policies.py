@@ -14,7 +14,17 @@ from tools.check_reference_editing import main
 def calendar_terms(
     reference: str, revision: str, code: str = "test_utc_every_day", publication=None
 ):
-    """Returns the expected retained policy and the requested delivery/payment policy."""
+    """Returns the expected retained policy and the requested delivery/payment policy.
+
+    Args:
+        reference: Reference catalog id of the calendar.
+        revision: Reference revision id of the calendar.
+        code: Calendar code.
+        publication: Publication recorded in the retained calendar binding.
+
+    Returns:
+        The retained side calendar policy and the request policy that selects it.
+    """
     # Independently specified published fixture, not a database-generated oracle.
     calendar = {
         "contract": "captured_calendar_definition_v1",
@@ -57,7 +67,16 @@ def calendar_terms(
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks Side calendar retention, proofs, bindings and request admission."""
+    """Checks Side calendar retention, proofs, bindings and request admission.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Preview fixture manifest naming the catalog and reference revision.
+
+    Raises:
+        AssertionError: When a synthetic publication gate or proof relation lock is not acquired, or a calendar
+            reader does not wait on it.
+    """
     from tools.check_clock_captures import run_checks as check_clocks
 
     check_clocks(query, manifest)

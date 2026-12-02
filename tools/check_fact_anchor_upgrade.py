@@ -18,7 +18,20 @@ def run_checks(
     preserve_identity: bool = False,
     private_copies: dict[str, str] | None = None,
 ):
-    """Checks migration `number` refuses drifted helpers and can keep their identity."""
+    """Checks migration `number` refuses drifted helpers and can keep their identity.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text result.
+        migration: Migration file whose guard and body are checked.
+        number: Migration number the guard reports.
+        guard: Name of the migration's upgrade guard.
+        signatures: Guarded helper signatures; the two fact-anchor helpers when
+            omitted.
+        preserve_identity: Whether to also check that applying the migration
+            keeps each public helper's identity, grants and parsed dependencies.
+        private_copies: Private copy signature per public helper whose
+            implementation and authority must match it.
+    """
     changes = []
     signatures = signatures or (
         "security.read_observation_facts(uuid,uuid,uuid[])",

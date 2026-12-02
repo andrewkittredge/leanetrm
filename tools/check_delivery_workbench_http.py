@@ -22,7 +22,14 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def fixture(root: Path):
-    """Returns the preview fixture extended with the crude input market."""
+    """Returns the preview fixture extended with the crude input market.
+
+    Args:
+        root: Repository root the fixture files are read from.
+
+    Returns:
+        The reference, market and access SQL and the manifest.
+    """
     reference, market, access, manifest = preview_fixture(root, fixing_frames=True)
     reference, market, manifest = prepare_crude(reference, market, manifest)
     manifest["inputMarkets"] = [manifest.pop("crudeMarket")]
@@ -31,7 +38,16 @@ def fixture(root: Path):
 
 
 def daily_route(f: RouteFixture, *, quantity: str = "100"):
-    """Use native executable points and an exact whole gas day, without conversion."""
+    """Use native executable points and an exact whole gas day, without conversion.
+
+    Args:
+        f: Route fixture that records the capacity, entitlement and route.
+        quantity: Receipt and delivery quantity of the daily claim.
+
+    Returns:
+        The route id, route plan id, route state version and receipt and delivery
+        node ids.
+    """
     start, end = "2021-01-01T00:00:00Z", "2021-01-02T00:00:00Z"
     definition = f.definition("synthetic_delivery_daily_capacity")
     limit = dict(**{"from": start}, through=end, maximumPerHour="100")

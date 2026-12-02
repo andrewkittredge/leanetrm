@@ -9,7 +9,18 @@ from uuid import uuid4
 
 
 def run_checks(client, query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks delivery-source metadata and period reads over HTTP."""
+    """Checks delivery-source metadata and period reads over HTTP.
+
+    Args:
+        client: Signed-in hosted client whose calls return the body and response.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the reference catalog and revision ids.
+
+    Raises:
+        AssertionError: When a retained delivery source accepts different units and
+            references, or the delivery day has no cutoff before its first
+            publication.
+    """
     r, rr = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
     catalog, _ = client.call("/api/power-imports")
     source = next(

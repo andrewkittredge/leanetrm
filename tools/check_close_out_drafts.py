@@ -24,7 +24,15 @@ PERIODS = [
 
 
 def prepare(market: str, manifest: dict[str, Any]):
-    """Publish February's synthetic monthly index fixing and a close that pins it with the January 31 prices."""
+    """Publish February's synthetic monthly index fixing and a close that pins it with the January 31 prices.
+
+    Args:
+        market: Market seed SQL ending in COMMIT.
+        manifest: Fixture manifest; gains a February frame pinning the new fixings.
+
+    Returns:
+        The market SQL with the fixing rows inserted before its final COMMIT.
+    """
     base = next(f for f in manifest["frames"] if f["at"] == "2021-01-31T08:00:00Z")
     # The same series and identities as the fixture's own monthly fixings (preview_fixture.fixture), for the month it leaves out.
     fixings = [
@@ -58,7 +66,18 @@ def run_checks(
     owned_root: Path,
     environment: dict[str, str],
 ):
-    """Run the close-out draft checks and return the fixture they booked, which the browser scenario reads."""
+    """Run the close-out draft checks and return the fixture they booked, which the browser scenario reads.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        dotnet: dotnet executable that runs the API checks project.
+        owned_root: Owned temporary folder where the booked fixture is written as JSON.
+        environment: Process environment for the API checks run.
+
+    Returns:
+        Booked positions and working selections, saved as `close-out-drafts.json`.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -409,7 +428,15 @@ def run_checks(
     pins = ",".join(f"'{oid}'" for oid in booking["observationIds"])
 
     def without(contracts: str, what: str):
-        """An explicit working selection without prices of the given contracts."""
+        """An explicit working selection without prices of the given contracts.
+
+        Args:
+            contracts: Quoted, comma-separated contract ids for an SQL `IN` list.
+            what: Name of the contracts used in the failure message.
+
+        Returns:
+            The booking frame as an unpinned selection without those contracts' prices.
+        """
         removed = set(
             query(
                 f"SELECT o.id FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) "

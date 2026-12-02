@@ -17,7 +17,24 @@ def checks(
     snapshot: str,
     calendar_source,
 ):
-    """Checks swap net profile, lifecycle settlement and source boundaries."""
+    """Checks swap net profile, lifecycle settlement and source boundaries.
+
+    Args:
+        query: Runs SQL on the owned database as its owner.
+        manifest: Fixture manifest with the catalog and reference revision ids.
+        call: Runs SQL in a trader's runtime context and returns its text result.
+        managed: Runs a packet through the managed lifecycle swap check process
+            and returns its booked, reviewed and outcome records.
+        booking: Booking request of the swap whose net settlement is checked.
+        occurrence: Determination profile command saved for each membership.
+        determine_policy: Lifecycle action policy command the net policy copies.
+        snapshot: Snapshot id the packets select.
+        calendar_source: Market catalog whose revocation must refuse net actions.
+
+    Raises:
+        AssertionError: When a forged calculation or a repeated gross line is
+            admitted.
+    """
     catalog = manifest["catalogId"]
 
     def lit(value: dict[str, Any]):

@@ -19,7 +19,15 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
-    """Seals a new alias bundle and checks conflicting and shared alias bounds."""
+    """Seals a new alias bundle and checks conflicting and shared alias bounds.
+
+    Args:
+        owner: Client of the job owner, which creates and cancels pilot-close jobs.
+        body: Pilot-close job request whose schedule and definition are copied.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+    """
     catalog = manifest["catalogId"]
     revision, contract, series, observation = (str(uuid4()) for _ in range(4))
     aliases = ["synthetic_native_alias_a", "synthetic_native_alias_b"]

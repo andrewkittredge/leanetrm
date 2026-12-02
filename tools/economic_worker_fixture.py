@@ -18,7 +18,14 @@ def provision(
     *,
     permissions: tuple,
 ):
-    """Provisions worker `login`, adding only the listed `permissions`."""
+    """Provisions worker `login`, adding only the listed `permissions`.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        login: Worker login to provision.
+        permissions: Extra permissions to grant; only ReadGasOwnedHoldings is allowed.
+    """
     # Risk analyst reads owned gas as installed (D460); this worker holds it only where `permissions` says so.
     provision_worker(query, manifest, login, without=("ReadGasOwnedHoldings",))
     for permission in permissions:
@@ -42,7 +49,22 @@ def run_saved(
     expected_jobs: int,
     verify_mode: str = "--economic-worker-verify",
 ):
-    """Runs saved economic reports through a native worker; checks exact replay."""
+    """Runs saved economic reports through a native worker; checks exact replay.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        packet: Saved worker packet in the owned socket folder.
+        frozen: Folder of frozen API and check binaries.
+        login: Provisioned worker login.
+        permissions: Permissions the worker was given; decides whether jobs need gas.
+        expected_jobs: Number of saved jobs the receipts must hold.
+        verify_mode: Checks-project mode that verifies the replay.
+
+    Raises:
+        RuntimeError: When the worker or verification run exits with an error.
+        AssertionError: When a worker result differs from its saved report.
+    """
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory == packet.parent.resolve() and directory.name.startswith(
         "oetrm-ref-"

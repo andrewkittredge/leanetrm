@@ -120,7 +120,26 @@ def admit(
     expected_admission_error: str | None = None,
     **definition,
 ):
-    """Save one scheduled action without running it: the job, or None when its admission is refused as expected."""
+    """Save one scheduled action without running it: the job, or None when its admission is refused as expected.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        call: Runs SQL under the scheduling user's context and returns its output.
+        execution_permission: Permission the service executes with, `AmendTrade`
+            or `BookTrade`.
+        extra_permissions: Further gas holdings permissions the service needs.
+        expected_admission_error: Error code the admission must refuse with, if any.
+        **definition: Lifecycle action terms: close, target, action, occurrence, policy
+            and settings.
+
+    Returns:
+        The created job, or None when admission is refused as expected.
+
+    Raises:
+        AssertionError: When admission succeeds despite
+            `expected_admission_error`.
+    """
     _prepare(query, manifest, execution_permission, extra_permissions)
     create = f"SELECT automation.create_lifecycle_job('{manifest['catalogId']}',{_lit(_request(**definition))})::text;"
     if expected_admission_error is None:
@@ -138,7 +157,15 @@ def admit(
 
 
 def _run(query: Callable[..., Any], job):
-    """The job's single run, in a claim's shape, with the state and login it finished with; empty when nothing claimed it."""
+    """The job's single run, in a claim's shape, with the state and login it finished with; empty when nothing claimed it.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        job: Job identifier.
+
+    Returns:
+        The run as JSON text, or empty text.
+    """
     return query(
         "SELECT jsonb_build_object('id',r.id,'jobId',r.job_id,'operation',j.operation,'fence',r.fence,'workerId',r.worker_id,"
         "'leaseUntil',r.lease_until,'deadlineAt',r.deadline_at,'dueAt',r.due_at,'intervalSeconds',j.interval_seconds,'profile',NULL,"
@@ -160,7 +187,24 @@ def process(
     """Run the next due job, which must be this one.
 
     A run refused by name records no result; it is finished with that code and its job cancelled, as a worker leaves a
-    refused occurrence. `scheduler`, a (login, run once) pair, runs the real worker process instead of a fixture claim.
+    refused occurrence.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers written for the check run.
+        call: Runs SQL under the scheduling user's context and returns its output.
+        job: Identifier of the job that must run next.
+        mode: Expected result mode; only `automatic` records a lifecycle command.
+        refusal: Error code the run must be refused with, if any.
+        dotnet: Path of the dotnet executable; `DOTNET` or `dotnet` when omitted.
+        scheduler: A (login, run once) pair that runs the real worker process
+            instead of a fixture claim.
+
+    Returns:
+        The run's claim.
+
+    Raises:
+        RuntimeError: When the fixture-claimed run fails.
     """
     if scheduler is not None:
         assert refusal is None, (
@@ -236,7 +280,30 @@ def execute(
     scheduler=None,
     **definition,
 ):
-    """Admit and process one scheduled job, optionally probing rollback first."""
+    """Admit and process one scheduled job, optionally probing rollback first.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        call: Runs SQL under the scheduling user's context and returns its output.
+        execution_permission: Permission the service executes with, `AmendTrade`
+            or `BookTrade`.
+        extra_permissions: Further gas holdings permissions the service needs.
+        expected_admission_error: Error code the admission must refuse with;
+            when given, the job is only admitted, not processed.
+        terminal_boundary: Whether to first probe that unfinished runs roll
+            back their native effects.
+        dotnet: Path of the dotnet executable; `DOTNET` or `dotnet` when omitted.
+        scheduler: A (login, run once) pair that runs the real worker process.
+        **definition: Lifecycle action terms: close, target, action, occurrence, policy
+            and settings.
+
+    Returns:
+        None when admission is refused as expected, otherwise the run's claim.
+
+    Raises:
+        RuntimeError: When a terminal boundary probe run fails.
+    """
     if expected_admission_error is not None:
         return admit(
             query,

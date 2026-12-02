@@ -26,7 +26,12 @@ TABLES = (
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks market rows are read only under fresh, current, scoped authority."""
+    """Checks market rows are read only under fresh, current, scoped authority.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview fixture manifest with the catalog, revision, tenant and workspace.
+    """
     catalog, revision, tenant, workspace = [
         str(UUID(manifest[key]))
         for key in ["catalogId", "revisionId", "tenantId", "workspaceId"]

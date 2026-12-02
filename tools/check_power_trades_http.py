@@ -25,7 +25,15 @@ def original_physical_authority(
     manifest: dict[str, Any],
     selected: dict[str, dict[str, str]],
 ):
-    """A later grant cannot replace the selected read's original authority."""
+    """A later grant cannot replace the selected read's original authority.
+
+    Args:
+        client: Signed-in trader client.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+        selected: Exact get request of the selected physical power trade.
+    """
     role = query("SELECT id FROM security.roles WHERE code='trader';")
     actor = query(
         "SELECT principal_id FROM security.identity_bindings WHERE subject='trader';"
@@ -177,7 +185,22 @@ def run_checks(
     operating_predecessors: dict[str, Any] | None,
     other_plans: list[Any] | tuple = (),
 ):
-    """Runs the operating-right trade booking, replay and reopening checks."""
+    """Runs the operating-right trade booking, replay and reopening checks.
+
+    Args:
+        client: Signed-in preview client.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        plan: Battery operating plan the trade books.
+        operating_predecessors: Predecessor helper definitions captured before
+            migration 0356, by signature, for the populated upgrade check.
+        other_plans: Kind, plan, expected value and expected gross of each further
+            operating trade.
+
+    Returns:
+        The booked trade's ids, reference, facility, book and snapshot, with its
+        hedge.
+    """
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-15")["id"]
     route = "physical/power-trades/"
@@ -589,7 +612,17 @@ def check_composition(
     frame,
     context: dict[str, str],
 ):
-    """Checks a booked assembly of independent operating Sides over HTTP."""
+    """Checks a booked assembly of independent operating Sides over HTTP.
+
+    Args:
+        client: Signed-in trader client.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        legacy: Booked operating-right request the assembly is built from.
+        route: Path prefix of the physical power trade routes.
+        frame: Snapshot id of the bookings and reads.
+        context: Trading context of the position reads.
+    """
     from datetime import date, timedelta
 
     request = deepcopy(legacy)

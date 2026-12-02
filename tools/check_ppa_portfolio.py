@@ -37,7 +37,13 @@ MONEY_BY_BOOK = {
 
 
 def check(name: str, condition: bool, detail: dict | list | None = None):
-    """Asserts `condition`, reporting `detail` on failure, and prints a pass."""
+    """Asserts `condition`, reporting `detail` on failure, and prints a pass.
+
+    Args:
+        name: Check name printed on success and reported on failure.
+        condition: Whether the check passed.
+        detail: Values reported with a failure.
+    """
     assert condition, f"{name}: {detail}"
     print("PASS", name, flush=True)
 
@@ -52,7 +58,21 @@ def check_blotter(
     ppa,
     bundle: dict[str, Any],
 ):
-    """The Blotter lists the other-version PPA unvalued, values the rest, and leaves the PPA out of valuation totals."""
+    """The Blotter lists the other-version PPA unvalued, values the rest, and leaves the PPA out of valuation totals.
+
+    Args:
+        client: Authenticated client that reads the trading workspace.
+        query: Runs SQL on the preview database and returns its text result.
+        catalog: Trading catalog id.
+        frame: Workspace frame whose id selects the snapshot.
+        book: Id of the book holding the future and the PPA.
+        future: Trade id of the future.
+        ppa: Trade id of the PPA.
+        bundle: PPA bundle with its definition and reference revisions.
+
+    Returns:
+        The workspace context and the view scoped to `book`.
+    """
     context = {
         "snapshotId": frame["id"],
         "convention": "trading_workspace_v1",
@@ -142,7 +162,19 @@ def run_checks(
     psql: list[Path | str],
     database_environment: dict[str, str],
 ):
-    """Checks whole-book consumers refuse a PPA book subset the Blotter reports."""
+    """Checks whole-book consumers refuse a PPA book subset the Blotter reports.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, scope and PPA bundle.
+        dotnet: Path of the dotnet executable that runs the check project.
+        owned_root: Directory of this run's owned files, which receives the
+            check input.
+        environment: Environment of the check project process.
+        psql: psql command for the lock-holding session.
+        database_environment: Environment of the psql process.
+    """
     catalog, tenant, workspace = [
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     ]
@@ -313,7 +345,22 @@ def check_publication_reference(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """A listed, unvalued PPA still owns its exact non-root reference authority."""
+    """A listed, unvalued PPA still owns its exact non-root reference authority.
+
+    Args:
+        client: Authenticated client that reads and streams the workspace.
+        context: Workspace context of the reads.
+        view: Blotter view scoped to the PPA book.
+        reference: Non-root reference catalog id of the PPA bundle.
+        manifest: Preview fixture manifest with the root catalog and scope.
+        query: Runs SQL on the preview database and returns its text result.
+        psql: psql command for the lock-holding session.
+        environment: Environment of the psql process.
+
+    Raises:
+        AssertionError: When a gated read does not reach its expected wait in
+            time.
+    """
     assert reference != manifest["referenceCatalogId"]
     where = f"catalog_id='{reference}' AND tenant_id='{manifest['tenantId']}' AND workspace_id='{manifest['workspaceId']}'"
     saved = query(

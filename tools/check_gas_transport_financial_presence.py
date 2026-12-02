@@ -22,7 +22,12 @@ SIGNATURES = (
 
 
 def before_migration(query: Callable[..., Any], migration):
-    """Before 0357, runs the upgrade guard checks on its presence helpers."""
+    """Before 0357, runs the upgrade guard checks on its presence helpers.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        migration: Migration file about to be applied.
+    """
     if migration.name == "0357_scoped_transport_financial_presence.sql":
         guard_checks(
             query,
@@ -34,7 +39,15 @@ def before_migration(query: Callable[..., Any], migration):
 
 
 def rejected(work: Callable[..., Any], code: str):
-    """Asserts `work` raises a `RuntimeError` that mentions `code`."""
+    """Asserts `work` raises a `RuntimeError` that mentions `code`.
+
+    Args:
+        work: Callable expected to be refused.
+        code: Text the refusal message must contain.
+
+    Raises:
+        AssertionError: When `work` succeeds or its error lacks `code`.
+    """
     try:
         work()
     except RuntimeError as error:
@@ -44,7 +57,14 @@ def rejected(work: Callable[..., Any], code: str):
 
 
 def array(values: list[str] | None):
-    """Returns a SQL `uuid[]` literal, or `NULL` for no selector."""
+    """Returns a SQL `uuid[]` literal, or `NULL` for no selector.
+
+    Args:
+        values: UUID texts to select, or None for no selector.
+
+    Returns:
+        The SQL array literal or `NULL`.
+    """
     return (
         "NULL"
         if values is None
@@ -53,7 +73,16 @@ def array(values: list[str] | None):
 
 
 def bind(f, context, at: str):
-    """Returns SQL binding the market and trading contexts at `at`."""
+    """Returns SQL binding the market and trading contexts at `at`.
+
+    Args:
+        f: Fixture naming the catalog.
+        context: Id of the captured operation context.
+        at: Trading instant; its date is the business day.
+
+    Returns:
+        The two context-binding SQL statements.
+    """
     return (
         f"SELECT security.use_market_context('{f.catalog}','{context}');"
         f"SELECT security.use_trading_context('{f.catalog}','{at}','{at[:10]}');"
@@ -69,7 +98,19 @@ def scope(
     *,
     profile: str = "trader",
 ):
-    """Returns the scoped Transport financial presence result for the selectors."""
+    """Returns the scoped Transport financial presence result for the selectors.
+
+    Args:
+        f: Financial Transport fixture that runs the SQL.
+        context: Id of the captured operation context.
+        at: Trading instant of the read.
+        books: Book ids to scope, or None for no book selector.
+        trades: Trade ids to scope, or None for no trade selector.
+        profile: Profile the read runs as.
+
+    Returns:
+        `t` when Transport financial trades are present in the scope, otherwise `f`.
+    """
     return f.call(
         bind(f, context, at)
         + f"SELECT security.require_gas_transport_financial_scope('{f.catalog}',"
@@ -81,7 +122,17 @@ def scope(
 def absence_commit(
     f, context, at, books: list[str], trades: list[str] | None = None, *, marker=None
 ):
-    """Requires scoped absence, then presence under the original authority bound."""
+    """Requires scoped absence, then presence under the original authority bound.
+
+    Args:
+        f: Fixture that runs the SQL.
+        context: Id of the captured operation context.
+        at: Trading instant of the read.
+        books: Book ids to scope.
+        trades: Trade ids to scope, or None for no trade selector.
+        marker: Application name the transaction sets after capturing its authority,
+            so a concurrent observer can find it.
+    """
     captured = (
         ""
         if marker is None
@@ -99,7 +150,12 @@ def absence_commit(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks scoped Transport absence leaves unrelated positions unconstrained."""
+    """Checks scoped Transport absence leaves unrelated positions unconstrained.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+    """
     f = TransportCapacityFixture(query, manifest)
     seed = f.capture()
     from datetime import datetime, timedelta
@@ -211,7 +267,11 @@ def checks(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def future_birth(f: FinancialTransportFixture):
-    """Checks an opening absence keeps a source-known future agreement fenced."""
+    """Checks an opening absence keeps a source-known future agreement fenced.
+
+    Args:
+        f: Financial Transport fixture; its book, capacity and clocks are restored afterwards.
+    """
     hidden = f.capture()
     original = f.book, f.entitlement, f.capacity_version, f.at, f.valuation_at
     try:
@@ -248,7 +308,14 @@ def future_birth(f: FinancialTransportFixture):
 
 
 def original_authority(f: FinancialTransportFixture, context, at: str, book: str):
-    """Checks a waiting absence read cannot renew its bound from a successor grant."""
+    """Checks a waiting absence read cannot renew its bound from a successor grant.
+
+    Args:
+        f: Financial Transport fixture that runs the SQL.
+        context: Id of the captured operation context of the absence read.
+        at: Trading instant of the absence read.
+        book: Id of a book with no Transport financial trades.
+    """
     q = f.query
     role = q("SELECT id FROM security.roles WHERE code='trader';")
     actor = q(

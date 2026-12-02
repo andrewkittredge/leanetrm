@@ -22,7 +22,26 @@ def database(
     *,
     before: int = 125,
 ):
-    """Yields SQL runners for a temporary database migrated only below `before`."""
+    """Yields SQL runners for a temporary database migrated only below `before`.
+
+    Args:
+        query: Runs SQL on the owned preview database; creates and drops the
+            temporary database.
+        psql: psql command line whose `-d` database is replaced by the temporary
+            one.
+        environment: Environment for the psql processes.
+        root: Repository root holding the migrations.
+        statements: Fixture SQL applied after the migrations, without role or
+            clock publication statements.
+        before: First migration number not applied.
+
+    Yields:
+        A runner that executes SQL on the temporary database and returns its
+        output, and the psql command line it uses.
+
+    Raises:
+        RuntimeError: When a migration or fixture statement fails.
+    """
     name = "openetrm_before_retention_" + uuid4().hex
     target = [str(value) for value in psql]
     target[target.index("-d") + 1] = name
@@ -78,7 +97,16 @@ def ppa(
     statements: list,
     manifest: dict[str, Any],
 ):
-    """Runs the PPA booking and temporal storage checks on the pre-retention schema."""
+    """Runs the PPA booking and temporal storage checks on the pre-retention schema.
+
+    Args:
+        query: Runs SQL on the owned preview database.
+        psql: psql command line for the temporary database.
+        environment: Environment for the psql processes.
+        root: Repository root holding the migrations.
+        statements: Fixture SQL applied after the migrations.
+        manifest: Fixture manifest the storage checks read.
+    """
     from tools.check_ppa_bookings_storage import run_checks as booking_checks
     from tools.check_ppa_temporal_storage import run_checks as temporal_checks
 
@@ -95,7 +123,19 @@ def swaps(
     statements: list,
     manifest: dict[str, Any],
 ):
-    """Runs whole-term swap checks, then checks 0125 refuses unscheduled bookings."""
+    """Runs whole-term swap checks, then checks 0125 refuses unscheduled bookings.
+
+    Args:
+        query: Runs SQL on the owned preview database.
+        psql: psql command line for the temporary database.
+        environment: Environment for the psql processes.
+        root: Repository root holding the migrations.
+        statements: Fixture SQL applied after the migrations.
+        manifest: Fixture manifest the storage checks read.
+
+    Raises:
+        AssertionError: When migration 0125 accepts the unscheduled bookings.
+    """
     from tools.check_whole_term_swap_schema import run_storage_checks
 
     with database(query, psql, environment, root, statements) as (native, _):
@@ -137,7 +177,16 @@ def ordinary_swaps(
     statements: list,
     manifest: dict[str, Any],
 ):
-    """Runs the historical swap storage checks below migration 0123."""
+    """Runs the historical swap storage checks below migration 0123.
+
+    Args:
+        query: Runs SQL on the owned preview database.
+        psql: psql command line for the temporary database.
+        environment: Environment for the psql processes and storage checks.
+        root: Repository root holding the migrations.
+        statements: Fixture SQL applied after the migrations.
+        manifest: Fixture manifest the storage checks read.
+    """
     from tools.check_swaps_storage import run_checks
 
     # This historical scalar writer has no explicit settlement contract. Its

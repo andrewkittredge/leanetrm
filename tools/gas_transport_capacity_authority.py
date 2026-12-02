@@ -17,7 +17,12 @@ if TYPE_CHECKING:
 
 
 def authority(f: TransportCapacityFixture, rejected: Callable[[Any, str], None]):
-    """Checks capacity admissions need current gas and reference authority only."""
+    """Checks capacity admissions need current gas and reference authority only.
+
+    Args:
+        f: Transport capacity fixture with its query, commands and reads.
+        rejected: Asserts an action is refused with a RuntimeError naming a code.
+    """
     q, manifest = f.query, f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")
     actor = q(
@@ -263,7 +268,12 @@ def authority(f: TransportCapacityFixture, rejected: Callable[[Any, str], None])
 
 
 def scope_entry_waits(f, rejected: Callable[..., None]):
-    """Conditional admission precedes a supported initial scope-table wait."""
+    """Conditional admission precedes a supported initial scope-table wait.
+
+    Args:
+        f: Transport capacity fixture with its query, commands and reads.
+        rejected: Asserts an action is refused with a RuntimeError naming a code.
+    """
     q, manifest = f.query, f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")
     actor = q(
@@ -407,7 +417,12 @@ def scope_entry_waits(f, rejected: Callable[..., None]):
 
 
 def directory_scope(f: TransportCapacityFixture, rejected: Callable[[Any, str], None]):
-    """Checks inaccessible reference scopes do not consume the directory bound."""
+    """Checks inaccessible reference scopes do not consume the directory bound.
+
+    Args:
+        f: Transport capacity fixture with its query, commands and reads.
+        rejected: Asserts an action is refused with a RuntimeError naming a code.
+    """
     context = f.capture()
     # The producer's ordinary protocol creates every scope; no trigger/role
     # bypass is used just to populate the authorized-directory bound.

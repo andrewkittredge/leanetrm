@@ -7,7 +7,11 @@ from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(query: Callable[[str], Any]):
-    """Asserts schedule readers, foreign keys, row security and runtime grants."""
+    """Asserts schedule readers, foreign keys, row security and runtime grants.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+    """
     for part in ("grids", "rows", "edges", "bindings", "roots", "ports"):
         assert (
             query(
@@ -116,7 +120,14 @@ def run_stage_checks(
     generator_version: str = "whole_term_side_blocks_v3",
     program_version: str = "booked_side_program_v2",
 ):
-    """Literal arithmetic provides an independent small complete pricing graph."""
+    """Literal arithmetic provides an independent small complete pricing graph.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        generator_version: Side schedule generator version the stages are written for.
+        program_version: Booked side program version of the literal programs.
+    """
     import json
     from uuid import uuid4
 
@@ -1331,7 +1342,14 @@ def run_stage_checks(
         target_grids: list[dict[str, Any]],
         refused: bool = False,
     ):
-        """Different storage partitions must describe the same exact logical cells."""
+        """Different storage partitions must describe the same exact logical cells.
+
+        Args:
+            name: Synthetic schedule name used in both slots' identities.
+            source_grids: Grid geometries of the source schedule in slot 0.
+            target_grids: Grid geometries of the target schedule in slot 1.
+            refused: Expect the composition to be refused for mismatched ports.
+        """
         operation = str(uuid4())
         port = "synthetic_energy/0"
         for slot, geometries in enumerate((source_grids, target_grids)):
@@ -1535,7 +1553,16 @@ def run_stage_checks(
 def run_temporal_checks(
     url: str, query: Callable[[str], Any], manifest: dict[str, Any]
 ):
-    """A shared fixed Side does not inherit an unrelated curve's validity start."""
+    """A shared fixed Side does not inherit an unrelated curve's validity start.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+
+    Returns:
+        Expected PVs of the booked program instruments, and the context before them.
+    """
     from uuid import uuid4
 
     from tools.preview_client import PreviewClient

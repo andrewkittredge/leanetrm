@@ -15,7 +15,14 @@ def run_checks(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
-    """Checks schedule authority, idempotent saves, revisions, overlap and refusals."""
+    """Checks schedule authority, idempotent saves, revisions, overlap and refusals.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        client: Signed-in client to reuse; a new one is opened on `url` if omitted.
+    """
     passed = 0
 
     def check(name: str, condition: bool):

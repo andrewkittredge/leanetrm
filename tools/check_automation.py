@@ -25,7 +25,17 @@ def checks(
     worker_once: Callable[..., Any] | None = None,
     controller_once: Callable[..., Any] | None = None,
 ):
-    """Asserts job ownership, RLS, claims, fencing and cancellation in SQL."""
+    """Asserts job ownership, RLS, claims, fencing and cancellation in SQL.
+
+    Args:
+        query: Runs SQL on the disposable automation database and returns its text output.
+        worker_once: Runs the worker once over the queued jobs; None skips the worker checks.
+        controller_once: Runs the automation controller once for an execution profile; None
+            skips the controller checks.
+
+    Raises:
+        AssertionError: When a job check fails.
+    """
     assert query("SELECT to_regclass('automation.jobs') IS NOT NULL;") == "t", (
         "Durable jobs are missing"
     )
@@ -970,7 +980,11 @@ def checks(
 
 
 def main():
-    """Migrates a disposable PostgreSQL cluster and runs the job checks."""
+    """Migrates a disposable PostgreSQL cluster and runs the job checks.
+
+    Raises:
+        RuntimeError: When the owned cluster cannot be initialized, started or stopped.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--dotnet", type=Path)

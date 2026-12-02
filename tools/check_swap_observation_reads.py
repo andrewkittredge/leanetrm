@@ -18,7 +18,15 @@ def run_checks(
     booking: dict[str, Any],
     observation_trade,
 ):
-    """Checks that legacy swap sides skip unused observation tables."""
+    """Checks that legacy swap sides skip unused observation tables.
+
+    Args:
+        client: Trader client that books and reads the swaps.
+        query: Runs SQL on the preview database and returns its text output.
+        context: Current swap trading context.
+        booking: Swap booking with an observation schedule, rebooked without one as the legacy swap.
+        observation_trade: Trade id of a swap booked with a retained observation schedule.
+    """
     legacy = deepcopy(booking)
     legacy["operationId"] = str(uuid4())
     legacy["floating"].pop("observationSchedule")

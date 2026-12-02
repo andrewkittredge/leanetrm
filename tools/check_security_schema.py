@@ -18,12 +18,26 @@ DELEGATION = "b4000000-0000-0000-0000-000000000001"
 
 
 def principal(n: int):
-    """Returns the synthetic principal UUID numbered `n`."""
+    """Returns the synthetic principal UUID numbered `n`.
+
+    Args:
+        n: Principal number, placed in the UUID's last group.
+
+    Returns:
+        The principal UUID text.
+    """
     return f"b2000000-0000-0000-0000-{n:012d}"
 
 
 def grant(n: int):
-    """Returns the synthetic role grant UUID numbered `n`."""
+    """Returns the synthetic role grant UUID numbered `n`.
+
+    Args:
+        n: Grant number, placed in the UUID's last group.
+
+    Returns:
+        The role grant UUID text.
+    """
     return f"b3000000-0000-0000-0000-{n:012d}"
 
 
@@ -36,7 +50,19 @@ def run_checks(
     environment: dict[str, Any],
     children: list[Any],
 ):
-    """Applies the security migration and checks RLS isolation and grant timing."""
+    """Applies the security migration and checks RLS isolation and grant timing.
+
+    Args:
+        query: Runs labeled SQL on the disposable cluster, optionally expecting a
+            SQLSTATE.
+        reject: Runs a labeled statement in a rolled-back transaction, expecting
+            a SQLSTATE.
+        connection: Opens a named concurrent psql session once it is ready.
+        wait_for_lock: Waits until the named session is waiting on a lock.
+        psql: psql command line for concurrent sessions.
+        environment: Environment for the psql processes.
+        children: Collects started processes for cleanup.
+    """
     query(
         (ROOT / "db/migrations/0003_security.sql").read_text(),
         label="security/RLS migration applies",

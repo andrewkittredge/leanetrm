@@ -16,7 +16,18 @@ def run_checks(
     environment: dict[str, str],
     root: Path,
 ):
-    """Checks scheduled commands survive the factor upgrade in a fresh database."""
+    """Checks scheduled commands survive the factor upgrade in a fresh database.
+
+    Args:
+        query: Runs SQL on the preview database that creates and drops the
+            disposable database.
+        psql: psql command line; its `-d` value is replaced by the new database.
+        environment: Environment for the psql processes.
+        root: Repository root that holds the migrations and fixtures.
+
+    Raises:
+        AssertionError: When a statement in the disposable database fails.
+    """
     name = "openetrm_factor_upgrade_" + uuid4().hex
     target = list(psql)
     target[target.index("-d") + 1] = name

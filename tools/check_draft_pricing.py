@@ -20,7 +20,14 @@ def run_checks(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
-    """Prices unbooked deals and compares cash and exposure with independent oracles."""
+    """Prices unbooked deals and compares cash and exposure with independent oracles.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the reference catalog and revision.
+        client: Client to price with; a new one for `url` when None.
+    """
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

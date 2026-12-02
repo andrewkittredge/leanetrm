@@ -23,7 +23,12 @@ history_identity = None
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Runs the source upgrade checks and, at 0310, guards the option history read."""
+    """Runs the source upgrade checks and, at 0310, guards the option history read.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        migration: Migration file about to be applied.
+    """
     global history_identity
     source_upgrades(query, migration)
     if migration.name == "0310_cash_option_read_admission.sql":
@@ -69,7 +74,16 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def fixture(root: Path, *, solved: bool = False):
-    """Returns the source fixture with a synthetic cash-settled option and marks."""
+    """Returns the source fixture with a synthetic cash-settled option and marks.
+
+    Args:
+        root: Repository root the source fixture is built from.
+        solved: Uses a 3.10 strike with option marks 0.2 above intrinsic value instead of
+            a 2 strike marked at intrinsic value.
+
+    Returns:
+        The reference, market and security SQL and the manifest with its `cashOptionContract`.
+    """
     reference, market, security, manifest = source_fixture(root)
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
     ref_catalog, ref_revision = (
@@ -150,7 +164,15 @@ def read_admission(
     login: str,
     foreign: dict[str, Any],
 ):
-    """Checks the option history read admits only the selected worker scope."""
+    """Checks the option history read admits only the selected worker scope.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+        packet: Worker input packet; its `.economic-worker.json` sibling holds the worker receipts.
+        login: Database login of the read-only worker.
+        foreign: Booking of another option trade outside the selected scope.
+    """
     selected = json.loads(packet.read_text())
     receipts = json.loads(packet.with_suffix(".economic-worker.json").read_text())
     catalog = manifest["catalogId"]
@@ -217,7 +239,20 @@ def checks(
     margin_v2: bool = False,
     browser: Callable[..., None] | None = None,
 ):
-    """Books a synthetic cash option and checks its funded value via the worker."""
+    """Books a synthetic cash option and checks its funded value via the worker.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+        economic: Records explicit close sessions and verifies through the economic worker.
+        native_child: Also saves a manual exercise policy and profile for a native child future.
+        solved: Tells the worker the fixture uses option marks above intrinsic value.
+        margin_v2: Saves the margin policy with the v2 dated margin implementation.
+        browser: Optional check run last with the query, manifest, packet and frozen binaries.
+
+    Raises:
+        RuntimeError: When the cash option value check process fails.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

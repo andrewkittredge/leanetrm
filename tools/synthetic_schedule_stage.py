@@ -7,7 +7,16 @@ from uuid import UUID
 def copy_stage(
     catalog: str, source_request: dict[str, Any] | int | str | None, request: str
 ):
-    """Returns SQL copying a schedule request and its items under `request`."""
+    """Returns SQL copying a schedule request and its items under `request`.
+
+    Args:
+        catalog: Trading catalog id.
+        source_request: Id of the admitted schedule request to copy.
+        request: New request id given to the copy.
+
+    Returns:
+        The INSERT statements, with every id normalized as a UUID.
+    """
     catalog, source_request, request = (
         str(UUID(str(value))) for value in (catalog, source_request, request)
     )

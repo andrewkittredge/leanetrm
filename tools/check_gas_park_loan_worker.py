@@ -17,7 +17,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def differences(expected, actual, path: str = "$"):
-    """Returns the JSON paths where `expected` and `actual` differ."""
+    """Returns the JSON paths where `expected` and `actual` differ.
+
+    Args:
+        expected: Expected JSON value.
+        actual: Actual JSON value.
+        path: JSON path of these values.
+
+    Returns:
+        Each differing path; a missing key or list length mismatch differs at its parent.
+    """
     if isinstance(expected, dict) and isinstance(actual, dict):
         return [
             item
@@ -42,7 +51,12 @@ def differences(expected, actual, path: str = "$"):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Qualifies the frozen PRICE worker's fences, authority and report parity."""
+    """Qualifies the frozen PRICE worker's fences, authority and report parity.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Preview fixture manifest naming the seeded ids.
+    """
     f = ParkLoanFixture(query, manifest)
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory.name.startswith("oetrm-ref-")

@@ -6,7 +6,17 @@ from typing import Any
 
 
 def checks(query: Callable[..., Any], migration: Path):
-    """Checks the scope admission migration refuses drifted predecessor helpers."""
+    """Checks the scope admission migration refuses drifted predecessor helpers.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Path of the migration about to be applied; checks run only
+            for 0312.
+
+    Raises:
+        AssertionError: When the migration accepts a changed predecessor or
+            replaces a pre-existing entry point.
+    """
     if migration.name != "0312_gas_projection_scope_admission.sql":
         return
     body = (

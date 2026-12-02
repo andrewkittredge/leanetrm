@@ -8,7 +8,12 @@ from tools.assistant_context import check_guard
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
-    """Checks migration 0226 refuses drifted contract price guard triggers."""
+    """Checks migration 0226 refuses drifted contract price guard triggers.
+
+    Args:
+        query: Runs SQL on the database being upgraded.
+        migration: The 0226 migration file.
+    """
     changes = []
     for signature in (
         "market_data.guard_contract_price_term()",

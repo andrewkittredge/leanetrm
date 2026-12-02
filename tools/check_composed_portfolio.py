@@ -24,7 +24,20 @@ def run_checks(
     parent_price: Fraction,
     signed_price: Fraction,
 ):
-    """Runs the composed portfolio publish, booking, risk and worker checks."""
+    """Runs the composed portfolio publish, booking, risk and worker checks.
+
+    Args:
+        client: Authenticated client that switches profiles and calls the routes.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+        query: Runs SQL on the preview database and returns its text result.
+        run_worker: Runs the worker that completes queued risk jobs.
+        frame: Workspace frame whose id selects the snapshot.
+        parent: Published weighted curve version used as the first parent.
+        signed: Signed curve definition saved and published as the second parent.
+        terms: Swap booking terms whose floating leg selects the composed curve.
+        parent_price: Exact price of the first parent.
+        signed_price: Exact price of the signed parent.
+    """
     client.call("profile", {"profile": "editor"})
     signed = deepcopy(signed)
     signed.update(code="synthetic_signed_parent", name="Synthetic signed parent")
@@ -226,7 +239,17 @@ def run_checks(
 
 
 def check_weights(query: Callable[..., Any], manifest: dict[str, Any], curve_id):
-    """The database independently rejects invalid relations and post-insert draft drift."""
+    """The database independently rejects invalid relations and post-insert draft drift.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+        curve_id: Id of the published composed curve whose weights are copied.
+
+    Raises:
+        AssertionError: When a changed panel operator or policy publishes with
+            invalid retained weights.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

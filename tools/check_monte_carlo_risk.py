@@ -15,7 +15,14 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[..., Any],
 ):
-    """Checks Monte Carlo and PCA risk results, worker replay and authority."""
+    """Checks Monte Carlo and PCA risk results, worker replay and authority.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Preview manifest of the catalog and reference revisions.
+        query: Runs SQL on the preview database and returns its text output.
+        run_worker: Runs the risk worker once.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})

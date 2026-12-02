@@ -11,7 +11,12 @@ KNOWLEDGE_WORK = "SELECT 'WORK|'||coalesce(sum(seq_tup_read+idx_tup_fetch),0) FR
 
 
 def check_small_point_scope(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Asserts selected pin reads stay bounded despite 4096 unrelated facts."""
+    """Asserts selected pin reads stay bounded despite 4096 unrelated facts.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, revision and scope.
+    """
     catalog, revision, tenant, workspace = [
         manifest[k] for k in ("catalogId", "revisionId", "tenantId", "workspaceId")
     ]
@@ -59,7 +64,12 @@ def check_small_point_scope(query: Callable[..., Any], manifest: dict[str, Any])
 
 
 def check_reference_version_scope(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Asserts reference version visibility and bounded reads per captured view."""
+    """Asserts reference version visibility and bounded reads per captured view.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, revisions and scope.
+    """
     # The tuple bounds below hold for never-analysed tables. Statistics on these few hundred rows make a sequential read
     # the cheaper plan, and automatic analysis would take them at a moment that varies from run to run.
     assert query("SHOW autovacuum;") == "off", (
@@ -150,7 +160,12 @@ def check_reference_version_scope(query: Callable[..., Any], manifest: dict[str,
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the scope checks and the bounded close-pin reads under both plans."""
+    """Runs the scope checks and the bounded close-pin reads under both plans.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, revisions and scope.
+    """
     check_reference_version_scope(query, manifest)
     check_small_point_scope(query, manifest)
     (

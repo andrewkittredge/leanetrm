@@ -1,16 +1,30 @@
-"""D506: record a first default price shock, in trading ticks, for each curve that the selected books' risk targets are priced
-from and that has never stated one. It calls the same operation as the Risk view's Record these defaults action: the risk catalog
-names the curves, and curve-shock-defaults/record-first records each from the curve's start with the stated reason, all or none.
-Custom curves need an absolute amount and are only listed. Without --record it lists what it would record and changes nothing."""
+"""D506: record a first default price shock, in trading ticks, for curves that state none.
+
+It covers each curve that the selected books' risk targets are priced from and that has never stated one. It calls the same
+operation as the Risk view's Record these defaults action: the risk catalog names the curves, and
+curve-shock-defaults/record-first records each from the curve's start with the stated reason, all or none. Custom curves need
+an absolute amount and are only listed. Without --record it lists what it would record and changes nothing.
+"""
 
 import argparse
+from collections.abc import Iterable
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def missing_owners(catalog):
-    """The catalog's source curves that state no default, each once. The server decides what each one gets."""
+def missing_owners(catalog: dict[str, Any]):
+    """The catalog's source curves that state no default, each once.
+
+    The server decides what each one gets.
+
+    Args:
+        catalog: Risk catalog whose scenario targets name their source curves.
+
+    Returns:
+        The owners of the curves without a default, in catalog order.
+    """
     seen, owners = set(), []
     for target in catalog["scenarioTargets"]:
         for source in target["shockDefault"]["sources"]:
@@ -22,9 +36,33 @@ def missing_owners(catalog):
 
 
 def backfill(
-    url, snapshot_id, ticks, reason, record, books=(), reader="risk", writer="approver"
+    url: str,
+    snapshot_id: str,
+    ticks: int,
+    reason: str,
+    record: bool,
+    books: Iterable[str] = (),
+    reader: str = "risk",
+    writer: str = "approver",
 ):
-    def client(profile):
+    """Lists or records first default shocks for the held curves that state none.
+
+    Args:
+        url: Base URL of the preview application.
+        snapshot_id: Close whose held risk targets name the curves.
+        ticks: Trading ticks each recorded default states.
+        reason: Why the defaults apply, recorded with each.
+        record: Whether to record the defaults; otherwise they are only listed.
+        books: Books to read; all visible books when empty.
+        reader: Profile that reads the risk catalog.
+        writer: Profile that records the defaults.
+
+    Returns:
+        The curves recorded (or that would be), those kept with their own
+        revisions and the custom curves needing an amount.
+    """
+
+    def client(profile: str):
         value = PreviewClient(url)
         value.bootstrap()
         value.call("profile", {"profile": profile})
@@ -72,6 +110,7 @@ def backfill(
 
 
 def main():
+    """Lists or records the first defaults named on the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True, help="A preview application URL")
     parser.add_argument(

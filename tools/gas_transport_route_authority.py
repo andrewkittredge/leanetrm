@@ -23,7 +23,15 @@ def authority(
     operation: str,
     body: dict[str, Any],
 ):
-    """Checks route admissions enforce current authority and original deadlines."""
+    """Checks route admissions enforce current authority and original deadlines.
+
+    Args:
+        f: Route fixture that reads and records the routes.
+        refuses: Asserts that an action is refused with an error naming a code.
+        route: Id of the recorded route.
+        operation: Operation id of the recorded route command.
+        body: Define command of the recorded route.
+    """
     q = f.query
     manifest = f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")

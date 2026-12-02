@@ -38,7 +38,12 @@ def _identities(query: Callable[..., Any]):
 
 
 def checks(query: Callable[..., Any], migration: Path):
-    """Checks the title upgrade refuses drifted helpers and retains identities."""
+    """Checks the title upgrade refuses drifted helpers and retains identities.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Migration about to be applied; the checks run only for 0317.
+    """
     global retained
     if migration.name != MIGRATION:
         return
@@ -84,7 +89,11 @@ def checks(query: Callable[..., Any], migration: Path):
 
 
 def verify(query: Callable[..., Any]):
-    """Checks the applied upgrade kept the retained native identities and ACLs."""
+    """Checks the applied upgrade kept the retained native identities and ACLs.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+    """
     assert retained is not None, (
         "Capture title/principal predecessor identities before its actual migration."
     )

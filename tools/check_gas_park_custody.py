@@ -20,7 +20,13 @@ from tools.gas_park_loan_fixture import literal, rejected
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks custody booking, acceptance, returns, fees and their authority."""
+    """Checks custody booking, acceptance, returns, fees and their authority.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest for the custody fixture and the tenant and
+            workspace of the synthetic grants.
+    """
     f = CustodyFixture(query, manifest)
     owned, book = f.account("custody_customer")
     title_policy = f.bind(owned, "gas.owned.receive_title")

@@ -28,7 +28,25 @@ class LifecycleOptionClient:
         mark_curve,
         carrying,
     ):
-        """Stores the wrapped client and the explicit fixture context and window."""
+        """Stores the wrapped client and the explicit fixture context and window.
+
+        Args:
+            client: API client the wrapper delegates to.
+            query: Runs SQL on the preview database and returns its text output.
+            manifest: Preview manifest of the catalog, tenant, workspace and
+                revisions.
+            issuer: Identity issuer of the preview logins.
+            context: Request context of the option checks, kept for callers.
+            as_of: Explicitly zoned fixture instant; stored in UTC.
+            business_date: Business date of resolved operation contexts.
+            from_at: Start of the margin and action policy window.
+            until_at: End of that window.
+            mark_curve: Futures curve that marks the option underlyings.
+            carrying: Carrying convention of the delivery profiles.
+
+        Raises:
+            AssertionError: When `as_of` has no time zone.
+        """
         self.client, self.query, self.manifest = client, query, manifest
         selected_at = datetime.fromisoformat(as_of)
         if selected_at.tzinfo is None:
@@ -50,16 +68,39 @@ class LifecycleOptionClient:
         self.retired = set()
 
     def __getattr__(self, name: str):
-        """Delegates other attributes to the wrapped client."""
+        """Delegates other attributes to the wrapped client.
+
+        Args:
+            name: Attribute name.
+
+        Returns:
+            The wrapped client's attribute.
+        """
         return getattr(self.client, name)
 
     @staticmethod
     def lit(value: dict[str, Any]):
-        """`value` as a quoted SQL `jsonb` literal."""
+        """`value` as a quoted SQL `jsonb` literal.
+
+        Args:
+            value: JSON object to quote.
+
+        Returns:
+            The SQL literal.
+        """
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     def native(self, sql: str, profile: str = "trader"):
-        """Runs `sql` natively under `profile` with the observed inputs."""
+        """Runs `sql` natively under `profile` with the observed inputs.
+
+        Args:
+            sql: SQL to run; the client's observed inputs it names are selected
+                first.
+            profile: Preview login whose context is issued.
+
+        Returns:
+            The text output of the transaction.
+        """
         m = self.manifest
         from tools.native_read_transport import select_context_inputs
 
@@ -77,13 +118,21 @@ class LifecycleOptionClient:
         )
 
     def capture(self):
-        """Resolves an operation context for the fixture business date."""
+        """Resolves an operation context for the fixture business date.
+
+        Returns:
+            The context id.
+        """
         return self.native(
             f"SELECT security.resolve_operation_context('{self.manifest['catalogId']}','{self.business_date}',NULL);"
         )
 
     def enroll(self, trade):
-        """Configures margin and lifecycle action policies for option `trade`."""
+        """Configures margin and lifecycle action policies for option `trade`.
+
+        Args:
+            trade: Id of the booked option trade.
+        """
         m = self.manifest
         catalog = m["catalogId"]
         source = json.loads(
@@ -213,7 +262,16 @@ class LifecycleOptionClient:
             )
 
     def request(self, path, body):
-        """The lifecycle request for option action `path` with `body`."""
+        """The lifecycle request for option action `path` with `body`.
+
+        Args:
+            path: Option action: `exercise`, `assignment`, `expiry` or `instruction`.
+            body: Option action request with its trade, snapshot, knowledge mode and
+                operation id.
+
+        Returns:
+            The lifecycle execution request with a zero preview hash.
+        """
         action = {
             "exercise": "option.exercise",
             "assignment": "option.assignment",
@@ -257,13 +315,35 @@ class LifecycleOptionClient:
         }
 
     def acknowledge(self, original: str, operation: str):
-        """Executes the retained request of `original` again as `operation`."""
+        """Executes the retained request of `original` again as `operation`.
+
+        Args:
+            original: Operation id of the retained request.
+            operation: New operation id.
+
+        Returns:
+            The lifecycle execution response.
+        """
         retained = deepcopy(self.receipts[original][1])
         retained["operationId"] = operation
         return self.client.call("lifecycle/execute", retained)
 
     def call(self, path, body=None, expected=200, **options):
-        """Books options with enrolment; routes option actions through lifecycle."""
+        """Books options with enrolment; routes option actions through lifecycle.
+
+        Args:
+            path: API path.
+            body: Request body.
+            expected: Expected HTTP status.
+            **options: Further options of the wrapped client's call.
+
+        Returns:
+            The response, or the error body when a failure status is expected.
+
+        Raises:
+            AssertionError: When a lifecycle call fails other than with the expected
+                status.
+        """
         if path == "options/book":
             result = self.client.call(path, body, expected=expected, **options)
             if expected == 200:

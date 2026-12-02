@@ -8,7 +8,16 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks hosted local-account claim, login, lockout and logout rules."""
+    """Checks hosted local-account claim, login, lockout and logout rules.
+
+    Args:
+        query: Runs SQL on the caller's disposable database and returns its text
+            result.
+        manifest: Manifest with the tenant and workspace ids.
+
+    Raises:
+        AssertionError: When an expected PostgreSQL lock witness does not appear.
+    """
     account = str(uuid4())
     issuer = "https://identity.synthetic.invalid/local"
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]

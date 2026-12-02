@@ -6,7 +6,11 @@ from typing import Any
 
 
 def run_checks(query: Callable[[str], Any]):
-    """Checks the whole-term swap period tables, projections and authorization."""
+    """Checks the whole-term swap period tables, projections and authorization.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+    """
     assert (
         query("SELECT to_regclass('trading.swap_side_periods') IS NOT NULL;") == "t"
     ), "Whole-term sides need owned period parameters"
@@ -76,7 +80,17 @@ def run_storage_checks(
     manifest: dict[str, Any],
     require_retention: bool = False,
 ):
-    """Use a caller-owned synthetic fixture after its other book assertions."""
+    """Use a caller-owned synthetic fixture after its other book assertions.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Preview fixture manifest naming the seeded ids.
+        require_retention: Whether raw bookings must be refused for lacking authorized retained schedules.
+
+    Raises:
+        AssertionError: When a raw booking commits without its authorized retained schedules or infers a
+            settlement mode from its curve.
+    """
     import json
     from copy import deepcopy
     from uuid import uuid4
@@ -337,7 +351,14 @@ def check_rebooking_guard(
     environment: dict[str, str],
     root: Path,
 ):
-    """Old definitions are refused without rewriting their retained economics."""
+    """Old definitions are refused without rewriting their retained economics.
+
+    Args:
+        query: Runs SQL on the preview database; creates and drops the scratch database.
+        psql: psql command line, pointed at the scratch database instead of its own.
+        environment: Process environment for the psql sessions.
+        root: Repository root holding the migrations and fixtures.
+    """
     import subprocess
     from uuid import uuid4
 

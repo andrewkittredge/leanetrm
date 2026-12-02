@@ -19,7 +19,23 @@ def add_fixture(
     exercise_months: bool = False,
     imbalance_days: bool = False,
 ):
-    """Adds synthetic gas locations, indexes and a pricing administrator."""
+    """Adds synthetic gas locations, indexes and a pricing administrator.
+
+    Args:
+        reference: Reference catalog SQL.
+        market: Market data SQL that receives the index definitions,
+            contracts and observations.
+        security: Security SQL that receives the pricing administrator.
+        manifest: Preview manifest whose frames gain observation ids and curve
+            contracts; changed in place.
+        exercise_months: Also adds exercise, worked, cap and February entries
+            and their extra frames.
+        imbalance_days: Also adds early-January daily entries, a delayed
+            index and their extra frames.
+
+    Returns:
+        The updated reference, market and security SQL and manifest.
+    """
     if imbalance_days:
         template = next(
             f for f in manifest["frames"] if f["at"] == "2021-01-01T08:00:00Z"

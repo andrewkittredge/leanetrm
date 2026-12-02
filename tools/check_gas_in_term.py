@@ -38,7 +38,13 @@ from tools.synthetic_side_calendars import side_calendar_policy
 def select_captured_inputs(
     client: PreviewClient, query: Callable[[Any], Any], identifier: str
 ):
-    """Reselects captured context `identifier` over HTTP and checks it."""
+    """Reselects captured context `identifier` over HTTP and checks it.
+
+    Args:
+        client: Preview client that reselects the context.
+        query: Runs SQL on the preview database and returns its text output.
+        identifier: Identifier of the captured input context.
+    """
     from tools.native_read_transport import captured_input
 
     source = captured_input(query, identifier)
@@ -69,7 +75,22 @@ def run_checks(
     admin_load: Callable[..., Any],
     browse: Callable[[Any], Any] | None = None,
 ):
-    """Checks in-term gas refusal, administrator loading and recorded cash."""
+    """Checks in-term gas refusal, administrator loading and recorded cash.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        run_worker: Runs the risk worker once.
+        admin_load: Runs the administrator in-term load for a request and
+            returns the completed process.
+        browse: Runs the browser check on the valuation fixture; skipped when
+            omitted.
+
+    Raises:
+        AssertionError: When a payment for a foreign occurrence or allocation
+            is accepted.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -581,7 +602,12 @@ def run_checks(
 def without_bulk_observation_visibility(
     query: Callable[[Any], Any], reads: Callable[[], None]
 ):
-    """Runs the reads with whole-catalog observation visibility refused: each must read its exact pins, as a large hosted catalog requires."""
+    """Runs the reads with whole-catalog observation visibility refused: each must read its exact pins, as a large hosted catalog requires.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        reads: Performs the reads while bulk visibility is refused.
+    """
     signature = "security.visible_observations()"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
     query("""CREATE OR REPLACE FUNCTION security.visible_observations() RETURNS TABLE(catalog uuid,revision uuid,observation uuid)
@@ -606,7 +632,26 @@ def valuation_checks(
     before_load,
     load: Callable[[dict[str, Any]], Any],
 ):
-    """Measures, Side states, retained risk and history of the loaded in-term composition at the close."""
+    """Measures, Side states, retained risk and history of the loaded in-term composition at the close.
+
+    Args:
+        c: Preview client signed in as a trader.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        run_worker: Runs the risk worker once.
+        frame: Market frame at the close.
+        context: Gas booking context; supplies the convention.
+        body: Started gas composition booking request.
+        trade_id: Identifier of the loaded in-term trade.
+        binding: Instrument identifier of the loaded trade.
+        before_load: Identifier of a captured context known before the load.
+        load: Loads a composition through the administrator loader and returns
+            the outcome.
+
+    Returns:
+        The loaded trade's references, currency and grouped amounts for the
+        browser check.
+    """
     close = datetime(2026, 11, 6, 21, tzinfo=UTC)
     ended = lambda day: (
         datetime(day.year, day.month, day.day, 15, tzinfo=UTC) + timedelta(days=1)
@@ -1083,7 +1128,16 @@ def delivery_mark_checks(
     publish: Callable[[Any], Any],
     sources: dict,
 ):
-    """D360: a fixed gas day not yet delivered values its physical leg at the location curve's own mark and its payment at the fixing."""
+    """D360: a fixed gas day not yet delivered values its physical leg at the location curve's own mark and its payment at the fixing.
+
+    Args:
+        c: Preview client signed in as a trader.
+        frame: Market frame at the close.
+        context: Gas booking context; supplies the convention.
+        body: Started gas composition booking request copied for the day.
+        publish: Saves and publishes a custom curve graph.
+        sources: Custom curve sources by code.
+    """
     nov7 = deepcopy(body)
     nov7.update(operationId=str(uuid4()))
     nov7["physicalSides"][0].update(deliveryFrom="2026-11-07", deliveryTo="2026-11-08")
@@ -1186,7 +1240,14 @@ def expired_mark_checks(
     body: dict[str, Any],
     forward: dict[str, Any],
 ):
-    """An undelivered day whose contract expired without its final settlement is that trade's own refusal, never the read's."""
+    """An undelivered day whose contract expired without its final settlement is that trade's own refusal, never the read's.
+
+    Args:
+        c: Preview client signed in as a trader.
+        context: Gas booking context; supplies the convention.
+        body: Started gas composition booking request copied for the last day.
+        forward: Booked forward composition whose row must stay valued.
+    """
     calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     last = deepcopy(body)
     last.update(operationId=str(uuid4()), profile="fixed_gas_composition_v1")
@@ -1300,7 +1361,21 @@ def final_determination(
     body: dict[str, Any],
     load: Callable[..., Any],
 ):
-    """A fixed-price in-term day with a D338 final determination shows it beside the contract-estimate accrual."""
+    """A fixed-price in-term day with a D338 final determination shows it beside the contract-estimate accrual.
+
+    Args:
+        c: Preview client signed in as a trader.
+        query: Not used.
+        manifest: Not used.
+        frame: Market frame at the close.
+        context: Gas booking context; supplies the convention.
+        body: Started gas composition booking request copied for one day.
+        load: Loads a composition through the administrator loader and returns
+            the outcome.
+
+    Returns:
+        The loaded trade and instrument identifiers.
+    """
     calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     single = deepcopy(body)
     single.update(operationId=str(uuid4()), profile="fixed_gas_composition_v1")
@@ -1438,7 +1513,18 @@ def payment_revision_checks(
     body: dict[str, Any],
     load: Callable[[dict[str, Any]], Any],
 ):
-    """A later revision that moves a payment's paid instant past the view's business time leaves that view unpaid."""
+    """A later revision that moves a payment's paid instant past the view's business time leaves that view unpaid.
+
+    Args:
+        c: Preview client signed in as a trader.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        frame: Market frame at the close.
+        context: Gas booking context; supplies the convention.
+        body: Started gas composition booking request copied for the check.
+        load: Loads a composition through the administrator loader and returns
+            the outcome.
+    """
     calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     catalog = manifest["catalogId"]
     single = deepcopy(body)
@@ -1545,7 +1631,21 @@ def refusal_checks(
     payment,
     load: Callable[[dict[str, Any]], Any],
 ):
-    """Trade-specific refusals stay on their own rows; a portfolio holding a refusing trade refuses its total."""
+    """Trade-specific refusals stay on their own rows; a portfolio holding a refusing trade refuses its total.
+
+    Args:
+        c: Preview client signed in as a trader.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        frame: Market frame at the close.
+        body: Started gas composition booking request copied for the check.
+        trade_id: Identifier of the loaded in-term trade.
+        binding: Instrument identifier of the loaded trade.
+        forward: Booked forward composition given an early payment.
+        payment: Identifier of the recorded payment revision that is copied.
+        load: Loads a composition through the administrator loader and returns
+            the outcome.
+    """
     catalog = manifest["catalogId"]
     # Review Focus 5: an equivalent in-term composition whose stored programs keep the future-delivery lifecycles,
     # as a trade booked before 0216 holds them (content, its digest and its rows rewritten together).
@@ -1732,7 +1832,16 @@ def refusal_checks(
 
 
 def lifecycles(query: Callable[..., Any], catalog: str, instrument):
-    """Maps each side slot of `instrument` to its output-guard lifecycles."""
+    """Maps each side slot of `instrument` to its output-guard lifecycles.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        catalog: Catalog identifier.
+        instrument: Instrument identifier.
+
+    Returns:
+        The set of lifecycle names for each side slot.
+    """
     rows = query(
         f"SELECT s.slot,r.parameters->>'lifecycle' FROM trading.instrument_side_schedules s JOIN trading.side_schedule_rows r USING(catalog_id,schedule_id)"
         f" WHERE(s.catalog_id,s.instrument_id,r.operation)=('{catalog}','{instrument}','output_guard') GROUP BY 1,2;"
@@ -1745,7 +1854,15 @@ def lifecycles(query: Callable[..., Any], catalog: str, instrument):
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: Path):
-    """Before 0216: pinned helpers refuse drift, and stored future-lifecycle rows are neither changed nor re-validated."""
+    """Before 0216: pinned helpers refuse drift, and stored future-lifecycle rows are neither changed nor re-validated.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Path of migration 0216.
+
+    Raises:
+        AssertionError: When the migration admits a preexisting private writer.
+    """
     text = migration.read_text()
     signatures = re.findall(r"^\s*\('([^']+)','[a-f0-9]{64}'", text, re.MULTILINE)
     assert len(signatures) == 8

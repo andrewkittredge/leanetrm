@@ -19,7 +19,23 @@ FIXED_COEFFICIENT = "-1"
 def seed_swaps(
     url: str, run_id: str, owned_root: Path, client: PreviewClient | None = None
 ):
-    """Books the synthetic swaps in an owned preview and returns their receipts."""
+    """Books the synthetic swaps in an owned preview and returns their receipts.
+
+    Args:
+        url: Loopback origin of the preview API.
+        run_id: Identifier of the owned preview run the database and API must
+            match.
+        owned_root: Directory of the owned preview database and manifest.
+        client: Existing client to reuse; a new one is opened on `url` if None.
+
+    Returns:
+        The booking receipt of each synthetic swap.
+
+    Raises:
+        ValueError: When the database, workspace or application is not the
+            matching owned preview, or a required index, curve, book or
+            delivery interval is unavailable.
+    """
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()

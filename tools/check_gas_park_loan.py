@@ -13,7 +13,12 @@ from tools.gas_park_loan_valuation import checkpoint
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Qualifies booked park and loan for each kind and perspective."""
+    """Qualifies booked park and loan for each kind and perspective.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+    """
     assert query("SELECT assistant.is_prompt_page('blotter_new_park_loan');") == "t"
     assert query("SELECT assistant.is_prompt_page('synthetic_unlisted_page');") == "f"
     f = ParkLoanFixture(query, manifest)

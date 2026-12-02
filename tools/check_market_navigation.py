@@ -16,7 +16,18 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
-    """Checks navigation matches the catalog without evaluating pilot authority."""
+    """Checks navigation matches the catalog without evaluating pilot authority.
+
+    Args:
+        c: Preview client; switched to the viewer profile.
+        check: Records one named check, failing when its condition is false.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog id.
+
+    Raises:
+        AssertionError: When a fixture commodity has no icon or a fixture curve
+            has no supported classification.
+    """
     c.call("profile", {"profile": "viewer"})
     original = query(
         "SELECT pg_get_functiondef('automation.pilot_context_live(uuid)'::regprocedure);"

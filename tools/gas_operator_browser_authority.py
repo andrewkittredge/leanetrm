@@ -12,7 +12,17 @@ from uuid import uuid4
 
 @contextmanager
 def control(query: Callable[..., Any], manifest: dict[str, Any], directory: Path):
-    """Yields a nonce; revokes and restores the trader's gas permission on request."""
+    """Yields a nonce; revokes and restores the trader's gas permission on request.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the tenant and workspace.
+        directory: Owned socket directory that holds the request and response
+            files.
+
+    Yields:
+        The nonce every revoke or restore request must carry.
+    """
     assert directory.name.startswith("oetrm-ref-")
     request = directory / "operator-authority-request.json"
     response = directory / "operator-authority-response.json"

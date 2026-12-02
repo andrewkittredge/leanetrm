@@ -15,7 +15,14 @@ def run_checks(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
-    """Runs the futures execution broker and position effect checks."""
+    """Runs the futures execution broker and position effect checks.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        client: Client to reuse; a new one for `url` when None.
+    """
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

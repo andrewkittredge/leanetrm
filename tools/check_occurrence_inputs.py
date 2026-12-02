@@ -16,7 +16,13 @@ def run_checks(
     definition: dict[str, dict[str, Any]],
     query: Callable[..., Any],
 ):
-    """Checks each pilot close recurrence selects its own newer cutoff, once."""
+    """Checks each pilot close recurrence selects its own newer cutoff, once.
+
+    Args:
+        owner: API session of the pilot close job's owner.
+        definition: Pilot close job definition the new job copies.
+        query: Runs SQL on the preview database and returns its text output.
+    """
     body = json.loads(json.dumps(definition))
     body["schedule"].update(
         requestId=str(uuid4()),

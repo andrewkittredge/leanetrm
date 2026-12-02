@@ -14,7 +14,15 @@ from tools.preview_fixture import fixture as base_fixture
 
 
 def fixture(root: Path):
-    """Returns the base fixture with the preview identity issuer."""
+    """Returns the base fixture with the preview identity issuer.
+
+    Args:
+        root: Repository root that holds the fixture sources.
+
+    Returns:
+        The reference, market and security SQL and the manifest with its
+            identity issuer.
+    """
     reference, market, security, manifest = base_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
@@ -26,7 +34,19 @@ def configure(
     *,
     form_source_counterexamples: bool = True,
 ):
-    """Records the corrected title-transfer loan and returns its facts."""
+    """Records the corrected title-transfer loan and returns its facts.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant, workspace and
+            identity issuer.
+        form_source_counterexamples: Whether the owned holdings checks run the
+            source metadata counterexamples.
+
+    Returns:
+        The loan's account, records, contexts, policies, book and fee facts by
+            name.
+    """
     baseline(query, manifest, form_source_counterexamples=form_source_counterexamples)
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")

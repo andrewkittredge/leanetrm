@@ -11,7 +11,15 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query=None, manifest=None, run_worker=None):
-    """Checks multi-side gas booking, conservation, fees and queued risk."""
+    """Checks multi-side gas booking, conservation, fees and queued risk.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its output; None skips
+            the database-level checks.
+        manifest: Preview manifest naming the synthetic catalog.
+        run_worker: Runs the risk worker once; None skips the queued risk checks.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

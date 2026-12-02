@@ -11,7 +11,13 @@ KEY = f"'{CAT}','{REV}'"
 
 
 def run_checks(query: Callable[..., Any], reject: Callable[..., None]):
-    """Applies the location coordinate migration and checks its coordinate rules."""
+    """Applies the location coordinate migration and checks its coordinate rules.
+
+    Args:
+        query: Runs SQL on the schema check database; `label` names the check.
+        reject: Runs a labelled statement in a rolled-back transaction and
+            expects the given SQLSTATE.
+    """
     query(
         (ROOT / "db/migrations/0004_location_coordinates.sql").read_text(),
         label="location coordinate migration applies to existing retained reference data",

@@ -19,7 +19,17 @@ def assert_batch_equivalence(
     at: str,
     include_history: bool = True,
 ):
-    """Asserts batch quantity heads and history equal the row-secured reads."""
+    """Asserts batch quantity heads and history equal the row-secured reads.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        trade: Identifier of the trade whose quantity rows are compared.
+        context: Selected context the reads are bound to.
+        at: Trading context instant.
+        include_history: Whether to compare the history rows as well as the
+            heads.
+    """
     from tools.check_booked_side_programs import runtime_query
 
     bind = (
@@ -54,7 +64,14 @@ def assert_batch_equivalence(
 
 
 def run_checks(url, query=None, manifest=None):
-    """Checks daily gas quantity recording, selection, history and authority."""
+    """Checks daily gas quantity recording, selection, history and authority.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+            The database checks are skipped when omitted.
+        manifest: Synthetic fixture identifiers used with `query`.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

@@ -17,7 +17,16 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def usd_values(client: PreviewClient, snapshot):
-    """Returns each USD-book trade's binding, values and currency from the Blotter."""
+    """Returns each USD-book trade's binding, values and currency from the Blotter.
+
+    Args:
+        client: Signed-in trader client.
+        snapshot: Frame id the Blotter is read at.
+
+    Returns:
+        Each trade's instrument, pricing binding, present value, execution PnL and
+        currency reference, by trade id.
+    """
     result = client.call(
         "trading/blotter",
         {
@@ -55,7 +64,14 @@ def usd_values(client: PreviewClient, snapshot):
 
 
 def usd_baseline(url: str):
-    """Returns the Dec 18 USD holding values, asserting there are 24."""
+    """Returns the Dec 18 USD holding values, asserting there are 24.
+
+    Args:
+        url: Base URL of the preview application.
+
+    Returns:
+        The `usd_values` result at the 18 December frame.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -66,7 +82,11 @@ def usd_baseline(url: str):
 
 
 def startup_checks(url: str):
-    """Checks startup close conventions, currencies, date schedules and contexts."""
+    """Checks startup close conventions, currencies, date schedules and contexts.
+
+    Args:
+        url: Base URL of the preview application.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})
@@ -89,7 +109,19 @@ def startup_checks(url: str):
 
 
 def prepare(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Interrupt after a real committed mapping, then race two resumptions."""
+    """Interrupt after a real committed mapping, then race two resumptions.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest the seed installs into.
+
+    Returns:
+        The installed seed's identities, frames and currencies, the same for both
+        resumptions.
+
+    Raises:
+        AssertionError: When the interruption is not exercised.
+    """
     from tools.regional_seed import install
 
     interrupted = False
@@ -127,7 +159,16 @@ def prepare(query: Callable[[str], Any], manifest: dict[str, Any]):
 
 
 def authorization_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Real hosted admission on disposable synthetic accounts, including expiry."""
+    """Real hosted admission on disposable synthetic accounts, including expiry.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic and reference catalog,
+            tenant and workspace ids.
+
+    Raises:
+        AssertionError: When an unauthorized source write is admitted.
+    """
     from tools.regional_seed import install
     from tools.seed_exact_rows import hosted_write, rows_sql
 
@@ -287,7 +328,16 @@ INSERT INTO security.hosted_sessions(token_digest,principal_id,credential_versio
 
 
 def factor(rate: str, maturity: str, effective: str):
-    """Returns the simple ACT/365 discount factor from `effective` to `maturity`."""
+    """Returns the simple ACT/365 discount factor from `effective` to `maturity`.
+
+    Args:
+        rate: Simple annual rate.
+        maturity: ISO maturity date.
+        effective: ISO effective date.
+
+    Returns:
+        The discount factor rounded half-even to 18 places.
+    """
     days = (date.fromisoformat(maturity) - date.fromisoformat(effective)).days
     with localcontext() as arithmetic:
         arithmetic.prec = 80
@@ -303,7 +353,19 @@ def run_checks(
     query: Callable[..., Any],
     run_worker: Callable[..., Any],
 ):
-    """Checks regional closes, currency curves, booked swaps and worker parity."""
+    """Checks regional closes, currency curves, booked swaps and worker parity.
+
+    Args:
+        url: Base URL of the preview application.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+        regional: Installed regional seed from `prepare`.
+        query: Runs SQL on the owned preview database and returns its output.
+        run_worker: Runs the risk worker once.
+
+    Raises:
+        AssertionError: When a conflicting same-version source fact is accepted.
+    """
     from tools.check_currency_integrity import run_checks as check_currency_integrity
 
     check_currency_integrity(query)

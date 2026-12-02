@@ -39,7 +39,17 @@ class LifecycleSwapClient:
         recognition_policy,
         correction_policy,
     ):
-        """Stores the wrapped client, policy window and swap settlement policies."""
+        """Stores the wrapped client, policy window and swap settlement policies.
+
+        Args:
+            client: Preview client that sends the requests.
+            from_at: Start of the saved review policies' window.
+            until_at: End of the saved review policies' window.
+            rounding_policy: Rounding policy of the saved profiles.
+            due_policy: Swap due policy of the saved profiles.
+            recognition_policy: Swap recognition policy of the saved profiles.
+            correction_policy: Swap correction policy of the saved profiles.
+        """
         self.client = client
         self.window = (from_at, until_at)
         self.terms = {
@@ -52,11 +62,25 @@ class LifecycleSwapClient:
         self.rounding_policy = rounding_policy
 
     def __getattr__(self, name: str):
-        """Delegates other attributes to the wrapped client."""
+        """Delegates other attributes to the wrapped client.
+
+        Args:
+            name: Attribute name not found on this wrapper.
+
+        Returns:
+            The wrapped client's attribute.
+        """
         return getattr(self.client, name)
 
     def with_client(self, client: PreviewClient):
-        """Returns a copy with the same policies that wraps `client`."""
+        """Returns a copy with the same policies that wraps `client`.
+
+        Args:
+            client: Preview client the copy wraps.
+
+        Returns:
+            A new wrapper without this one's receipts.
+        """
         return LifecycleSwapClient(
             client,
             from_at=self.window[0],
@@ -69,7 +93,14 @@ class LifecycleSwapClient:
 
     @staticmethod
     def key(*parts):
-        """Returns a stable UUID derived from `parts`."""
+        """Returns a stable UUID derived from `parts`.
+
+        Args:
+            *parts: Values joined into the UUID's name.
+
+        Returns:
+            The UUID5 text.
+        """
         return str(
             uuid5(
                 NAMESPACE_URL,
@@ -79,13 +110,27 @@ class LifecycleSwapClient:
         )
 
     def view(self, context: dict[str, Any]):
-        """Reads the Lifecycle view for `context`."""
+        """Reads the Lifecycle view for `context`.
+
+        Args:
+            context: Workspace context selector of the view.
+
+        Returns:
+            The Lifecycle view.
+        """
         return self.client.call(
             "lifecycle/view", {**context, "convention": "trading_workspace_v1"}
         )
 
     def policy(self, action: str):
-        """Saves the review policy for `action` and returns its stable id."""
+        """Saves the review policy for `action` and returns its stable id.
+
+        Args:
+            action: Lifecycle action the policy covers.
+
+        Returns:
+            The policy id.
+        """
         policy_id = self.key(action, *self.window)
         self.client.call(
             "lifecycle/policies/save",
@@ -103,7 +148,20 @@ class LifecycleSwapClient:
         return policy_id
 
     def configure(self, preview: dict[str, Any], action, determination=None):
-        """Saves the swap profile for the previewed occurrence and returns its id."""
+        """Saves the swap profile for the previewed occurrence and returns its id.
+
+        Args:
+            preview: Settlement preview request naming the trade and occurrence.
+            action: Lifecycle action of the profile.
+            determination: Determination whose occurrence is paid; None selects the
+                occurrence by the preview's ordinals.
+
+        Returns:
+            The profile id.
+
+        Raises:
+            AssertionError: When the selection does not match exactly one occurrence.
+        """
         data = self.view(preview["context"])
         trade = preview["tradeId"]
         rows = [p for p in data["swapOccurrences"] if p["trade_id"] == trade]
@@ -202,7 +260,17 @@ class LifecycleSwapClient:
         return profile_id
 
     def configure_net(self, preview: dict[str, Any]):
-        """Saves the net settlement profile for the previewed trade; returns its id."""
+        """Saves the net settlement profile for the previewed trade; returns its id.
+
+        Args:
+            preview: Net settlement preview request naming the trade and currency.
+
+        Returns:
+            The profile id.
+
+        Raises:
+            AssertionError: When no occurrence of the trade has the preview's currency.
+        """
         data = self.view(preview["context"])
         trade = preview["tradeId"]
         retained = [
@@ -251,7 +319,16 @@ class LifecycleSwapClient:
         return profile_id
 
     def selection(self, action: str, body: dict[str, Any], profile_id):
-        """Builds the Lifecycle request for the offered `action` on `profile_id`."""
+        """Builds the Lifecycle request for the offered `action` on `profile_id`.
+
+        Args:
+            action: Lifecycle action to request.
+            body: Settlement write request.
+            profile_id: Saved profile the offer must select.
+
+        Returns:
+            The Lifecycle execute request with `body` as its selection.
+        """
         preview = body["preview"] if action != "swap.payment" else body
         data = self.view(preview["context"])
         handler = "financial_swap_net" if action == "swap.net" else "financial_swap"
@@ -279,7 +356,16 @@ class LifecycleSwapClient:
 
     @staticmethod
     def fill(request: dict[str, Any], action, body: dict[str, Any]):
-        """Returns a copy of `request` with `body` as its `action` selection."""
+        """Returns a copy of `request` with `body` as its `action` selection.
+
+        Args:
+            request: Lifecycle execute request.
+            action: `swap.determine`, `swap.payment` or `swap.net`.
+            body: Settlement write request whose fields fill the selection.
+
+        Returns:
+            The filled copy.
+        """
         value = deepcopy(request)
         if action == "swap.determine":
             value["selection"]["determination"] = {
@@ -308,7 +394,20 @@ class LifecycleSwapClient:
         expected: int = 200,
         **options,
     ):
-        """Calls `path` via `run`, returning an earlier gate's expected refusal."""
+        """Calls `path` via `run`, returning an earlier gate's expected refusal.
+
+        Args:
+            path: API route.
+            body: Request body.
+            expected: Expected HTTP status.
+            **options: Further options passed to the client call.
+
+        Returns:
+            The response, or an earlier gate's refusal with the expected status.
+
+        Raises:
+            AssertionError: When a call fails other than with the expected status.
+        """
         try:
             return self.run(path, body, expected, **options)
         except AssertionError as error:
@@ -326,7 +425,21 @@ class LifecycleSwapClient:
         expected: int = 200,
         **options,
     ):
-        """Routes current settlement writes via Lifecycle; passes others through."""
+        """Routes current settlement writes via Lifecycle; passes others through.
+
+        Args:
+            path: API route.
+            body: Request body.
+            expected: Expected HTTP status.
+            **options: Further options passed to the client call.
+
+        Returns:
+            The response of the route or of the Lifecycle execution.
+
+        Raises:
+            AssertionError: When a retired route does not require Lifecycle
+                settings or the review changes the saved profile.
+        """
         if path not in (
             "swaps/settlement/preview",
             "swaps/settlement/net-preview",

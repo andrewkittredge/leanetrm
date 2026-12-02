@@ -48,7 +48,26 @@ def run_checks(
     psql=None,
     psql_environment=None,
 ):
-    """Runs the hosted API behind a local TLS proxy and checks its sign-in flows."""
+    """Runs the hosted API behind a local TLS proxy and checks its sign-in flows.
+
+    Args:
+        root: Owned temporary directory that holds the check's files.
+        manifest: Preview manifest; the hosted pilot's definitions extend it.
+        query: Runs SQL on the preview database and returns its text output.
+        dotnet: Path of the dotnet executable that runs the API.
+        dll: Built API assembly that the hosted pilot runs.
+        environment: API environment, including its connection strings.
+        browser: Browser executable for the hosted browser suite; None skips it.
+        control_url: Preview control URL given to the browser suite.
+        run_id: Preview run id given to the browser suite.
+        psql: psql command line of the lock-holding sessions in the async and
+            stream checks.
+        psql_environment: Environment for those psql sessions.
+
+    Raises:
+        AssertionError: When hosted startup accepts a runtime that owns an
+            application table, or the browser suite fails.
+    """
     directory = root / "hosted-check"
     directory.mkdir(mode=0o700)
     state, definitions = directory / "state", directory / "manifest"

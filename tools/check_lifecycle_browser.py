@@ -17,7 +17,15 @@ from tools.preview_fixture import futures_brokers_sql
 def run(
     query: Callable[..., Any], manifest: dict[str, Any], dotnet, browser, children: list
 ):
-    """Drives the full Lifecycle UI over the prepared physical and gas fixture."""
+    """Drives the full Lifecycle UI over the prepared physical and gas fixture.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, tenant, workspace and issuer.
+        dotnet: Path of the dotnet executable that runs the API and worker.
+        browser: Browser executable passed to the browser script.
+        children: Started processes are appended here and stopped on exit.
+    """
 
     def prepared(
         query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]

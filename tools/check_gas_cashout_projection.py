@@ -17,7 +17,12 @@ before = {}
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Records predecessor function ids and checks the 0294 upgrade guard."""
+    """Records predecessor function ids and checks the 0294 upgrade guard.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        migration: Migration about to be applied; only 0294 is checked.
+    """
     if migration.name != "0294_gas_cashout_projection.sql":
         return
     signatures = (
@@ -69,7 +74,18 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks the saved cashout projection policy and actual worker reports."""
+    """Checks the saved cashout projection policy and actual worker reports.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+
+    Raises:
+        AssertionError: When a profile appears before its publication or an
+            incomplete, duplicated or incompatible cashout policy is accepted.
+        RuntimeError: When the managed cashout check or the risk worker fails.
+    """
     for signature, oid in before.items():
         assert (
             query(f"SELECT oid FROM pg_proc WHERE oid='{signature}'::regprocedure;")

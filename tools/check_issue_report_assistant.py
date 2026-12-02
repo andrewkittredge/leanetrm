@@ -24,7 +24,17 @@ def run_checks(
     trader: PreviewClient,
     tracker: FakeIssueTracker,
 ):
-    """Runs the assistant issue report drafting and authorization checks."""
+    """Runs the assistant issue report drafting and authorization checks.
+
+    Args:
+        ask: Runs one scripted assistant turn and returns its turn, tool results
+            and events.
+        check: Records one named check, failing when its condition is false.
+        admin: Administrator session that sets the issue report policy.
+        owner: Session of the person who reviews and authorizes the draft.
+        trader: Another person's session, which must not see the draft.
+        tracker: Fake issue tracker that records received requests and issues.
+    """
 
     def proposal(title: str = TITLE):
         return {

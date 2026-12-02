@@ -23,7 +23,17 @@ def run_checks(
     environment: dict[str, str],
     psql: list[Path | str],
 ):
-    """Books swaps and a future, then runs managed risk holdings checks on them."""
+    """Books swaps and a future, then runs managed risk holdings checks on them.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        dotnet: dotnet executable that runs the managed API checks.
+        owned_root: Owned temporary folder where the booked fixture is written.
+        environment: Process environment for the managed checks and psql sessions.
+        psql: psql command line for the trade-read expiry checks.
+    """
     frozen_id = str(uuid4())
     query(f"""INSERT INTO market_data.observations
      SELECT (jsonb_populate_record(NULL::market_data.observations,to_jsonb(o)||jsonb_build_object(

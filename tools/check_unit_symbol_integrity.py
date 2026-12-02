@@ -8,7 +8,12 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks unit symbols are bounded to 80 scalars and reject controls/whitespace."""
+    """Checks unit symbols are bounded to 80 scalars and reject controls/whitespace.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the reference catalog and revision.
+    """
     catalog, source = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
 
     def unit(symbol: str):

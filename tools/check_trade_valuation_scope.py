@@ -12,7 +12,13 @@ if TYPE_CHECKING:
 
 
 def run_checks(c: PreviewClient, check: Callable[..., None], query: Callable[..., Any]):
-    """Checks priced trading reads required milestones but no unrelated metadata."""
+    """Checks priced trading reads required milestones but no unrelated metadata.
+
+    Args:
+        c: Trader's API session.
+        check: Records a named check and fails when its condition is false.
+        query: Runs SQL on the preview database and returns its text output.
+    """
     c.call("profile", {"profile": "trader"})
     view = {
         "mode": "trades",

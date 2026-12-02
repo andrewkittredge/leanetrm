@@ -12,7 +12,12 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks an old margin run reads its original outcome with no delivery receipt."""
+    """Checks an old margin run reads its original outcome with no delivery receipt.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+    """
     # Create old cash receipts through the exact, previously qualified 0272
     # public writer. No receipt/history row is deleted or edited. This temporary
     # code window exists only in this disposable upgrade-compatibility fixture.

@@ -6,7 +6,16 @@ from typing import Any
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Checks migration 0301 refuses a changed quantity-seal function."""
+    """Checks migration 0301 refuses a changed quantity-seal function.
+
+    Args:
+        query: Runs SQL on the database being upgraded.
+        migration: Migration being applied; only the 0301 migration is checked.
+
+    Raises:
+        AssertionError: When the migration accepts a changed quantity-seal
+            function.
+    """
     if migration.name != "0301_gas_owned_quantity_reconciliation.sql":
         return
     from tools.assistant_context import migration_body
@@ -46,7 +55,18 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 def checks(
     query: Callable[..., Any], call: Callable[..., Any], command: str, catalog: str
 ):
-    """Injects command faults and checks the correction seal refuses each one."""
+    """Injects command faults and checks the correction seal refuses each one.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        call: Runs a statement as the trader in a request context, rolling back
+            when `rollback` is set.
+        command: SQL of the ordinary quantity correction command.
+        catalog: Trading catalog whose publications must not advance.
+
+    Raises:
+        AssertionError: When a malformed correction commits.
+    """
     # The accepted financial rows remain untouched. These test-only command
     # faults occur after the producer derived its result and before the
     # independent deferred seal reads the stored first-outcome receipt.

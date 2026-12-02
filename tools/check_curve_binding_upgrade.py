@@ -9,7 +9,16 @@ from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
-    """Checks the upgrade refuses helper drift and unreviewed query constraints."""
+    """Checks the upgrade refuses helper drift and unreviewed query constraints.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text output.
+        migration: Upgrade migration file whose helper signatures and body are
+            exercised.
+
+    Raises:
+        AssertionError: When the upgrade admits a dropped reviewed constraint.
+    """
     text = migration.read_text()
     signatures = re.findall(r"^\s*\('([^']+)','[a-f0-9]{64}'", text, re.MULTILINE)
     assert len(signatures) == 9

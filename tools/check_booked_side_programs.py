@@ -13,7 +13,20 @@ from tools.native_read_transport import captured_input
 def runtime_query(
     query, manifest, statement, profile="trader", prefix="", commit=True, attest=None
 ):
-    """Runs `statement` as `profile` in a new runtime context transaction."""
+    """Runs `statement` as `profile` in a new runtime context transaction.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the tenant and workspace ids.
+        statement: SQL run after the context is in use.
+        profile: Preview login whose context is issued.
+        prefix: SQL run first in the transaction, before the role switch.
+        commit: Whether the transaction commits; otherwise it rolls back.
+        attest: Optional callback that receives the issued context token.
+
+    Returns:
+        The text result of the transaction.
+    """
     token = query(
         f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
     )
@@ -26,7 +39,16 @@ def runtime_query(
 
 
 def capture_context(query: Callable[..., Any], manifest: dict[str, Any], day: str):
-    """Resolves the catalog's operation context for `day` as a trader."""
+    """Resolves the catalog's operation context for `day` as a trader.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        day: Business date in ISO form.
+
+    Returns:
+        The resolved context id.
+    """
     return runtime_query(
         query,
         manifest,
@@ -35,7 +57,17 @@ def capture_context(query: Callable[..., Any], manifest: dict[str, Any], day: st
 
 
 def append_program(catalog, request, schedule, content):
-    """Returns SQL that seals `content` as the program of `schedule`."""
+    """Returns SQL that seals `content` as the program of `schedule`.
+
+    Args:
+        catalog: Catalog id of the schedule.
+        request: Schedule request id.
+        schedule: Schedule id.
+        content: Program text, encoded as UTF-8, or raw bytes.
+
+    Returns:
+        The sealing SELECT statement.
+    """
     encoded = content.encode("utf-8") if isinstance(content, str) else content
     return f"SELECT security.seal_side_schedule_program('{catalog}','{request}','{schedule}',decode('{encoded.hex()}','hex'));"
 
@@ -48,7 +80,18 @@ def literal_program(
     *,
     version: str = "booked_side_program_v2",
 ):
-    """Independent seven-instruction quantity × price × discount fixture."""
+    """Independent seven-instruction quantity × price × discount fixture.
+
+    Args:
+        header: Schedule manifest, family and economic and pricing identities.
+        rows: Seven instruction outputs in program order.
+        roots: Named program roots with their row and measure.
+        grids: Grid geometries referenced by the rows.
+        version: Program format version.
+
+    Returns:
+        The program document with UTC offsets normalized to `+00:00`.
+    """
     operands = (
         {},
         {},
@@ -100,7 +143,17 @@ def check_literal_program(
     program: dict[str, Any],
     reject: Callable[[str, str], str],
 ):
-    """Checks sealing refuses altered programs and exact retries keep their bytes."""
+    """Checks sealing refuses altered programs and exact retries keep their bytes.
+
+    Args:
+        runtime: Runs SQL in a trader runtime context.
+        query: Runs SQL on the preview database and returns its text result.
+        catalog: Catalog id of the schedule.
+        request: Schedule request id.
+        schedule: Schedule id with no sealed program yet.
+        program: Valid program document that is sealed last.
+        reject: Wraps a statement in SQL that expects its refusal with a code.
+    """
 
     def append(document: dict[str, Any]):
         return append_program(
@@ -201,6 +254,13 @@ def install_stage_prerequisite(
 
     Their assertions concern ports/geometry, not program compilation. Program
     correspondence is tested independently above with literal instructions.
+
+    Args:
+        runtime: Runs SQL in a trader runtime context.
+        query: Runs SQL on the preview database and returns its text result.
+        catalog: Catalog id of the schedule.
+        request: Schedule request id.
+        schedule: Schedule id whose generated program document is sealed.
     """
     content = query(
         f"SELECT trading.side_program_document('{catalog}','{schedule}')::text;"
@@ -217,7 +277,20 @@ def run_direct_read_checks(
     instruments,
     required_families: tuple,
 ):
-    """Only published bytes may be consumed; disable every normalized-content RPC."""
+    """Only published bytes may be consumed; disable every normalized-content RPC.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog and reference ids.
+        root: Directory that receives the booked-programs fixture.
+        dotnet: Path of the dotnet executable that runs the check project.
+        environment: Environment for the check project.
+        instruments: Booked instruments with their as-of instants.
+        required_families: Program families the check project must find.
+
+    Returns:
+        Each instrument entry with its context, knowledge time and sides.
+    """
     from uuid import UUID
 
     catalog = str(UUID(manifest["catalogId"]))
@@ -465,7 +538,16 @@ def run_direct_read_checks(
 def book_native_programs(
     url: str, manifest: dict[str, Any], query: Callable[[str], Any]
 ):
-    """Books three native-schedule PPA trades and returns their expected reads."""
+    """Books three native-schedule PPA trades and returns their expected reads.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Preview manifest with the PPA booking workloads and curves.
+        query: Runs SQL on the preview database and returns its text result.
+
+    Returns:
+        Each booked instrument with its as-of instant and expected metadata.
+    """
     from copy import deepcopy
     from uuid import uuid4
 
@@ -625,7 +707,19 @@ def run_authority_checks(
     entry: dict[str, Any],
     before_context,
 ):
-    """Checks scoped reads, history, revocation and worker claims of programs."""
+    """Checks scoped reads, history, revocation and worker claims of programs.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog id.
+        entry: One `run_direct_read_checks` item with its instrument and context.
+        before_context: Context resolved before the programs were booked.
+
+    Raises:
+        AssertionError: When a program cutover migration applies without
+            requiring rebooking.
+        RuntimeError: When a migration fails other than by requiring rebooking.
+    """
     from uuid import uuid4
 
     catalog = manifest["catalogId"]
@@ -901,7 +995,11 @@ def run_authority_checks(
 
 
 def run_schema_checks(query: Callable[[str], Any]):
-    """Checks schedule ownership, forced temporal reads and mandatory sealing."""
+    """Checks schedule ownership, forced temporal reads and mandatory sealing.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+    """
     assert (
         query("SELECT to_regclass('trading.side_schedule_programs') IS NOT NULL;")
         == "t"

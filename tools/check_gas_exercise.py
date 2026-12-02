@@ -17,7 +17,19 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, run_worker, browse=None):
-    """Books exercise terms and checks admission, fixing times, replay and valuation."""
+    """Books exercise terms and checks admission, fixing times, replay and valuation.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        run_worker: Runs the risk worker once.
+        browse: Runs a browser check with a mode flag and fixture, or None to
+            skip the browser checks.
+
+    Raises:
+        AssertionError: When booked exercise terms can be changed.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -277,7 +289,15 @@ def publish_editor_volatility(
     expected_revision: int,
     value: str,
 ):
-    """Records one January volatility mark on `curve` through the curve-mark editor."""
+    """Records one January volatility mark on `curve` through the curve-mark editor.
+
+    Args:
+        writer: API session of a market data editor.
+        manifest: Preview manifest of the market and reference revisions.
+        curve: Code of the volatility curve.
+        expected_revision: Current revision of the mark; 0 for a new mark.
+        value: Volatility to record.
+    """
     day = "2020-12-18"
     source = {
         "definitionRevisionId": manifest["revisionId"],
@@ -334,7 +354,24 @@ def publish_editor_volatility(
 
 
 def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, browse):
-    """Records curve marks and checks authority, replay, history and the held call."""
+    """Records curve marks and checks authority, replay, history and the held call.
+
+    Args:
+        c: Trader's API session.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        context: Trader's request context.
+        fixed: Booking request with a fixed-price cash Side.
+        base: Booking request without exercise rights.
+        plain: Booked trade without exercise rights.
+        run_worker: Runs the risk worker once.
+        browse: Runs a browser check with a mode flag and fixture, or None to
+            skip the browser checks and record the worked mark through the API.
+
+    Raises:
+        AssertionError: When a mark read runs without an authorized transaction
+            and a bound context.
+    """
     point = "synthetic_exercise_location"
     other = "synthetic_entry_daily"
     definition = fixed["definitionRevisionId"]
@@ -758,7 +795,13 @@ def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, bro
 def check_unpriced_ticket(
     c: PreviewClient, context: dict[str, Any], call: dict[str, Any]
 ):
-    """Books and amends an exercise ticket while its exact mark is unavailable."""
+    """Books and amends an exercise ticket while its exact mark is unavailable.
+
+    Args:
+        c: Trader's API session.
+        context: Trader's request context.
+        call: Booking request of the held daily call.
+    """
     unpriced = deepcopy(call)
     unpriced.update(operationId=str(uuid4()))
     path = next(
@@ -902,7 +945,18 @@ def election_checks(
     plain,
     run_worker: Callable[..., Any],
 ):
-    """Records gas elections and checks revisions, withdrawals, cutoffs and replay."""
+    """Records gas elections and checks revisions, withdrawals, cutoffs and replay.
+
+    Args:
+        c: Trader's API session.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        context: Trader's request context.
+        fixed: Booking request with a fixed-price cash Side.
+        cash: Booked trade with an automatic cash-settled monthly right.
+        plain: Booked trade without exercise rights.
+        run_worker: Runs the risk worker once.
+    """
     from tools.check_booked_side_programs import runtime_query
 
     cat = manifest["catalogId"]
@@ -1425,7 +1479,20 @@ def check_contract_delivery_conflict(
     second_day: str,
     present: Fraction,
 ):
-    """Checks contractual delivery facts that conflict with an abandoned exercise."""
+    """Checks contractual delivery facts that conflict with an abandoned exercise.
+
+    Args:
+        c: Trader's API session.
+        risk: API session of the risk profile.
+        context: Trader's request context.
+        shared: Trading workspace context of the Blotter and risk reads.
+        call: Booking request of the held daily call.
+        batch: Election command that exercises the first day and abandons the
+            second.
+        plain: Booked trade without exercise rights.
+        second_day: The abandoned delivery day.
+        present: Present value of the held call before the conflicting facts.
+    """
     saved = c.call("gas/composition/book", {**call, "operationId": str(uuid4())})
     c.call(
         "gas/exercise/record",
@@ -1561,7 +1628,17 @@ def ticket_authority_expiry(
     saved: dict[str, Any],
     pending_head,
 ):
-    """Checks a booked ticket hides future election heads once authority expires."""
+    """Checks a booked ticket hides future election heads once authority expires.
+
+    Args:
+        risk: API session of the risk profile, whose amendment authority expires.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the tenant and workspace.
+        context: Trader's request context of the ticket read.
+        saved: Booked exercise trade.
+        pending_head: Revision id of a future election the ticket must not
+            disclose.
+    """
     request = {
         "context": context,
         "tradeId": saved["tradeId"],
@@ -1644,7 +1721,20 @@ def amend_rights(
     swing_rights: list[Any] | None = None,
     before_commit: str = "",
 ):
-    """Stage the unchanged retained Sides through the native API and amend just the right terms."""
+    """Stage the unchanged retained Sides through the native API and amend just the right terms.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        saved: Booked trade whose first revision is amended.
+        rights: Replacement exercise rights.
+        at: Instant the amendment is recorded at.
+        swing_rights: Replacement swing rights, or None to keep the request's.
+        before_commit: SQL run after publication, before the commit.
+
+    Returns:
+        The amendment receipt.
+    """
     cat = manifest["catalogId"]
     trade = saved["tradeId"]
     inst = saved["instrumentId"]
@@ -1682,7 +1772,24 @@ def stage_gas_composition(
     before_commit: str = "",
     commit: bool = True,
 ):
-    """Stage and publish, returning the receipt or the final JSON fixture observation."""
+    """Stage and publish, returning the receipt or the final JSON fixture observation.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        inst: Instrument whose retained Side schedule headers are staged.
+        body: Booking command, or an amendment when it names a `tradeId`.
+        at: Instant the writer records the command at.
+        refusal: SQLERRM or SQLSTATE the writer must refuse with; the
+            transaction then rolls back.
+        attest: Receives the issued context token, or None.
+        before_commit: SQL run after publication, before the transaction ends.
+        commit: Whether the transaction commits; otherwise it rolls back.
+
+    Returns:
+        The writer's receipt or the final JSON line of `before_commit`, or None
+        when a refusal is expected.
+    """
     from tools.check_booked_side_programs import runtime_query
 
     cat = manifest["catalogId"]
@@ -1742,7 +1849,17 @@ def stage_gas_composition(
 
 
 def publish_daily_point(c: PreviewClient, context: dict[str, Any], source: str):
-    """Publishes a daily custom curve over three January contracts of `source`."""
+    """Publishes a daily custom curve over three January contracts of `source`.
+
+    Args:
+        c: Trader's API session; it saves as editor, publishes as approver and
+            returns to the trader profile.
+        context: Request context whose snapshot the curve is saved in.
+        source: Code of the custom curve source.
+
+    Returns:
+        The published curve.
+    """
     c.call("profile", {"profile": "editor"})
     inputs = next(s for s in c.call("custom-curves")["sources"] if s["code"] == source)
     contracts = [
@@ -1836,7 +1953,19 @@ def worked_routes(
     run_worker: Callable[..., Any],
     browse,
 ):
-    """Books the worked exercise example and checks groups, scenarios and risk."""
+    """Books the worked exercise example and checks groups, scenarios and risk.
+
+    Args:
+        c: Trader's API session.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        context: Trader's request context.
+        call: Booking request of the held daily call.
+        base: Booking request without exercise rights.
+        run_worker: Runs the risk worker once.
+        browse: Runs a browser check with a mode flag and fixture, or None to
+            skip the browser check.
+    """
     from tools.check_booked_side_programs import runtime_query
     from tools.preview_client import initial_frame
 
@@ -2301,7 +2430,14 @@ def check_worked_schedule(
     held: dict[str, Any],
     value: dict[str, Any],
 ):
-    """Checks that side schedules show each exercise group's period status."""
+    """Checks that side schedules show each exercise group's period status.
+
+    Args:
+        c: Trader's API session.
+        position_context: Trading workspace context of the position read.
+        held: Booked worked exercise trade.
+        value: The trade's valuation with its groups and schedule rows.
+    """
     groups = value["groups"]
     days = {r["key"]: r for r in value["schedule"]["rows"] if r["level"] == "day"}
     for g in groups:
@@ -2347,7 +2483,19 @@ def check_worked_schedule(
 
 
 def check_volatility_scenarios(risk, query, cat, req, value):
-    """Checks joint volatility scenarios and limits; returns the job and samples."""
+    """Checks joint volatility scenarios and limits; returns the job and samples.
+
+    Args:
+        risk: API session of the risk profile.
+        query: Runs SQL on the preview database and returns its text output.
+        cat: Risk catalog with the volatility inputs and joint conventions.
+        req: Risk request of the worked trade with one price bump.
+        value: The trade's valuation whose groups and present value are the
+            oracle.
+
+    Returns:
+        The queued joint volatility job and the joint scenario samples.
+    """
     groups = value["groups"]
     [vol] = cat["volatilityInputs"]
     convention = cat["joint"]["volatilityShiftConvention"]

@@ -21,7 +21,18 @@ RUNNING = "running_gas_composition_forward_v1"
 def run_checks(
     url: str, query: Callable[[str], Any], manifest: dict[str, Any], dotnet=None
 ):
-    """Checks running gas amendments and their billing, payment and operations."""
+    """Checks running gas amendments and their billing, payment and operations.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        dotnet: Path of the dotnet executable that runs the lifecycle job checks,
+            or None for the `DOTNET` environment default.
+
+    Returns:
+        The amended trade's id and its kept, middle and latest bindings.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -739,7 +750,17 @@ def charge_checks(
     refused: Callable[..., None],
     before: dict[str, str],
 ):
-    """A charge's rows before the effective day stay with the kept binding; a charge it cuts at a row boundary is stated again."""
+    """A charge's rows before the effective day stay with the kept binding; a charge it cuts at a row boundary is stated again.
+
+    Args:
+        c: Client signed in as the trader.
+        terms: Booking terms of the running trade; charge sides are added.
+        policy: Builds the side calendar policy, with payment dates when asked.
+        amendment: Builds a running amendment request from an effective day.
+        amend: Submits an amendment request and returns its outcome.
+        refused: Submits an amendment and asserts its refusal code.
+        before: Gas context before delivery starts.
+    """
     # Capacity of 10 a day at 0.5 from 1 January to 1 March, one row a month paid on the 5th of the next; a lump sum of 40 for
     # 31 January, paid at the start of 1 February.
     capacity = dict(
@@ -982,7 +1003,22 @@ def operation_checks(
     rows: Callable[..., Any],
     point,
 ):
-    """Delivery operations of an amended trade act on one binding at a time, through their obligation (D480)."""
+    """Delivery operations of an amended trade act on one binding at a time, through their obligation (D480).
+
+    Args:
+        c: Client signed in as the trader.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        trade: Amended trade at revision 4.
+        kept: Binding kept before the first effective day.
+        latest: Binding that governs from 15 February.
+        running: Gas context in mid-January, once delivery has started.
+        rows: Reads a trade's operational quantity rows, optionally for one binding.
+        point: Delivery point of the trade, used as the facility.
+
+    Raises:
+        AssertionError: When malformed operations input is not refused as input.
+    """
     principal = query(
         "SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';"
     )
@@ -1215,7 +1251,18 @@ def facility_checks(
     late,
     point,
 ):
-    """Facility quantities of an amended trade: each binding's obligation is a target on the days it governs (D480)."""
+    """Facility quantities of an amended trade: each binding's obligation is a target on the days it governs (D480).
+
+    Args:
+        c: Client switched to the trader profile for facility operations.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog id.
+        trade: Amended trade at revision 4.
+        kept: Binding kept before the first effective day.
+        early: Obligation of the kept binding.
+        late: Obligation of the binding that governs from 15 February.
+        point: Delivery point of the trade, used as the facility.
+    """
     query(
         "INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN "
         "unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits'])p WHERE code='trader' ON CONFLICT DO NOTHING;"
@@ -1372,7 +1419,24 @@ def lifecycle_checks(
     before: dict[str, str],
     running: dict[str, str],
 ):
-    """Lifecycle billing reads the binding that governs each gas day (D477)."""
+    """Lifecycle billing reads the binding that governs each gas day (D477).
+
+    Args:
+        c: Client signed in as the trader.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog id.
+        dotnet: Path of the dotnet executable that runs the lifecycle job checks,
+            or None for the `DOTNET` environment default.
+        terms: Booking terms of the running trade.
+        rows: Reads a trade's operational quantity rows, optionally for one binding.
+        record: Records a gas quantity for an obligation on a day.
+        amendment: Builds a running amendment request from an effective day.
+        amend: Submits an amendment request and returns its outcome.
+        stated: Builds the ticket draft whose delivery and payment run over the
+            given days.
+        before: Gas context before delivery starts.
+        running: Gas context in mid-January, once delivery has started.
+    """
     import hashlib
     from uuid import UUID
 
@@ -1751,6 +1815,19 @@ def carry_checks(
 
     Only operations and current plans dated on or after the effective day refuse it, and a service account continues on
     the successor binding from the effective day.
+
+    Args:
+        c: Client signed in as the trader.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        book: Books the running trade's terms over the given delivery days.
+        rows: Reads a trade's operational quantity rows, optionally for one binding.
+        amendment: Builds a running amendment request from an effective day.
+        amend: Submits an amendment request and returns its outcome.
+        stated: Builds the ticket draft whose delivery and payment run over the
+            given days.
+        refused: Submits an amendment and asserts its refusal code.
+        running: Gas context in mid-January, once delivery has started.
     """
     from tools.check_booked_side_programs import capture_context, runtime_query
 
@@ -2283,7 +2360,17 @@ def carry_checks(
 def payment_api_checks(
     c: PreviewClient, url: str, trade, kept, middle, latest, running: dict[str, str]
 ):
-    """Recording a payment through the API names its binding and receives its first outcome when retried (D476)."""
+    """Recording a payment through the API names its binding and receives its first outcome when retried (D476).
+
+    Args:
+        c: Client signed in as the trader.
+        url: Base URL of the preview API, for the viewer's own session.
+        trade: Amended trade at revision 4.
+        kept: Binding that governs January.
+        middle: Binding that governs 1 to 15 February.
+        latest: Binding that governs from 15 February.
+        running: Gas context in mid-January, once delivery has started.
+    """
 
     def read(binding, context: dict[str, str] = running):
         return c.call(
@@ -2642,7 +2729,16 @@ def crossing_payment_checks(
     before: dict[str, str],
     running: dict[str, str],
 ):
-    """A payment occurrence cut mid-month: each binding's view lists the other's occurrence with its allocation (D489)."""
+    """A payment occurrence cut mid-month: each binding's view lists the other's occurrence with its allocation (D489).
+
+    Args:
+        c: Client signed in as the trader.
+        book: Books the running trade's terms over the given delivery days.
+        amendment: Builds a running amendment request from an effective day.
+        amend: Submits an amendment request and returns its outcome.
+        before: Gas context before delivery starts.
+        running: Gas context in mid-January, once delivery has started.
+    """
     saved = book()
     trade, kept = saved["tradeId"], saved["instrumentId"]
     # Amended before delivery from 10 January: the kept binding holds 1 to 10 January of its occurrence over 1 January to
@@ -2760,7 +2856,24 @@ def billing_checks(
     before: dict[str, str],
     running: dict[str, str],
 ):
-    """Days before the effective day bill under the booked terms and days from it under the new ones; one bill holds both."""
+    """Days before the effective day bill under the booked terms and days from it under the new ones; one bill holds both.
+
+    Args:
+        c: Client signed in as the trader.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog id.
+        book: Books the running trade's terms over the given delivery days.
+        rows: Reads a trade's operational quantity rows, optionally for one binding.
+        record: Records a gas quantity for an obligation on a day.
+        amendment: Builds a running amendment request from an effective day.
+        amend: Submits an amendment request and returns its outcome.
+        stated: Builds the ticket draft whose delivery and payment run over the
+            given days.
+        determine: Determines a day's final billing and returns its reviewed
+            preview.
+        before: Gas context before delivery starts.
+        running: Gas context in mid-January, once delivery has started.
+    """
     # Booked for 1 to 10 January, 100 a day at 3; before delivery starts, amended from 6 January to 120 a day at 3.1.
     saved = book(first="2021-01-01", last="2021-01-11")
     trade = saved["tradeId"]
@@ -2883,7 +2996,16 @@ def billing_checks(
 
 
 def billing_claim(context: dict[str, str], trade, day: str):
-    """Returns a final daily fixed-cash billing claim for `trade` on `day`."""
+    """Returns a final daily fixed-cash billing claim for `trade` on `day`.
+
+    Args:
+        context: Gas context the claim is read in.
+        trade: Trade billed at revision 2.
+        day: Gas day billed.
+
+    Returns:
+        The billing preview request for cash slot 1, rounded to whole cents.
+    """
     return {
         "context": context,
         "tradeId": trade,
@@ -2912,6 +3034,20 @@ def valuation_checks(
     100 a day from September to December is paid at each day's index on the 10th of the next month. Nothing is paid.
     At the close September, October and 1 to 5 November have ended: 8,700 + 9,300 + 1,555 = 19,555 is owed.
     6 to 19 November is 318 + 3*322 + 10*324 = 4,524, and 20 to 30 November is 10*324 + 329 = 3,569.
+
+    Args:
+        c: Client signed in to read the trade's ticket and blotter.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog id.
+        frame: The 6 November close frame.
+        context: Gas context at that frame.
+        body: Booking body of the in-term demo trade.
+        load: Loads a composition through the administrator and returns its
+            trade and instrument ids.
+        refresh: Captures a new operating context after the load.
+
+    Raises:
+        AssertionError: When a valuation, payment or holding check fails.
     """
     working = {
         "snapshotId": frame["id"],
@@ -3329,6 +3465,21 @@ def gap_checks(
 
     A statement on or after the effective day, facility adoptions and route allocation plans, a route allocation on a
     kept binding, and a nomination batch for a carried account.
+
+    Args:
+        c: Client signed in as the trader.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        terms: Booking terms of the running trade.
+        book: Books the running trade's terms over the given delivery days.
+        rows: Reads a trade's operational quantity rows, optionally for one binding.
+        amendment: Builds a running amendment request from an effective day.
+        amend: Submits an amendment request and returns its outcome.
+        stated: Builds the ticket draft whose delivery and payment run over the
+            given days.
+        refused: Submits an amendment and asserts its refusal code.
+        running: Gas context in mid-January, once delivery has started.
+        before: Gas context before delivery starts.
     """
     from tools.check_booked_side_programs import runtime_query
 

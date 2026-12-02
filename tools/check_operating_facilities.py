@@ -24,7 +24,22 @@ def run_checks(
     psql: list[str] | None = None,
     environment: dict[str, str] | None = None,
 ):
-    """Checks facility authority, idempotent versioned saves and exact reads."""
+    """Checks facility authority, idempotent versioned saves and exact reads.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        psql: psql command line for the concurrent-session checks, or None to
+            skip them.
+        environment: Environment of those psql sessions.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When a grant installs without one of its roles or revoked
+            authority admits operating access.
+    """
     catalog, definition, reference, revision, tenant, workspace = [
         manifest[k]
         for k in (
@@ -598,7 +613,12 @@ def run_checks(
 
 
 def main():
-    """Runs the operating-facility checks in a new disposable PostgreSQL cluster."""
+    """Runs the operating-facility checks in a new disposable PostgreSQL cluster.
+
+    Raises:
+        RuntimeError: When the cluster cannot be created or started, or the
+            database is outside the new cluster.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     args = parser.parse_args()

@@ -13,7 +13,13 @@ DEFINITION = "60000000-0000-0000-0000-000000000074"
 
 
 def install(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Publishes a second PPA bundle and adds its frames to `manifest`."""
+    """Publishes a second PPA bundle and adds its frames to `manifest`.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the PPA bookings and interval
+            curves; gains the bundle's frames.
+    """
     # Clone the public synthetic reference vocabulary into an independently
     # authorized catalog. Identical codes deliberately do not imply compatible pins.
     query(f"""BEGIN;

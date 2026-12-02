@@ -12,7 +12,15 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def client(url: str, profile: str):
-    """A new preview session switched to `profile`."""
+    """A new preview session switched to `profile`.
+
+    Args:
+        url: Base URL of the preview API.
+        profile: Preview profile the session switches to.
+
+    Returns:
+        The signed-in client.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": profile})
@@ -22,7 +30,17 @@ def client(url: str, profile: str):
 def account(
     url: str, login: str, roles: list[str], session: PreviewClient | None = None
 ):
-    """A session of a new synthetic account, created by an administrator: a new session, or the given one switched to them."""
+    """A session of a new synthetic account, created by an administrator: a new session, or the given one switched to them.
+
+    Args:
+        url: Base URL of the preview API, for a new session.
+        login: Login of the new account.
+        roles: Role codes granted to the account.
+        session: Session to reuse, or None for a new one.
+
+    Returns:
+        The session switched to the new account.
+    """
     if session is None:
         session = client(url, "admin")
     else:
@@ -42,7 +60,17 @@ def account(
 
 
 def run_checks(url: str, query: Callable[[str], Any], browsers: list[PreviewClient]):
-    """browsers: two sessions of the preview, which these checks switch to their own users."""
+    """browsers: two sessions of the preview, which these checks switch to their own users.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        browsers: Two preview sessions, switched to the risk analyst and later to
+            other accounts.
+
+    Raises:
+        AssertionError: When a check fails or a stored version can be changed.
+    """
     passed = 0
 
     def check(name: str, condition: bool = True):
@@ -215,7 +243,12 @@ def run_checks(url: str, query: Callable[[str], Any], browsers: list[PreviewClie
 
 
 def revoke_trade_reads(query: Callable[..., Any], login: str):
-    """Replace an account's grants with a synthetic role holding the same permissions minus ReadTrades."""
+    """Replace an account's grants with a synthetic role holding the same permissions minus ReadTrades.
+
+    Args:
+        query: Runs SQL on the preview database as its owner.
+        login: Login of the account whose grants are replaced.
+    """
     principal = query(
         f"SELECT principal_id FROM security.identity_bindings WHERE subject='{login}';"
     )
@@ -233,7 +266,16 @@ def revoke_trade_reads(query: Callable[..., Any], login: str):
 def run_now_checks(
     url: str, query: Callable[[str], Any], run_worker: Callable[[], None]
 ):
-    """Run now of saved definitions and their latest completed runs, against the risk fixture's seeded futures and swap holdings."""
+    """Run now of saved definitions and their latest completed runs, against the risk fixture's seeded futures and swap holdings.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        run_worker: Runs the risk worker once to process queued jobs.
+
+    Raises:
+        AssertionError: When a check fails or definition runs do not finish.
+    """
     passed = 0
 
     def check(name: str, condition: bool = True):
@@ -243,7 +285,14 @@ def run_now_checks(
         print("PASS " + name, flush=True)
 
     def contexts(session: PreviewClient):
-        """A session's current context of the fixture's 2020-12-18 snapshot, the context it retains and the books holding positions."""
+        """A session's current context of the fixture's 2020-12-18 snapshot, the context it retains and the books holding positions.
+
+        Args:
+            session: Session whose catalog read captures the context.
+
+        Returns:
+            The current context, the retained context and the sorted book ids.
+        """
         blotter = {
             "snapshotId": initial_frame(session.call("workspace"), "2020-12-18")["id"],
             "convention": "trading_workspace_v1",
@@ -434,7 +483,11 @@ def run_now_checks(
     passed = 0
 
     def drain():
-        """Run the worker until no part of a definition's run is queued or running; it claims older work first."""
+        """Run the worker until no part of a definition's run is queued or running; it claims older work first.
+
+        Raises:
+            AssertionError: When parts remain after 60 worker runs.
+        """
         for _ in range(60):
             if (
                 query(
@@ -447,7 +500,15 @@ def run_now_checks(
         raise AssertionError("Definition runs did not finish")
 
     def at(session: PreviewClient, day: str):
-        """A session's current context of the fixture's snapshot of one day, and the context that read retains."""
+        """A session's current context of the fixture's snapshot of one day, and the context that read retains.
+
+        Args:
+            session: Session whose catalog read captures the context.
+            day: Business day of the fixture snapshot.
+
+        Returns:
+            The current context and the retained context.
+        """
         current = {
             "snapshotId": initial_frame(session.call("workspace"), day)["id"],
             "convention": "trading_workspace_v1",
@@ -477,7 +538,14 @@ def run_now_checks(
         )
 
     def known(run_id: str):
-        """When a run became known: its latest certified receipt, of its creation or of a part's terminal state."""
+        """When a run became known: its latest certified receipt, of its creation or of a part's terminal state.
+
+        Args:
+            run_id: Definition run whose receipts are read.
+
+        Returns:
+            The latest receipt's known-from instant in UTC.
+        """
         return datetime.fromisoformat(
             query(f"""SELECT to_char(max(k.known_from) AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US+00:00')
             FROM risk.definition_run_publications p JOIN risk.definition_run_receipts k USING(catalog_id,publication_order,publication_xid) WHERE p.run_id='{run_id}';""")

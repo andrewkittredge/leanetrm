@@ -52,7 +52,21 @@ CASES = [
 
 
 def kirk(long, short, strike, long_vol, short_vol, correlation, years, discount):
-    """Returns Kirk's approximation of the discounted spread call in `Decimal`."""
+    """Returns Kirk's approximation of the discounted spread call in `Decimal`.
+
+    Args:
+        long: Long future price as a decimal string.
+        short: Short future price as a decimal string.
+        strike: Spread strike as a decimal string.
+        long_vol: Long future volatility as a decimal string.
+        short_vol: Short future volatility as a decimal string.
+        correlation: Correlation of the two futures as a decimal string.
+        years: Time to expiry in years as a decimal string.
+        discount: Discount factor applied to the payoff as a decimal string.
+
+    Returns:
+        The discounted call value under Kirk's approximation.
+    """
     f1, f2, k, s1, s2, rho, t, df = (
         Decimal(v)
         for v in (
@@ -86,7 +100,23 @@ def integral(
     points: int = 20000,
     width: float = 10.0,
 ):
-    """Returns the spread call by Simpson's rule over the short future's driver."""
+    """Returns the spread call by Simpson's rule over the short future's driver.
+
+    Args:
+        long: Long future price as a decimal string.
+        short: Short future price as a decimal string.
+        strike: Spread strike as a decimal string.
+        long_vol: Long future volatility as a decimal string.
+        short_vol: Short future volatility as a decimal string.
+        correlation: Correlation of the two futures as a decimal string.
+        years: Time to expiry in years as a decimal string.
+        discount: Discount factor applied to the payoff as a decimal string.
+        points: Even number of Simpson intervals across the driver range.
+        width: Half-width of the integrated driver range in standard deviations.
+
+    Returns:
+        The discounted call value as a float.
+    """
     f1, f2, k, s1, s2, rho, t, df = (
         float(v)
         for v in (
@@ -124,7 +154,14 @@ def integral(
 
 
 def row(case: tuple):
-    """Returns a case's inputs with its Kirk, integral and any Black-76 values."""
+    """Returns a case's inputs with its Kirk, integral and any Black-76 values.
+
+    Args:
+        case: One `CASES` tuple of decimal-string inputs.
+
+    Returns:
+        The JSON row; `black76` is present only when the short volatility is zero.
+    """
     value = {
         "long": case[0],
         "short": case[1],

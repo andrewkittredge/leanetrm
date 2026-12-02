@@ -14,7 +14,17 @@ def run_checks(
     legacy: str,
     current,
 ):
-    """Checks exact pin reads match archived RLS and refuse altered authority."""
+    """Checks exact pin reads match archived RLS and refuse altered authority.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers for the catalog, revision, tenant
+            and workspace.
+        context: Identifier of the captured input context the reads are bound to.
+        pins: Observation identifiers pinned by the close.
+        legacy: SQL installing the archived observation visibility function.
+        current: SQL restoring the current observation visibility function.
+    """
     catalog, revision, tenant, workspace = (
         manifest[k] for k in ("catalogId", "revisionId", "tenantId", "workspaceId")
     )

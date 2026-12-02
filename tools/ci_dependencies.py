@@ -20,13 +20,29 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def sha256(path):
-    """Return the hex SHA-256 digest of the file at `path`."""
+    """Return the hex SHA-256 digest of the file at `path`.
+
+    Args:
+        path: File whose bytes are hashed.
+
+    Returns:
+        The lowercase hexadecimal SHA-256 digest.
+    """
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def validate_file_record(record: dict[str, Any], suffix: str):
-    """Reject a file pin with an unsafe name, malformed digest or bad size."""
+    """Reject a file pin with an unsafe name, malformed digest or bad size.
+
+    Args:
+        record: Lock entry with `file`, `sha256` and `size`.
+        suffix: Extension the file name must end with, such as `.deb`.
+
+    Raises:
+        ValueError: When the name, digest or size (over 512 MiB or not a
+            positive integer) is invalid.
+    """
     if (
         not re.fullmatch(
             r"[A-Za-z0-9][A-Za-z0-9_.+~-]*" + re.escape(suffix), record["file"]
@@ -39,7 +55,15 @@ def validate_file_record(record: dict[str, Any], suffix: str):
 
 
 def validate_url(url: str):
-    """Reject a URL that is not HTTP(S) or carries credentials, query or fragment."""
+    """Reject a URL that is not HTTP(S) or carries credentials, query or fragment.
+
+    Args:
+        url: Dependency or bundle URL to check.
+
+    Raises:
+        ValueError: When the URL has another scheme, no host, credentials, a
+            query or a fragment.
+    """
     parsed = urlsplit(url)
     if (
         parsed.scheme not in ("https", "http")
@@ -55,7 +79,16 @@ def validate_url(url: str):
 
 
 def validate_lock(lock: dict[str, Any]):
-    """Reject an unsupported lock, an invalid package pin or a duplicate file."""
+    """Reject an unsupported lock, an invalid package pin or a duplicate file.
+
+    Args:
+        lock: Parsed PostgreSQL dependency lock with its bundle and package pins.
+
+    Raises:
+        ValueError: When the format, platform, PostgreSQL version or package
+            count is unsupported, a package identity is invalid, or a package
+            URL is not HTTPS or repeats a filename.
+    """
     if (
         lock["format"] != 1
         or lock["platform"] != "ubuntu-24.04-amd64"
@@ -80,7 +113,16 @@ def validate_lock(lock: dict[str, Any]):
 
 
 def verify(path, record: dict[str, Any]):
-    """Reject a file that is a link or differs from its pinned size or digest."""
+    """Reject a file that is a link or differs from its pinned size or digest.
+
+    Args:
+        path: Downloaded or cached file to check.
+        record: Lock entry holding the pinned `file`, `size` and `sha256`.
+
+    Raises:
+        ValueError: When the file is a symlink, not a regular file, or its size
+            or digest differs from the pin.
+    """
     if (
         path.is_symlink()
         or not path.is_file()
@@ -91,7 +133,12 @@ def verify(path, record: dict[str, Any]):
 
 
 def download(url: str, path):
-    """Fetch a public dependency URL to `path` with bounded curl retries."""
+    """Fetch a public dependency URL to `path` with bounded curl retries.
+
+    Args:
+        url: Public HTTP(S) URL of the dependency; validated before fetching.
+        path: Destination file curl writes.
+    """
     # These are public dependency bytes. No credentials, cookies or private configuration.
     validate_url(url)
     subprocess.run(
@@ -126,7 +173,23 @@ def prepare_packages(
     *,
     download: Callable[..., Any] = download,
 ):
-    """Validate every restored byte; commit only a completely verified acquisition."""
+    """Validate every restored byte; commit only a completely verified acquisition.
+
+    Args:
+        lock: Parsed PostgreSQL dependency lock.
+        cache: Directory of verified packages; missing ones are moved in only
+            after the whole acquisition verifies.
+        bundle_url: Bundle archive URL to fetch missing packages from, or None
+            to fetch each from its locked public URL.
+        download: Fetches a URL to a path; replaceable in tests.
+
+    Returns:
+        The cached package paths in lock order.
+
+    Raises:
+        ValueError: When the bundle has an unexpected, duplicate, non-file or
+            wrongly sized member, or lacks a locked package.
+    """
     validate_lock(lock)
     if bundle_url:
         validate_url(bundle_url)
@@ -192,7 +255,21 @@ def select_installation(
     *,
     run: Callable[..., Any] = subprocess.run,
 ):
-    """Request only the pinned server/client; let apt select necessary dependencies."""
+    """Request only the pinned server/client; let apt select necessary dependencies.
+
+    Args:
+        lock: Parsed PostgreSQL dependency lock.
+        packages: Verified package paths in lock order.
+        run: Runs a subprocess like `subprocess.run`; replaceable in tests.
+
+    Returns:
+        Paths of the server and client packages that are not installed or are
+        installed at an older version.
+
+    Raises:
+        ValueError: When installed versions cannot be compared or a newer
+            server or client is installed.
+    """
     selected = []
     for record, path in zip(lock["packages"], packages, strict=True):
         if record["package"] not in ("postgresql-19", "postgresql-client-19"):
@@ -228,7 +305,16 @@ def select_installation(
 
 
 def install_packages(lock: dict[str, Any], packages: list):
-    """Install the selected verified packages offline through a local apt index."""
+    """Install the selected verified packages offline through a local apt index.
+
+    Args:
+        lock: Parsed PostgreSQL dependency lock.
+        packages: Verified package paths in lock order.
+
+    Raises:
+        ValueError: When the host is not Ubuntu 24.04 amd64 or the installed
+            PostgreSQL version differs from the lock.
+    """
     release = dict(
         line.split("=", 1)
         for line in Path("/etc/os-release").read_text().splitlines()

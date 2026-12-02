@@ -9,7 +9,15 @@ from tools.seed_exact_rows import literal
 
 
 def author_token(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Own a synthetic author/publisher without changing the permission-separation profiles."""
+    """Own a synthetic author/publisher without changing the permission-separation profiles.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the tenant and workspace.
+
+    Returns:
+        The issued request context token of the synthetic author.
+    """
     principal = str(uuid4())
     subject = "recipe_" + uuid4().hex
     tenant, workspace = (literal(manifest[key]) for key in ("tenantId", "workspaceId"))
@@ -36,7 +44,21 @@ def draft_recipe(
     source_revision,
     source_curve: str,
 ):
-    """Insert under the transaction's already-bound author context, then resume owner-only fixture setup."""
+    """Insert under the transaction's already-bound author context, then resume owner-only fixture setup.
+
+    Args:
+        catalog: Market catalog id of the curve.
+        curve: Id of the new custom curve.
+        code: Code of the new curve, also used in its name.
+        output: Id of the output node.
+        source_catalog: Market catalog id of the source curve.
+        source_revision: Market revision id of the source curve.
+        source_curve: Code of the source curve.
+
+    Returns:
+        SQL that inserts the draft recipe as the runtime and then resets the
+            session authorization.
+    """
     # Reference parameters are normalized into custom_curve_node_sources, never stored in JSON.
     nodes = [
         ("source", "source", {}),
@@ -101,7 +123,17 @@ RESET SESSION AUTHORIZATION;"""
 
 
 def publish_recipe(catalog: str, curve: UUID | str, generation: int):
-    """Return SQL that publishes custom curve `curve` at `generation`."""
+    """Return SQL that publishes custom curve `curve` at `generation`.
+
+    Args:
+        catalog: Market catalog id of the curve.
+        curve: Id of the custom curve.
+        generation: Expected generation of version 1.
+
+    Returns:
+        SQL that publishes the curve as the runtime and then resets the session
+            authorization.
+    """
     return f"""SET LOCAL SESSION AUTHORIZATION preview_runtime;
 DO $publish_fixture$ BEGIN PERFORM security.publish_custom_curve({literal(catalog)},{literal(curve)},1,{generation});END $publish_fixture$;
 RESET SESSION AUTHORIZATION;"""

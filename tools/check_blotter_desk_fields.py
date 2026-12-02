@@ -79,7 +79,14 @@ MEAN_POLICY = "arithmetic_price_mean_to_even_18_v1"
 
 
 def money_view(*dimensions):
-    """A pivot of money totals and trade counts, grouped by the dimensions."""
+    """A pivot of money totals and trade counts, grouped by the dimensions.
+
+    Args:
+        *dimensions: Blotter dimensions to group by, in order.
+
+    Returns:
+        The blotter pivot view under the money totals convention.
+    """
     return {
         **TRADES,
         "mode": "pivot",
@@ -101,7 +108,15 @@ SEEDED_DIRECTION = DIRECTIONS[FIXED_COEFFICIENT]
 
 
 def partition(item: dict[str, Any]):
-    """What a commodity pivot keeps apart: commodity, instrument type, quantity unit and currency."""
+    """What a commodity pivot keeps apart: commodity, instrument type, quantity unit and currency.
+
+    Args:
+        item: Holdings row or pivot group to key.
+
+    Returns:
+        A tuple of the commodity code, instrument type and canonical JSON of
+        the quantity specification and currency reference.
+    """
     return (
         item["commodity"]["code"],
         item["instrumentType"],
@@ -111,18 +126,40 @@ def partition(item: dict[str, Any]):
 
 
 def exact(value):
-    """Returns `value` as an exact `Fraction`, or None when it is None."""
+    """Returns `value` as an exact `Fraction`, or None when it is None.
+
+    Args:
+        value: Decimal amount as text or number, or None.
+
+    Returns:
+        The exact fraction, or None.
+    """
     return None if value is None else Fraction(value)
 
 
 def total(rows: list, field: str):
-    """The exact sum of a measure over valued rows; None when none is valued or the measure does not apply."""
+    """The exact sum of a measure over valued rows; None when none is valued or the measure does not apply.
+
+    Args:
+        rows: Holdings rows to add.
+        field: Name of the measure to sum.
+
+    Returns:
+        The exact `Fraction` sum, or None.
+    """
     values = [r[field] for r in rows if r["unavailableReason"] is None]
     return None if not values or None in values else sum(map(Fraction, values))
 
 
 def unvalued(rows: list):
-    """Counts the distinct trades among rows that have no valuation."""
+    """Counts the distinct trades among rows that have no valuation.
+
+    Args:
+        rows: Holdings rows to inspect.
+
+    Returns:
+        The number of distinct unvalued trade ids.
+    """
     return len({r["tradeId"] for r in rows if r["unavailableReason"] is not None})
 
 
@@ -131,6 +168,15 @@ def money_key(item: dict[str, Any], fields: tuple = ()):
 
     A row's market is its curve, or the several curves its scheduled periods project from together, as the backend
     keys them (D214).
+
+    Args:
+        item: Holdings row or money group to key.
+        fields: Fields naming the group's dimension; `curve` reads the row's
+            market key when it has one.
+
+    Returns:
+        A tuple of the dimension values, instrument type and canonical JSON of
+        the currency reference.
     """
     return (
         *(
@@ -143,7 +189,14 @@ def money_key(item: dict[str, Any], fields: tuple = ()):
 
 
 def added(amounts):
-    """The exact sum of the amounts a set of groups state; None when none states one."""
+    """The exact sum of the amounts a set of groups state; None when none states one.
+
+    Args:
+        amounts: Group amounts as decimal text, with None where unstated.
+
+    Returns:
+        The exact `Fraction` sum of the stated amounts, or None.
+    """
     known = [Fraction(a) for a in amounts if a is not None]
     return sum(known) if known else None
 
@@ -153,7 +206,13 @@ def check_money_totals(
 ):
     """Money pivots add the valued positions of one instrument type and currency across quantity units, and nothing else (D223).
 
-    `read` gives the report of a view at the close the rows were read at. The expectations come from the rows alone.
+    The expectations come from the rows alone.
+
+    Args:
+        read: Gives the report of a view at the close the rows were read at.
+        check: Records a named check that passes when its condition holds.
+        rows: Holdings rows the expected totals are computed from.
+        when: Label prefixed to each check name.
     """
     # Each pivot's dimension, the row field and the group field that name it, and what its groups state beside the money fields.
     # A market is kept apart by its definition revision as well, which its groups state (D223).
@@ -240,6 +299,12 @@ def check_market_revisions(
     """A pivot by market keeps each definition revision of a market apart, and its groups say which revision they are (D223).
 
     The desk keys its market bars and group headers on market and revision, so two groups of one market never look alike.
+
+    Args:
+        read: Gives the report of a view at the close the rows were read at.
+        check: Records a named check that passes when its condition holds.
+        rows: Holdings rows naming every market and revision held.
+        when: Label prefixed to each check name.
     """
     held = {(r["curve"], r["definitionRevisionId"]) for r in rows}
     views = [
@@ -270,7 +335,13 @@ def check_market_revisions(
 def check_money_example(
     read: Callable[[Any], Any], check: Callable[[str, Any], None], rows
 ):
-    """The seeded example holds swaps in more than one quantity unit and futures, all in USD."""
+    """The seeded example holds swaps in more than one quantity unit and futures, all in USD.
+
+    Args:
+        read: Gives the report of a view at the close the rows were read at.
+        check: Records a named check that passes when its condition holds.
+        rows: Holdings rows of the seeded example.
+    """
     groups = read(money_view("instrumentType"))["groups"]
     check(
         "the example has one swap group and one future group in its one currency, USD",
@@ -298,7 +369,13 @@ def check_money_example(
 def check_money_refusals(
     c: PreviewClient, check: Callable[[str, Any], None], context: dict[str, str]
 ):
-    """Under the money convention a view or a summary asks for money and trade counts only; the rest is refused (D223)."""
+    """Under the money convention a view or a summary asks for money and trade counts only; the rest is refused (D223).
+
+    Args:
+        c: Preview client signed in as a trader.
+        check: Records a named check that passes when its condition holds.
+        context: Retained desk context the blotter and workspace are read at.
+    """
     asked = {
         "quantity": {},
         "lots": {},
@@ -364,7 +441,13 @@ def check_money_refusals(
 def check_summaries(
     c: PreviewClient, check: Callable[[str, Any], None], context: dict[str, str]
 ):
-    """The desk's groupings come from the valuation of its own read, and equal the same views read on their own."""
+    """The desk's groupings come from the valuation of its own read, and equal the same views read on their own.
+
+    Args:
+        c: Preview client signed in as a trader.
+        check: Records a named check that passes when its condition holds.
+        context: Retained desk context the blotter and workspace are read at.
+    """
     request = {"context": context, "view": TRADES, "bookingCatalog": "directory"}
     plain = c.call("trading/workspace", request)
     desk = c.call("trading/workspace", {**request, "summaries": DESK_SUMMARIES})
@@ -537,7 +620,12 @@ def check_summaries(
 
 
 def check_historical_summaries(c: PreviewClient, check: Callable[[str, Any], None]):
-    """Under a selected historical context the summaries are grouped from the rows read at that context."""
+    """Under a selected historical context the summaries are grouped from the rows read at that context.
+
+    Args:
+        c: Preview client signed in as a trader.
+        check: Records a named check that passes when its condition holds.
+    """
     selected = c.call(
         "market/context",
         {
@@ -592,6 +680,13 @@ def check_curve_shapes(
 
     It reads at the same pin and under the same permission, and states each curve the pinned data cannot read with
     the code /evaluate raises for it.
+
+    Args:
+        c: Preview client signed in as a trader.
+        check: Records a named check that passes when its condition holds.
+        frame: Working market frame both reads price at.
+        context: Retained desk context the blotter price units are read at.
+        held: Codes of the curves the example holds, in request order.
     """
 
     def shapes(body: dict[str, Any], **options):
@@ -828,6 +923,14 @@ def held_contracts(c: PreviewClient, swap_context: dict[str, str], rows):
 
     A future's own contract, and the contract of each reset of a swap that the close still projects, as the swap's own
     editor read states it.
+
+    Args:
+        c: Preview client signed in as a trader.
+        swap_context: Swap convention context the swap editor is read at.
+        rows: Holdings rows; unvalued rows are skipped.
+
+    Returns:
+        The set of (definition revision id, curve code, contract id) tuples.
     """
     held = set()
     for r in rows:
@@ -867,7 +970,18 @@ def check_held_targets(
 
     The targets serve the presets Shock every held contract and Parallel shift: one contract target per distinct held
     contract and one whole-curve target per curve they are on, each one the catalog offers, so that the browser never
-    matches identifiers. Returns the catalog.
+    matches identifiers.
+
+    Args:
+        c: Preview client signed in as a trader; reads the catalog as risk.
+        check: Records a named check that passes when its condition holds.
+        desk_context: Desk context the risk catalog is read at.
+        swap_context: Swap convention context the swap editor is read at.
+        rows: Holdings rows whose valued positions are held.
+        when: Label prefixed to each check name.
+
+    Returns:
+        The risk catalog.
     """
     held = held_contracts(c, swap_context, rows)
     c.call("profile", {"profile": "risk"})
@@ -942,6 +1056,13 @@ def check_held_run(
     """Shock every held contract runs as parts of at most sixteen shocks, all at the catalog's one retained context.
 
     Every valued position moves under the target of a contract it is priced from: the preset leaves no position out.
+
+    Args:
+        c: Preview client signed in as a trader; runs risk as risk.
+        check: Records a named check that passes when its condition holds.
+        catalog: Risk catalog naming the held contract targets and conventions.
+        desk_context: Desk context the retained risk context extends.
+        rows: Holdings rows whose valued positions must move.
     """
     targets = {t["id"]: t for t in catalog["scenarioTargets"]}
     retained = {
@@ -1015,7 +1136,11 @@ def check_held_run(
 
 
 def run_checks(url: str):
-    """Runs the blotter desk field checks against the preview API at `url`."""
+    """Runs the blotter desk field checks against the preview API at `url`.
+
+    Args:
+        url: Base URL of the preview API.
+    """
     passed = 0
 
     def check(name: str, condition):
@@ -1068,7 +1193,15 @@ def run_checks(url: str):
         ]
 
     def booked_direction(row: dict[str, Any]):
-        """The direction a swap revision was booked with, from the terms the swap editor reads from storage."""
+        """The direction a swap revision was booked with, from the terms the swap editor reads from storage.
+
+        Args:
+            row: Holdings row of a swap; its trade and revision are read once.
+
+        Returns:
+            `multi_side` for a floating-floating swap, otherwise `pay_fixed`
+            or `receive_fixed`.
+        """
         key = (row["tradeId"], row["revision"])
         if key not in stored:
             stored[key] = c.call(
@@ -1087,13 +1220,29 @@ def run_checks(url: str):
         )
 
     def curve_commodity(row: dict[str, Any]):
-        """The commodity code of a row's curve, from the directory that lists the curve."""
+        """The commodity code of a row's curve, from the directory that lists the curve.
+
+        Args:
+            row: Holdings row naming a curve and its definition revision.
+
+        Returns:
+            The commodity code from navigation for the primary definition
+            revision, otherwise from the swap catalog.
+        """
         if row["definitionRevisionId"] == primary:
             return categories[row["curve"]]["code"]
         return swap_commodities[(row["definitionRevisionId"], row["curve"])]
 
     def expected_difference(row: dict[str, Any]):
-        """The exact mark less the executed or fixed price; None where a row has no such pair."""
+        """The exact mark less the executed or fixed price; None where a row has no such pair.
+
+        Args:
+            row: Holdings row; a future uses its execution price, a swap its
+                fixed price.
+
+        Returns:
+            The exact `Fraction` difference, or None.
+        """
         price = (
             row["executionPrice"]
             if row["instrumentType"] == "future"

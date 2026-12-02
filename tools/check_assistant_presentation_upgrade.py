@@ -9,7 +9,12 @@ from tools.assistant_context import check_guard
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
-    """Checks migration 0203 refuses each drifted presentation helper."""
+    """Checks migration 0203 refuses each drifted presentation helper.
+
+    Args:
+        query: Runs SQL on the owned preview database.
+        migration: Migration 0203 file whose guarded signatures are drifted.
+    """
     text = migration.read_text()
     signatures = re.findall(r"^\s*\('([^']+)','[a-f0-9]{64}'", text, re.MULTILINE)
     assert len(signatures) == 3

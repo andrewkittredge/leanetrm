@@ -20,7 +20,16 @@ if TYPE_CHECKING:
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: str):
-    """Checks the upgrade guard refuses changed hybrid predecessor helpers."""
+    """Checks the upgrade guard refuses changed hybrid predecessor helpers.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        migration: SQL text of the hybrid migration; its guard precedes the first
+            `CREATE OR REPLACE FUNCTION`.
+
+    Raises:
+        AssertionError: When the guard accepts a changed predecessor helper.
+    """
     guard = migration[: migration.index("CREATE OR REPLACE FUNCTION")]
     for name in ("retain_monte_carlo", "summary"):
         signature = f"risk.{name}(risk.jobs)"
@@ -63,7 +72,17 @@ def selected(
     validation: int | str = 64,
     fallback: bool = False,
 ):
-    """Returns `request` with the profile's hybrid, analysis and validation policy."""
+    """Returns `request` with the profile's hybrid, analysis and validation policy.
+
+    Args:
+        profile: Monte Carlo catalog profile with its hybrid and analysis policies.
+        request: Monte Carlo request to extend.
+        validation: Number of validation paths.
+        fallback: Whether to select the full-PV fallback fitting policy.
+
+    Returns:
+        A new request with the hybrid, analysis and validation policies.
+    """
     h = profile["hybrid"]
     return {
         **request,
@@ -85,14 +104,31 @@ def selected(
 
 
 def economic(study):
-    """Returns a copy of `study` without its hybrid cost."""
+    """Returns a copy of `study` without its hybrid cost.
+
+    Args:
+        study: Hybrid Monte Carlo result.
+
+    Returns:
+        A deep copy whose `hybrid` section has no `cost`.
+    """
     result = deepcopy(study)
     result["hybrid"].pop("cost")
     return result
 
 
 def admission_checks(query: Callable[[Any], Any], manifest: dict[str, Any], job_id):
-    """Checks SQL submission refuses incomplete or conflicting hybrid policies."""
+    """Checks SQL submission refuses incomplete or conflicting hybrid policies.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        job_id: Completed hybrid risk job whose request is mutated.
+
+    Raises:
+        AssertionError: When SQL submission admits an incomplete or conflicting
+            policy.
+    """
     row = json.loads(
         query(
             f"SELECT jsonb_build_object('request',request,'frame',frame,'context',context_id,'revision',revision_id,'at',valuation_at,'input',jsonb_build_object('id',context_id,'effective_on',input_business_on,'known_at',input_known_at,'system_id',input_system_id,'timeline',input_timeline)) FROM risk.jobs WHERE id='{job_id}';"
@@ -169,7 +205,18 @@ def run_checks(
     manifest: dict[str, Any],
     run_worker: Callable[..., Any],
 ):
-    """Compares hybrid Monte Carlo results with the full reference and its work."""
+    """Compares hybrid Monte Carlo results with the full reference and its work.
+
+    Args:
+        c: Client that runs the Monte Carlo requests and jobs.
+        profile: Monte Carlo catalog profile with its hybrid and analysis policies.
+        request: Full-PV Monte Carlo request.
+        reference: Full-PV Monte Carlo result of `request`.
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        run_worker: Runs the risk worker once; with `measure=True` it returns the
+            sampled peak RSS.
+    """
     spec = selected(profile, request)
     direct = c.call("portfolio/risk/monte-carlo", spec)
     v = direct["monteCarlo"]
@@ -314,7 +361,13 @@ def run_checks(
 
 
 def option_checks(url: str, manifest, run_worker: Callable[..., Any]):
-    """Exact zero-error policy on a nonlinear option must refuse unless opted in."""
+    """Exact zero-error policy on a nonlinear option must refuse unless opted in.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Exchange example manifest.
+        run_worker: Runs the exchange risk worker once.
+    """
     from tools.check_futures_option_lifecycle import side_lots
     from tools.preview_client import PreviewClient
 

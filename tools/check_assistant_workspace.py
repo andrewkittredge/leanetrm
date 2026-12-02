@@ -32,7 +32,19 @@ def run_checks(
     environment: dict[str, str],
     tracker: FakeIssueTracker,
 ):
-    """Runs the page operation, approval and page guidance checks."""
+    """Runs the page operation, approval and page guidance checks.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+        fake: Fake model provider that serves scripted replies and records requests.
+        trap: Proxy trap whose connection count must stay zero.
+        psql: psql command for the session that holds a membership row lock.
+        environment: Environment for that psql session.
+        tracker: Fake issue tracker that receives the assistant's issue reports.
+    """
     passed = 0
 
     def check(name: str, condition: bool):

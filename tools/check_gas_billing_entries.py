@@ -21,7 +21,20 @@ def entry_checks(
     *,
     dotnet=None,
 ):
-    """Runs the entry billing share, band, shortfall and correction checks."""
+    """Runs the entry billing share, band, shortfall and correction checks.
+
+    Args:
+        c: Authenticated client that books the trades and determines billing.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the trading catalog.
+        terms: Gas composition booking request copied for each trade.
+        after: Gas context at the January delivery frame.
+        dotnet: Path of the dotnet executable for the lifecycle checks; None uses
+            `DOTNET` or `dotnet`.
+
+    Raises:
+        AssertionError: When the paged billing worklist does not finish.
+    """
     body = deepcopy(terms)
     body["operationId"] = str(uuid4())
     body["physicalSides"][0]["quantityPolicy"] = "delivery_schedule_v1"
@@ -332,7 +345,18 @@ def lifecycle_checks(
     operating: dict[str, str | None],
     dotnet,
 ):
-    """Runs the billing lifecycle refusal, correction and retry checks."""
+    """Runs the billing lifecycle refusal, correction and retry checks.
+
+    Args:
+        c: Authenticated client that books the trades and determines billing.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the trading catalog.
+        terms: Gas composition booking request copied for each trade.
+        frame: Gas context at the January delivery frame.
+        operating: Operating context of the billing previews and scheduled run.
+        dotnet: Path of the dotnet executable for the scheduled run; None uses
+            `DOTNET` or `dotnet`.
+    """
     body = deepcopy(terms)
     body["operationId"] = str(uuid4())
     saved = c.call("gas/composition/book", body)
@@ -541,7 +565,19 @@ def schedule_checks(
     policy: str,
     dotnet,
 ):
-    """Bills a booked trade's final day through a scheduled `gas.bill_daily` run."""
+    """Bills a booked trade's final day through a scheduled `gas.bill_daily` run.
+
+    Args:
+        c: Authenticated client that books the trades and determines billing.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the trading catalog.
+        terms: Gas composition booking request copied for the trade.
+        frame: Gas context at the January delivery frame.
+        operating: Operating context whose convention and dates the billing source uses.
+        policy: Id of the automatic `gas.bill_daily` lifecycle policy.
+        dotnet: Path of the dotnet executable for the scheduled run; None uses
+            `DOTNET` or `dotnet`.
+    """
     import hashlib
     from uuid import UUID
 
@@ -641,7 +677,16 @@ def rights_checks(
     before: dict[str, str],
     after: dict[str, str],
 ):
-    """Billing refuses payments under exercise rights and keeps disjoint ones."""
+    """Billing refuses payments under exercise rights and keeps disjoint ones.
+
+    Args:
+        c: Authenticated client that books the trades and determines billing.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the trading catalog.
+        terms: Gas composition booking request copied for each trade.
+        before: Gas context at the 2020-12-18 booking frame.
+        after: Gas context at the January delivery frame.
+    """
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 
@@ -792,7 +837,16 @@ def swing_checks(
     before: dict[str, str],
     after: dict[str, str],
 ):
-    """Billing refuses swing-governed payments and keeps disjoint ones."""
+    """Billing refuses swing-governed payments and keeps disjoint ones.
+
+    Args:
+        c: Authenticated client that books the trades and determines billing.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the trading catalog.
+        terms: Gas composition booking request copied for each trade.
+        before: Gas context at the 2020-12-18 booking frame.
+        after: Gas context at the January delivery frame.
+    """
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 

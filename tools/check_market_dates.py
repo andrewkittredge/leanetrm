@@ -14,7 +14,13 @@ SESSION = "demo_close_1600"
 
 @contextmanager
 def visibility_probe(query: Callable[[Any], Any], predicate: str):
-    """Observe or subtract native visibility tuples without changing SELECT policies."""
+    """Observe or subtract native visibility tuples without changing SELECT policies.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        predicate: SQL condition on each visible tuple `v` that the wrapped
+            visibility scope keeps.
+    """
     signature = "security.observation_visibility_scope(uuid,uuid,uuid[])"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
     header = "FUNCTION security.observation_visibility_scope("
@@ -69,7 +75,15 @@ def run_checks(
     manifest: dict[str, Any] | None = None,
     log=None,
 ):
-    """Checks authorized exact-snapshot date availability for the header calendar."""
+    """Checks authorized exact-snapshot date availability for the header calendar.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database; with `manifest`, enables the
+            native visibility checks.
+        manifest: Preview manifest with the catalog ids.
+        log: PostgreSQL log file read for the recorded read cutoffs.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call(

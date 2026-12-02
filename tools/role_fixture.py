@@ -11,7 +11,20 @@ def hold_without(
     """Give `principal` one new role in place of every role it holds.
 
     The role carries each permission the principal holds now except `permissions`, from now on. The installed roles
-    stay as installed. Returns the role's id.
+    stay as installed.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers for the tenant and workspace.
+        principal: Identifier of the principal whose roles are replaced.
+        *permissions: Permissions the principal must lack.
+
+    Returns:
+        The role's id.
+
+    Raises:
+        ValueError: When no permission is named, or the principal would hold
+            no permission at all.
     """
     if not permissions:
         raise ValueError("Name the permissions this identity must lack.")
@@ -42,7 +55,16 @@ def hold_without(
 
 
 def person(query: Callable[[Any], Any], issuer: str, subject: str):
-    """The principal of a fixture person, by sign-in name."""
+    """The principal of a fixture person, by sign-in name.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        issuer: Identity issuer of the sign-in.
+        subject: Sign-in name of the person.
+
+    Returns:
+        The principal identifier.
+    """
     return query(
         f"SELECT principal_id FROM security.identity_bindings WHERE(issuer,subject)=('{issuer}','{subject}');"
     )

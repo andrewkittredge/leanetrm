@@ -12,7 +12,19 @@ def checks(
     command: str,
     manifest: dict[str, Any],
 ):
-    """Delays the final loan seal to prove it rechecks the original gas authority."""
+    """Delays the final loan seal to prove it rechecks the original gas authority.
+
+    Args:
+        query: Runs SQL on the owned database as its owner.
+        call: Runs SQL in a trader runtime context; raises `RuntimeError` on
+            failure.
+        command: Loan reconciliation statement to run through `call`.
+        manifest: Fixture manifest with the catalog id and identity issuer.
+
+    Raises:
+        AssertionError: When the correction commits after its original gas
+            authority expired.
+    """
     catalog = manifest["catalogId"]
     signature = "trading.gas_loan_correction_outcome(uuid,uuid)"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")

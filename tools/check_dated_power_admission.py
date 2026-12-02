@@ -15,7 +15,17 @@ def run_checks(
     request: dict[str, Any],
     receipt: dict[str, Any],
 ):
-    """Checks native power admission accepts the control and refuses each mutation."""
+    """Checks native power admission accepts the control and refuses each mutation.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog and reference revision.
+        request: Booking request of the dated power swap.
+        receipt: Booking receipt with the trade id.
+
+    Raises:
+        RuntimeError: When an admission fails other than by accepting a mutation.
+    """
     catalog = manifest["catalogId"]
     trade = receipt["tradeId"]
     reference = manifest["referenceCatalogId"]

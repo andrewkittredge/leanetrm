@@ -11,7 +11,15 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, run_worker):
-    """Books whole-term gas cases and checks dated quantities and prices."""
+    """Books whole-term gas cases and checks dated quantities and prices.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog id.
+        run_worker: Runs the risk worker once; None skips the retained worker
+            parity check.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -274,7 +282,14 @@ def run_checks(url, query, manifest, run_worker):
 
 
 def check_native_sources(query, manifest, booked, context):
-    """Corrupt one exact native source at a time, then roll back every mutation/grant."""
+    """Corrupt one exact native source at a time, then roll back every mutation/grant.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog id.
+        booked: Booking receipt with the instrument id.
+        context: Captured read context with its id and coordinates.
+    """
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 

@@ -16,7 +16,21 @@ def fixture(
     closes=(),
     effective_from: str = "2020-01-01",
 ):
-    """closes: further instants at which the bundle publishes its prices and the fixings due by then."""
+    """closes: further instants at which the bundle publishes its prices and the fixings due by then.
+
+    Args:
+        fixing_frames: Adds frames at three January 2021 fixing instants and one
+            frame missing a fixing.
+        observation_guards: Adds the day either side of January 2021 to each daily curve.
+        scheduled_periods: Extends the daily curves through February 2021 and adds
+            the mid-January and February closes.
+        closes: Further close instants.
+        effective_from: Start date of the bundle's revision period; earlier frames
+            are dropped.
+
+    Returns:
+        The market SQL, and the bundle's revision id and frames.
+    """
     m = f"'{CAT}','{REVISION}'"
     r = f"'{RCAT}','{RREV}'"
     rows = ["BEGIN;", f"INSERT INTO market_data.revisions VALUES ({m},{r},'draft',0);"]

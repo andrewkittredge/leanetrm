@@ -9,7 +9,12 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[..., Any]):
-    """Checks reference display edits, retries and historical labels over HTTP."""
+    """Checks reference display edits, retries and historical labels over HTTP.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database to read and temporarily replace a field descriptor.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

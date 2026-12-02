@@ -10,7 +10,14 @@ if TYPE_CHECKING:
 
 
 def fences(f: FinancialTransportFixture, customer, zero):
-    """Checks which agreements and births the economic projection fence retains."""
+    """Checks which agreements and births the economic projection fence retains.
+
+    Args:
+        f: Financial transport fixture; its book, capacity and clocks are
+            restored afterwards.
+        customer: Id of the customer trade on the fixture's book.
+        zero: Booked zero-fee trade, which is expired first.
+    """
     from tools.gas_transport_financial_managed import value
 
     at = "2020-12-21T00:00:00Z"

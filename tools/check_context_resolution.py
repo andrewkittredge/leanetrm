@@ -26,7 +26,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    """Migrates a disposable cluster and checks context-selected publications."""
+    """Migrates a disposable cluster and checks context-selected publications.
+
+    Raises:
+        RuntimeError: When the owned cluster fails to stop; it is kept for inspection.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--dotnet", type=Path)

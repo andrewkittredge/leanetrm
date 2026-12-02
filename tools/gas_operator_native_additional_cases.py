@@ -20,7 +20,20 @@ def checks(
     amend: Callable[[Any], Any],
     packet: dict[str, Any],
 ):
-    """Runs the zero-cash, ambiguous and physical continuation cases."""
+    """Runs the zero-cash, ambiguous and physical continuation cases.
+
+    Args:
+        query: Runs SQL on the preview database as owner and returns its text.
+        manifest: Preview manifest naming the trading catalog.
+        call: Runs SQL as the trader and returns its text result.
+        capture: Captures a market context, optionally for a business day, and
+            returns its id.
+        read: Reads an operator claim's settlement source under a context.
+        record: Records a gas-owned command and returns its parsed outcome.
+        amend: Submits an operator settlement amendment and returns its outcome.
+        packet: Earlier operator case data: account, cashout terms, original
+            observation and counterpart cases.
+    """
     _zero_cash(query, manifest, call, capture, read, record, amend, packet)
     _ambiguous(query, manifest, call, capture, read, record, amend, packet)
     _physical(query, manifest, call, capture, read, record, packet)

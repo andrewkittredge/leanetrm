@@ -15,7 +15,15 @@ from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query: Callable[[str], Any], manifest, psql=None, environment=None):
-    """Checks authored side observations through drafts, booking, PV and risk."""
+    """Checks authored side observations through drafts, booking, PV and risk.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+        psql: psql command line; when given, the side observation upgrade checks run first.
+        environment: Environment for the upgrade checks' psql sessions.
+    """
     if psql is not None:
         from tools.check_side_observation_upgrade import run_checks as check_upgrade
 
@@ -446,7 +454,18 @@ def _weighted_actuals_and_risk(
     original: dict[str, Any],
     projected,
 ):
-    """Pinned final facts replace only due resets; exact scenario PVs price the remaining quotes."""
+    """Pinned final facts replace only due resets; exact scenario PVs price the remaining quotes.
+
+    Args:
+        client: Trader session that prices, books and runs risk.
+        query: Runs SQL on the preview database and returns its output.
+        context: Current swap pricing context.
+        draft: Swap price draft whose floating side is replaced.
+        floating: Quantity-weighted floating side terms.
+        booking: Booking request of the quantity-weighted swap.
+        original: Receipt of the original quantity-weighted booking.
+        projected: Price response of the quantity-weighted draft before any actuals.
+    """
 
     def risk(
         terms: dict[str, Any], price: dict[str, Any], first_unfixed: int, pv: Fraction
@@ -614,7 +633,14 @@ def _unknown_reference_fields(
     draft: dict[str, Any],
     booking: dict[str, Any],
 ):
-    """A submitted reference policy cannot disappear during JSON materialization."""
+    """A submitted reference policy cannot disappear during JSON materialization.
+
+    Args:
+        client: Trader session that prices and books the malformed terms.
+        query: Runs SQL on the preview database and returns its output.
+        draft: Valid swap price draft to corrupt.
+        booking: Valid booking request to corrupt.
+    """
     before = query("SELECT count(*) FROM trading.publications;")
     for location in (
         "calendar",

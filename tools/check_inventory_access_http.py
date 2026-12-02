@@ -58,7 +58,13 @@ ACCESS.update(viewer=set(), market_data_editor=set(), market_data_approver=set()
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks which installed roles reach REC inventory and owned gas routes."""
+    """Checks which installed roles reach REC inventory and owned gas routes.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the reference catalog and revisions.
+    """
     client = PreviewClient(url)
     client.bootstrap()
 

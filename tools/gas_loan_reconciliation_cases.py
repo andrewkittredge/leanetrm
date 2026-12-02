@@ -16,7 +16,22 @@ def checks(
     state: dict[str, Any],
     manifest: dict[str, Any],
 ):
-    """Checks loan request and outcome faults refuse and history is preserved."""
+    """Checks loan request and outcome faults refuse and history is preserved.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        call: Runs SQL under a trader's context; `rollback` discards it.
+        record: Not used.
+        evidence: Records loan evidence and returns its identifier.
+        capture: Captures an operation context and returns its identifier.
+        state: The account, loan, policy, valuation instant and original
+            records of the loan fixture.
+        manifest: Synthetic fixture identifiers, including the catalog and
+            identity issuer.
+
+    Raises:
+        AssertionError: When a malformed loan receipt commits.
+    """
     catalog, account, loan, at = (
         manifest["catalogId"],
         state["account"],

@@ -18,7 +18,17 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, run_worker):
-    """Books a gas quantity trade, checks its storage and returns its keys."""
+    """Books a gas quantity trade, checks its storage and returns its keys.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        run_worker: Runs the risk worker once.
+
+    Returns:
+        The trade, instrument and snapshot ids and the trade reference.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -250,7 +260,14 @@ def initial_route_checks(
     booked: dict[str, Any],
     preview: dict[str, Any],
 ):
-    """Checks preview, editor, Blotter and risk agree before operational records."""
+    """Checks preview, editor, Blotter and risk agree before operational records.
+
+    Args:
+        c: Trader's API session.
+        context: Trader's request context of the booking.
+        booked: Booked gas route trade.
+        preview: Booking preview of the same terms.
+    """
     from tools.check_portfolio_risk import VIEW
 
     trade = booked["tradeId"]
@@ -314,7 +331,16 @@ def initial_route_checks(
 def legacy_ticket_replay(
     c, query, manifest: dict[str, Any], context, body, booked: dict[str, Any]
 ):
-    """Checks legacy ticket commands replay their first outcomes or refuse."""
+    """Checks legacy ticket commands replay their first outcomes or refuse.
+
+    Args:
+        c: Trader's API session.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        context: Trader's request context of the booking.
+        body: Booking request of `booked`.
+        booked: Trade booked without a quantity policy.
+    """
     draft = c.call(
         "tickets/trade",
         {
@@ -408,7 +434,15 @@ def legacy_ticket_replay(
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: Path):
-    """Checks the upgrade refuses a drifted composition writer."""
+    """Checks the upgrade refuses a drifted composition writer.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Delivery quantity migration file.
+
+    Raises:
+        AssertionError: When a changed composition writer is accepted.
+    """
     from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
@@ -448,7 +482,22 @@ def valuation_checks(
     record: Callable[..., Any],
     quantities: Callable[..., Any],
 ):
-    """Checks quantity-driven valuation, adopted allocations and paid balances."""
+    """Checks quantity-driven valuation, adopted allocations and paid balances.
+
+    Args:
+        c: Trader's API session.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        run_worker: Runs the risk worker once.
+        context: Trader's request context after the delivery days.
+        body: Booking request of `booked`.
+        booked: Trade booked with the delivery schedule quantity policy.
+        legacy: Trade booked without a quantity policy.
+        obligation: Delivery obligation the quantities are recorded against.
+        first: Final allocated quantity recorded for 13 January.
+        record: Records a delivery quantity and returns its receipt.
+        quantities: Reads the trade's operational quantities in a context.
+    """
     from tools.check_portfolio_risk import VIEW, financial
 
     cat = manifest["catalogId"]
@@ -817,7 +866,20 @@ def worker_scope_checks(
     booked: dict[str, Any],
     legacy: dict[str, Any],
 ):
-    """Checks the risk worker's quantity read is scoped to its leased job."""
+    """Checks the risk worker's quantity read is scoped to its leased job.
+
+    Args:
+        c: API session of the risk profile.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        request: Risk request the job is submitted with.
+        booked: Trade the job's quantity read covers.
+        legacy: Trade outside the job's scope.
+
+    Raises:
+        AssertionError: When the worker's quantity read discloses outside its
+            active scope.
+    """
     cat = manifest["catalogId"]
     trade = booked["tradeId"]
     binding = booked["instrumentId"]
@@ -913,7 +975,13 @@ def worker_scope_checks(
 
 
 def usage_fee_checks(c: PreviewClient, body: dict[str, Any], context: dict[str, str]):
-    """Checks a usage tariff fee follows the selected source quantity."""
+    """Checks a usage tariff fee follows the selected source quantity.
+
+    Args:
+        c: Trader's API session.
+        body: Booking request the fee trade copies.
+        context: Trader's request context after the delivery days.
+    """
     fee = deepcopy(body)
     fee["operationId"] = str(uuid4())
     fee["cashSides"].append(

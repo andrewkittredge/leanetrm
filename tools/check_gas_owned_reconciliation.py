@@ -11,7 +11,17 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks owned gas title and dispatch corrections and linked facts."""
+    """Checks owned gas title and dispatch corrections and linked facts.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+
+    Returns:
+        The owned account, title lot and dispatch ids, the context captured
+        before the correction, the correction body, the account's book and the
+        read instant.
+    """
     owned_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

@@ -22,7 +22,14 @@ if TYPE_CHECKING:
 
 
 def fixture(root: Path):
-    """Returns the capacity fixture with six synthetic route points added."""
+    """Returns the capacity fixture with six synthetic route points added.
+
+    Args:
+        root: Repository root the capacity fixture is built from.
+
+    Returns:
+        The reference, market and access SQL and the manifest of the extended fixture.
+    """
     reference, market, access, manifest = capacity_fixture(root)
     pins = f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'"
     rows = []
@@ -51,19 +58,44 @@ class RouteFixture(TransportCapacityFixture):
 
     @staticmethod
     def instant(value: datetime):
-        """Formats a datetime or ISO string as a UTC microsecond instant."""
+        """Formats a datetime or ISO string as a UTC microsecond instant.
+
+        Args:
+            value: UTC instant as a datetime or ISO text.
+
+        Returns:
+            ISO text with six fractional digits and a `Z` suffix.
+        """
         if isinstance(value, str):
             value = datetime.fromisoformat(value)
         return value.isoformat(timespec="microseconds").replace("+00:00", "Z")
 
     @staticmethod
     def ratio(value: Fraction):
-        """Encodes a `Fraction` as a numerator/denominator pair."""
+        """Encodes a `Fraction` as a numerator/denominator pair.
+
+        Args:
+            value: Exact rational value, or a value `Fraction` accepts.
+
+        Returns:
+            The numerator `n` and denominator `d` as text.
+        """
         value = Fraction(value)
         return {"n": str(value.numerator), "d": str(value.denominator)}
 
     def capacity_witness(self, facts: dict[str, Any], claims: list[Any]):
-        """Independent exact interval oracle over explicit synthetic sources."""
+        """Independent exact interval oracle over explicit synthetic sources.
+
+        Args:
+            facts: Capacity read with its version, paths and agreement, path, receipt and
+                delivery limits.
+            claims: Claims to assess, each with its path and receipt and delivery windows
+                and quantities.
+
+        Returns:
+            The capacity witness: per scope and interval, the active claims and their hourly
+            use against the limit.
+        """
         rows = []
         paths = {p["id"]: p for p in facts["paths"]}
         scopes = [("agreement", None, None, facts["agreement"])]
@@ -136,12 +168,24 @@ class RouteFixture(TransportCapacityFixture):
 
     @staticmethod
     def micros(start, end):
-        """Returns the whole microseconds between two ISO instants."""
+        """Returns the whole microseconds between two ISO instants.
+
+        Args:
+            start: Earlier ISO instant.
+            end: Later ISO instant.
+
+        Returns:
+            The elapsed microseconds.
+        """
         delta = datetime.fromisoformat(end) - datetime.fromisoformat(start)
         return (delta.days * 86400 + delta.seconds) * 1000000 + delta.microseconds
 
     def source_plans(self):
-        """Records and caches the complete physical route plan on each capacity."""
+        """Records and caches the complete physical route plan on each capacity.
+
+        Returns:
+            The capacity reads after their plans were recorded.
+        """
         if hasattr(self, "_source_plans"):
             return self._source_plans
         # Literal independent physical route:100 receipts,2 fuel,98 through the
@@ -202,7 +246,17 @@ class RouteFixture(TransportCapacityFixture):
         effective=None,
         context=None,
     ):
-        """Re-records the head capacity plan's claims; returns body and outcome."""
+        """Re-records the head capacity plan's claims; returns body and outcome.
+
+        Args:
+            facts: Capacity read whose head plan is replaced.
+            evidence: Evidence text of the replacement.
+            effective: Effective instant; the fixture's when omitted.
+            context: Operation context id; a fresh capture when omitted.
+
+        Returns:
+            The replacement plan command and its recorded outcome.
+        """
         operation = str(uuid4())
         head = facts["plans"][0]
         claims = [
@@ -243,7 +297,15 @@ class RouteFixture(TransportCapacityFixture):
         return body, outcome
 
     def add_capacity_stream(self, facts: dict[str, Any], key: str):
-        """Records a second capacity plan that copies the head plan's claims."""
+        """Records a second capacity plan that copies the head plan's claims.
+
+        Args:
+            facts: Capacity read whose head plan is copied.
+            key: Business key of the new plan stream.
+
+        Returns:
+            The recorded outcome.
+        """
         operation = str(uuid4())
         head = facts["plans"][0]
         existing = [
@@ -291,7 +353,16 @@ class RouteFixture(TransportCapacityFixture):
         *,
         source_key: str | None = None,
     ):
-        """Returns a route plan command adopting the selected sources' claims."""
+        """Returns a route plan command adopting the selected sources' claims.
+
+        Args:
+            facts: Route read with its source capacities, segments and plans.
+            key: Business key of the route plan stream.
+            source_key: Business key of the capacity plans to adopt; every plan when None.
+
+        Returns:
+            The plan command, superseding the stream's current plan if any.
+        """
         stream = identity("gas_transport_route_plan_v1:" + key, facts["route"]["id"])
         sources = []
         source_plans = []
@@ -363,7 +434,16 @@ class RouteFixture(TransportCapacityFixture):
     def route_witness(
         self, facts: dict[str, Any], command: dict[str, Any], operation: str
     ):
-        """Returns the independent route witness for a route plan command."""
+        """Returns the independent route witness for a route plan command.
+
+        Args:
+            facts: Route read with its source capacities, segments and nodes.
+            command: Route plan command whose flows are assessed.
+            operation: Id of the operation that records the command; the witness revision.
+
+        Returns:
+            The witness: capacity assessments, per-segment conservation and per-node balance.
+        """
         capacities = []
         segments = []
         nodes = []
@@ -525,7 +605,11 @@ class RouteFixture(TransportCapacityFixture):
         }
 
     def capacities(self):
-        """Defines and caches the four capacity entitlements along the route."""
+        """Defines and caches the four capacity entitlements along the route.
+
+        Returns:
+            The capacity reads of the entry, split, merge and terminal entitlements.
+        """
         if hasattr(self, "_capacities"):
             return self._capacities
         groups = [
@@ -587,7 +671,14 @@ class RouteFixture(TransportCapacityFixture):
         return result
 
     def route_definition(self, key: str = "synthetic_retained_route"):
-        """Returns the define command for the six-node synthetic route."""
+        """Returns the define command for the six-node synthetic route.
+
+        Args:
+            key: Business key from which the route id is derived.
+
+        Returns:
+            The define command over the capacities' paths.
+        """
         capacities = self.capacities()
         route = identity("gas_transport_route_v1:" + key, self.book)
         nodes = []
@@ -672,7 +763,18 @@ class RouteFixture(TransportCapacityFixture):
         context=None,
         effective=None,
     ):
-        """Records a route command and its witness under a captured context."""
+        """Records a route command and its witness under a captured context.
+
+        Args:
+            body: Route command.
+            witness: Independent route witness; none for a define command.
+            operation: Operation id; a fresh one when omitted.
+            context: Operation context id; a fresh capture when omitted.
+            effective: Effective instant; the fixture's when omitted.
+
+        Returns:
+            The decoded recorded outcome.
+        """
         return json.loads(
             self.call(
                 f"SELECT security.record_gas_transport_route('{self.catalog}','{operation or uuid4()}',{literal(body)},"
@@ -683,7 +785,15 @@ class RouteFixture(TransportCapacityFixture):
     def route_read(
         self, route, *, context: RouteFixture | StorageFacilityFixture | None = None
     ):
-        """Reads a route's facts under a captured context."""
+        """Reads a route's facts under a captured context.
+
+        Args:
+            route: Id of the route.
+            context: Operation context to read at; a fresh capture when omitted.
+
+        Returns:
+            The decoded route facts.
+        """
         return json.loads(
             self.call(
                 f"SELECT security.use_market_context('{self.catalog}','{context or self.capture()}');"

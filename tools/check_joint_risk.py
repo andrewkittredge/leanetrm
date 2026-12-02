@@ -19,7 +19,15 @@ def run_checks(
     run_worker: Callable[[], None],
     check: Callable[..., Any],
 ):
-    """Checks joint scenario losses, retained jobs and derivatives against oracles."""
+    """Checks joint scenario losses, retained jobs and derivatives against oracles.
+
+    Args:
+        client: Risk client that runs the joint requests.
+        request: Single-bump portfolio risk request whose scope and factor are reused.
+        whole: Risk report of `request`, the per-position PV oracle.
+        run_worker: Runs one risk worker pass over the queued jobs.
+        check: Asserts a named condition and prints its pass line.
+    """
     bump = request["bumps"][0]
     up = {
         "factor": bump["factor"],
@@ -213,7 +221,15 @@ def run_partition_checks(
     run_worker: Callable[[], None],
     check: Callable[[Any], None],
 ):
-    """Checks multi-market joint samples keep their market partitions separate."""
+    """Checks multi-market joint samples keep their market partitions separate.
+
+    Args:
+        client: Risk client that runs the joint requests.
+        request: Single-bump portfolio risk request whose context and factor are reused.
+        primary_revision: Market revision id of the primary market's factor.
+        run_worker: Runs one risk worker pass over the queued jobs.
+        check: Asserts a named condition and prints its pass line.
+    """
     scope = {**request, "bookIds": []}
     catalog = client.call(
         "portfolio/risk/catalog",

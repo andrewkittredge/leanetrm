@@ -33,7 +33,15 @@ if TYPE_CHECKING:
 
 
 def seed_gas(c: PreviewClient, frame: dict[str, Any]):
-    """Books 26 three-Side gas contracts; returns expected PV by trade id."""
+    """Books 26 three-Side gas contracts; returns expected PV by trade id.
+
+    Args:
+        c: Authenticated client that reads the gas catalog and books the trades.
+        frame: Workspace frame whose id selects the booking snapshot.
+
+    Returns:
+        Independently computed expected PV keyed by booked trade id.
+    """
     context = {
         "snapshotId": frame["id"],
         "convention": "physical_gas_fixed_quantity_v4",
@@ -123,7 +131,12 @@ def seed_gas(c: PreviewClient, frame: dict[str, Any]):
 
 
 def check_gas_values(rows, expected):
-    """Asserts each seeded gas trade appears once with its expected PV."""
+    """Asserts each seeded gas trade appears once with its expected PV.
+
+    Args:
+        rows: Workspace rows streamed for the measured portfolio.
+        expected: Expected PV keyed by seeded gas trade id.
+    """
     gas = [row for row in rows if row["instrumentType"] == "physical_gas"]
     identities = [row["tradeId"] for row in gas]
     assert len(identities) == len(set(identities)) == len(expected), (
@@ -147,7 +160,24 @@ def run_benchmark(
     owned_root: Path,
     output,
 ):
-    """Runs the benchmark, copying owned logs beside `output` on failure."""
+    """Runs the benchmark, copying owned logs beside `output` on failure.
+
+    Args:
+        url: Loopback origin of the preview API.
+        manifest: Preview fixture manifest used for seeding and catalog reads.
+        query: Runs SQL on the preview database and returns its text result.
+        dotnet: Path of the dotnet executable whose SDK version is reported.
+        api_pid: Process id of the preview API whose memory is sampled.
+        run_id: Identifier of the preview run that seeds the positions.
+        owned_root: Directory of this run's owned app and database logs.
+        output: Path of the JSON report; failure logs are copied beside it.
+
+    Returns:
+        The value `measured` returns; the report itself is written to `output`.
+
+    Raises:
+        Exception: Re-raises any benchmark failure after copying the logs.
+    """
     try:
         return measured(
             url,
@@ -180,7 +210,18 @@ def measured(
     owned_root: Path,
     output,
 ):
-    """Seeds the portfolio, samples stream stage arrivals and writes the report."""
+    """Seeds the portfolio, samples stream stage arrivals and writes the report.
+
+    Args:
+        url: Loopback origin of the preview API.
+        manifest: Preview fixture manifest used for seeding and catalog reads.
+        query: Runs SQL on the preview database and returns its text result.
+        dotnet: Path of the dotnet executable whose SDK version is reported.
+        api_pid: Process id of the preview API whose memory is sampled.
+        run_id: Identifier of the preview run that seeds the positions.
+        owned_root: Directory of this run's owned logs used while seeding.
+        output: Path the JSON report is written to.
+    """
     c = seeded(url, manifest, run_id, owned_root)
     frame = next(
         f

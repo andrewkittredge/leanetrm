@@ -11,7 +11,11 @@ if TYPE_CHECKING:
 
 
 def concurrency(f: RouteFixture):
-    """Races two routes for one source stream; exactly one is accepted."""
+    """Races two routes for one source stream; exactly one is accepted.
+
+    Args:
+        f: Route fixture that records, reads and plans the routes.
+    """
     entries = []
     for key in ["synthetic_route_competitor_one", "synthetic_route_competitor_two"]:
         definition = f.route_definition(key)

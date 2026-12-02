@@ -15,7 +15,18 @@ from tools.seed_fixture_market import load_fixture
 
 
 def helpers(query: Callable[[Any], Any], manifest: dict[str, Any]):
-    """Returns a `jsonb` literal helper, a context call and a refusal check."""
+    """Returns a `jsonb` literal helper, a context call and a refusal check.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers for the catalog, tenant,
+            workspace and identity issuer.
+
+    Returns:
+        The `jsonb` literal formatter, the call that runs SQL under a profile's
+        context, and the check that SQL is refused for a missing delivery
+        continuation.
+    """
     _catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -46,7 +57,12 @@ def helpers(query: Callable[[Any], Any], manifest: dict[str, Any]):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the physical delivery checks, refusing a new v1 margin policy."""
+    """Runs the physical delivery checks, refusing a new v1 margin policy.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+    """
 
     def configured(
         query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]
@@ -86,7 +102,13 @@ def checks(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Rehearses 0285 on a populated clone, keeping its first receipts."""
+    """Rehearses 0285 on a populated clone, keeping its first receipts.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Path of the migration about to be applied; checks run only
+            for 0285.
+    """
     if migration.name != "0285_qualified_physical_margin.sql":
         return
     # Rehearse the actual old schema and accepted facts in a separate native

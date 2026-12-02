@@ -18,7 +18,15 @@ def run_checks(
     query: Callable[..., Any],
     run_worker: Callable[..., Any],
 ):
-    """Checks demo reference rows price a discounted swap with an independent PV."""
+    """Checks demo reference rows price a discounted swap with an independent PV.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Preview manifest of the market and reference revisions.
+        demo: Reference demo manifest with its revisions and omitted instant.
+        query: Runs SQL on the preview database and returns its text output.
+        run_worker: Runs the risk worker once.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

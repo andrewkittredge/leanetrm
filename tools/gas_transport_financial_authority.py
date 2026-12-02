@@ -21,7 +21,12 @@ if TYPE_CHECKING:
 def worker_validation(
     f: FinancialTransportFixture, rejected: Callable[[Any, str], None]
 ):
-    """Asserts the risk worker may only recheck its read-only financial admission."""
+    """Asserts the risk worker may only recheck its read-only financial admission.
+
+    Args:
+        f: Financial Transport fixture with its database calls.
+        rejected: Asserts that an action is refused with a code.
+    """
     signature = (
         "security.require_gas_transport_financial_commit(uuid,uuid,text,timestamptz)"
     )
@@ -67,7 +72,11 @@ def worker_validation(
 
 
 def entry_authority(f):
-    """The production pre-source capture cannot acquire a later GasOps grant."""
+    """The production pre-source capture cannot acquire a later GasOps grant.
+
+    Args:
+        f: Financial Transport fixture with its database calls.
+    """
     from tools.gas_transport_financial_managed import _environment, _publication_heads
 
     root, directory = _environment(f)
@@ -161,7 +170,13 @@ def entry_authority(f):
 
 
 def authority(f, trade, rejected: Callable[[Any, str], None]):
-    """Checks financial Transport reads and writes keep their original authority."""
+    """Checks financial Transport reads and writes keep their original authority.
+
+    Args:
+        f: Financial Transport fixture with its database calls.
+        trade: Id of the booked financial Transport trade.
+        rejected: Asserts that an action is refused with a code.
+    """
     q, manifest = f.query, f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")
     actor = q(

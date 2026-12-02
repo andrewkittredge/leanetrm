@@ -34,7 +34,17 @@ def _checker():
 
 
 def _setup(c: PreviewClient, query: Callable[..., Any], prefix: str):
-    """Brokers of this check's own, so its schedule rows share no key with rows another check saved in the same fixture."""
+    """Brokers of this check's own, so its schedule rows share no key with rows another check saved in the same fixture.
+
+    Args:
+        c: Authenticated client that saves the counterparties as an editor.
+        query: Runs SQL on the preview database to grant the editor permissions.
+        prefix: Code and name prefix that keeps this check's parties distinct.
+
+    Returns:
+        A function that saves a counterparty for a code and returns the saved
+            party.
+    """
     for permission in ("ManageAgreements", "ReadTrades"):
         query(
             f"INSERT INTO security.role_permissions SELECT id,'{permission}' FROM security.roles WHERE code='market_data_editor' ON CONFLICT DO NOTHING;"
@@ -104,6 +114,12 @@ def run_checks(
 
     Covers booking, a payment, an amendment read at two dates, Determine commissions read under two knowledge cutoffs,
     the Blotter's totals and gross execution P&L.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog and reference ids.
+        client: Existing client to reuse; a new one is opened on `url` if None.
     """
     check, passed = _checker()
     c = client or PreviewClient(url)
@@ -477,6 +493,11 @@ def run_option_checks(url: str, query: Callable[[str], Any], manifest):
     """Futures options on the exchange example.
 
     The option row states the trade's line, its premium row none, and a commission changes neither row's value.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest passed to the ledger upgrade check.
     """
     check, passed = _checker()
     base = PreviewClient(url)

@@ -13,7 +13,16 @@ from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
-    """Checks migration 0252 refuses panel guard and node-constraint drift."""
+    """Checks migration 0252 refuses panel guard and node-constraint drift.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        migration: Path of migration 0252.
+
+    Raises:
+        AssertionError: When the migration admits an unreviewed node-kind
+            constraint.
+    """
     text = migration.read_text()
     signatures = (
         "market_data.guard_panel_weight()",
@@ -54,7 +63,13 @@ def run_checks(query: Callable[[str], Any], migration: Path):
 def populated_checks(
     query: Callable[[str], Any], migration: Path, manifest: dict[str, Any]
 ):
-    """Checks 0252 on a populated database keeps a published combination intact."""
+    """Checks 0252 on a populated database keeps a published combination intact.
+
+    Args:
+        query: Runs SQL on the preview database.
+        migration: Path of migration 0252.
+        manifest: Preview fixture manifest with the catalog id.
+    """
     text = migration.read_text()
     # A populated database from the prior schema: the fixtures and one published computed-curve combination, then a
     # draft successor on which each panel guard is probed before and after the migration. Everything is rolled back.

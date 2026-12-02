@@ -44,7 +44,12 @@ MARCH = ("2019-03-09", "2019-03-10", "2019-03-11")
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0075 applies: it refuses a changed helper or one whose privileges differ."""
+    """Before 0075 applies: it refuses a changed helper or one whose privileges differ.
+
+    Args:
+        query: Runs SQL on the owned preview database.
+        migration: SQL text of migration 0075.
+    """
     check_guard(
         query,
         migration,
@@ -64,18 +69,42 @@ def check_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def amount(value):
-    """An exact amount as a report writes it: plain decimal text without trailing zeros."""
+    """An exact amount as a report writes it: plain decimal text without trailing zeros.
+
+    Args:
+        value: Exact decimal amount, or None.
+
+    Returns:
+        The amount's text, or None when there is no amount.
+    """
     return None if value is None else format(value.normalize(), "f")
 
 
 def total(values):
-    """The sum of the amounts there are, or none when there are none."""
+    """The sum of the amounts there are, or none when there are none.
+
+    Args:
+        values: Decimal amounts, None where an amount is unknown.
+
+    Returns:
+        The sum of the known amounts, or None when none is known.
+    """
     present = [v for v in values if v is not None]
     return sum(present, Decimal(0)) if present else None
 
 
 def ratio(part, whole: int, places: int, percent: bool = False):
-    """A ratio rounded once to `places` with ties to even, written with exactly those places; none without a positive whole."""
+    """A ratio rounded once to `places` with ties to even, written with exactly those places; none without a positive whole.
+
+    Args:
+        part: Decimal numerator, or None.
+        whole: Denominator.
+        places: Decimal places the ratio keeps.
+        percent: Whether to write the ratio as a percentage.
+
+    Returns:
+        The ratio's decimal text, or None.
+    """
     if part is None or whole is None or whole <= 0:
         return None
     with localcontext() as exact:
@@ -107,7 +136,20 @@ class Call:
         status: str,
         counts: tuple,
     ):
-        """Stores the call's model, pricing, turn, day, outcome, status and counts."""
+        """Stores the call's model, pricing, turn, day, outcome, status and counts.
+
+        Args:
+            model: Model the call used.
+            currency: Catalog, revision and code of its price's currency.
+            rates: Uncached input, cache read, cache write and output rates per
+                million tokens; None where a rate is not offered.
+            turn: Key of the call's turn, or None for a provider test.
+            day: Local date in the March range it falls on, or None outside it.
+            outcome: Outcome of the closed call, or None while it is open.
+            status: Usage status of the closed call.
+            counts: Per dimension the count reported, 'nb' not billed or None
+                unknown.
+        """
         self.model, self.currency, self.rates, self.turn, self.day = (
             model,
             currency,
@@ -142,7 +184,14 @@ class Call:
         return "priced" if self.cost is not None else "unpriced"
 
     def known(self, dimension):
-        """A dimension's count, or None: an open call and unrecognized usage know none."""
+        """A dimension's count, or None: an open call and unrecognized usage know none.
+
+        Args:
+            dimension: One of `DIMENSIONS`.
+
+        Returns:
+            The count, 0 when not billed, or None when unknown.
+        """
         if self.outcome is None or self.status == "unrecognized":
             return None
         count = self.counts[DIMENSIONS.index(dimension)]
@@ -156,7 +205,15 @@ def run_checks(
     manifest: dict[str, Any],
     environment: dict[str, str],
 ):
-    """Runs the model usage report, export and permission checks."""
+    """Runs the model usage report, export and permission checks.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        psql: psql command line for sessions that hold locks.
+        manifest: Preview manifest with the synthetic fixture identifiers.
+        environment: Environment for `psql`.
+    """
     contexts = Contexts(query, manifest)
     passed = 0
 
@@ -457,6 +514,13 @@ def run_checks(
 
         The turn is in `state` and holds a question, page report and answer that no report may show. These text-only
         usage facts perform no financial read.
+
+        Args:
+            key: Key the turn is recorded under.
+            owner: Principal whose conversation holds the turn.
+            agent_state: Published agent whose version 1 answers it.
+            state: Turn state stored.
+            asked: Instant the question was asked.
         """
         if (owner, agent_state["id"]) not in conversations:
             conversation, delegation = str(uuid4()), str(uuid4())
@@ -503,7 +567,20 @@ def run_checks(
         status="recognized",
         counts: tuple = (1, 0, 0, 1, 0),
     ):
-        """A call of a turn, or a provider test, at `start`, which falls on `day` of the March range in New York."""
+        """A call of a turn, or a provider test, at `start`, which falls on `day` of the March range in New York.
+
+        Args:
+            key: Key the call is recorded under.
+            model_id: Model the call used.
+            start: Instant the call started.
+            day: Local date it falls on, or None outside the March range.
+            turn_key: Key of its turn, or None for a provider test.
+            attempt: Attempt number within the turn.
+            outcome: Outcome to record, or None to leave the call open.
+            status: Usage status to record.
+            counts: Per dimension the count reported, 'nb' not billed or None
+                unknown.
+        """
         identity = str(uuid4())
         columns = (
             "id,tenant_id,workspace_id,generation,provider_id,credential_version,terms_version,model_id,model_version,reasoning,max_output_tokens,"
@@ -677,7 +754,16 @@ def run_checks(
         }[view]
 
     def figures(group: list, whole, tests: bool = False):
-        """What a cell holds, from its calls, as the report writes it without the amounts it shows."""
+        """What a cell holds, from its calls, as the report writes it without the amounts it shows.
+
+        Args:
+            group: Calls in the cell.
+            whole: Priced cost of the cell's whole section, for its share.
+            tests: Whether the cell is the provider tests' row, which has no turns.
+
+        Returns:
+            The cell's call, token, cost, superseded and turn figures.
+        """
         tokens = {}
         for dimension in DIMENSIONS:
             known = [
@@ -746,6 +832,12 @@ def run_checks(
         """Per exact currency reference in the March range: the total, rows and daily cost.
 
         The rows are one per member, with provider tests as their own.
+
+        Args:
+            view: Member the rows are grouped by: agent, model or user.
+
+        Returns:
+            Per currency reference, the expected total, rows and daily figures.
         """
         result = {}
         for reference in {c.currency for c in calls.values() if c.day}:
@@ -772,7 +864,14 @@ def run_checks(
         return result
 
     def plain(value: dict[str, Any]):
-        """Figures without the amounts shown beside each exact one."""
+        """Figures without the amounts shown beside each exact one.
+
+        Args:
+            value: Report figures, or any part of them.
+
+        Returns:
+            The figures with each amount and its display reduced to the amount.
+        """
         if isinstance(value, dict):
             return (
                 value["amount"]
@@ -782,7 +881,14 @@ def run_checks(
         return [plain(v) for v in value] if isinstance(value, list) else value
 
     def sections(answer: dict[str, Any]):
-        """A report's sections by exact currency reference: the total, rows by member and each day's cost."""
+        """A report's sections by exact currency reference: the total, rows by member and each day's cost.
+
+        Args:
+            answer: Usage report answer.
+
+        Returns:
+            Per currency reference, its total, rows by member id and daily figures.
+        """
         result = {}
         for section in answer["currencies"]:
             reference = (

@@ -21,7 +21,14 @@ class StorageBrowserArtifactTests(unittest.TestCase):
         self.addCleanup(environment.stop)
 
     def arguments(self, directory: Path):
-        """Returns `main` arguments for stub tools created in `directory`."""
+        """Returns `main` arguments for stub tools created in `directory`.
+
+        Args:
+            directory: Folder in which empty psql, dotnet and browser stubs are created.
+
+        Returns:
+            Command-line arguments pointing `main` at those stubs, skipping the build.
+        """
         for name in ["psql", "dotnet", "browser"]:
             (directory / name).touch()
         return [

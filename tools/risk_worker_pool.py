@@ -13,7 +13,19 @@ ENGINE_API = "1.47"
 
 
 def specification(profile: dict[str, Any]):
-    """Validates the pool `profile` and returns its Swarm service specification."""
+    """Validates the pool `profile` and returns its Swarm service specification.
+
+    Args:
+        profile: Versioned trusted worker-pool profile.
+
+    Returns:
+        The Docker Engine service specification.
+
+    Raises:
+        ValueError: When the profile has missing or unknown fields, another
+            protocol, an invalid identity, image, platform or replica count, or
+            invalid or shared network and secret bindings.
+    """
     fields = {
         "protocol",
         "id",
@@ -160,7 +172,11 @@ def specification(profile: dict[str, Any]):
 
 
 def main():
-    """Renders the validated worker-pool service specification to `--output`."""
+    """Renders the validated worker-pool service specification to `--output`.
+
+    Raises:
+        ValueError: When the output is inside the repository but outside `.local`.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)

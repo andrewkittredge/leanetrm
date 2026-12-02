@@ -15,7 +15,15 @@ from tools.storage_facility_fixture import StorageFacilityFixture
 
 
 def refuses(action: Callable[..., Any], code: str):
-    """Asserts that `action` raises a `RuntimeError` containing `code`."""
+    """Asserts that `action` raises a `RuntimeError` containing `code`.
+
+    Args:
+        action: Callable expected to be refused.
+        code: Text the refusal message must contain.
+
+    Raises:
+        AssertionError: When `action` succeeds or its error lacks `code`.
+    """
     try:
         action()
     except RuntimeError as error:
@@ -25,7 +33,12 @@ def refuses(action: Callable[..., Any], code: str):
 
 
 def before(query: Callable[..., Any], migration):
-    """Runs the upgrade guard checks before the delivery workbench migration."""
+    """Runs the upgrade guard checks before the delivery workbench migration.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        migration: Migration file about to be applied; only 0358 is checked.
+    """
     if migration.name != "0358_delivery_workbench_allocations.sql":
         return
     from tools.check_fact_anchor_upgrade import run_checks as guard_checks
@@ -40,7 +53,19 @@ def before(query: Callable[..., Any], migration):
 
 
 def source_setup(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Books a source and daily route with two recorded allocation plans."""
+    """Books a source and daily route with two recorded allocation plans.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+
+    Returns:
+        The route fixture (`f`), storage fixture (`owned`), booked `source`, `route`,
+        `retained` context and the `route_facts` read at that context.
+
+    Raises:
+        ValueError: When the `DOTNET` environment variable is unset.
+    """
     if not os.environ.get("DOTNET"):
         raise ValueError(
             "Set DOTNET to qualify ordinary managed booking and source allocation."
@@ -93,7 +118,13 @@ def source_setup(query: Callable[..., Any], manifest: dict[str, Any]):
 def temporal_target_regression(
     f: RouteFixture, source: dict[str, Any], route: dict[str, Any]
 ):
-    """Checks that a future release cannot free a currently allocated target."""
+    """Checks that a future release cannot free a currently allocated target.
+
+    Args:
+        f: Route fixture whose clock the check moves.
+        source: Booked storage source with its obligation, trade revision and day.
+        route: Daily route with its route id and receipt node.
+    """
     f.at, f.effective = "2021-01-15T23:59:59.999999Z", "2021-01-15T08:00:00Z"
     facts = f.route_read(route["routeId"])
     plans = {p["business_key"]: p for p in facts["plans"]}
@@ -229,7 +260,12 @@ def temporal_target_regression(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks delivery workbench sources, history, ingress and storage."""
+    """Checks delivery workbench sources, history, ingress and storage.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+    """
     prepared = source_setup(query, manifest)
     f = prepared["f"]
     assert (

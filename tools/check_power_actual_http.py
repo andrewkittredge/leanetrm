@@ -14,7 +14,13 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Fixture writes are confined to the runner-owned database and synthetic IDs."""
+    """Fixture writes are confined to the runner-owned database and synthetic IDs.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})

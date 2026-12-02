@@ -11,7 +11,16 @@ from tools.authority_wait import lock_holder
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks immutable reference metadata edits, retries and isolation."""
+    """Checks immutable reference metadata edits, retries and isolation.
+
+    Args:
+        query: Runs SQL on the owned database; raises `RuntimeError` on failure.
+        manifest: Fixture manifest with the reference catalog and revision,
+            tenant, workspace and catalog ids.
+
+    Raises:
+        AssertionError: When an edit, retry or isolation check fails.
+    """
     catalog, source, tenant, workspace = [
         manifest[k]
         for k in [
@@ -598,7 +607,26 @@ def main(
     through_migration=None,
     server_settings=(),
 ):
-    """Runs `checks` on a disposable PostgreSQL cluster with the migrated fixture."""
+    """Runs `checks` on a disposable PostgreSQL cluster with the migrated fixture.
+
+    Args:
+        checks: Runs the checks with `query` and the fixture manifest.
+        before_migration: Called with `query` and each migration file before it
+            is applied, or None.
+        fixture_factory: Builds the reference, market and security SQL and the
+            manifest from the repository root; the preview fixture when None.
+        arguments: Command-line arguments to parse instead of `sys.argv`; they
+            name the PostgreSQL binaries with `--pg-bin`.
+        cleanup_ready: Says whether the cluster directory may be removed after
+            it stops, or None to remove it.
+        through_migration: Number of the last migration to apply, or None for
+            all.
+        server_settings: Additional PostgreSQL `name=value` server settings.
+
+    Raises:
+        ValueError: When Python assertions are disabled.
+        RuntimeError: When a PostgreSQL command or statement fails.
+    """
     import argparse
     import os
     import shlex

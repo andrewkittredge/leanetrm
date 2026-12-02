@@ -12,7 +12,19 @@ def run_checks(
     migration: str,
     number: str,
 ):
-    """Run the actual migration body in a subtransaction; roll all fixtures back."""
+    """Run the actual migration body in a subtransaction; roll all fixtures back.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        retained: Fixture SQL scripts loaded before each cutover attempt.
+        manifest: Synthetic fixture identifiers for the catalog, revision, tenant
+            and workspace.
+        migration: SQL text of the cutover migration under check.
+        number: Migration number, `0080` or `0081`.
+
+    Raises:
+        ValueError: When `number` is not a supported cutover migration.
+    """
 
     def body(sql: str):
         return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")

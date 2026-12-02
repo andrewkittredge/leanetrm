@@ -17,7 +17,16 @@ PROFILE = "physical_gas_park_loan_balance_time_v1"
 
 
 def terms(rate: str = "0.004", tie: str = "to_even", increment: str = "0.01"):
-    """Balance-time fee terms at a rate, rounding tie rule and increment."""
+    """Balance-time fee terms at a rate, rounding tie rule and increment.
+
+    Args:
+        rate: Fee rate amount.
+        tie: Rounding tie rule of the payment total.
+        increment: Rounding increment of the payment total.
+
+    Returns:
+        The balance fee terms with their fixed accrual policies.
+    """
     return {
         "rateAmount": rate,
         "basis": "accepted_outstanding_principal_v1",
@@ -45,7 +54,20 @@ def booking(
     perspective: str = "customer",
     rate: str = "0.004",
 ):
-    """A park or loan booking request carrying balance-time fee terms."""
+    """A park or loan booking request carrying balance-time fee terms.
+
+    Args:
+        f: Park and loan fixture with the context, revision, entity and party.
+        owned: Id of the owned gas account.
+        claim: Id of the operator balance account, or None.
+        book: Id of the book to book into.
+        kind: Service kind, `loan` or `park`.
+        perspective: Booking perspective, `customer` or `provider`.
+        rate: Balance fee rate amount.
+
+    Returns:
+        The booking request with a fresh operation and snapshot id.
+    """
     return {
         "operationId": str(uuid4()),
         "profile": PROFILE,
@@ -93,7 +115,19 @@ class BalanceFeeService:
         tie: str = "to_even",
         increment: str = "0.01",
     ):
-        """Opens the accounts, binds their action policies and books the agreement."""
+        """Opens the accounts, binds their action policies and books the agreement.
+
+        Args:
+            f: Custody or park and loan fixture that opens accounts and books.
+            label: Label of the agreement's accounts and evidence.
+            kind: Service kind, `loan` or `park`.
+            perspective: Booking perspective, `customer` or `provider`.
+            fee_direction: Whether the booked side pays or receives the fee.
+            quantity: Agreement quantity.
+            rate: Balance fee rate amount.
+            tie: Rounding tie rule of the fee payment total.
+            increment: Rounding increment of the fee payment total.
+        """
         self.f, self.label, self.quantity = f, label, quantity
         self.direction = (
             1
@@ -156,7 +190,14 @@ class BalanceFeeService:
         self.accepted = None
 
     def read(self, context=None):
-        """The agreement's native state at a context, or at a fresh one."""
+        """The agreement's native state at a context, or at a fresh one.
+
+        Args:
+            context: Market context id to read at; a fresh capture if None.
+
+        Returns:
+            The decoded native park and loan state.
+        """
         f = self.f
         selected = context or f.capture()
         return json.loads(
@@ -176,7 +217,18 @@ class BalanceFeeService:
         context=None,
         preview: bool = False,
     ):
-        """Records an action on the agreement and returns its outcome."""
+        """Records an action on the agreement and returns its outcome.
+
+        Args:
+            action: Park and loan action to record.
+            body: Action request body.
+            operation: Operation id; a fresh one if None.
+            context: Market context id; a fresh capture if None.
+            preview: Whether to preview the action without recording it.
+
+        Returns:
+            The decoded action outcome.
+        """
         f = self.f
         return json.loads(
             f.call(
@@ -186,7 +238,14 @@ class BalanceFeeService:
         )
 
     def advance(self, checkpoint: Callable[[Any], None] | None = None):
-        """Records the advance evidence and accepts the advance."""
+        """Records the advance evidence and accepts the advance.
+
+        Args:
+            checkpoint: Called with `before` and `after` around the advance.
+
+        Returns:
+            The accepted advance outcome.
+        """
         f = self.f
         f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
         at = self.body["advanceAt"]
@@ -254,7 +313,16 @@ class BalanceFeeService:
         return self.accepted
 
     def returned(self, quantity: str, at: str, key: str):
-        """Records return evidence and accepts a return of `quantity` at `at`."""
+        """Records return evidence and accepts a return of `quantity` at `at`.
+
+        Args:
+            quantity: Returned quantity.
+            at: Effective instant of the return.
+            key: Business key of the return and suffix of its evidence label.
+
+        Returns:
+            The accepted return outcome.
+        """
         evidence = self.f.evidence(
             self.owned,
             self.label + "_" + key,
@@ -276,7 +344,16 @@ class BalanceFeeService:
         )
 
     def selection(self, through: str, key: str, *, effective=None):
-        """A fee determination through `through` following the latest one."""
+        """A fee determination through `through` following the latest one.
+
+        Args:
+            through: Instant the determination accrues through.
+            key: Business key of the determination.
+            effective: Effective instant; `through` if None.
+
+        Returns:
+            The fee determination request.
+        """
         state = self.read()
         rows = state["fee"]["determinations"]
         return {

@@ -18,7 +18,12 @@ from tools.preview_client import PreviewClient
 
 
 def verify_samples(report: dict[str, Any], paths: int):
-    """Checks the Monte Carlo matrix losses and exact VaR/ES per partition."""
+    """Checks the Monte Carlo matrix losses and exact VaR/ES per partition.
+
+    Args:
+        report: Completed Monte Carlo risk report.
+        paths: Number of simulated paths the report must hold.
+    """
     study = report["monteCarlo"]
     matrix = study["matrix"]
     exposures = {e["id"]: e for e in study["exposures"]}
@@ -82,7 +87,17 @@ def verify_samples(report: dict[str, Any], paths: int):
 def request(
     client: PreviewClient, manifest: dict[str, Any], paths: int, seed: str = "42"
 ):
-    """Returns a Monte Carlo request over weekday history with `paths` and `seed`."""
+    """Returns a Monte Carlo request over weekday history with `paths` and `seed`.
+
+    Args:
+        client: Risk client that reads the catalog and history.
+        manifest: Synthetic fixture manifest naming the reference catalog and revision.
+        paths: Number of simulated paths.
+        seed: Random seed of the simulation.
+
+    Returns:
+        The history request and Monte Carlo policy.
+    """
     _, base = selected_request(client)
     scope = {key: base[key] for key in ("context", "bookIds", "portfolioIds")}
     catalog = client.call("portfolio/risk/catalog", scope, timeout=300)
@@ -125,7 +140,17 @@ def storage_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks risk report artifact storage, retries, leases and cleanup."""
+    """Checks risk report artifact storage, retries, leases and cleanup.
+
+    Args:
+        client: Risk client that submits and reads the jobs.
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line for the owned database, holding the first publication open.
+        environment: Process environment for that psql session.
+
+    Raises:
+        AssertionError: When a concurrent publication retry does not wait on the first commit.
+    """
     _, base = selected_request(client)
     submitted = client.call(
         "portfolio/risk/jobs", {"requestId": str(uuid4()), "request": base}
@@ -267,7 +292,12 @@ def storage_checks(
 
 
 def check_summary_dependency(query: Callable[[str], Any], migration: Path):
-    """Checks a dependent `risk.summary` caller keeps inline and artifact parity."""
+    """Checks a dependent `risk.summary` caller keeps inline and artifact parity.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Migration file about to be applied.
+    """
     from tools.assistant_context import migration_body
 
     sample = json.dumps(
@@ -310,7 +340,19 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Runs artifact checks and a large full-PV Monte Carlo job; returns its study."""
+    """Runs artifact checks and a large full-PV Monte Carlo job; returns its study.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        query: Runs SQL on the preview database and returns its text output.
+        run_worker: Runs one risk worker pass over the queued jobs.
+        psql: psql command line for the owned database.
+        environment: Process environment for the psql sessions.
+
+    Returns:
+        The job id and its Monte Carlo study.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "risk"})

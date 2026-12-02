@@ -19,7 +19,19 @@ def run(
     currency,
     url: str,
 ):
-    """Books a swap and checks net settlement, gross reversals and replay."""
+    """Books a swap and checks net settlement, gross reversals and replay.
+
+    Args:
+        c: Lifecycle swap client that books and settles the swap.
+        workspace: Workspace read whose frames include the final frame.
+        context: Swap context the trade is booked and closed at.
+        legacy: Swap booking request copied for the netted trade.
+        currency: Settlement currency reference.
+        url: Base URL of the preview API.
+
+    Returns:
+        The netted trade's identifier.
+    """
     body = deepcopy(legacy)
     body["operationId"] = str(uuid4())
     body["fixed"]["price"] = "3"

@@ -44,7 +44,13 @@ TABLES = (
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks reference row policies for scoped, bound and historical reads."""
+    """Checks reference row policies for scoped, bound and historical reads.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, reference revision,
+            tenant and workspace.
+    """
     catalog, reference, revision, tenant, workspace = [
         str(UUID(manifest[key]))
         for key in [

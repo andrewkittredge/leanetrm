@@ -18,7 +18,14 @@ def run_checks(
     query: Callable[[str], Any] | None = None,
     manifest: dict[str, Any] | None = None,
 ):
-    """Check swap sides, spreads, par entry and composed custom sides."""
+    """Check swap sides, spreads, par entry and composed custom sides.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database; None skips the SQL checks.
+        manifest: Preview fixture manifest; None skips the composed custom-side
+            checks.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -464,7 +471,15 @@ def check_custom_sides(
     query: Callable[[Any], Any] | None,
     manifest: dict[str, Any],
 ):
-    """Different computed parents exercise both floating slots and rational reports."""
+    """Different computed parents exercise both floating slots and rational reports.
+
+    Args:
+        c: Authenticated client that switches profiles and calls the routes.
+        context: Swap catalog context whose snapshot id selects the frame.
+        query: Runs SQL on the preview database; None skips the composed SQL
+            probe.
+        manifest: Preview fixture manifest with the catalog and revision.
+    """
     from fractions import Fraction
 
     c.call("profile", {"profile": "editor"})
@@ -709,7 +724,16 @@ def check_custom_sides(
 def check_composed_sql(
     query: Callable[..., Any], manifest: dict[str, Any], trade_id, source_parent
 ):
-    """Probe the fenced command directly, independently of managed preparation."""
+    """Probe the fenced command directly, independently of managed preparation.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, reference catalog,
+            tenant and workspace.
+        trade_id: Id of the booked composed swap whose first request is replayed.
+        source_parent: Id of the published parent curve copied as a foreign
+            ancestor.
+    """
     import json
 
     catalog, tenant, workspace = (

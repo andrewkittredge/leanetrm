@@ -33,7 +33,17 @@ SOURCES = {
 
 
 def price(key: str, day: date, at: datetime, zone: ZoneInfo):
-    """An exact synthetic price in cents: a daily level, a load shape by local hour and quarter-hour noise."""
+    """An exact synthetic price in cents: a daily level, a load shape by local hour and quarter-hour noise.
+
+    Args:
+        key: Source key; `quarter` adds quarter-hour noise.
+        day: Operating day that sets the daily level.
+        at: Interval start instant.
+        zone: Time zone of the source's local hours.
+
+    Returns:
+        The price as decimal text with two places.
+    """
     hour = at.astimezone(zone).hour
     cents = 3150 + 85 * (day - DAYS[0]).days
     cents += (
@@ -54,7 +64,13 @@ def price(key: str, day: date, at: datetime, zone: ZoneInfo):
 
 
 def seed(query: Callable[..., Any], manifest):
-    """Publish each source's operating days through the collection worker's entry points."""
+    """Publish each source's operating days through the collection worker's entry points.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog and reference
+            revision.
+    """
     c, r, rr = (
         manifest["catalogId"],
         manifest["referenceCatalogId"],

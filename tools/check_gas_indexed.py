@@ -20,7 +20,21 @@ def run_checks(
     manifest: dict[str, Any],
     run_worker: Callable[..., Any],
 ):
-    """Checks a daily indexed gas booking and returns its amended revision."""
+    """Checks a daily indexed gas booking and returns its amended revision.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest for the native checks.
+        run_worker: Runs the risk worker once to finish queued risk work.
+
+    Returns:
+        The ticket amendment receipt at revision 2.
+
+    Raises:
+        AssertionError: Naming the malformed request whose preview was not
+            refused with the expected status.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -377,7 +391,18 @@ def check_location_purchase_and_sale(
     calendar,
     indexed_ticket: dict[str, Any],
 ):
-    """Checks a fixed purchase and indexed sale at two locations."""
+    """Checks a fixed purchase and indexed sale at two locations.
+
+    Args:
+        c: Trader session for the ticket routes.
+        query: Runs SQL on the preview database and returns its text output.
+        context: Trading context for the ticket requests.
+        catalog: Gas catalog whose `synthetic_gas_point_a` is the purchase point.
+        sale_point: Catalog location of the indexed sale.
+        calendar: Calendar for the sides' calendar policies.
+        indexed_ticket: Indexed ticket draft supplying the trade and the indexed
+            price values.
+    """
     selection = {
         "agreements": "one_agreement",
         "purchasePrice": "fixed",
@@ -475,7 +500,14 @@ def check_native(
     saved: dict[str, Any],
     body: dict[str, Any],
 ):
-    """Checks native indexed-cash shape refusals and runtime write privileges."""
+    """Checks native indexed-cash shape refusals and runtime write privileges.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog and revision.
+        saved: Booked indexed trade, read by `instrumentId`.
+        body: Booking request whose indexed cash terms are replayed natively.
+    """
     catalog = manifest["catalogId"]
     instrument = saved["instrumentId"]
     schedule = query(

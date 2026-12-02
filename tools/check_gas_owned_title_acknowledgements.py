@@ -11,7 +11,12 @@ from tools.gas_owned_title_upgrade import verify
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Verifies the upgrade, then checks title and borrower acknowledgements."""
+    """Verifies the upgrade, then checks title and borrower acknowledgements.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+    """
     verify(query)
     fact_checks(query, manifest, configure(query, manifest))
 

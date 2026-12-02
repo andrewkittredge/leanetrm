@@ -17,7 +17,22 @@ def read_check(
     *,
     phase: str = "result",
 ):
-    """Returns whether a reconciliation read refuses once grants expire mid-read."""
+    """Returns whether a reconciliation read refuses once grants expire mid-read.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog and identity issuer.
+        holding: Id of the futures delivery holding to reconcile.
+        performance: Id of the delivery performance to reconcile.
+        context: Market context id the read binds.
+        at: Trading cutoff instant of the read.
+        call: Runs SQL under an issued trader context and returns its text result.
+        phase: Where the injected delay sits: `result` before the final
+            admission, `source` after the delivery position is read.
+
+    Returns:
+        Whether the read refused with `gas_owned_denied`.
+    """
     catalog = manifest["catalogId"]
     principal = query(
         f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{manifest['identityIssuer']}' AND subject='trader';"

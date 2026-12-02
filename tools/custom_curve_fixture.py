@@ -15,7 +15,20 @@ def prepare(
     *,
     daily_lifecycle: bool = False,
 ):
-    """Returns the fixture SQL and manifest extended with synthetic NG panels."""
+    """Returns the fixture SQL and manifest extended with synthetic NG panels.
+
+    Args:
+        reference: Reference fixture SQL, returned unchanged.
+        market: Market fixture SQL that receives the panel references,
+            definitions and observations.
+        manifest: Synthetic fixture manifest; a copy gains the panel frames and
+            schedule.
+        daily_lifecycle: Whether to extend the daily panel for the lifecycle
+            checks.
+
+    Returns:
+        The reference SQL, the extended market SQL and the extended manifest.
+    """
     manifest = deepcopy(manifest)
     refs = [
         f'INSERT INTO ref_data.futures_products SELECT (jsonb_populate_record(NULL::ref_data.futures_products,to_jsonb(p)||\'{{"code":"custom_ng_future","name":"Synthetic NG recipe future"}}\'::jsonb)).* FROM ref_data.futures_products p WHERE(p.catalog_id,p.revision_id,p.code)=({R},\'test_gas_future\');',

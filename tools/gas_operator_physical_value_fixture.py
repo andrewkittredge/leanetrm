@@ -14,7 +14,15 @@ SESSION = "synthetic_operator_physical_value"
 
 
 def fixture(root: Path):
-    """Returns the base fixture with a calendar closed on 21-22 December 2020."""
+    """Returns the base fixture with a calendar closed on 21-22 December 2020.
+
+    Args:
+        root: Repository root the base fixture is read from.
+
+    Returns:
+        The reference, market and security SQL and the manifest, with the
+        extra calendar added to the reference SQL.
+    """
     reference, market, security, manifest = base_fixture(root)
     catalog, revision = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
     # This consumer crosses the known Tuesday loss at the next stated close.
@@ -43,7 +51,22 @@ def configure(
     *,
     name: str = "operator_value",
 ):
-    """Use ordinary native operations, then the shared paired-correction checks."""
+    """Use ordinary native operations, then the shared paired-correction checks.
+
+    Args:
+        query: Runs SQL on the preview database as owner and returns its text.
+        manifest: Preview manifest naming the trading catalog.
+        call: Runs SQL as the trader and returns its text result.
+        capture: Captures a fresh market context and returns its id.
+        read: Reads an operator claim's settlement source under a context.
+        record: Records a gas-owned command, optionally under a bound policy
+            action and target account, and returns its parsed outcome.
+        name: Distinguishes this fixture's account codes and close session.
+
+    Returns:
+        Ids of the book, accounts, profiles, contexts, claims, settlements,
+        lots and policy, plus the time and economic session.
+    """
     catalog = manifest["catalogId"]
     at = "2020-12-20T16:00:00Z"
     literal = lambda value: "'" + json.dumps(value).replace("'", "''") + "'::jsonb"

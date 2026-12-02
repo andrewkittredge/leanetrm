@@ -126,7 +126,15 @@ class ContractCases(unittest.TestCase):
         self.p = self.make_preview()
 
     def make_plan(self, bindings: tuple, **kw):
-        """Returns a plan of `bindings`, overriding the fixture arguments with `kw`."""
+        """Returns a plan of `bindings`, overriding the fixture arguments with `kw`.
+
+        Args:
+            bindings: Bindings recorded as trade head 1 of the plan history.
+            **kw: `plan` arguments that replace the fixture defaults.
+
+        Returns:
+            The `PlannedOccurrence` built by `plan`.
+        """
         args = {
             "family": self.family,
             "year": 2031,
@@ -142,7 +150,14 @@ class ContractCases(unittest.TestCase):
         return plan(**args)
 
     def make_preview(self, **kw):
-        """Returns a fixture occurrence preview, overriding arguments with `kw`."""
+        """Returns a fixture occurrence preview, overriding arguments with `kw`.
+
+        Args:
+            **kw: `preview` arguments that replace the fixture defaults.
+
+        Returns:
+            The `Proposal` priced by `preview`.
+        """
         args = {
             "family": self.family,
             "year": 2031,
@@ -163,7 +178,17 @@ class ContractCases(unittest.TestCase):
     def command(
         self, p: Proposal | None = None, expected: int = 0, ident: str = "command", **kw
     ):
-        """Returns an approved acceptance command for proposal `p`."""
+        """Returns an approved acceptance command for proposal `p`.
+
+        Args:
+            p: Proposal to approve; defaults to the fixture preview.
+            expected: Number of revisions already accepted for the occurrence.
+            ident: Command id, also suffixed onto the approval id.
+            **kw: `Command` fields that replace the approved values.
+
+        Returns:
+            The executor's `Command` carrying the maker/checker approval.
+        """
         p = p or self.p
         a = approve(
             "approval-" + ident,
@@ -178,7 +203,16 @@ class ContractCases(unittest.TestCase):
         return replace(Command("executor", ident, p, expected, a), **kw)
 
     def commit(self, state=None, command=None, **kw):
-        """Accepts `command` into `state` under the fixture's current authority."""
+        """Accepts `command` into `state` under the fixture's current authority.
+
+        Args:
+            state: Prior acceptance state; defaults to an empty `State`.
+            command: Command to accept; defaults to `self.command()`.
+            **kw: `accept` arguments that replace the fixture authority.
+
+        Returns:
+            The new state and receipt returned by `accept`.
+        """
         state = state or State()
         command = command or self.command()
         args = {
@@ -194,7 +228,17 @@ class ContractCases(unittest.TestCase):
     def correction(
         self, energy: Fraction = F(51), seq: int = 2, prior: str = "h0", **kw
     ):
-        """Returns a preview with a later final reading for the first interval."""
+        """Returns a preview with a later final reading for the first interval.
+
+        Args:
+            energy: Energy of the corrected reading.
+            seq: Sequence of the new finality head and reading revision suffix.
+            prior: Finality head the correction supersedes.
+            **kw: Further `preview` arguments passed to `make_preview`.
+
+        Returns:
+            The `Proposal` priced with the corrected reading.
+        """
         r = Reading(self.readings[0].target, "r" + str(seq), energy, self.now)
         h = Finality(
             r.target,
@@ -211,7 +255,11 @@ class ContractCases(unittest.TestCase):
         )
 
     def provisional(self):
-        """Returns provisional cash rows for each planned row, due at `self.due`."""
+        """Returns provisional cash rows for each planned row, due at `self.due`.
+
+        Returns:
+            A `(key, amount, due)` tuple per planned row, each for -1600.
+        """
         return tuple((r.key, F(-1600), self.due) for r in self.rows)
 
     def test_complete_plan_cannot_omit_an_interval(self):

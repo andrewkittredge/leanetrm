@@ -16,7 +16,17 @@ if TYPE_CHECKING:
 
 
 def recording(vendor: str, model: str, served: str | None = None):
-    """Returns a synthetic `vendor` response stream with fixed token usage."""
+    """Returns a synthetic `vendor` response stream with fixed token usage.
+
+    Args:
+        vendor: Provider vendor whose wire format to produce.
+        model: Requested model identifier.
+        served: Model identifier the response reports as served; defaults to
+            `model`.
+
+    Returns:
+        The concatenated server-sent event text.
+    """
     served = served or model
     if vendor == "google":
         return event(
@@ -99,7 +109,16 @@ def run_checks(
     trap: Trap,
     admin: PreviewClient,
 ):
-    """Checks HTTP Test routing, credentials and exact cost for each new vendor."""
+    """Checks HTTP Test routing, credentials and exact cost for each new vendor.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the reference catalog.
+        fake: Fake model provider that serves scripted streams and records
+            requests.
+        trap: Listener counting connections that must never be made.
+        admin: Preview client authorized to configure providers and models.
+    """
     from tools.assistant_prompt_fixture import configure_probe
 
     configure_probe(admin)

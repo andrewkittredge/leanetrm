@@ -42,7 +42,29 @@ def checkpoint(
     capacities: int = 4,
     context=None,
 ):
-    """Runs the managed route checkpoint in `mode` and returns its result; publishes nothing."""
+    """Runs the managed route checkpoint in `mode` and returns its result; publishes nothing.
+
+    Args:
+        f: Route fixture whose database, manifest and instant the checkpoint
+            uses.
+        route: Id of the route.
+        mode: Checkpoint mode, such as `plan`, `current`, `unavailable` or
+            `released`.
+        operation: Operation id of a `plan` command.
+        command: Route plan command of a `plan` checkpoint.
+        revision: Plan revision id of the other modes.
+        quantities: Expected segment quantities; None uses the baseline.
+        segments: Expected number of route segments.
+        nodes: Expected number of route nodes.
+        capacities: Expected number of source capacities.
+        context: Context id to read in, or None to capture a new one.
+
+    Returns:
+        The checkpoint's JSON result.
+
+    Raises:
+        RuntimeError: When `DOTNET` is unset or the checkpoint process fails.
+    """
     if not os.environ.get("DOTNET"):
         raise RuntimeError(
             "DOTNET must select the installed SDK for the required managed route consumer qualification."

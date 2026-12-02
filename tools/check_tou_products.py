@@ -6,7 +6,12 @@ SEEDED = {"pjm", "nyiso", "isone", "miso", "spp", "ercot", "caiso"}
 
 
 def run_checks(Client: type, check: Callable[..., None]):
-    """Checks TOU product authoring, publication and historical selection."""
+    """Checks TOU product authoring, publication and historical selection.
+
+    Args:
+        Client: Preview client class; one instance switches between demo users.
+        check: Records one named check, failing when its condition is false.
+    """
     # One preview session switches demo users; the preview caps concurrent sessions.
     session = Client()
     session.bootstrap()

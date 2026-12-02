@@ -21,7 +21,12 @@ if TYPE_CHECKING:
 
 
 def assert_native_value(f: FinancialTransportFixture, source: dict[str, Any]):
-    """Asserts the native source keeps its 20 mark, 12.5 paid fee and currency."""
+    """Asserts the native source keeps its 20 mark, 12.5 paid fee and currency.
+
+    Args:
+        f: Fixture whose query, catalog and reference ids resolve the mark.
+        source: Native financial source read of the agreement.
+    """
     # The historical migration qualifier reads its actual native contract.
     # Current managed valuation is exercised by check_point_trader_marks.
     assert source["unpricedReason"] is None
@@ -49,7 +54,12 @@ def assert_native_value(f: FinancialTransportFixture, source: dict[str, Any]):
 
 
 def run():
-    """Installs the publisher over fixture data and checks its facts survive."""
+    """Installs the publisher over fixture data and checks its facts survive.
+
+    Raises:
+        AssertionError: When the upgrade accepts an unexplained manual revision
+            namespace collision.
+    """
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 

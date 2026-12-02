@@ -24,7 +24,18 @@ def run_checks(
     environment: dict[str, str],
     owned_root: Path,
 ):
-    """Checks that billing reads return the same pinned result in every layout."""
+    """Checks that billing reads return the same pinned result in every layout.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+        owner: Administrator session that reads the workspace frames.
+        profile: Login the managed billing read check signs in as.
+        request: Billing read request with its `context` and `tradeId`.
+        dotnet: Path of the .NET SDK executable that runs the managed check.
+        environment: Environment for the managed check process.
+        owned_root: Root directory of the owned preview cluster.
+    """
     root = Path(owned_root).resolve()
     assert (root / ".openetrm-preview").is_file()
     assert Path(query("SHOW data_directory;")).resolve() == root / "data"

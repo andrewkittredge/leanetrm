@@ -5,7 +5,14 @@ from uuid import uuid4
 
 
 def run(c, context, template):
-    """Checks generated observations, preview/book parity and refusals."""
+    """Checks generated observations, preview/book parity and refusals.
+
+    Args:
+        c: Preview client authorized to preview and book swaps.
+        context: Business context sent with the swap reads.
+        template: Scheduled swap booking request whose second side's first
+            floating period supplies the delivery and payment terms.
+    """
     catalog = c.call("swaps/catalog", context)
     sources = catalog["contractObservationSources"]
     source = next(s for s in sources if s["curve"] == "future")

@@ -49,7 +49,17 @@ DAILY_DAY_1, DAILY_DAY_2, DAILY_OTHER_FACT = (
 
 
 def prepare(reference: str, market, manifest: dict[str, Any]):
-    """Add frames that differ from fixture frames only in their monthly gas actuals."""
+    """Add frames that differ from fixture frames only in their monthly gas actuals.
+
+    Args:
+        reference: Reference fixture SQL, returned unchanged.
+        market: Market fixture SQL that gains the alternate fixing source.
+        manifest: Preview fixture manifest; the new frames are appended in place.
+
+    Returns:
+        The reference SQL, the market SQL with the primary settlement selection
+            and the manifest.
+    """
     marker = "UPDATE ref_data.revisions SET"
     assert marker in market
     source = (
@@ -112,14 +122,30 @@ def prepare(reference: str, market, manifest: dict[str, Any]):
 
 
 def written(query: Callable[..., Any]):
-    """Returns the trade and publication counts as `trades:publications`."""
+    """Returns the trade and publication counts as `trades:publications`.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+
+    Returns:
+        The trade count and publication count joined by a colon.
+    """
     return query(
         "SELECT count(*)::text||':'||(SELECT count(*) FROM trading.publications)::text FROM trading.trades;"
     )
 
 
 def swap_index(c: PreviewClient, frame: dict[str, Any], curve: str):
-    """Catalog choices for one curve, read at a frame that has every swap bundle."""
+    """Catalog choices for one curve, read at a frame that has every swap bundle.
+
+    Args:
+        c: Authenticated client that reads the swap catalog.
+        frame: Workspace frame whose id selects the snapshot.
+        curve: Curve code of the index to select.
+
+    Returns:
+        The index choice for `curve` and the first book id.
+    """
     catalog = c.call(
         "swaps/catalog",
         {
@@ -141,7 +167,19 @@ def draft(
     period: tuple[str, str] = JANUARY,
     quantity: str = "100",
 ):
-    """Receive the index and pay the strike over one month, undiscounted, at one exact frame."""
+    """Receive the index and pay the strike over one month, undiscounted, at one exact frame.
+
+    Args:
+        frame: Workspace frame whose id selects the snapshot.
+        index: Catalog index choice with its definition revision and quantity.
+        curve: Curve code of the floating leg; `daily_` curves reset daily.
+        strike: Fixed price paid.
+        period: Delivery start and exclusive end dates.
+        quantity: Contract quantity.
+
+    Returns:
+        The swap pricing terms.
+    """
     daily = curve.startswith("daily_")
     return {
         "context": {
@@ -186,7 +224,15 @@ def draft(
 
 
 def booking(terms: dict[str, Any], book: str):
-    """The same terms as a booking command with a fresh operation identity."""
+    """The same terms as a booking command with a fresh operation identity.
+
+    Args:
+        terms: Swap pricing terms from `draft`.
+        book: Id of the book to book into.
+
+    Returns:
+        The booking command.
+    """
     return {
         **terms["context"],
         **trade_booking(),
@@ -205,7 +251,16 @@ def booking(terms: dict[str, Any], book: str):
 def issue(
     query: Callable[[Any], Any], manifest: dict[str, Any], profile: str = "trader"
 ):
-    """Issues a preview request context for `profile` and returns its token."""
+    """Issues a preview request context for `profile` and returns its token.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the tenant and workspace.
+        profile: Preview profile the context is issued for.
+
+    Returns:
+        The issued context token.
+    """
     return query(
         "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
         f"'https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
@@ -213,12 +268,28 @@ def issue(
 
 
 def runtime(token, sql: str):
-    """Run SQL as the runtime role under one current context, then roll it back."""
+    """Run SQL as the runtime role under one current context, then roll it back.
+
+    Args:
+        token: Issued context token the runtime role uses.
+        sql: Statements to run under that context.
+
+    Returns:
+        The SQL script that runs `sql` in a rolled-back transaction.
+    """
     return f"BEGIN;SET SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{sql}ROLLBACK;"
 
 
 def reject(sql: str, message: str):
-    """Wraps `sql` in a `DO` block that passes only if it raises exactly `message`."""
+    """Wraps `sql` in a `DO` block that passes only if it raises exactly `message`.
+
+    Args:
+        sql: `SELECT` statement expected to be rejected.
+        message: Exact error message the rejection must raise.
+
+    Returns:
+        The `DO` block SQL.
+    """
     return (
         f"DO $$ BEGIN PERFORM {sql.removeprefix('SELECT ')} RAISE EXCEPTION 'Expected rejection'; "
         f"EXCEPTION WHEN SQLSTATE 'P0001' THEN IF SQLERRM<>'{message}' THEN RAISE; END IF; END $$;"
@@ -226,7 +297,16 @@ def reject(sql: str, message: str):
 
 
 def writer(at: str, pins: list, operation: str):
-    """The authorized booking function called directly for the January monthly gas swap."""
+    """The authorized booking function called directly for the January monthly gas swap.
+
+    Args:
+        at: Booking instant without its `Z` suffix.
+        pins: Observation ids pinned to the booking.
+        operation: Operation id of the booking.
+
+    Returns:
+        The SQL that calls the booking function.
+    """
     fixed = {
         "calendarPolicy": all_dates_policy(observation=False),
         "price": "3",
@@ -257,7 +337,13 @@ def writer(at: str, pins: list, operation: str):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks swap PV and risk use exactly the published fixings at each date."""
+    """Checks swap PV and risk use exactly the published fixings at each date.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+    """
     run_rls_checks(query, manifest)
     c = PreviewClient(url)
     c.bootstrap()
@@ -406,7 +492,13 @@ def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
 
 
 def run_oracle_checks(c: PreviewClient, frames: dict, gas: dict[str, Any]):
-    """10,000 MMBtu receiving a 3.20 published index and paying 3.00 nets 10,000 × 0.20 = 2,000 USD."""
+    """10,000 MMBtu receiving a 3.20 published index and paying 3.00 nets 10,000 × 0.20 = 2,000 USD.
+
+    Args:
+        c: Authenticated client that prices the swap and reads its cash.
+        frames: Initial workspace frames keyed by instant.
+        gas: Catalog index choice of the base forward gas curve.
+    """
     assert (gas["currency"], gas["unit"]) == ("USD", "MMBtu (IT)")
     terms = draft(
         frames["2021-02-01T08:00:00"], gas, "base_forward", "3", FEBRUARY, "10000"
@@ -464,7 +556,16 @@ def run_input_checks(
     gas,
     book,
 ):
-    """A due monthly actual from another source, role, state or period, or none at all, cannot price or book."""
+    """A due monthly actual from another source, role, state or period, or none at all, cannot price or book.
+
+    Args:
+        c: Authenticated client that prices and books the swaps.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the tenant and workspace.
+        frames: Workspace frames keyed by instant.
+        gas: Catalog index choice of the base forward gas curve.
+        book: Id of the book to book into.
+    """
     before = written(query)
     cases = [
         ("2021-01-15T10:00:00", [OTHER_SOURCE], "index_fixing_selection"),
@@ -520,7 +621,15 @@ def run_input_checks(
 def run_window_checks(
     c: PreviewClient, query: Callable[..., Any], frames: dict, gas, book
 ):
-    """February's base forward needs a live future that expires on January 28; the February index publishes on January 31 at 12:00."""
+    """February's base forward needs a live future that expires on January 28; the February index publishes on January 31 at 12:00.
+
+    Args:
+        c: Authenticated client that prices and books the swaps.
+        query: Runs SQL on the preview database and returns its text result.
+        frames: Workspace frames keyed by instant.
+        gas: Catalog index choice of the base forward gas curve.
+        book: Id of the book to book into.
+    """
     before = written(query)
     window = draft(frames["2021-01-31T08:00:00"], gas, "base_forward", "3", FEBRUARY)
     assert c.call("swaps/price", window, expected=422)["code"] == "source_expired"
@@ -550,7 +659,15 @@ def record_correction(
     previous: str,
     amount: str,
 ):
-    """A correction of a daily-bundle actual recorded outside this session's snapshots."""
+    """A correction of a daily-bundle actual recorded outside this session's snapshots.
+
+    Args:
+        query: Runs SQL on the preview database.
+        manifest: Preview fixture manifest with the catalog id.
+        identifier: Id of the correcting observation.
+        previous: Id of the observation being corrected.
+        amount: Amount added to the corrected value.
+    """
     query(f"""INSERT INTO market_data.observations(catalog_id,id,definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,source_event_id,source_revision_id,role,publication_state,observed_at,received_at,value,corrects_id)
       SELECT catalog_id,'{identifier}'::uuid,definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,source_event_id,'{identifier}',role,publication_state,observed_at,clock_timestamp(),value+({amount}),'{previous}'::uuid
       FROM market_data.observations WHERE catalog_id='{UUID(manifest["catalogId"])}' AND definition_revision_id='{REVISION}' AND id='{previous}';""")
@@ -559,7 +676,14 @@ def record_correction(
 def run_correction_checks(
     query: Callable[..., Any], manifest: dict[str, Any], c: PreviewClient, frames: dict
 ):
-    """D172: every bundle prices its snapshot's exact pins, so a correction reaches pricing only through a new snapshot."""
+    """D172: every bundle prices its snapshot's exact pins, so a correction reaches pricing only through a new snapshot.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog id.
+        c: Authenticated client that prices the swaps.
+        frames: Initial workspace frames keyed by instant.
+    """
     seed = frames["2021-01-15T08:00:00"]
     gas, book = swap_index(c, seed, "base_forward")
     terms = {
@@ -568,7 +692,16 @@ def run_correction_checks(
     }
 
     def priced(frame: dict[str, Any], **context):
-        """PV, the first two reset prices and their lineage for both swaps at one frame and context."""
+        """PV, the first two reset prices and their lineage for both swaps at one frame and context.
+
+        Args:
+            frame: Workspace frame whose id selects the snapshot.
+            **context: Context fields that override the drafted ones.
+
+        Returns:
+            PV and reset prices, reset lineage ids and the read context, keyed
+                by swap name.
+        """
         result = {}
         for name, body in terms.items():
             value = c.call(
@@ -917,7 +1050,13 @@ def run_correction_checks(
 
 
 def run_rls_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks fixing schedules stay scoped under an extra permissive policy."""
+    """Checks fixing schedules stay scoped under an extra permissive policy.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, reference catalog,
+            tenant and workspace.
+    """
     catalog, ref, tenant, workspace = (
         manifest[k]
         for k in ("catalogId", "referenceCatalogId", "tenantId", "workspaceId")

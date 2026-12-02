@@ -49,7 +49,14 @@ ALIASES = (
 
 
 def helper_state(query: Callable[..., Any]):
-    """Returns the signature, metadata and source of each commission helper."""
+    """Returns the signature, metadata and source of each commission helper.
+
+    Args:
+        query: Runs SQL on the database under test and returns its text result.
+
+    Returns:
+        One object per helper and alias, ordered by name.
+    """
     names = ",".join(
         "'" + name + "'"
         for name in HELPERS + ALIASES + ("require_legacy_execution_replay",)
@@ -64,7 +71,17 @@ def helper_state(query: Callable[..., Any]):
 
 
 def upgrade_guards(query: Callable[..., Any], migration: Path, helpers, valid_row):
-    """Checks that the forward repair refuses each drifted predecessor."""
+    """Checks that the forward repair refuses each drifted predecessor.
+
+    Args:
+        query: Runs SQL on the database under test; raises `RuntimeError` on failure.
+        migration: Path of the forward repair migration.
+        helpers: `helper_state` entries of the published commission helpers.
+        valid_row: Id of a valid retained commission row copied into invalid probes.
+
+    Raises:
+        AssertionError: When the repair applies over a drifted predecessor.
+    """
     from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
@@ -130,12 +147,26 @@ def upgrade_guards(query: Callable[..., Any], migration: Path, helpers, valid_ro
 
 
 def literal(value: dict[str, Any]):
-    """Returns `value` as a quoted SQL `jsonb` literal."""
+    """Returns `value` as a quoted SQL `jsonb` literal.
+
+    Args:
+        value: JSON-serializable object to embed in SQL.
+
+    Returns:
+        The literal with single quotes escaped.
+    """
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 def fixture(root: Path):
-    """Returns the baseline preview fixture with the trading fixture added."""
+    """Returns the baseline preview fixture with the trading fixture added.
+
+    Args:
+        root: Repository root that holds the fixture sources.
+
+    Returns:
+        The reference, market and security SQL and the manifest.
+    """
     reference, market, security, manifest = baseline(root)
     return (
         reference,
@@ -146,7 +177,17 @@ def fixture(root: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], case):
-    """Runs the upgrade, retry, due-rule or currency regression `case` names."""
+    """Runs the upgrade, retry, due-rule or currency regression `case` names.
+
+    Args:
+        query: Runs SQL on the database under test; raises `RuntimeError` on failure.
+        manifest: Fixture manifest with the catalog, tenant and workspace ids.
+        case: One of `upgrade-retry`, `due-parameters`, `noop-retry` or
+            `currency-reference`.
+
+    Raises:
+        AssertionError: When a no-fee Determine succeeds without a current permission.
+    """
     catalog, tenant, workspace, rcat, rrev = (
         manifest[k]
         for k in (

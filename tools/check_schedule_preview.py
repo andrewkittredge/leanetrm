@@ -4,7 +4,12 @@ from collections.abc import Callable
 
 
 def run_checks(Client: type, check: Callable[..., None]):
-    """Checks schedule sources, shortcut previews and their exact pins over HTTP."""
+    """Checks schedule sources, shortcut previews and their exact pins over HTTP.
+
+    Args:
+        Client: Preview client class whose instances start signed out.
+        check: Records a named check, failing when its condition is false.
+    """
     c = Client()
     c.bootstrap()
     c.call("schedules", expected=403)

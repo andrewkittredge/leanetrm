@@ -17,7 +17,19 @@ def run_checks(
     environment: dict[str, str],
     root: Path,
 ):
-    """Upgrades a legacy swap in a new database and checks it survives unchanged."""
+    """Upgrades a legacy swap in a new database and checks it survives unchanged.
+
+    Args:
+        query: Runs SQL on the owned preview database; creates and drops the
+            upgrade database.
+        psql: psql command line whose `-d` database is replaced by the upgrade
+            database.
+        environment: Environment for the psql processes.
+        root: Repository root holding the migrations and fixtures.
+
+    Raises:
+        AssertionError: When migration 0123 admits the retained legacy swap.
+    """
     name = "openetrm_fixing_upgrade_" + uuid4().hex
     target = list(psql)
     target[target.index("-d") + 1] = name

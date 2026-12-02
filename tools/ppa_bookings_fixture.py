@@ -21,7 +21,14 @@ LAST = date(2051, 11, 1)
 
 
 def trading(catalog: str):
-    """Two separately measured books, with the baseline's explicit portfolio."""
+    """Two separately measured books, with the baseline's explicit portfolio.
+
+    Args:
+        catalog: Id of the trading catalog.
+
+    Returns:
+        SQL inserting the two books.
+    """
     return "\n".join(
         f"INSERT INTO trading.books VALUES('{catalog}','d1000000-0000-0000-0000-{n:012}','d0000000-0000-0000-0000-000000000001','Synthetic PPA benchmark {n}',1,'2020-01-01T00:00:00Z');"
         for n in (3, 4)
@@ -29,7 +36,17 @@ def trading(catalog: str):
 
 
 def prepare(reference: str, market, security, manifest: dict[str, Any]):
-    """Adds the long PPA calendars, definitions and contracts to the fixture."""
+    """Adds the long PPA calendars, definitions and contracts to the fixture.
+
+    Args:
+        reference: Reference fixture SQL, returned unchanged.
+        market: Market fixture SQL that gains the reference rows, definitions and marks.
+        security: Security fixture SQL, returned unchanged.
+        manifest: Preview manifest; a copy gains the `ppaBookings` workloads and frame inputs.
+
+    Returns:
+        The reference, market and security SQL and the extended manifest copy.
+    """
     manifest = deepcopy(manifest)
     now = datetime.now(UTC).isoformat()
     refs = [

@@ -23,11 +23,24 @@ class ReadBarrier:
     """Holds an exclusive lock on trade revisions in a separate psql session."""
 
     def __init__(self, psql: list[Path | str], environment: dict[str, str]):
-        """Stores the psql command and environment for the barrier session."""
+        """Stores the psql command and environment for the barrier session.
+
+        Args:
+            psql: Command that starts psql on the preview database.
+            environment: Environment for the psql process.
+        """
         self.psql, self.environment = psql, environment
 
     def __enter__(self):
-        """Starts psql and waits until it holds the trade revisions lock."""
+        """Starts psql and waits until it holds the trade revisions lock.
+
+        Returns:
+            This barrier, holding the lock.
+
+        Raises:
+            AssertionError: When psql does not report holding the lock within five
+                seconds.
+        """
         self.process = subprocess.Popen(
             self.psql,
             env=self.environment,
@@ -52,14 +65,28 @@ class ReadBarrier:
         return self
 
     def __exit__(self, *_):
-        """Rolls back the barrier transaction, releasing its lock."""
+        """Rolls back the barrier transaction, releasing its lock.
+
+        Args:
+            *_: Exception details; ignored.
+
+        Raises:
+            AssertionError: When the barrier session exits with an error.
+        """
         out, error = self.process.communicate("ROLLBACK;\n\\q\n", timeout=10)
         if self.process.returncode:
             raise AssertionError("Owned read barrier failed: " + out + error)
 
 
 def selected_request(client: PreviewClient):
-    """Returns the Dec 18 frame and a retained two-bump risk request."""
+    """Returns the Dec 18 frame and a retained two-bump risk request.
+
+    Args:
+        client: Preview client with risk access that reads the catalog.
+
+    Returns:
+        The frame and the risk request.
+    """
     workspace = client.call("workspace")
     frame = next(f for f in workspace["frames"] if f["at"].startswith("2020-12-18"))
     context = {
@@ -104,7 +131,11 @@ NODE = "syntheticnode0000000000001"
 
 
 def check_scoped_access(query: Callable[..., Any]):
-    """Checks a finished run's context offers no worker pool scaling."""
+    """Checks a finished run's context offers no worker pool scaling.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+    """
     # Bind a disposable runtime context to a finished run. Its actor retains
     # operator registration, while the run grants no current scale authority.
     token, run = uuid4(), uuid4()
@@ -138,7 +169,18 @@ def check(
     controller: Callable[[], None],
     read_barrier: Callable[[], ReadBarrier],
 ):
-    """Scales the worker pool and checks capacity, cancellation and draining."""
+    """Scales the worker pool and checks capacity, cancellation and draining.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        worker: Runs the risk worker once.
+        controller: Runs the pool controller once.
+        read_barrier: Creates a barrier that holds the trade revisions lock.
+
+    Returns:
+        The administrator and risk preview clients.
+    """
     query(f"""INSERT INTO automation.risk_pools(cluster_id,worker_login,service_id,approved_spec,maximum)
         VALUES('{CLUSTER}','preview_risk_worker','{SERVICE}','{{"Labels":{{}},"Mode":{{"Replicated":{{}}}}}}',2);
         INSERT INTO security.role_permissions SELECT id,permission FROM security.roles

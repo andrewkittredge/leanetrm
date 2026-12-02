@@ -13,7 +13,12 @@ if TYPE_CHECKING:
 
 
 def checks(f: ParkLoanFixture, template: dict[str, Any]):
-    """Checks a reviewed return refuses after a later known stock consumption."""
+    """Checks a reviewed return refuses after a later known stock consumption.
+
+    Args:
+        f: Park and loan fixture; its clock is moved and restored.
+        template: Park and loan booking request copied for the race trade.
+    """
     saved_at, saved_day = f.at, f.day
     owned, book = f.account("park_loan_stock_race")
     policies = {

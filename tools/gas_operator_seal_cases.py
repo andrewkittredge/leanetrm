@@ -53,7 +53,18 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
-    """Checks operator corrections refuse foreign sources, cash origins and members."""
+    """Checks operator corrections refuse foreign sources, cash origins and members.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        call: Runs SQL in a trader runtime session and returns its text output.
+        capture: Resolves an operation context for a day and returns its id.
+        read: Reads a position's operator reconciliation at a context.
+        record: Records a gas-owned action and returns its outcome.
+        amend: Records an operator quantity correction and returns its outcome.
+        packet: Account, policy, claims and correction body of the reconciliation.
+    """
     catalog = manifest["catalogId"]
     account = packet["accountId"]
     candidate = json.loads(json.dumps(packet["body"]))

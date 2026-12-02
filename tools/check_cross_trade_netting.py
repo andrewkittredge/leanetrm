@@ -25,7 +25,24 @@ def cross(
     snapshot,
     calendar,
 ):
-    """Checks the cross-trade payment ledger: discharge, replay and reversal."""
+    """Checks the cross-trade payment ledger: discharge, replay and reversal.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog and reference revisions.
+        call: Runs SQL in a trader request context and returns its text output.
+        managed: Runs a managed lifecycle swap packet and returns its outcomes.
+        booking: Swap booking command each new trade copies.
+        occurrence: Lifecycle profile each new trade's determination copies.
+        policy: Lifecycle action policy the payment policy copies.
+        snapshot: Snapshot id of the bookings and determinations.
+        calendar: Calendar source of the swap fixture; unused here.
+
+    Raises:
+        AssertionError: When an expected refusal succeeds, an expired admission
+            commits, a revoked permission recovers a receipt or the legacy
+            writer reverses one child of a group.
+    """
     catalog = manifest["catalogId"]
 
     def lit(value: dict[str, Any]):
@@ -591,7 +608,12 @@ def cross(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks netting role permissions, then the swap and cross-trade checks."""
+    """Checks netting role permissions, then the swap and cross-trade checks.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+    """
     common = {
         "ReadMarketData",
         "ReadTrades",
@@ -624,7 +646,12 @@ def checks(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def upgrade(query: Callable[..., Any], migration: Path):
-    """Before 0452 applies: it refuses drifted swap state or cash helpers."""
+    """Before 0452 applies: it refuses drifted swap state or cash helpers.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Migration file being applied; only 0452 is checked.
+    """
     if migration.name.startswith("0452_"):
         from tools.assistant_context import check_guard
 

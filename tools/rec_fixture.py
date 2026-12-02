@@ -5,7 +5,24 @@ from typing import Any
 
 
 def extend(reference: str, market, security, manifest: dict[str, Any]):
-    """Adds the synthetic certificate product, mark curve and frame pins."""
+    """Adds the synthetic certificate product, mark curve and frame pins.
+
+    Args:
+        reference: Reference catalog SQL, returned unchanged.
+        market: Market data SQL that receives the certificate references,
+            mark curve and per-frame marks.
+        security: Security SQL, returned unchanged.
+        manifest: Preview manifest whose frames gain the mark pins; changed in
+            place.
+
+    Returns:
+        The reference SQL, the extended market SQL, the security SQL and the
+        manifest.
+
+    Raises:
+        ValueError: When the market SQL lacks its reference revision sealing
+            statement.
+    """
     catalog = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]
     key = f"'{catalog}','{revision}'"

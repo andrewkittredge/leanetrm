@@ -115,7 +115,14 @@ DEFAULT = {"money": 3, "price": 4, "quantity": 3, "factor": 6}
 
 
 def plain(value: dict[str, Any]):
-    """A result with each displayed amount replaced by its exact value, as the page's read returns it."""
+    """A result with each displayed amount replaced by its exact value, as the page's read returns it.
+
+    Args:
+        value: Tool result, or any part of it.
+
+    Returns:
+        The result holding only exact values.
+    """
     if isinstance(value, dict):
         return (
             value["value"]
@@ -126,7 +133,15 @@ def plain(value: dict[str, Any]):
 
 
 def displayed(value: dict[str, Any], path: tuple = ()):
-    """Each displayed amount of a result, with its path."""
+    """Each displayed amount of a result, with its path.
+
+    Args:
+        value: Tool result, or any part of it.
+        path: Path of `value` within the whole result.
+
+    Yields:
+        The path and `{value, display}` pair of each displayed amount.
+    """
     if isinstance(value, dict) and set(value) == {"value", "display"}:
         yield path, value
     elif isinstance(value, (dict, list)):
@@ -135,17 +150,39 @@ def displayed(value: dict[str, Any], path: tuple = ()):
 
 
 def without(row: dict[str, Any], *names):
-    """The row without the named keys."""
+    """The row without the named keys.
+
+    Args:
+        row: Row to copy.
+        *names: Keys to leave out.
+
+    Returns:
+        A copy of the row without those keys.
+    """
     return {k: v for k, v in row.items() if k not in names}
 
 
 def at(text: str):
-    """An ISO 8601 timestamp as a `datetime`."""
+    """An ISO 8601 timestamp as a `datetime`.
+
+    Args:
+        text: ISO 8601 timestamp.
+
+    Returns:
+        The parsed timestamp.
+    """
     return datetime.fromisoformat(text)
 
 
 def page_view(view: dict[str, Any]):
-    """A Blotter view as its page sends it, with the convention a pivot names."""
+    """A Blotter view as its page sends it, with the convention a pivot names.
+
+    Args:
+        view: Read trades input for a Blotter view.
+
+    Returns:
+        The view without its name and trade selection, plus its pivot convention.
+    """
     return without(view, "view", *NO_TRADE) | {
         "pivotConvention": "trading_blotter_totals_v1"
         if view["mode"] == "pivot"
@@ -154,7 +191,14 @@ def page_view(view: dict[str, Any]):
 
 
 def untargeted(rows):
-    """Rows as their page reads them, without the handles a result adds."""
+    """Rows as their page reads them, without the handles a result adds.
+
+    Args:
+        rows: Rows of a tool result.
+
+    Returns:
+        The rows without their `target` handles.
+    """
     return [without(row, "target") for row in rows]
 
 
@@ -163,6 +207,12 @@ def numbered(results: list):
 
     Taken in the order their requests came, each result names its own target and then each curve or trade it lists, by
     handles numbered on across the turn.
+
+    Args:
+        results: Tool results in request order.
+
+    Returns:
+        True when every target and listed handle is numbered in sequence.
     """
     number = 1
     for content in results:
@@ -181,7 +231,15 @@ def numbered(results: list):
 
 
 def latest_trade(trade_id, instrument_type: str):
-    """Read trades' input for a trade's latest revision."""
+    """Read trades' input for a trade's latest revision.
+
+    Args:
+        trade_id: Id of the trade.
+        instrument_type: Instrument type of the trade.
+
+    Returns:
+        The Read trades input with no revision selected.
+    """
     return {
         "view": "trade",
         **NO_BLOTTER,
@@ -204,7 +262,24 @@ def run_checks(
     trader: PreviewClient,
     api_pid: int,
 ):
-    """Runs the HTTP tool checks in the handed-over sessions; returns how many passed."""
+    """Runs the HTTP tool checks in the handed-over sessions; returns how many passed.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line for the locking and worker sessions.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        environment: Process environment for those psql sessions.
+        log: Application log, searched for warnings and shown on failure.
+        fake: Fake model provider that scripts the agents' responses.
+        trap: Proxy trap that must receive no connections.
+        admin: Administrator session handed over by the turn checks.
+        trader: Trader session handed over by the turn checks.
+        api_pid: Process id of the API, paused to test the database's own read bound.
+
+    Returns:
+        The number of checks passed.
+    """
     assert not fake.script, "An earlier suite left responses scripted."
     contexts = Contexts(query, manifest)
     catalog, references = (
@@ -340,7 +415,14 @@ def run_checks(
         )
 
     def steps(turn: dict[str, Any]):
-        """The turn's steps, each with every access its read ran under."""
+        """The turn's steps, each with every access its read ran under.
+
+        Args:
+            turn: Turn whose steps are read.
+
+        Returns:
+            The step rows in order, each with its accesses.
+        """
         return rows(
             "SELECT s.ordinal,s.call_id::text call,s.tool,s.operation,s.input,s.code,s.read_at::text read_at,"
             "(SELECT coalesce(json_agg(json_build_object('access',a.access,'permission',a.permission,'market',a.market_catalog_id,"
@@ -362,7 +444,14 @@ def run_checks(
         )
 
     def issued(grant_id):
-        """The request contexts issued under a grant, in the order they were issued, with the backend each was used on."""
+        """The request contexts issued under a grant, in the order they were issued, with the backend each was used on.
+
+        Args:
+            grant_id: Id of the grant the contexts were issued under.
+
+        Returns:
+            Each context's expiry, actor, context, release, application and login.
+        """
         return rows(
             "SELECT r.expires_at,r.actor_id::text actor,r.market_context_id::text context,"
             "num_nonnulls(r.read_sources,r.calendar_cut,r.market_catalog_id,r.market_context_id,r.trading_as_of,r.trading_business_date,"
@@ -381,7 +470,14 @@ def run_checks(
         return [json.loads(r["body"]) for r in fake.received[since:]]
 
     def answers(body: dict[str, Any]):
-        """The tool results a request sends, by request id: their content and whether each is an error."""
+        """The tool results a request sends, by request id: their content and whether each is an error.
+
+        Args:
+            body: Provider request body.
+
+        Returns:
+            Each tool request id mapped to its parsed content and error flag.
+        """
         return {
             b["tool_use_id"]: (json.loads(b["content"]), b["is_error"])
             for m in body["messages"]
@@ -391,7 +487,15 @@ def run_checks(
         }
 
     def held(recorded: str, release: Event):
-        """A response that sends `recorded` up to its first content block's end, then the rest once `release` is set."""
+        """A response that sends `recorded` up to its first content block's end, then the rest once `release` is set.
+
+        Args:
+            recorded: Recorded provider response stream.
+            release: Event that releases the rest of the response.
+
+        Returns:
+            The stalling response stream.
+        """
         stalled.append(release)
         cut = recorded.index("event: content_block_stop")
         return stream(recorded[:cut], release, recorded[cut:])
@@ -401,6 +505,13 @@ def run_checks(
 
         The page's display comes from the tick and the deal format `start` names for the amount's path, as the page's
         own requests carry them.
+
+        Args:
+            result: Tool result with displayed amounts.
+            start: Returns the tick and deal format decimal places for an amount's path.
+
+        Returns:
+            Each displayed amount's path, its display and the page's display of it.
         """
         amounts, requests = list(displayed(result)), []
         for path, amount in amounts:
@@ -427,7 +538,12 @@ def run_checks(
         ]
 
     def reading(count: int, within: float = 10):
-        """Returns once `count` agent reads wait on a lock, within `within` seconds."""
+        """Returns once `count` agent reads wait on a lock, within `within` seconds.
+
+        Args:
+            count: Number of agent reads that must wait on a lock.
+            within: Seconds to wait before failing.
+        """
         deadline = time.monotonic() + within
         while query(
             "SELECT count(*) FROM pg_stat_activity WHERE application_name='openetrm-agent-reads' AND wait_event_type='Lock';"
@@ -1001,7 +1117,11 @@ def run_checks(
     chosen = {}
 
     def navigating(handler: BalanceFeeService):
-        """The call after the reads, which navigates by the handles its results carry, as a model reads them."""
+        """The call after the reads, which navigates by the handles its results carry, as a model reads them.
+
+        Args:
+            handler: Fake provider request handler whose body carries the read results.
+        """
         results = answers(json.loads(handler.body))
         chosen["trade"] = next(
             r
@@ -1249,6 +1369,13 @@ def run_checks(
 
         It is taken once `stop` has acted on the request's check, held at the reference catalog's scope, with its steps
         and the calls it made.
+
+        Args:
+            stop: Acts on the turn while its check is held.
+            agent_state: Published agent that answers.
+
+        Returns:
+            The ended turn, a summary of each step and the number of provider calls.
         """
         release = threading.Event()
         stalled.append(release)
@@ -1656,6 +1783,15 @@ def run_checks(
 
         `stop` acts on the read while it is held, and the turn is taken once it has ended, with its steps and the calls
         it made. `starting` acts on the turn before its read is waited for.
+
+        Args:
+            stop: Acts on the turn while its read is held.
+            agent_state: Published agent that answers.
+            response: Scripted provider response, or None for one counterparties read.
+            starting: Acts on the turn before its read is waited for.
+
+        Returns:
+            The ended turn, a summary of each step and the number of provider calls.
         """
         fake.respond(response or stream(tool_use(model_name, [parties_read])))
         since = len(fake.received)
@@ -1701,7 +1837,11 @@ def run_checks(
     tool_stop = threading.Event()
 
     def late_start(asked: dict[str, Any]):
-        """Lets the call stop for its tool 1.5 seconds before the turn's deadline, so its read is in flight at the deadline."""
+        """Lets the call stop for its tool 1.5 seconds before the turn's deadline, so its read is in flight at the deadline.
+
+        Args:
+            asked: Turn whose deadline is approaching.
+        """
         while (
             query(
                 f"SELECT clock_timestamp()<asked_at+interval '3.5 seconds' FROM assistant.turns WHERE id='{asked['id']}';"
@@ -1833,6 +1973,9 @@ def run_checks(
         """The preview's worker loses its connection, and so its generation, which stops the read at once.
 
         It then writes nothing for a second, and another session starts the next generation.
+
+        Args:
+            asked: Turn whose read is in flight; it must record no step.
         """
         query(f"SELECT pg_terminate_backend(pid) FROM({HOLDERS})h;")
         released(query)
@@ -2272,6 +2415,23 @@ def check_curve_drafts(
 
     The agent prepares, saves a draft whose successful step commits with it, and requests its draft target, which the
     editor opens by its turn and step.
+
+    Args:
+        check: Asserts a named condition, showing what was observed, and counts it.
+        query: Runs SQL on the preview database and returns its text output.
+        fake: Fake model provider that scripts the agents' responses.
+        admin: Administrator session handed over by the turn checks.
+        trader: Trader session handed over by the turn checks.
+        agent: Saves and publishes an agent with the given tools and limits.
+        grant: Grants a published agent to a session's person.
+        ask: Asks an agent about a page and returns the ask response.
+        settled: Waits until a turn ends and returns it with its events.
+        steps: Returns a turn's tool steps with their read accesses.
+        requests: Returns the provider request bodies received since an index.
+        answers: Returns the tool results a provider request sends, by id.
+        model_name: Name of the fake provider's model.
+        definition: Custom curve definition the agent prepares.
+        formula: Formatted formula of `definition`.
     """
     drafter = agent(
         "curve drafting",
@@ -2358,7 +2518,14 @@ def check_curve_drafts(
 
 
 def history(job_id):
-    """Read jobs' input for one job's runs, audit trail and command receipts, newest first."""
+    """Read jobs' input for one job's runs, audit trail and command receipts, newest first.
+
+    Args:
+        job_id: Id of the job.
+
+    Returns:
+        The Read jobs input for that job's history.
+    """
     return {"view": "history", "job": job_id, "page": None, "before": None}
 
 
@@ -2382,6 +2549,21 @@ def check_job_reads(
     Beyond those jobs it reads only their runs, audit actions and command receipts, all current-only
     (docs/devops-assistant.md §2–§3, D239, D241). Another person's job, a job manager's included, reads like an unknown
     one, and nothing in a result names service, worker, fence or lease internals.
+
+    Args:
+        check: Asserts a named condition, showing what was observed, and counts it.
+        query: Runs SQL on the preview database and returns its text output.
+        fake: Fake model provider that scripts the agents' responses.
+        trader: Trader session handed over by the turn checks.
+        admin: Administrator session handed over by the turn checks.
+        agent: Saves and publishes an agent with the given tools and limits.
+        grant: Grants a published agent to a session's person.
+        ask: Asks an agent about a page and returns the ask response.
+        settled: Waits until a turn ends and returns it with its events.
+        steps: Returns a turn's tool steps with their read accesses.
+        requests: Returns the provider request bodies received since an index.
+        answers: Returns the tool results a provider request sends, by id.
+        model_name: Name of the fake provider's model.
     """
     now = datetime.now(UTC)
 
@@ -2659,6 +2841,22 @@ def check_option_catalog_reads(
     Both are required; it reads under the Blotter's accesses and records nothing. No agent tool books an option. The
     baseline example lists no option product, so a product code is refused here as an unknown one; the exchange
     example's option check covers each listed product's series over HTTP.
+
+    Args:
+        check: Asserts a named condition, showing what was observed, and counts it.
+        query: Runs SQL on the preview database and returns its text output.
+        fake: Fake model provider that scripts the agents' responses.
+        trader: Trader session handed over by the turn checks.
+        agent: Saves and publishes an agent with the given tools and limits.
+        grant: Grants a published agent to a session's person.
+        ask: Asks an agent about a page and returns the ask response.
+        settled: Waits until a turn ends and returns it with its events.
+        steps: Returns a turn's tool steps with their read accesses.
+        requests: Returns the provider request bodies received since an index.
+        answers: Returns the tool results a provider request sends, by id.
+        model_name: Name of the fake provider's model.
+        frame: Trader's market frame of 18 December 2020.
+        trades: Accesses a Blotter read runs under.
     """
     catalog_agent = agent("options", tools=("futures_option_catalog",))
     grant(trader, catalog_agent)
@@ -2704,7 +2902,14 @@ def check_option_catalog_reads(
 
 
 def ppa_book(book_ids: list[str]):
-    """Read trades' input for the PPA trades booked in a book, as PPA bookings reports its listed book (D250)."""
+    """Read trades' input for the PPA trades booked in a book, as PPA bookings reports its listed book (D250).
+
+    Args:
+        book_ids: Ids of the listed books.
+
+    Returns:
+        The Read trades input for the PPA book view.
+    """
     return {"view": "ppa_book", **NO_BLOTTER, "bookIds": book_ids, **NO_TRADE}
 
 
@@ -2728,6 +2933,22 @@ def check_ppa_reads(
 
     It reads the listed book's PPA trades, or the inspected PPA, at the turn's pin and under the Blotter's accesses,
     capturing no context. The page and the targets its reads issue are no page Navigate opens.
+
+    Args:
+        check: Asserts a named condition, showing what was observed, and counts it.
+        query: Runs SQL on the preview database and returns its text output.
+        fake: Fake model provider that scripts the agents' responses.
+        trader: Trader session handed over by the turn checks.
+        agent: Saves and publishes an agent with the given tools and limits.
+        grant: Grants a published agent to a session's person.
+        ask: Asks an agent about a page and returns the ask response.
+        settled: Waits until a turn ends and returns it with its events.
+        steps: Returns a turn's tool steps with their read accesses.
+        requests: Returns the provider request bodies received since an index.
+        answers: Returns the tool results a provider request sends, by id.
+        model_name: Name of the fake provider's model.
+        book: Id of the book listing the PPA trades.
+        trades: Accesses a Blotter read runs under.
     """
     ppa_agent = agent("ppa", tools=("read_current_page", "read_trades", "navigate"))
     grant(trader, ppa_agent)

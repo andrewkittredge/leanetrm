@@ -21,7 +21,13 @@ def accepted_expiry(
     closed: dict[str, Any],
     rejected: Callable[[Any, str], None],
 ):
-    """Checks the accepted-expiry lookup returns only the exact original fact."""
+    """Checks the accepted-expiry lookup returns only the exact original fact.
+
+    Args:
+        f: Financial Transport fixture that runs the SQL.
+        closed: Expiry checkpoint whose `financialStateId` is the original command's operation id.
+        rejected: Asserts that a callable raises a `RuntimeError` naming the given code.
+    """
     original = json.loads(
         f.query(
             f"SELECT to_jsonb(c) FROM trading.gas_transport_financial_commands c "

@@ -19,7 +19,17 @@ from tools.gas_operator_source_authority import _state
 def market_inputs(
     query: Callable[..., Any], manifest: dict[str, Any], context, *, loss_units: int
 ):
-    """Exact retained mark/rate pins and independent history endpoints for these consumers."""
+    """Exact retained mark/rate pins and independent history endpoints for these consumers.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview fixture manifest naming the catalog and market revision.
+        context: Id of the captured market context whose inputs bound the history.
+        loss_units: Units whose mark-level loss enters the expected historical VaR.
+
+    Returns:
+        The mark, contract and rate ids, unit value, expected historical VaR, loss time and horizon.
+    """
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     from tools.native_read_transport import captured_input
 
@@ -106,7 +116,18 @@ def checks(
     amend: Callable[..., Any],
     packet,
 ):
-    """Values corrected operator stock/debt via real workers without changing facts."""
+    """Values corrected operator stock/debt via real workers without changing facts.
+
+    Args:
+        query: Runs SQL on the preview database as owner and returns its text.
+        manifest: Preview manifest naming the trading catalog.
+        call: Runs SQL as the trader and returns its text result.
+        capture: Captures a fresh market context and returns its id.
+        read: Reads an operator claim's settlement source under a context.
+        record: Records a gas-owned command and returns its parsed outcome.
+        amend: Reconciles operator quantities with an amended body; not used by these checks.
+        packet: Ids, terms and case results of the reconciliation checks; not used by these checks.
+    """
     selected = configure(query, manifest, call, capture, read, record)
     catalog = manifest["catalogId"]
     directory = Path(query("SHOW unix_socket_directories;")).resolve()

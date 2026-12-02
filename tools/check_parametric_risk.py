@@ -19,7 +19,14 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[[], None],
 ):
-    """Checks parametric VaR/ES oracles, admission, retention and authority."""
+    """Checks parametric VaR/ES oracles, admission, retention and authority.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        query: Runs SQL on the preview database and returns its text output.
+        run_worker: Runs one risk worker pass over the queued jobs.
+    """
     c = PreviewClient(url)
     c.opener.addheaders = [("X-OpenETRM-View", str(uuid4()))]
     c.bootstrap()
@@ -358,7 +365,14 @@ ASSISTANT_RESULT_BYTES = 65536
 
 
 def exact_amounts(read: dict[str, Any]):
-    """An assistant read with each shown amount ({value, display} at money display precision) replaced by its exact value."""
+    """An assistant read with each shown amount ({value, display} at money display precision) replaced by its exact value.
+
+    Args:
+        read: Assistant read whose shown amounts are replaced.
+
+    Returns:
+        A copy of the read with exact values in place of the shown amounts.
+    """
     import re
 
     shown = []
@@ -388,7 +402,15 @@ def check_compact_reads(
     report: dict[str, Any],
     history: dict[str, Any],
 ):
-    """The assistant's statistical setup and parametric summary are bounded projections of the same catalog and calculation the Risk page uses."""
+    """The assistant's statistical setup and parametric summary are bounded projections of the same catalog and calculation the Risk page uses.
+
+    Args:
+        c: Risk client that reads the setup and summaries.
+        scope: Risk scope (context, books, portfolios and trades) of the reads.
+        request: Parametric request summarized with and without its captured history id.
+        report: Parametric report the Risk page reads for `request`.
+        history: Factor history read whose manifest `request` captured.
+    """
     import json
 
     def size(value):

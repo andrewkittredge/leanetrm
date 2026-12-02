@@ -16,7 +16,22 @@ def run_checks(
     preview,
     exact,
 ):
-    """Checks saved splice consumers and SQL publication refusals."""
+    """Checks saved splice consumers and SQL publication refusals.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+        contracts: Daily source contracts; the first three feed the before branch, the rest the after branch.
+        parent: Daily parent curve definition that the branches copy and the splice must reproduce.
+        lookup: Lookup curve definition whose nodes the direct lookup consumer reuses.
+        save: Saves a curve definition as the editor and returns the draft.
+        publish: Saves and publishes a curve definition and returns the published curve.
+        preview: Previews a curve definition and returns its points.
+        exact: Converts a previewed point's price to an exact fraction.
+
+    Returns:
+        The published splice curve.
+    """
     branches = []
     for name, chosen in [("before", contracts[:3]), ("after", contracts[3:])]:
         branch = deepcopy(parent)

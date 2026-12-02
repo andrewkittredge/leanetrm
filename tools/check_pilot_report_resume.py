@@ -26,7 +26,22 @@ def run_checks(
     worker_environment: dict,
     repository: Path,
 ):
-    """Checks that a killed report finish is reused by the replacement worker."""
+    """Checks that a killed report finish is reused by the replacement worker.
+
+    Args:
+        owner: Client whose profile may create pilot close jobs.
+        body: Pilot close job request with its schedule and definition.
+        query: Runs SQL on the owned preview database and returns its text result.
+        psql: psql command line for the lock holder and the finish probe.
+        environment: Environment for `psql`.
+        worker_command: Command line that runs the pilot worker once.
+        worker_environment: Environment for the worker process.
+        repository: Repository root the worker runs in.
+
+    Raises:
+        AssertionError: When the lock session fails or the worker does not reach
+            its controlled finish boundary.
+    """
     request = {
         **body,
         "schedule": {
@@ -201,7 +216,15 @@ def _finish_expiry(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """The real finish boundary must recheck its lease after an UPDATE wait."""
+    """The real finish boundary must recheck its lease after an UPDATE wait.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text result.
+        run: Running pilot run whose finish is attempted.
+        job: Job of that run.
+        psql: psql command line for the scheduler's finish call.
+        environment: Environment for `psql`.
+    """
     suffix = uuid4().hex
     function = "synthetic_finish_expiry_" + suffix
     trigger = function

@@ -12,7 +12,12 @@ if TYPE_CHECKING:
 
 
 def run_checks(client: PreviewClient, frames):
-    """Checks forecast-cutoff histories and frozen-holdings HPL against linear cash."""
+    """Checks forecast-cutoff histories and frozen-holdings HPL against linear cash.
+
+    Args:
+        client: Preview client with risk access to the held future.
+        frames: Workspace frames including 16:00 frames on 2020-12-16 to 2020-12-18.
+    """
     instant = lambda value: datetime.fromisoformat(value)
     scope_context = lambda frame: {
         "snapshotId": frame["id"],

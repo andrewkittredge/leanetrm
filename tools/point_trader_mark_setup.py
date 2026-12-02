@@ -13,7 +13,12 @@ if TYPE_CHECKING:
 
 
 def setup(f: PointTraderMarkFixture, rejected: Callable[[Any, str], None]):
-    """Checks pure-market setup of an empty point keeps exact coordinates."""
+    """Checks pure-market setup of an empty point keeps exact coordinates.
+
+    Args:
+        f: Point trader mark fixture that runs the SQL.
+        rejected: Asserts that a callable raises a `RuntimeError` mentioning the given code.
+    """
     at = "2020-12-19T16:00:00.000001Z"
     context = f.market_context()
     filters = {

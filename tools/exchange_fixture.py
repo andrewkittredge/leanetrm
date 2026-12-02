@@ -30,12 +30,26 @@ NAMESPACE = UUID("5a935d8a-8e48-43d6-83fd-4b7b7d4f991d")
 
 
 def key(name: str):
-    """A stable UUID derived from `name` in the fixture namespace."""
+    """A stable UUID derived from `name` in the fixture namespace.
+
+    Args:
+        name: Text the UUID is derived from.
+
+    Returns:
+        The derived UUID as text.
+    """
     return str(uuid5(NAMESPACE, name))
 
 
 def remap(text: str):
-    """Replaces each UUID in `text`, except `a0000000-` ones, with its derived key."""
+    """Replaces each UUID in `text`, except `a0000000-` ones, with its derived key.
+
+    Args:
+        text: SQL or JSON text whose UUIDs are remapped.
+
+    Returns:
+        The text with remapped UUIDs.
+    """
     return re.sub(
         r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
         lambda m: m[0] if m[0].startswith("a0000000-") else key(m[0]),
@@ -595,13 +609,36 @@ AUTOMATIC_EXERCISE = {
 def source_row(
     R: str, code: str, kind: str, locator: str, note: str, retrieved: str = "2026-11-01"
 ):
-    """The INSERT of a reference source; only manual entries are redistributable."""
+    """The INSERT of a reference source; only manual entries are redistributable.
+
+    Args:
+        R: SQL literals of the reference catalog and revision ids.
+        code: Source code.
+        kind: Source kind; `manual_entry` is marked redistributable.
+        locator: Locator of the source.
+        note: License reference recorded for the source.
+        retrieved: Retrieval date.
+
+    Returns:
+        The INSERT statement.
+    """
     review = "redistributable" if kind == "manual_entry" else "not_reviewed"
     return f"INSERT INTO ref_data.sources(catalog_id,revision_id,code,kind,locator,retrieved_at,license_reference,distribution_review) VALUES({R},'{code}','{kind}','{locator}','{retrieved}T00:00:00Z','{note}','{review}');"
 
 
 def close_time(R: str, milestone: str, product: str, setting: tuple[str, str, str]):
-    """The INSERT of a product's configured local close time for a milestone."""
+    """The INSERT of a product's configured local close time for a milestone.
+
+    Args:
+        R: SQL literals of the reference catalog and revision ids.
+        milestone: `last_trading` for a futures product, otherwise an option
+            milestone.
+        product: Futures or option product code.
+        setting: Local close time, clock code and source code.
+
+    Returns:
+        The INSERT statement.
+    """
     local, clock, source = setting
     column = (
         "futures_product_code" if milestone == "last_trading" else "option_product_code"
@@ -613,7 +650,15 @@ def close_time(R: str, milestone: str, product: str, setting: tuple[str, str, st
 
 
 def local_instant(day: str, setting: tuple[str, str, str]):
-    """The same configured derivation as ref_data.close_instant, for the generated prices' years to expiry only."""
+    """The same configured derivation as ref_data.close_instant, for the generated prices' years to expiry only.
+
+    Args:
+        day: ISO date of the close.
+        setting: Local close time, clock code and source code.
+
+    Returns:
+        The UTC instant of the local close on `day`.
+    """
     local, clock, _ = setting
     return datetime.combine(
         date.fromisoformat(day), time.fromisoformat(local), ZoneInfo(CLOCKS[clock])
@@ -621,7 +666,14 @@ def local_instant(day: str, setting: tuple[str, str, str]):
 
 
 def black76(root: Path):
-    """The Black-76 pricer loaded from the independent futures option test oracle."""
+    """The Black-76 pricer loaded from the independent futures option test oracle.
+
+    Args:
+        root: Repository root that holds the test oracle.
+
+    Returns:
+        The oracle's `black76` function.
+    """
     spec = importlib.util.spec_from_file_location(
         "futures_option_oracle", root / "tests/fixtures/futures_option_oracle.py"
     )
@@ -631,7 +683,14 @@ def black76(root: Path):
 
 
 def crude_reference(R: str):
-    """The crude commodity, its barrel quantity and the Cushing location used by NYMEX CL and LO."""
+    """The crude commodity, its barrel quantity and the Cushing location used by NYMEX CL and LO.
+
+    Args:
+        R: SQL literals of the reference catalog and revision ids.
+
+    Returns:
+        The reference INSERT statements.
+    """
     return [
         f"INSERT INTO ref_data.dimensions VALUES({R},'certificate',0,0,0,0,0,0,0) ON CONFLICT(catalog_id,revision_id,code) DO NOTHING;",
         f"INSERT INTO ref_data.units VALUES({R},'option_contract','contract','certificate');",
@@ -646,7 +705,15 @@ def crude_reference(R: str):
 
 
 def option_reference(R: str):
-    """Option rules, products and series; each series expires at its product's configured time on its confirmed date."""
+    """Option rules, products and series; each series expires at its product's configured time on its confirmed date.
+
+    Args:
+        R: SQL literals of the reference catalog and revision ids.
+
+    Returns:
+        The reference INSERT statements and the (series code, product code,
+            underlying contract, right, strike, expiry) of each series.
+    """
     refs = [
         f"INSERT INTO ref_data.futures_option_rules VALUES({R},'{code}','{kind}',1,'{text}','{clock}',NULL,'{src}',{AUTOMATIC_EXERCISE.get(code, 'NULL,NULL,NULL,NULL')});"
         for code, kind, text, clock, src in OPTION_RULES
@@ -710,7 +777,18 @@ def smile_volatility(
     years: Decimal,
     offset: Decimal,
 ):
-    """The synthetic smile's volatility at a strike and time to expiry, plus the series' fixed synthetic offset."""
+    """The synthetic smile's volatility at a strike and time to expiry, plus the series' fixed synthetic offset.
+
+    Args:
+        smile: Base level, skew, curvature and term slope.
+        futures: Underlying futures price.
+        strike: Option strike.
+        years: Time to expiry in years.
+        offset: Fixed synthetic offset of the series.
+
+    Returns:
+        The volatility.
+    """
     base, skew, curve, term = map(Decimal, smile)
     with localcontext() as ctx:
         ctx.prec = 60
@@ -727,7 +805,24 @@ def option_settlement(
     volatility,
     increment: str,
 ):
-    """A synthetic European Black-76 premium at a zero rate, on the clearing increment, above intrinsic plus one increment."""
+    """A synthetic European Black-76 premium at a zero rate, on the clearing increment, above intrinsic plus one increment.
+
+    Args:
+        price: Black-76 pricer returning the call and put premiums.
+        futures: Underlying futures price.
+        strike: Option strike.
+        right: `call` or `put`.
+        years: Time to expiry in years.
+        volatility: Volatility of the premium.
+        increment: Clearing price increment the premium is rounded to.
+
+    Returns:
+        The rounded premium.
+
+    Raises:
+        ValueError: When the premium is not above intrinsic plus one increment
+            or exceeds the futures price (call) or strike (put).
+    """
     with localcontext() as ctx:
         ctx.prec = 60
         call, put = price(futures, strike, volatility, years, "1")
@@ -755,7 +850,19 @@ def fixture(
         USD_RATES
     ),
 ):
-    """The baseline fixture rebuilt around exchange products and generated prices."""
+    """The baseline fixture rebuilt around exchange products and generated prices.
+
+    Args:
+        root: Repository root that holds the fixture sources and test oracle.
+        rate_inputs: (maturity, rate) points of the USD rate curve.
+
+    Returns:
+        The remapped reference, market, security and trading SQL and manifest.
+
+    Raises:
+        ValueError: When the smile offsets, missing-settlement selections or
+            baseline trading fixture are inconsistent.
+    """
     reference, old_market, security, manifest = baseline(root, publish_clocks=False)
     reference = reference.replace(
         "'synthetic', 'Synthetic test catalog'",

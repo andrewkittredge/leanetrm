@@ -23,7 +23,21 @@ def checks(
     *,
     form_source_counterexamples: bool = True,
 ):
-    """Checks gas title, loans, cashout, concurrency and retained revisions."""
+    """Checks gas title, loans, cashout, concurrency and retained revisions.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers for the catalogs, tenant and
+            workspace.
+        economic_worker: Runs further worker checks on the written fixture
+            file; skipped when omitted.
+        form_source_counterexamples: Whether to run the source metadata
+            counterexamples after the financial checks.
+
+    Raises:
+        AssertionError: When the owned authority gate does not cancel.
+        RuntimeError: When a check project run fails.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

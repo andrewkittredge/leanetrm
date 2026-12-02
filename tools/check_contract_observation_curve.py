@@ -135,7 +135,14 @@ DEFINITION = {
 
 
 def observed(definition: dict[str, Any]):
-    """Returns the `crude` contract observation node of a curve definition."""
+    """Returns the `crude` contract observation node of a curve definition.
+
+    Args:
+        definition: Curve definition with its `nodes`.
+
+    Returns:
+        The node whose id is `crude`.
+    """
     return next(node for node in definition["nodes"] if node["id"] == "crude")
 
 
@@ -147,7 +154,18 @@ def run_checks(
     owned_root: Path,
     environment: dict[str, str],
 ):
-    """Saves, publishes and previews the formula curve and checks its prices."""
+    """Saves, publishes and previews the formula curve and checks its prices.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+        dotnet: dotnet executable that runs the managed projection check.
+        owned_root: Directory of the owned preview, which receives the check's
+            input file.
+        environment: Environment for the managed projection check.
+    """
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -519,6 +537,18 @@ def projections(
     This holds whether it reads them directly or through a published source. The consumer and an ordinary differential
     curve are published beside the formula curve; the managed check asks projection choices and projection admission for
     all three under the trading read of the working frame.
+
+    Args:
+        client: Signed-in preview client.
+        manifest: Preview manifest with the synthetic catalog id.
+        working: Working frame the curves are published and read in.
+        formula: Id of the published formula curve.
+        consumer: Definition of a curve that reads the formula curve through a
+            published source.
+        dotnet: dotnet executable that runs the managed projection check.
+        owned_root: Directory of the owned preview, which receives the check's
+            input file.
+        environment: Environment for the managed projection check.
     """
     ordinary = {
         "code": "synthetic_crude_mark",

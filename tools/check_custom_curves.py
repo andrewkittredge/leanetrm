@@ -23,6 +23,13 @@ def check_generation_savers(
 
     `curve` has a published version 1 and a draft version 2 at `generation`, each generation saved by the editor through the
     API; `token(profile)` issues a request context.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        catalog: Id of the market data catalog that holds the curve.
+        curve: Id of the curve.
+        generation: Draft version 2's saved generation.
+        token: Issues a request context for a profile.
     """
 
     def refused(sql: str, errcode: str, profile: str | None = None):
@@ -121,7 +128,19 @@ def run_checks(
     *,
     check_budget: bool = False,
 ):
-    """Runs the custom-curve preview, history, publication and replay checks."""
+    """Runs the custom-curve preview, history, publication and replay checks.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database; database checks run only
+            when it and `manifest` are given.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+        pg_log: PostgreSQL statement log used to time previews and count their
+            history queries, if given.
+        check_budget: Whether to check that a heavier recipe is refused for its
+            input budget.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})

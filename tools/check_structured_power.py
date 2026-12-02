@@ -17,7 +17,19 @@ def run_checks(
     *,
     operating_predecessors: dict[str, Any] | None,
 ):
-    """Runs the structured power facility preview, receipt and refusal checks."""
+    """Runs the structured power facility preview, receipt and refusal checks.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest passed to the trade and REC checks.
+        operating_predecessors: Operating helper definitions read at the 0356
+            migration, for the populated upgrade check.
+
+    Returns:
+        The operating trade check result under `operating` and the REC check
+            result under `rec`.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

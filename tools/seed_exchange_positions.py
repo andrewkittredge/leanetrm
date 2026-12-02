@@ -10,7 +10,20 @@ from tools.preview_fixture import futures_brokers
 
 
 def seed_positions(url: str, run_id: str, owned_root: Path):
-    """Books one futures position per monthly family in the owned exchange example."""
+    """Books one futures position per monthly family in the owned exchange example.
+
+    Args:
+        url: Base URL of the exchange preview application.
+        run_id: Run id the owned preview must report.
+        owned_root: Directory of the owned exchange preview.
+
+    Returns:
+        The booking receipts, one per monthly family.
+
+    Raises:
+        ValueError: When the owned preview, its configuration or its monthly
+            families do not match the exchange example.
+    """
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()

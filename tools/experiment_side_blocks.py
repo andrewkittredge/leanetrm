@@ -140,7 +140,14 @@ SELECT jsonb_build_object(
 
 
 def write_sql(document):
-    """Retry the same facts; a conflicting fact rolls back the entire write."""
+    """Retry the same facts; a conflicting fact rolls back the entire write.
+
+    Args:
+        document: Exported context, sources and blocks to store.
+
+    Returns:
+        psql script that loads the document and inserts its facts in one transaction.
+    """
     data = io.StringIO()
     csv.writer(data, lineterminator="\n").writerow(
         [json.dumps(document, separators=(",", ":"))]
@@ -166,7 +173,15 @@ def write_sql(document):
 
 
 def verify_roundtrip(original: dict[str, Any], loaded: dict[str, Any]):
-    """Check storage before comparing two evaluators of the loaded inputs."""
+    """Check storage before comparing two evaluators of the loaded inputs.
+
+    Args:
+        original: Document written to the database.
+        loaded: Document loaded back from it.
+
+    Raises:
+        RuntimeError: When the loaded context, sources or blocks differ.
+    """
 
     def normalized(item, dates: tuple):
         result = dict(item)
@@ -201,7 +216,12 @@ def verify_roundtrip(original: dict[str, Any], loaded: dict[str, Any]):
 
 
 def main():
-    """Run the payment-block experiment against a disposable cluster."""
+    """Run the payment-block experiment against a disposable cluster.
+
+    Raises:
+        RuntimeError: When the database is outside the owned cluster, storage
+            accepts a conflict, mutation or invalid fact, or the cluster does not stop.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--dotnet", type=Path, required=True)

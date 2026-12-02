@@ -25,7 +25,18 @@ def checks(
     amend: Callable[..., Any],
     packet,
 ):
-    """Runs the known-cashout worker cases and checks no financial fact persists."""
+    """Runs the known-cashout worker cases and checks no financial fact persists.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        call: Runs SQL in an issued trader runtime context and returns its output.
+        capture: Resolves an operation context for a day and returns its id.
+        read: Reads a position's operator quantity reconciliation under a context.
+        record: Records an owned gas action on the operator account.
+        amend: Reconciles operator quantities with a corrected body.
+        packet: Operator account, claims, policy and reconciliation outcome from setup.
+    """
     selected = configure(query, manifest, call, capture, read, record, amend, packet)
     selected["cases"] = [
         configure(

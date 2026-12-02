@@ -13,7 +13,16 @@ from tools.preview_fixture import futures_brokers, futures_brokers_sql
 
 
 def prepare(reference: str, market, manifest: dict[str, Any]):
-    """Rewrites fixture SQL with candidate series and explicit execution policies."""
+    """Rewrites fixture SQL with candidate series and explicit execution policies.
+
+    Args:
+        reference: Reference fixture SQL whose gas future becomes a candidate.
+        market: Market fixture SQL that gains the explicit execution policies.
+        manifest: Preview manifest; gains the futures convention in place.
+
+    Returns:
+        The rewritten reference and market SQL and the manifest.
+    """
     # This fixture supplies its own explicit candidate qualification below.
     market = re.sub(
         r"DO \$policy\$ BEGIN.*?END \$policy\$;", "", market, flags=re.DOTALL
@@ -51,7 +60,13 @@ INSERT INTO ref_data.futures_execution_policies(catalog_id,revision_id,series_co
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks futures execution eligibility, idempotent booking and execution P&L."""
+    """Checks futures execution eligibility, idempotent booking and execution P&L.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the tenant, workspace, catalogs and revisions.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

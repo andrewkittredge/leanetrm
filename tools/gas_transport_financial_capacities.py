@@ -12,7 +12,12 @@ if TYPE_CHECKING:
 
 
 def capacity_facts(f: FinancialTransportFixture, rejected: Callable[[Any, str], None]):
-    """Checks financial authoring reads capacity terms at its exact instant."""
+    """Checks financial authoring reads capacity terms at its exact instant.
+
+    Args:
+        f: Financial transport fixture with the entitlement and valuation instant.
+        rejected: Asserts that a call fails with the named error code.
+    """
     context = f.capture()
     previous_at = f.at
     try:

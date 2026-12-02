@@ -23,7 +23,15 @@ def load_fixture(
     security,
     manifest: dict[str, Any],
 ):
-    """Load source and identity facts before authenticating library publication."""
+    """Load source and identity facts before authenticating library publication.
+
+    Args:
+        query: Runs SQL on the disposable database as its owner.
+        reference: Reference fixture SQL, loaded first.
+        market: Market fixture SQL, loaded in publication phases.
+        security: Security fixture SQL; the part not needed for publication runs last.
+        manifest: Fixture manifest naming the tenant, workspace and identity issuer.
+    """
     query(reference)
     remaining = load_market(query, market, security, manifest)
     if remaining:
@@ -40,7 +48,26 @@ def load_market(
     resume_phase: Callable[..., Any] | None = None,
     identity=None,
 ):
-    """Load `market` in publication phases and return the deferred security SQL."""
+    """Load `market` in publication phases and return the deferred security SQL.
+
+    Args:
+        query: Runs SQL on the disposable database as its owner.
+        market: Market fixture SQL, with marked library validation blocks.
+        security: Security fixture SQL; identity setup runs now, trading setup is deferred.
+        manifest: Fixture manifest naming the tenant, workspace and identity issuer.
+        before_seal: Called after the library phases, just before the market revision is sealed.
+        resume_phase: Rewrites each phase's SQL, given its index and text.
+        identity: Hosted seed identity (authenticator, runtime and session digest) used
+            instead of the preview roles.
+
+    Returns:
+        The security SQL still to run: all of it when the market has no library
+        validation blocks, otherwise its trading setup.
+
+    Raises:
+        ValueError: When `before_seal` is given without library validation blocks, the
+            hosted identity is malformed, or the market has no single sealing point.
+    """
     # Some interval fixtures place their author identities beside series rows.
     # Move those exact setup facts before the first authenticated publication.
     identity_prefixes = tuple(

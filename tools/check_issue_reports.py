@@ -12,12 +12,28 @@ REPOSITORY = "synthetic-owner/synthetic-tracker"
 
 
 def link(number: int, repository: str = REPOSITORY):
-    """Returns the issue URL for `number` in `repository`."""
+    """Returns the issue URL for `number` in `repository`.
+
+    Args:
+        number: Issue number.
+        repository: Repository path as `owner/name`.
+
+    Returns:
+        The issue URL.
+    """
     return f"https://github.com/{repository}/issues/{number}"
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks report policy, requests, uncertain delivery and dispatch authority."""
+    """Checks report policy, requests, uncertain delivery and dispatch authority.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the tenant and workspace.
+
+    Raises:
+        AssertionError: When an operation expected to refuse succeeds.
+    """
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
 
     def call(profile: str, sql: str, kind: str = "human_interactive"):

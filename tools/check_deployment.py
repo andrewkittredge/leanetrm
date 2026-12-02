@@ -9,7 +9,12 @@ from pathlib import Path
 
 
 def main():
-    """Renders the Compose file and validates its service boundaries."""
+    """Renders the Compose file and validates its service boundaries.
+
+    Raises:
+        ValueError: When a rendered service breaks a mount, capability, network or
+            port boundary.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--compose",

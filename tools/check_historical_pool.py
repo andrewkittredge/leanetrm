@@ -25,7 +25,18 @@ def historical_shifts(
     day: str,
     convention: str,
 ):
-    """Returns the nonzero settlement-quote shifts of `day` from the fixture."""
+    """Returns the nonzero settlement-quote shifts of `day` from the fixture.
+
+    Args:
+        manifest: Preview manifest with the market frames.
+        query: Runs SQL on the preview database and returns its text output.
+        factors: Held settlement quote factors from the risk catalog.
+        day: Business day whose settlement quotes are compared.
+        convention: Stress convention of the shifts.
+
+    Returns:
+        The shift of each factor whose settlement quote changed.
+    """
     # Only the fixture driver reads the synthetic observation pins. Workers use
     # ordinary authorized, pinned risk requests and never query a history by date.
     (frame,) = [f for f in manifest["frames"] if f["at"][:10] == day]
@@ -73,7 +84,20 @@ def run(
     worker: Callable[[dict[str, Any]], None],
     barrier: Callable[[], ReadBarrier],
 ):
-    """Checks historical replays match between direct and managed workers."""
+    """Checks historical replays match between direct and managed workers.
+
+    Args:
+        manifest: Preview manifest with the market frames.
+        query: Runs SQL on the preview database and returns its text output.
+        admin: API session of the administrator that scales the pool.
+        risk: API session of the risk profile.
+        worker: Runs the risk worker once as the given managed pool task.
+        barrier: Returns a context manager that holds the trade revisions lock
+            while both tasks claim.
+
+    Raises:
+        AssertionError: When two concurrent managed claims are not observed.
+    """
     _, base = selected_request(risk)
     catalog = risk.call(
         "portfolio/risk/catalog",

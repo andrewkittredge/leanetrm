@@ -11,7 +11,21 @@ from tools.preview_fixture import CAT, REV, M, R, identity
 
 
 def prepare(reference: str, market, security, manifest: dict[str, Any]):
-    """Adds a close six minutes ahead with live, held and discount input frames."""
+    """Adds a close six minutes ahead with live, held and discount input frames.
+
+    Args:
+        reference: Reference fixture SQL.
+        market: Market fixture SQL that gains the close's curves, contracts and marks.
+        security: Security fixture SQL.
+        manifest: Preview manifest; a copy gains the close frames and `closeRisk` facts.
+
+    Returns:
+        The reference, market and security SQL and the extended manifest copy, after the
+        discount control is prepared.
+
+    Raises:
+        ValueError: When the market SQL does not declare exactly one source applicability period.
+    """
     manifest = deepcopy(manifest)
     config = manifest["ppaBookings"]["workloads"]["60"]
     now = datetime.now(UTC)

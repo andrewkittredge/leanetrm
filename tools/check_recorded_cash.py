@@ -25,18 +25,40 @@ GREEKS = {
 
 
 def value(money: dict[str, Any]):
-    """An exact report amount; the report states no display text of its own."""
+    """An exact report amount; the report states no display text of its own.
+
+    Args:
+        money: Report money with exactly `amount` and `currency`.
+
+    Returns:
+        The amount as an exact fraction.
+    """
     assert set(money) == {"amount", "currency"}, money
     return Fraction(money["amount"])
 
 
 def exact(estimate: dict[str, Any]):
-    """One exact step of a finite-difference estimate."""
+    """One exact step of a finite-difference estimate.
+
+    Args:
+        estimate: Step stated as integer `numerator` and `denominator` text.
+
+    Returns:
+        The step as an exact fraction.
+    """
     return Fraction(int(estimate["numerator"]), int(estimate["denominator"]))
 
 
 def effect_matches(effect: dict[str, Any], terms: list):
-    """A Greek effect over these estimates: no amount when none is available, otherwise the sum of the available ones."""
+    """A Greek effect over these estimates: no amount when none is available, otherwise the sum of the available ones.
+
+    Args:
+        effect: Bridge step or factor effect stating an amount and unavailable count.
+        terms: Finite-difference estimates that make up the effect.
+
+    Returns:
+        Number of estimates without an amount.
+    """
     missing = [k for k in terms if k["amount"] is None]
     assert effect["unavailableEstimates"] == len(missing) and all(
         k["unavailableReason"] for k in missing
@@ -63,6 +85,14 @@ def check_option_strip(
     The calls are held across both closes, under one bump selection. Each option is at the money, where its tree value
     bends. Two price steps put its half, nominal and double steps on one, two and four whole steps. Four put its double
     step eight steps out, where its gamma estimate lies more than 2% below its nominal.
+
+    Args:
+        report: Full P&L report over the option strip.
+        opening: Opening close frame the options were booked at.
+        closing: Closing frame of the report.
+        months: Held underlying delivery months as `Mon YYYY` labels.
+        options: Held option catalog entries by instrument id.
+        selection: Factor bump selection the report ran under.
     """
     held = len(months)
     factors = report["factors"]
@@ -286,7 +316,15 @@ def check_option_strip(
 
 
 def working_frame_at(workspace: dict[str, Any], at: str):
-    """Recorded closes can share the cash fixture's valuation instant but carry different market inputs."""
+    """Recorded closes can share the cash fixture's valuation instant but carry different market inputs.
+
+    Args:
+        workspace: Workspace read listing frames and the initial frame ids.
+        at: ISO valuation instant of the wanted working frame.
+
+    Returns:
+        The single initial non-close frame at `at`.
+    """
     instant = datetime.fromisoformat(at)
     matches = [
         f
@@ -307,7 +345,14 @@ def run_checks(
     manifest,
     verify_persistence: Callable[[Any], None] | None = None,
 ):
-    """Checks recorded cash, its history and expiry fences, and full P&L."""
+    """Checks recorded cash, its history and expiry fences, and full P&L.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the market catalog.
+        verify_persistence: Optional check of a saved P&L report's id, report and save command.
+    """
     base = PreviewClient(url)
     base.bootstrap()
     c = PreviewClient(url, "exchange")

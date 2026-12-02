@@ -18,7 +18,19 @@ NAMESPACE = UUID("e1000000-0000-0000-0000-000000000003")
 
 
 def owned_client(url: str, run_id: str, owned_root: Path):
-    """Returns a trader session after verifying the owned synthetic preview."""
+    """Returns a trader session after verifying the owned synthetic preview.
+
+    Args:
+        url: Base URL of the owned preview API.
+        run_id: Preview run id the owner marker must hold.
+        owned_root: Root directory of the owned preview.
+
+    Returns:
+        The trader client.
+
+    Raises:
+        ValueError: When the owned database, its workspace or the application does not match.
+    """
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()
@@ -42,7 +54,14 @@ def owned_client(url: str, run_id: str, owned_root: Path):
 
 
 def seed_heat_rates(c: PreviewClient):
-    """Books a receive and a pay heat-rate swap on each execution frame."""
+    """Books a receive and a pay heat-rate swap on each execution frame.
+
+    Args:
+        c: Trader client that books the swaps.
+
+    Returns:
+        The booking receipts.
+    """
     frames = sorted(execution_frames(c.call("workspace")), key=lambda f: f["at"])
     commands = []
     payment = {
@@ -165,7 +184,15 @@ def seed_heat_rates(c: PreviewClient):
 
 
 def seed_ppas(c: PreviewClient, manifest: dict[str, Any]):
-    """Books physical, virtual and generation-volume demo PPAs."""
+    """Books physical, virtual and generation-volume demo PPAs.
+
+    Args:
+        c: Trader client that books the PPAs.
+        manifest: Synthetic fixture manifest naming the PPA assets and curves.
+
+    Returns:
+        The booking receipts.
+    """
     frame = min(execution_frames(c.call("workspace")), key=lambda f: f["at"])
     physical = profile_terms(manifest)
     virtual = deepcopy(physical)

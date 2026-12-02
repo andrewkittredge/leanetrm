@@ -7,7 +7,13 @@ from typing import Any
 
 
 def check(query: Callable[..., Any], manifest: dict[str, Any], operation: str):
-    """Checks that authority expiring during a storage lock is not recovered."""
+    """Checks that authority expiring during a storage lock is not recovered.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+        operation: Id of the adopted facility quantity operation whose status is read.
+    """
     catalog = manifest["catalogId"]
 
     def token():

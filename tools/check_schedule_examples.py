@@ -11,7 +11,14 @@ from tools.seed_schedule_examples import seed_schedule_examples
 def run_checks(
     url: str, run_id: str, owned_root: Path, client: PreviewClient | None = None
 ):
-    """Checks seeded schedule examples publish once with backend-owned dates."""
+    """Checks seeded schedule examples publish once with backend-owned dates.
+
+    Args:
+        url: Base URL of the owned preview API.
+        run_id: Preview run id the owner marker must hold.
+        owned_root: Root directory of the owned preview.
+        client: Client to reuse; a new one for `url` when None.
+    """
     client = client or PreviewClient(url)
     client.bootstrap()
     first = seed_schedule_examples(url, run_id, owned_root, client)

@@ -22,12 +22,30 @@ def _id(*parts):
 
 
 def tenor_series(cat: str, code: str, label: str, unit: str):
-    """The tenor's series identity, as RateCurveAdmission.TenorSeries derives it: one per catalog, curve code, label and mark unit."""
+    """The tenor's series identity, as RateCurveAdmission.TenorSeries derives it: one per catalog, curve code, label and mark unit.
+
+    Args:
+        cat: Market catalog id, the identity's UUID namespace.
+        code: Curve code.
+        label: Tenor label.
+        unit: Mark unit.
+
+    Returns:
+        The deterministic series id as text.
+    """
     return str(uuid5(UUID(cat), f"rate_tenor:{code}:{label}:{unit}"))
 
 
 def by_schema(admitted: str, earlier: str = ""):
-    """SQL for the current schema, or for a schema before admitted rate curves."""
+    """SQL for the current schema, or for a schema before admitted rate curves.
+
+    Args:
+        admitted: SQL run when rate curve tenors exist.
+        earlier: SQL run on an earlier schema; empty runs nothing there.
+
+    Returns:
+        A DO block that runs the statements matching the schema.
+    """
     return (
         f"DO $rate_curve$ BEGIN IF to_regclass('market_data.rate_curve_tenors') IS NOT NULL THEN\n{admitted}\n"
         f"ELSE\n{earlier or 'NULL;'}\nEND IF; END $rate_curve$;"
@@ -56,9 +74,28 @@ def admitted_curve(
 ):
     """tenors: [(label, literal 'YYYY-MM-DD' date or calendar-day index)].
 
-    series: the tenors' existing series ids, which the caller inserts; without them each tenor gets its admission
-    identity and a series row here. Returns the current-schema definition SQL, to run before the revision is sealed,
-    and the tenors' series ids.
+    Args:
+        cat: Market catalog id.
+        rev: Definition revision that admits the curve.
+        ref: SQL pair of reference catalog and revision ids.
+        code: Curve code.
+        name: Curve name.
+        tenors: Tenors in order; any calendar-day index adds a published daily schedule.
+        currency: Curve currency code.
+        unit: Mark unit.
+        specification: Quote specification of the series rows written here.
+        source: Mark source code.
+        day_count: Day-count convention.
+        compounding: Compounding convention.
+        interpolation: Interpolation method.
+        extrapolation: Extrapolation method.
+        series: The tenors' existing series ids, which the caller inserts; without them each tenor gets its admission
+            identity and a series row here.
+        first: First date of the daily schedule.
+        last: Last date of the daily schedule.
+
+    Returns:
+        The current-schema definition SQL, to run before the revision is sealed, and the tenors' series ids.
     """
     date_list, curve, context = (
         _id(code, "dates"),
@@ -173,6 +210,23 @@ def dated_curve(
     They are interpolated log-linearly in discount factor and not extrapolated: the convention dated rate curves were
     recorded under before D359. Earlier schemas get the same pillars as dated samples under interest_rate, named only
     where curves have names (0026). The caller inserts the series.
+
+    Args:
+        cat: Market catalog id.
+        rev: Definition revision that admits the curve.
+        ref: SQL pair of reference catalog and revision ids.
+        code: Curve code.
+        name: Curve name.
+        pillars: Pillar maturity dates, each also its tenor label.
+        series: The pillars' series ids, in pillar order.
+        currency: Curve currency code.
+        source: Mark source code.
+        interest_rate: Interest rate code earlier schemas record on the curve.
+        specification: Quote specification of the pillar series.
+        named: Whether the earlier schema has curve names.
+
+    Returns:
+        SQL that writes the curve for the current or an earlier schema.
     """
     admitted, _ = admitted_curve(
         cat,
@@ -217,7 +271,21 @@ def discount_default(
     order: int | str,
     effective_at: str,
 ):
-    """A currency's default discount curve; before D359 it also named the interpolation policy, which the curve now owns."""
+    """A currency's default discount curve; before D359 it also named the interpolation policy, which the curve now owns.
+
+    Args:
+        cat: Trading catalog id.
+        id: Default row id.
+        rev: Definition revision id.
+        ref: SQL pair of reference catalog and revision ids.
+        currency: Currency code the default applies to.
+        curve: Discount curve code.
+        order: Publication order of the row.
+        effective_at: When the default takes effect.
+
+    Returns:
+        SQL that inserts the default for the current or an earlier schema.
+    """
     return by_schema(
         f"INSERT INTO trading.currency_discount_defaults(catalog_id,id,definition_revision_id,reference_catalog_id,reference_revision_id,"
         f"currency_code,curve_code,publication_order,effective_at) VALUES('{cat}','{id}','{rev}',{ref},'{currency}','{curve}',{order},'{effective_at}');",
@@ -247,7 +315,25 @@ def rolling_curve(
 ):
     """tenors: [(label, calendar-day index)]; marks: {close instant: [mark per tenor]}.
 
-    Returns (definition SQL, observation SQL, {close instant: [observation ids]}); earlier schemas get neither.
+    Args:
+        cat: Market catalog id.
+        rev: Definition revision that admits the curve.
+        ref: SQL pair of reference catalog and revision ids.
+        code: Curve code.
+        name: Curve name.
+        tenors: Tenor labels with their calendar-day indexes.
+        marks: Parameter observation values per close instant, in tenor order.
+        currency: Curve currency code.
+        unit: Mark unit.
+        specification: Quote specification of the tenor series.
+        source: Mark source code.
+        day_count: Day-count convention.
+        compounding: Compounding convention.
+        interpolation: Interpolation method.
+        extrapolation: Extrapolation method.
+
+    Returns:
+        (definition SQL, observation SQL, {close instant: [observation ids]}); earlier schemas get neither.
     """
     sql, series = admitted_curve(
         cat,

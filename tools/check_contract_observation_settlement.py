@@ -16,7 +16,17 @@ if TYPE_CHECKING:
 
 
 def run(c, context: dict[str, str], body: dict[str, Any], query: Callable[..., Any]):
-    """Checks dated-observation cash from finality through payment and replay."""
+    """Checks dated-observation cash from finality through payment and replay.
+
+    Args:
+        c: Authenticated client; wrapped to supply the synthetic swap review when needed.
+        context: Swap context whose snapshot each check replaces.
+        body: Booking request of the dated-observation swap, copied for each trade.
+        query: Runs SQL on the preview database and returns its text output.
+
+    Returns:
+        The paid and carry trade ids, their contexts and expected remaining bases.
+    """
     if not isinstance(c, LifecycleSwapClient):
         c = LifecycleSwapClient(c, **SYNTHETIC_SWAP_REVIEW)
     frames = c.call("workspace")["frames"]
@@ -209,7 +219,12 @@ def run(c, context: dict[str, str], body: dict[str, Any], query: Callable[..., A
 
 
 def check_unavailable_redetermination(c: PreviewClient, settlement: dict[str, Any]):
-    """Posted cash survives missing revised prices; a new determination does not."""
+    """Posted cash survives missing revised prices; a new determination does not.
+
+    Args:
+        c: Authenticated client switched to the trader profile and back to risk.
+        settlement: What `run` returns: the settled trades, contexts and bases.
+    """
     c.call("profile", {"profile": "trader"})
     try:
         for trade, expected in (

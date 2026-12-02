@@ -19,7 +19,14 @@ from tools.scheduler_fixture import native as native_scheduler
 
 
 def fixture(root: Path):
-    """Return the action fixture with a synthetic scheduled option series."""
+    """Return the action fixture with a synthetic scheduled option series.
+
+    Args:
+        root: Repository root the fixture files are read from.
+
+    Returns:
+        The reference, market, security and manifest fixture, with the option series.
+    """
     reference, market, security, manifest = action_fixture(root)
     catalog, revision, rcat, rrev = (
         manifest[k]
@@ -56,7 +63,15 @@ INSERT INTO market_data.series SELECT(jsonb_populate_record(NULL::market_data.se
 
 
 def prepare(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Book one expired synthetic call with its option profile, margin policy, official settlement and a recorded close."""
+    """Book one expired synthetic call with its option profile, margin policy, official settlement and a recorded close.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+
+    Returns:
+        The runtime helpers and booked trade, policies, settlement and close ids.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -252,7 +267,13 @@ def checks(
     *,
     terminal_boundary: bool = False,
 ):
-    """Check scheduled expiry exercises one right into its strike-basis future."""
+    """Check scheduled expiry exercises one right into its strike-basis future.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        terminal_boundary: Also probe that the job rolls back at its terminal boundary.
+    """
     prepared = prepare(query, manifest)
     (
         call,

@@ -38,7 +38,12 @@ SQL_TERMS = (
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
-    """Checks migration 0058 refuses drifted provider qualification helpers."""
+    """Checks migration 0058 refuses drifted provider qualification helpers.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        migration: SQL text of migration 0058.
+    """
     check_guard(
         query,
         migration,
@@ -58,7 +63,16 @@ def check_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def terms(vendor: str, expected, **changes):
-    """A complete, synthetic terms request; each source is an explicitly invalid domain."""
+    """A complete, synthetic terms request; each source is an explicitly invalid domain.
+
+    Args:
+        vendor: Provider vendor the terms describe.
+        expected: Provider version the request expects.
+        **changes: Fields that replace or extend the synthetic terms.
+
+    Returns:
+        The terms request body with a fresh operation id.
+    """
     return {
         "operationId": str(uuid4()),
         "vendor": vendor,
@@ -78,7 +92,15 @@ def terms(vendor: str, expected, **changes):
 
 
 def command(vendor: str, expected):
-    """A qualification command for `vendor` at its expected version."""
+    """A qualification command for `vendor` at its expected version.
+
+    Args:
+        vendor: Provider vendor the command targets.
+        expected: Provider version the command expects.
+
+    Returns:
+        The command body with a fresh operation id.
+    """
     return {"operationId": str(uuid4()), "vendor": vendor, "expectedVersion": expected}
 
 
@@ -91,7 +113,20 @@ def run_checks(
     viewer: PreviewClient,
     again,
 ):
-    """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules."""
+    """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        psql: psql command line used to open concurrent sessions.
+        manifest: Synthetic fixture manifest naming the tenant and workspace.
+        environment: Environment for the concurrent psql sessions.
+        admin: Administrator session that runs the provider settings commands.
+        viewer: Viewer session that must be refused.
+        again: Second administrator session that retries commands concurrently.
+
+    Returns:
+        The number of checks that passed.
+    """
     contexts = Contexts(query, manifest)
     passed = 0
 

@@ -12,7 +12,14 @@ from tools.role_fixture import hold_without, person
 
 
 def fixture(root: Path):
-    """The preview fixture with the preview identity issuer in its manifest."""
+    """The preview fixture with the preview identity issuer in its manifest.
+
+    Args:
+        root: Repository root the preview fixture is built from.
+
+    Returns:
+        The reference, market and security SQL and the extended manifest.
+    """
     reference, market, security, manifest = preview_fixture(root)
     return (
         reference,
@@ -23,7 +30,14 @@ def fixture(root: Path):
 
 
 def literal(value):
-    """`value` as a quoted SQL `jsonb` literal."""
+    """`value` as a quoted SQL `jsonb` literal.
+
+    Args:
+        value: JSON-serializable value to quote.
+
+    Returns:
+        The SQL literal text.
+    """
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
@@ -40,8 +54,14 @@ class ParkLoanFixture:
     ):
         """`prepared` takes a database that already holds what the constructor writes.
 
-        That is the trading fixture, a discount default, the operating policies and the published catalogue; the
-        constructor then writes nothing, permissions included. `actor` signs in where a call names nobody.
+        Args:
+            query: Runs SQL on the owned preview database and returns its text output.
+            manifest: Preview manifest naming the catalogs, revisions, tenant,
+                workspace and identity issuer.
+            prepared: The database already holds the trading fixture, a discount
+                default, the operating policies and the published catalogue; the
+                constructor then writes nothing, permissions included.
+            actor: Profile that signs in where a call names nobody.
         """
         self.query, self.manifest, self.actor = query, manifest, actor
         self.context_operation = (
@@ -107,7 +127,16 @@ class ParkLoanFixture:
         self.other_party = "d5000000-0000-0000-0000-000000000002"
 
     def call(self, sql: str, *, profile: str | None = None, rollback: bool = False):
-        """Runs `sql` in one transaction under a context issued for `profile`."""
+        """Runs `sql` in one transaction under a context issued for `profile`.
+
+        Args:
+            sql: Statements to run.
+            profile: Profile the context is issued for; the fixture's actor when None.
+            rollback: Rolls the transaction back instead of committing it.
+
+        Returns:
+            The statements' text output.
+        """
         manifest = self.manifest
         token = self.query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
@@ -127,7 +156,16 @@ class ParkLoanFixture:
         cutoff: str | None = None,
         profile: str | None = None,
     ):
-        """Captures an operation context for `day`, optionally at `cutoff`."""
+        """Captures an operation context for `day`, optionally at `cutoff`.
+
+        Args:
+            day: Business day; the fixture's day when None.
+            cutoff: Knowledge cutoff; current knowledge when None.
+            profile: Profile the context is issued for; the fixture's actor when None.
+
+        Returns:
+            The context id.
+        """
         selected = "NULL" if cutoff is None else "'" + cutoff + "'"
         return self.call(
             f"SELECT {self.context_operation}('{self.catalog}','{day or self.day}',{selected});",
@@ -146,7 +184,21 @@ class ParkLoanFixture:
         profile: str | None = None,
         rollback: bool = False,
     ):
-        """Records a gas-owned `action` on `account`; returns the outcome."""
+        """Records a gas-owned `action` on `account`; returns the outcome.
+
+        Args:
+            account: Id of the account the action records on.
+            action: Gas-owned action name.
+            body: Action request body.
+            policy: Id of the bound lifecycle policy, at revision 1; None for none.
+            operation: Operation id; a new one when None.
+            context: Operation context id; a newly captured one when None.
+            profile: Profile the context is issued for; the fixture's actor when None.
+            rollback: Rolls the transaction back instead of committing it.
+
+        Returns:
+            The recorded outcome.
+        """
         selected = f"'{policy}',1" if policy else "NULL,NULL"
         return json.loads(
             self.call(
@@ -160,7 +212,16 @@ class ParkLoanFixture:
     def account(
         self, label: str, *, kind: str = "owned_inventory", book: str | None = None
     ):
-        """Opens a synthetic account, in a new book unless `book` is given."""
+        """Opens a synthetic account, in a new book unless `book` is given.
+
+        Args:
+            label: Suffix of the account code and book name.
+            kind: Account kind; an `operator_balance` names the counterparty.
+            book: Id of an existing book for the account.
+
+        Returns:
+            The account id and book id.
+        """
         if book is None:
             book = str(uuid4())
             self.query(
@@ -194,7 +255,15 @@ class ParkLoanFixture:
         return account, book
 
     def bind(self, account, action: str):
-        """Saves a manual lifecycle policy for `action` and binds it to `account`."""
+        """Saves a manual lifecycle policy for `action` and binds it to `account`.
+
+        Args:
+            account: Id of the account the policy binds to.
+            action: Lifecycle action the policy governs.
+
+        Returns:
+            The policy id.
+        """
         policy = str(uuid4())
         body = {
             "operationId": str(uuid4()),
@@ -229,7 +298,19 @@ class ParkLoanFixture:
         *,
         revision: int = 0,
     ):
-        """Records quantity evidence on `account`; returns its id."""
+        """Records quantity evidence on `account`; returns its id.
+
+        Args:
+            account: Id of the account the evidence records on.
+            key: Source key of the evidence.
+            kind: Evidence kind.
+            quantity: Evidenced quantity.
+            when: Instant the quantity occurred.
+            revision: Expected revision of the evidence source.
+
+        Returns:
+            The evidence id.
+        """
         return self.native(
             account,
             "evidence",
@@ -244,7 +325,16 @@ class ParkLoanFixture:
         )["id"]
 
     def holdings(self, book: str | None, *, context=None, at: str | None = None):
-        """Reads the gas-owned holdings of `book` at a captured context."""
+        """Reads the gas-owned holdings of `book` at a captured context.
+
+        Args:
+            book: Id of the book to read.
+            context: Operation context id; a newly captured one when None.
+            at: Trading instant; the fixture's instant when None.
+
+        Returns:
+            The holdings read.
+        """
         selected = context or self.capture()
         when = at or self.at
         return json.loads(
@@ -256,7 +346,11 @@ class ParkLoanFixture:
         )
 
     def publication(self):
-        """The catalog's latest trading publication order."""
+        """The catalog's latest trading publication order.
+
+        Returns:
+            The publication order.
+        """
         return int(
             self.query(
                 f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{self.catalog}';"
@@ -264,7 +358,11 @@ class ParkLoanFixture:
         )
 
     def valuation_inputs(self):
-        """Admits zero rates and a mark once; returns the pinned valuation inputs."""
+        """Admits zero rates and a mark once; returns the pinned valuation inputs.
+
+        Returns:
+            The mark and rate ids, pins, curve members, contract and definition revision.
+        """
         if hasattr(self, "_valuation_inputs"):
             return self._valuation_inputs
         revision = self.manifest["revisionId"]
@@ -330,7 +428,15 @@ class ParkLoanFixture:
 
 
 def rejected(work: Callable[..., Any], code: str):
-    """Asserts `work` raises a `RuntimeError` naming `code`."""
+    """Asserts `work` raises a `RuntimeError` naming `code`.
+
+    Args:
+        work: Called with no arguments.
+        code: Text the error must contain.
+
+    Raises:
+        AssertionError: When `work` succeeds.
+    """
     try:
         work()
     except RuntimeError as error:

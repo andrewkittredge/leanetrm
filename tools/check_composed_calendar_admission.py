@@ -15,7 +15,21 @@ def run_checks(
     request: dict[str, Any],
     donor: dict[str, Any],
 ):
-    """Checks that unauthored scheduled-power terms on either Side are refused."""
+    """Checks that unauthored scheduled-power terms on either Side are refused.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+        request: Booked composed power swap request whose stored revision is
+            replayed.
+        donor: Booked scheduled power swap request whose Side power terms are
+            copied into the replay.
+
+    Raises:
+        RuntimeError: When a replayed admission fails other than by accepting the
+            unauthored terms.
+    """
     catalog = manifest["catalogId"]
     source = request["operationId"]
     original = json.loads(

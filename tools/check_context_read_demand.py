@@ -9,7 +9,13 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks that context and close reads never enumerate all observations."""
+    """Checks that context and close reads never enumerate all observations.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+    """
     admin = PreviewClient(url)
     admin.bootstrap()
     admin.call("profile", {"profile": "admin"})

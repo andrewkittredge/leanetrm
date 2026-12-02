@@ -5,7 +5,12 @@ from decimal import Decimal
 
 
 def run_checks(Client: type, check: Callable[..., None]):
-    """Checks TOU catalog choices, preview energy, calendars and refusals."""
+    """Checks TOU catalog choices, preview energy, calendars and refusals.
+
+    Args:
+        Client: Preview client class; each instance is a new session.
+        check: Records a named passing condition or raises `AssertionError`.
+    """
     c = Client()
     c.bootstrap()
     c.call(

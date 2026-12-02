@@ -14,7 +14,13 @@ def run_checks(
     query: Callable[[str], Any] | None = None,
     manifest: dict[str, Any] | None = None,
 ):
-    """Checks exchange futures, deal precision, scenarios and administration."""
+    """Checks exchange futures, deal precision, scenarios and administration.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database; None skips the reference catalog checks.
+        manifest: Preview manifest of the exchange example; used only with `query`.
+    """
     base = PreviewClient(url)
     base.bootstrap()
     base.call("profile", {"profile": "trader"})

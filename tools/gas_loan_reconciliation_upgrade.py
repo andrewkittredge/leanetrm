@@ -6,7 +6,16 @@ from typing import Any
 
 
 def checks(query: Callable[..., Any], migration: Path):
-    """Checks migration 0307 refuses changed predecessor loan functions."""
+    """Checks migration 0307 refuses changed predecessor loan functions.
+
+    Args:
+        query: Runs SQL on the preview database as owner and returns its text.
+        migration: Migration being applied; other migrations are skipped.
+
+    Raises:
+        AssertionError: When the migration accepts a changed predecessor
+            function body, shape, owner or grant.
+    """
     if migration.name != "0307_gas_loan_quantity_reconciliation.sql":
         return
     from tools.assistant_context import migration_body

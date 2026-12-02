@@ -10,7 +10,11 @@ class PreviewExecutionFramesTests(unittest.TestCase):
     """Checks selection of the example trades' execution frames."""
 
     def workspace(self):
-        """Returns a workspace with one initial frame per example execution."""
+        """Returns a workspace with one initial frame per example execution.
+
+        Returns:
+            The workspace's `frames` and their `initialFrameIds`.
+        """
         frames = [
             {"id": str(i), "at": day + "T16:00:00Z"}
             for i, (day, *_) in enumerate(EXECUTIONS)

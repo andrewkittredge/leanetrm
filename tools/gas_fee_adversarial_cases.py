@@ -102,7 +102,24 @@ def checks(
     fee: dict[str, Any],
     at: str,
 ):
-    """Checks fee seals, A-B-A acknowledgement and fee source closure refusals."""
+    """Checks fee seals, A-B-A acknowledgement and fee source closure refusals.
+
+    Args:
+        query: Runs SQL on the preview database as owner and returns its text.
+        call: Runs SQL as the trader and returns its text result.
+        command: Builds the fee amendment SQL from a selection, operation id
+            and market context id.
+        body: Base fee amendment fields that candidates extend.
+        capture: Captures a fresh market context and returns its id.
+        manifest: Preview manifest naming the catalogs and identity issuer.
+        fee: Selected fixed-fee row, including its loan, account, amount,
+            currency and due/effective times.
+        at: Business time of the commands.
+
+    Raises:
+        AssertionError: When a mutated fee producer is accepted at COMMIT or
+            IMMEDIATE validation, naming the mutation.
+    """
     catalog = manifest["catalogId"]
     loan = fee["loan_id"]
     candidate = {
@@ -398,7 +415,20 @@ def _unrelated_stock(
     fee: dict[str, Any],
     at: str,
 ):
-    """Create the same independent resource fixture on fresh and upgrade runs."""
+    """Create the same independent resource fixture on fresh and upgrade runs.
+
+    Args:
+        query: Runs SQL on the preview database as owner and returns its text.
+        call: Runs SQL as the trader and returns its text result.
+        capture: Captures a fresh market context and returns its id.
+        manifest: Preview manifest naming the trading catalog.
+        fee: Selected fixed-fee row whose account the new account copies.
+        at: Business time of the commands.
+
+    Returns:
+        The new stock lot id under `stock` and its reservation id under
+        `reservation`.
+    """
     catalog = manifest["catalogId"]
     account = str(uuid4())
     owner = json.loads(

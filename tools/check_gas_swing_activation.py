@@ -12,7 +12,14 @@ if TYPE_CHECKING:
 
 
 def january(base: dict[str, Any]):
-    """Returns a January copy of `base` with a swing right on its gas Side."""
+    """Returns a January copy of `base` with a swing right on its gas Side.
+
+    Args:
+        base: Gas composition booking request to copy.
+
+    Returns:
+        The January booking request.
+    """
     body = deepcopy(base)
     body.update(operationId=str(uuid4()))
     body["physicalSides"][0].update(deliveryFrom="2021-01-01", deliveryTo="2021-02-01")
@@ -47,7 +54,15 @@ def january(base: dict[str, Any]):
 def booking_fields(
     client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any], base
 ):
-    """Checks swing booking field coordinates and refusals on every entry path."""
+    """Checks swing booking field coordinates and refusals on every entry path.
+
+    Args:
+        client: Preview client signed in as a trader.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        base: Gas composition booking request the January swing copy is made
+            from.
+    """
     from tools.check_gas_pricing import staged_booking
 
     body = january(base)
@@ -182,7 +197,24 @@ def finalized_frame_booking(
     attest: Callable[..., None],
     before,
 ):
-    """Checks finalization keeps the live frame and refuses an expired deadline."""
+    """Checks finalization keeps the live frame and refuses an expired deadline.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+            `query.raw` runs SQL on the raw disposable connection.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        instrument: Instrument identifier of the staged composition.
+        native: Native booking command bound to the working frame.
+        at: Working frame instant.
+        attest: Attests the booking frame for a request token.
+        before: Trade count that every refused attempt must leave unchanged.
+
+    Returns:
+        The receipt of the finalized booking.
+
+    Raises:
+        AssertionError: When an expired frame admission commits.
+    """
     from tools.check_gas_exercise import stage_gas_composition
 
     # Observe the transaction's private evidence using only the disposable
@@ -292,7 +324,15 @@ def session_frames(
     body: dict[str, Any],
     booked: dict[str, Any],
 ):
-    """Checks working-frame booking, replay and expiry; older frames stay read-only."""
+    """Checks working-frame booking, replay and expiry; older frames stay read-only.
+
+    Args:
+        client: Preview client signed in as a trader.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        body: January swing booking request on the selected frame.
+        booked: Receipt of that booking.
+    """
     import json
 
     from tools.check_booked_side_programs import runtime_query
@@ -456,7 +496,16 @@ def signed_parcel(
     context,
     base,
 ):
-    """Checks HTTP and native election of a five-sixths parcel and its signed PV."""
+    """Checks HTTP and native election of a five-sixths parcel and its signed PV.
+
+    Args:
+        client: Preview client signed in as a trader.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        context: Gas swing context the elections are recorded and read at.
+        base: Gas composition booking request the January swing copy is made
+            from.
+    """
     import json
 
     from tools.check_booked_side_programs import runtime_query
@@ -524,7 +573,14 @@ def signed_parcel(
 
 
 def january_http(client: PreviewClient, context, base):
-    """Checks a late off-grid January HTTP election against its caps."""
+    """Checks a late off-grid January HTTP election against its caps.
+
+    Args:
+        client: Preview client signed in as a trader.
+        context: Gas swing context the elections are recorded and read at.
+        base: Gas composition booking request the January swing copy is made
+            from.
+    """
     body = january(base)
     binding = client.call("gas/composition/book", body)
     ids = {key: binding[key] for key in ("tradeId", "instrumentId")}
@@ -621,7 +677,19 @@ def january_native(
     context,
     base,
 ):
-    """Checks native January booking, a late election, replay and refusals."""
+    """Checks native January booking, a late election, replay and refusals.
+
+    Args:
+        client: Preview client signed in as a trader.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        context: Gas swing context the trade ticket is read at.
+        base: Gas composition booking request the January swing copy is made
+            from.
+
+    Raises:
+        AssertionError: When the native writer accepts a refused election.
+    """
     import json
 
     from tools.check_booked_side_programs import runtime_query
@@ -725,7 +793,16 @@ def earned_cash_and_amendment(
     context,
     base,
 ):
-    """Checks earned whole-term cash, its admission rule and withdrawal replay."""
+    """Checks earned whole-term cash, its admission rule and withdrawal replay.
+
+    Args:
+        client: Preview client signed in as a trader.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        context: Gas swing context the elections are recorded and read at.
+        base: Gas composition booking request the January swing copy is made
+            from.
+    """
     import json
 
     from tools.check_booked_side_programs import runtime_query
@@ -837,7 +914,16 @@ def earned_cash_and_amendment(
 
 
 def long_transport(client, context, base, book_native: Callable[..., Any]):
-    """Checks long-term bookings, large atomic elections and oversized refusals."""
+    """Checks long-term bookings, large atomic elections and oversized refusals.
+
+    Args:
+        client: Preview client signed in as a trader.
+        context: Gas swing context the elections are recorded and read at.
+        base: Gas composition booking request the January swing copy is made
+            from.
+        book_native: Books a request through the native writer and returns the
+            receipt.
+    """
     import json
     from datetime import date, timedelta
 

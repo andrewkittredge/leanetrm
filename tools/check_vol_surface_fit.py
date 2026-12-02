@@ -28,7 +28,17 @@ def run_checks(
     owned_root: Path,
     environment: dict[str, str],
 ):
-    """Writes the fit frames, with derived gaps, and runs the managed fit check."""
+    """Writes the fit frames, with derived gaps, and runs the managed fit check.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the missing settlement.
+        dotnet: Path of the dotnet executable that runs the fit check.
+        owned_root: Directory of this run's owned files, which receives the
+            fit input.
+        environment: Environment of the fit check process.
+    """
     base = PreviewClient(url)
     base.bootstrap()
     client = PreviewClient(url, "exchange")

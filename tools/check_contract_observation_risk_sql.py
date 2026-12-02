@@ -12,7 +12,13 @@ from tools.preview_fixture import TENANT, WORKSPACE
 
 
 def run(query: Callable[..., Any], job_id):
-    """Checks a retained job admits its exact historical sample and refuses variants."""
+    """Checks a retained job admits its exact historical sample and refuses variants.
+
+    Args:
+        query: Runs SQL on the disposable preview database and returns its output.
+        job_id: Id of a retained risk job with a frozen historical contract
+            observation sample.
+    """
     job_id = str(UUID(job_id))
     job = json.loads(
         query(

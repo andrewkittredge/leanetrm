@@ -13,7 +13,21 @@ def run_checks(
     direct_reads,
     after_browser,
 ):
-    """Runs the preview HTTP checks and returns the final workspace read."""
+    """Runs the preview HTTP checks and returns the final workspace read.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        direct_reads: Compares page and trade views with direct database reads.
+        after_browser: Collects checks to run after the browser checks.
+
+    Returns:
+        The final workspace read.
+
+    Raises:
+        AssertionError: When a named check fails.
+    """
     passed = 0
 
     class Client(PreviewClient):

@@ -14,7 +14,14 @@ from tools.preview_fixture import catalogue_fixture, trading_fixture
 
 
 def literal(value: dict[str, Any] | str | None):
-    """Encodes a value as a quoted SQL `jsonb` literal."""
+    """Encodes a value as a quoted SQL `jsonb` literal.
+
+    Args:
+        value: Value to encode as JSON.
+
+    Returns:
+        The SQL literal text.
+    """
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
@@ -22,7 +29,12 @@ class StorageFacilityFixture:
     """Owned synthetic storage facility commands, reads and source."""
 
     def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
-        """Seeds trading fixtures and facility grants and selects two gas points."""
+        """Seeds trading fixtures and facility grants and selects two gas points.
+
+        Args:
+            query: Runs SQL on the preview database and returns its text output.
+            manifest: Fixture manifest with the seeded catalog and workspace ids.
+        """
         self.query, self.manifest = query, manifest
         self.catalog = manifest["catalogId"]
         self.at = "2021-01-15T16:00:00Z"
@@ -48,7 +60,15 @@ class StorageFacilityFixture:
         self.point = self.points[0]
 
     def capture(self, *, day: str | None = None, cutoff: str | None = None):
-        """Captures an operation context for `day` with an optional cutoff."""
+        """Captures an operation context for `day` with an optional cutoff.
+
+        Args:
+            day: Business day, or None for the fixture's day.
+            cutoff: Knowledge cutoff, or None for none.
+
+        Returns:
+            The captured context id.
+        """
         cut = "NULL" if cutoff is None else "'" + cutoff + "'"
         return runtime_query(
             self.query,
@@ -57,7 +77,16 @@ class StorageFacilityFixture:
         )
 
     def call(self, sql: str, *, context=None, profile: str = "trader"):
-        """Runs `sql` as a runtime profile in captured market and trading contexts."""
+        """Runs `sql` as a runtime profile in captured market and trading contexts.
+
+        Args:
+            sql: SQL to run after the contexts are selected.
+            context: Market context id, or None to capture one.
+            profile: Runtime profile to run as.
+
+        Returns:
+            The SQL output.
+        """
         return runtime_query(
             self.query,
             self.manifest,
@@ -75,7 +104,18 @@ class StorageFacilityFixture:
         *,
         context=None,
     ):
-        """Records a storage facility command under a captured context."""
+        """Records a storage facility command under a captured context.
+
+        Args:
+            body: Storage facility command body.
+            assessment: Assessment recorded with the command, or None.
+            operation: Operation id, or None for a new one.
+            effective: Effective instant, or None for the fixture's time.
+            context: Operation context id, or None to capture one for the effective day.
+
+        Returns:
+            The parsed command outcome.
+        """
         effective = effective or self.at
         selected = context or self.capture(day=effective[:10])
         return json.loads(
@@ -88,7 +128,15 @@ class StorageFacilityFixture:
         )
 
     def read(self, facility: str, context=None):
-        """Reads a storage facility's facts under a captured context."""
+        """Reads a storage facility's facts under a captured context.
+
+        Args:
+            facility: Id of the storage facility.
+            context: Market context id, or None to capture one.
+
+        Returns:
+            The parsed facility facts.
+        """
         return json.loads(
             self.call(
                 f"SELECT security.read_storage_facility('{self.catalog}','{facility}')::text;",
@@ -97,7 +145,14 @@ class StorageFacilityFixture:
         )
 
     def source(self):
-        """Book/report/allocate through frozen ordinary managed operations."""
+        """Book/report/allocate through frozen ordinary managed operations.
+
+        Returns:
+            The booked source ids, cached after the first run.
+
+        Raises:
+            RuntimeError: When the managed source run exits with an error.
+        """
         if hasattr(self, "_source"):
             return self._source
         directory = Path(self.query("SHOW unix_socket_directories;")).resolve()
@@ -144,7 +199,15 @@ class StorageFacilityFixture:
 
 
 def commercial_storage_profile(query: Callable[[Any], Any], manifest: dict[str, Any]):
-    """A physical version and an expressly negotiated rate sheet for commercial booking checks."""
+    """A physical version and an expressly negotiated rate sheet for commercial booking checks.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+
+    Returns:
+        The id of the saved commercial profile.
+    """
     cat, definition = manifest["catalogId"], manifest["revisionId"]
     query(
         f"SELECT security.initialize_operating_policies('{manifest['tenantId']}','{manifest['workspaceId']}');"

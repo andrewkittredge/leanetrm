@@ -31,7 +31,19 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
-    """Checks original receipts are acknowledged and accepted prefixes continue."""
+    """Checks original receipts are acknowledged and accepted prefixes continue.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text result.
+        manifest: Fixture manifest with the catalog id.
+        call: Runs SQL in a trader runtime context.
+        capture: Resolves the operation context for a business day.
+        read: Reads a position's operator quantity reconciliation at a context.
+        record: Records a gas owned action with its body.
+        amend: Reconciles operator quantities for a selection.
+        packet: Fixture packet with the account, cashout terms and original
+            observation.
+    """
     print(
         "Operator315 exact native predecessors: "
         + query(

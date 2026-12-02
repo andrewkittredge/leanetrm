@@ -10,7 +10,20 @@ from tools.power_collection_fixture import Collector
 
 
 def prepare_market(market, manifest: dict[str, Any]):
-    """Add explicit physical-price sources while the original model is still draft."""
+    """Add explicit physical-price sources while the original model is still draft.
+
+    Args:
+        market: Market fixture SQL.
+        manifest: Preview manifest; its `powerActual` sources are set in place.
+
+    Returns:
+        The market SQL with the source statements before the model sealing
+        statement.
+
+    Raises:
+        ValueError: When the fixture does not have exactly one model sealing
+            statement.
+    """
     catalog, revision, reference, ref_revision = [
         str(UUID(manifest[k]))
         for k in (
@@ -62,7 +75,18 @@ def prepare_market(market, manifest: dict[str, Any]):
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Runs the power actual curve/source storage checks."""
+    """Runs the power actual curve/source storage checks.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest with the `powerActual` sources.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When storage accepts invalid physical source terms.
+    """
     catalog, revision, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (

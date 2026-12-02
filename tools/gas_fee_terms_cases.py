@@ -21,7 +21,25 @@ def amendments(
     zero,
     at: str,
 ):
-    """Checks fixed and zero loan fee amendments post exact signed cash once."""
+    """Checks fixed and zero loan fee amendments post exact signed cash once.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        call: Runs SQL as the trader under a fresh request context.
+        capture: Resolves and returns a new operation context id.
+        record: Records a gas owned holdings action for the fee's account.
+        read: Reads a loan's fee terms and payments at a fresh context.
+        manifest: Synthetic fixture manifest naming the catalog.
+        fee: Original nonzero loan fee with its account, loan and lender.
+        zero: Recorded zero-fee loan.
+        at: Recording instant of the fixture's gas owned actions.
+
+    Returns:
+        The packet of account, loan, policy, context and original fee facts for later checks.
+
+    Raises:
+        RuntimeError: When a managed loan fee check process fails.
+    """
     catalog = manifest["catalogId"]
     account = fee["accountId"]
     loan = fee["loan_id"]

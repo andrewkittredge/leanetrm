@@ -9,7 +9,15 @@ from tools.preview_fixture import catalogue_fixture, trading_fixture
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks explicit trading business dates and immutable command sources."""
+    """Checks explicit trading business dates and immutable command sources.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, revision, tenant and workspace.
+
+    Raises:
+        AssertionError: When a successor grant extends the original source admission.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

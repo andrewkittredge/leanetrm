@@ -28,7 +28,18 @@ def checks(
     amend: Callable[..., Any],
     packet,
 ):
-    """Reconciles ordinary and zero-correction operator books, then runs workers."""
+    """Reconciles ordinary and zero-correction operator books, then runs workers.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        call: Runs SQL as the trader in one committed transaction.
+        capture: Captures an operation context, optionally for a given day.
+        read: Reads a claim's reconciliation source; not used here.
+        record: Records a gas-owned action.
+        amend: Submits a quantity reconciliation; not used here.
+        packet: Shared operator case packet; not used here.
+    """
     catalog = manifest["catalogId"]
     cases = []
     at = "2020-12-23T16:00:00Z"

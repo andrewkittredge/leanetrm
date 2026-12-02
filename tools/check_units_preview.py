@@ -6,7 +6,14 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, previous_known_at=None, client: PreviewClient | None = None):
-    """Checks unit conversions, amount display and unit catalog versions."""
+    """Checks unit conversions, amount display and unit catalog versions.
+
+    Args:
+        url: Base URL of the preview API.
+        previous_known_at: Earlier knowledge time whose market context the
+            session selects at the end; skipped when None.
+        client: Signed-in session to use; a new session is opened when None.
+    """
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "viewer"})

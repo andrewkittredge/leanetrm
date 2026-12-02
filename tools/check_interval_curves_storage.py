@@ -7,7 +7,19 @@ from uuid import UUID, uuid4
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks interval-curve sealing, source compatibility and visibility."""
+    """Checks interval-curve sealing, source compatibility and visibility.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` when it fails.
+        manifest: Preview manifest with the catalogs, tenant, workspace and
+            interval-curve fixture.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When a check fails or storage accepts an invalid operation.
+    """
     catalog, revision, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (
@@ -68,7 +80,18 @@ def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
         terms: dict[str, Any] | None = None,
         where: dict[str, Any] | None = None,
     ):
-        """A draft copy of the selected curves and shaped curves; jsonb terms alter, and where terms omit, copied rows by table."""
+        """A draft copy of the selected curves and shaped curves; jsonb terms alter, and where terms omit, copied rows by table.
+
+        Args:
+            draft: Id of the new draft revision.
+            selected: Codes of the curves to copy with their contracts.
+            shapes: Codes of the shaped curves to copy.
+            terms: SQL `jsonb` expressions, by table, merged into each copied row.
+            where: SQL conditions, by table, appended to the copy's filter.
+
+        Returns:
+            SQL that creates the draft revision and copies the rows into it.
+        """
         terms, where = terms or {}, where or {}
 
         def copy(table: str, alias: str, condition: str):

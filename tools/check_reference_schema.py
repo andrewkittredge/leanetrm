@@ -22,7 +22,13 @@ KEY = f"'{CAT}', '{REV}'"
 
 
 def main():
-    """Applies the selected migrations in a private cluster and checks them."""
+    """Applies the selected migrations in a private cluster and checks them.
+
+    Raises:
+        AssertionError: When a schema check fails or the server is not the new cluster.
+        RuntimeError: When the disposable cluster cannot be initialized, started or
+            stopped.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--pg-bin",

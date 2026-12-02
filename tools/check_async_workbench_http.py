@@ -20,7 +20,16 @@ PROTOCOL = "async_reads_v1"
 
 
 def financial_response(operation: str, value):
-    """Graph execution counts measure this run; retained financial results do not."""
+    """Graph execution counts measure this run; retained financial results do not.
+
+    Args:
+        operation: Operation name of the async read.
+        value: Response value of that operation.
+
+    Returns:
+        `value` unchanged, or for portfolio risk a copy without its graph
+            execution counts.
+    """
     if operation != "portfolio.risk.calculate.v1":
         return value
     copy = deepcopy(value)
@@ -42,7 +51,13 @@ class Stream:
     """An authenticated server-sent event stream for one async-read channel."""
 
     def __init__(self, client, channel, headers=None):
-        """Opens the event stream for `channel` with the client's session cookies."""
+        """Opens the event stream for `channel` with the client's session cookies.
+
+        Args:
+            client: Authenticated preview client whose origin and cookies are used.
+            channel: Async-read channel id to subscribe to.
+            headers: Extra request headers that override the defaults.
+        """
         address = urlsplit(client.url)
         self.connection = http.client.HTTPConnection(
             address.hostname, address.port, timeout=15
@@ -61,7 +76,14 @@ class Stream:
         self.response = self.connection.getresponse()
 
     def event(self, kind: str):
-        """Returns the data of the next `kind` event, or `None` at stream end."""
+        """Returns the data of the next `kind` event, or `None` at stream end.
+
+        Args:
+            kind: Event name to wait for; other events are skipped.
+
+        Returns:
+            The decoded JSON data of the event, or None at stream end.
+        """
         while True:
             fields = {}
             while True:
@@ -90,7 +112,15 @@ def run_checks(
     environment: dict[str, str],
     manifest: dict[str, Any],
 ):
-    """Checks SSE workbench reads for HTTP parity, cancellation and isolation."""
+    """Checks SSE workbench reads for HTTP parity, cancellation and isolation.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        psql: psql command that opens the session holding a table lock.
+        environment: Environment for the lock-holding psql process.
+        manifest: Preview fixture manifest with the reference catalog revision.
+    """
     passed = 0
 
     def check(name: str, condition: bool = True, detail=None):
@@ -905,7 +935,11 @@ def run_checks(
     LOCK = "LOCK market_data.observations IN ACCESS EXCLUSIVE MODE"
 
     def tab():
-        """Another connection of the same session, so requests overlap as a page's do."""
+        """Another connection of the same session, so requests overlap as a page's do.
+
+        Returns:
+            A client sharing the session, token, cookies and read references.
+        """
         other = PreviewClient(url)
         other.session = c.session
         other.token = c.token

@@ -19,7 +19,15 @@ if TYPE_CHECKING:
 
 
 def prepare_market(market, manifest: dict[str, Any]):
-    """Deliberate incompatible quote for a refusal check, not a market convention."""
+    """Deliberate incompatible quote for a refusal check, not a market convention.
+
+    Args:
+        market: Market fixture SQL with one reference revision seal.
+        manifest: Fixture manifest naming the reference catalog and revision.
+
+    Returns:
+        The market SQL with the scaled quote and index and the 2020 NERC calendar inserted before the seal.
+    """
     rc, rr = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
     sql = f"""INSERT INTO ref_data.quote_specifications
       SELECT catalog_id,revision_id,'test_power_scaled_quote',commodity_code,kind,quantity_code,currency_code,
@@ -60,7 +68,21 @@ def run_checks(
     first_prices: list[str],
     second_prices: list[str],
 ):
-    """Inspects captured hourly publications and checks their grid and cutoffs."""
+    """Inspects captured hourly publications and checks their grid and cutoffs.
+
+    Args:
+        client: Preview client used as editor, then viewer.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the captured power source.
+        snapshot: Snapshot id the publications are read at.
+        first: Receipt of the first capture of the 2021-03-14 hourly prices.
+        second: Receipt of the revised capture of those prices.
+        first_prices: Hourly prices of the first capture.
+        second_prices: Hourly prices of the revised capture.
+
+    Returns:
+        The power preview request at the first capture's knowledge.
+    """
     client.call("profile", {"profile": "editor"})
     client.call(
         "price-publications/preview",

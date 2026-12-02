@@ -6,7 +6,18 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[[Any], Any], manifest: dict[str, Any], curve_id):
-    """Checks the weighted recipe's foreign keys, immutability and worker scope."""
+    """Checks the weighted recipe's foreign keys, immutability and worker scope.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        curve_id: Published two-source weighted custom curve.
+
+    Raises:
+        AssertionError: When published weights change, an invalid weighted
+            relationship is accepted, or a recipe publishes without its
+            aggregation policy.
+    """
     assert (
         query(
             "SELECT to_regclass('market_data.custom_curve_contract_weights') IS NOT NULL"

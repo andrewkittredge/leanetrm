@@ -19,7 +19,21 @@ def run_checks(
     benchmark: bool = False,
     api_pid=None,
 ):
-    """Runs the gas billing determination, correction and recovery checks."""
+    """Runs the gas billing determination, correction and recovery checks.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+            The database checks are skipped when omitted.
+        manifest: Synthetic fixture identifiers used with `query`.
+        dotnet: Path of the dotnet executable that runs the check project.
+        benchmark: Whether to run and print the gas billing benchmark.
+        api_pid: Process id of the API whose memory the benchmark samples.
+
+    Returns:
+        The booked trade, binding, context, determination ids, gas scope and
+        bills for later checks.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

@@ -23,7 +23,19 @@ def run_checks(
     run_worker: Callable[[], None],
     admin_load: Callable[..., Any],
 ):
-    """Checks cash-out booking, P&L, amendments, statements and authority."""
+    """Checks cash-out booking, P&L, amendments, statements and authority.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        run_worker: Runs the risk worker once to process queued jobs.
+        admin_load: Runs the private administrator load command for a request
+            and returns its completed process.
+
+    Raises:
+        AssertionError: When an inconsistent payment or settlement is accepted.
+    """
     failures = []
     c = PreviewClient(url)
     c.bootstrap()
@@ -2132,7 +2144,16 @@ def worker_scope(
     booked: dict[str, Any],
     failures: list[str],
 ):
-    """Checks that cash-out statements are readable only in worker scope."""
+    """Checks that cash-out statements are readable only in worker scope.
+
+    Args:
+        c: Client whose URL opens a new risk session.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog id.
+        context: Workspace context selector for the risk catalog.
+        booked: Booking receipt with the trade and instrument ids.
+        failures: Collects descriptions of refused-access probes that failed.
+    """
     cat, trade, binding = (
         manifest["catalogId"],
         booked["tradeId"],
@@ -2229,7 +2250,12 @@ def worker_scope(
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: Path):
-    """Runs the upgrade guard checks for the gas imbalance migration."""
+    """Runs the upgrade guard checks for the gas imbalance migration.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        migration: Path of migration 0402.
+    """
     from tools.check_fact_anchor_upgrade import run_checks
 
     run_checks(
@@ -2257,7 +2283,22 @@ def route_values(
     queued: bool = True,
     unpublished: bool = False,
 ):
-    """Checks cash-out route values, unknown days, totals and queued risk."""
+    """Checks cash-out route values, unknown days, totals and queued risk.
+
+    Args:
+        c: Trader client; switched to the risk profile and back.
+        context: Workspace context of the reads.
+        body: Gas composition booking request of the trade.
+        booked: Booking receipt with the trade and instrument ids.
+        expected: Expected present value of each side.
+        missing: Expected number of unassessed days.
+        run_worker: Runs the risk worker once to process queued jobs.
+        queued: Whether to also check a queued risk job.
+        unpublished: Whether the 2021-01-03 delivery factor expects a delta of -200.
+
+    Returns:
+        The editor valuation of the trade.
+    """
     from fractions import Fraction
 
     from tools.check_portfolio_risk import VIEW, financial
@@ -2502,7 +2543,12 @@ def route_values(
 
 
 def browser_authority(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Explicit operating authority for the synthetic browser operator."""
+    """Explicit operating authority for the synthetic browser operator.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the tenant and workspace ids.
+    """
     principal = query(
         "SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader'"
     )

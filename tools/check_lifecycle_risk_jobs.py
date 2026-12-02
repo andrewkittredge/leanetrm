@@ -65,7 +65,14 @@ READERS += (
 
 
 def helper_metadata(query: Callable[..., Any]):
-    """Returns the OID and source hash of each tracked helper and reader."""
+    """Returns the OID and source hash of each tracked helper and reader.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+
+    Returns:
+        Each tracked signature's OID and source hash, by signature.
+    """
     result = {}
     for signature in HELPERS + READERS:
         result[signature] = json.loads(
@@ -81,7 +88,12 @@ _before = {}
 
 
 def before_migration(query: Callable[..., Any], migration: Path):
-    """Records helper metadata and runs upgrade guard checks before migration 0278."""
+    """Records helper metadata and runs upgrade guard checks before migration 0278.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        migration: Migration about to be applied; only 0278 is checked.
+    """
     if migration.name != "0278_economic_lifecycle_risk_jobs.sql":
         return
     _before.update(helper_metadata(query))
@@ -107,7 +119,19 @@ def checks(
     manifest,
     read_policy_checks: Callable[..., Any] | None = None,
 ):
-    """Checks economic risk custody, worker source scope and read deadlines."""
+    """Checks economic risk custody, worker source scope and read deadlines.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, revision, tenant and
+            workspace ids.
+        read_policy_checks: Further checks called with the query, manifest, request,
+            frame and submit function, if given.
+
+    Raises:
+        AssertionError: When an operation expected to be refused is accepted,
+            including a bind revived by a preexisting successor grant.
+    """
     after = helper_metadata(query)
     for signature, previous in _before.items():
         assert after[signature]["oid"] == previous["oid"], (

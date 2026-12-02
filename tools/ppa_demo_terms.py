@@ -6,7 +6,16 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def profile_terms(manifest: dict[str, Any], strike: str = "40"):
-    """Returns synthetic PPA terms with energy delivery and strike payment Sides."""
+    """Returns synthetic PPA terms with energy delivery and strike payment Sides.
+
+    Args:
+        manifest: Preview manifest naming the definition revision and the
+            reference catalog and revision.
+        strike: Strike price of the payment Side.
+
+    Returns:
+        The PPA booking terms.
+    """
     payment = {
         "frequency": "monthly",
         "rule": "day_of_following_month",

@@ -6,7 +6,13 @@ from uuid import uuid4
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks close session instants, grants and the close-in-force rule in SQL."""
+    """Checks close session instants, grants and the close-in-force rule in SQL.
+
+    Args:
+        url: Base URL of the preview API; unused, as the checks run in SQL.
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, revision, tenant and workspace.
+    """
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     reference = (
         "'10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001'"

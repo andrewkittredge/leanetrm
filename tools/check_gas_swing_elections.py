@@ -21,14 +21,27 @@ DAYS = ["2021-01-31", "2021-02-01", "2021-02-02"]
 
 
 def denied(call: str):
-    """Returns a DO block that passes only when `call` is refused for privilege."""
+    """Returns a DO block that passes only when `call` is refused for privilege.
+
+    Args:
+        call: SQL function call that must be refused.
+
+    Returns:
+        The DO block SQL.
+    """
     return f"DO $proof$ BEGIN BEGIN PERFORM {call};RAISE EXCEPTION 'Unexpected election authority';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END$proof$;"
 
 
 def read_grant_transition(
     query: Callable[..., Any], manifest: dict[str, Any], reader: str
 ):
-    """Delay the reader's first schedule access until a disjoint successor grant begins."""
+    """Delay the reader's first schedule access until a disjoint successor grant begins.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        reader: SQL call that reads the trade's swing elections as JSON.
+    """
     cat = manifest["catalogId"]
     role, initial, successor = uuid4(), uuid4(), uuid4()
     name = "swing_read_" + role.hex
@@ -108,7 +121,18 @@ def amend_grants(
     successor: bool = True,
     seconds: int = 5,
 ):
-    """Give this disposable fixture a bounded trader grant and restore its roles on exit."""
+    """Give this disposable fixture a bounded trader grant and restore its roles on exit.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest with the tenant and workspace ids.
+        successor: Whether a one-minute successor grant starts when the bounded
+            grant ends.
+        seconds: Lifetime of the bounded AmendTrade grant.
+
+    Yields:
+        The synthetic role name and the bounded grant's expiry time.
+    """
     role, grant = uuid4(), uuid4()
     name = "swing_amend_" + role.hex
     existing = json.loads(
@@ -148,7 +172,18 @@ def action_grant_transition(
     *,
     successor: bool = True,
 ):
-    """Hold the requested bound read across expiry, then check the selected ticket or action."""
+    """Hold the requested bound read across expiry, then check the selected ticket or action.
+
+    Args:
+        client: Preview client signed in as the trader.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest with the tenant and workspace ids.
+        path: API path of the ticket or swing action request.
+        body: Request body sent to `path`.
+        table: Table locked until the grant expires so the request waits on it.
+        successor: Whether a successor grant follows; True expects refusal then a
+            fresh writable result, False expects a read-only ticket.
+    """
     with amend_grants(query, manifest, successor=successor) as (name, boundary):
         with ThreadPoolExecutor(max_workers=2) as pool:
             locked = pool.submit(
@@ -204,7 +239,13 @@ def action_grant_transition(
 
 
 def ticket_source_lookups(client: PreviewClient, context: dict[str, Any], draft):
-    """Checks ticket source lookups at a daily-only point and an overlapping one."""
+    """Checks ticket source lookups at a daily-only point and an overlapping one.
+
+    Args:
+        client: Preview client used for the catalog and ticket requests.
+        context: Operation context for the gas catalog and ticket requests.
+        draft: Swing ticket draft with source and cash sides; a copy is changed.
+    """
     from copy import deepcopy
     from decimal import Decimal
 
@@ -265,7 +306,15 @@ def native_authority_fences(
     replay: str,
     target: dict[str, Any],
 ):
-    """Checks native swing replays keep their own receipts and deadlines."""
+    """Checks native swing replays keep their own receipts and deadlines.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        reader: SQL call that reads the trade's swing elections as JSON.
+        replay: SQL call that replays a recorded swing command.
+        target: Booking whose trade id identifies the elections and commands.
+    """
     read_grant_transition(query, manifest, reader)
     cat = manifest["catalogId"]
     assert (
@@ -328,7 +377,21 @@ def election_checks(
     plain: dict[str, Any],
     run_worker: Callable[[], None],
 ):
-    """Records swing elections and checks budgets, authority, concurrency and replay."""
+    """Records swing elections and checks budgets, authority, concurrency and replay.
+
+    Args:
+        client: Preview client signed in as the trader.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        context: Operation context for the bookings, reads and commands.
+        booking: Gas composition booking request with one swing right.
+        plain: Trade and instrument ids of a booking without swing rights.
+        run_worker: Runs the risk worker once.
+
+    Raises:
+        AssertionError: When a right with accepted election history is amended.
+        RuntimeError: When the refused amendment fails for another reason.
+    """
     cat = manifest["catalogId"]
     right = {
         **booking["swingRights"][0],
@@ -920,7 +983,18 @@ def check_worker(
     accepted: dict[str, Any],
     run_worker: Callable[..., Any],
 ):
-    """Checks the swing reader admits only the worker's leased, current holding."""
+    """Checks the swing reader admits only the worker's leased, current holding.
+
+    Args:
+        client: Preview client whose URL the risk analyst client uses.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest naming the synthetic catalog.
+        context: Operation context for the risk scope.
+        selected: Trade and instrument ids of the leased swing holding.
+        other: Trade and instrument ids of a holding outside the lease.
+        accepted: Recorded election view whose revisions the worker must read.
+        run_worker: Runs the risk worker once to complete the queued job.
+    """
     cat = manifest["catalogId"]
 
     def reader(catalog: str, trade, binding):
@@ -1015,7 +1089,14 @@ def check_worker(
 def finalized_election_receipt(
     query: Callable[..., Any], manifest: dict[str, Any], command, *, replay: bool
 ):
-    """An authorized transaction retains a receipt check beyond read finalization."""
+    """An authorized transaction retains a receipt check beyond read finalization.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest naming the synthetic catalog.
+        command: Swing election command recorded through the native call.
+        replay: Whether `command` retries an existing receipt; labels failures.
+    """
     call = native_election(manifest["catalogId"], command)
     guard = "security.require_gas_swing_receipt(uuid,uuid,timestamptz)"
     calls = f"coalesce(pg_stat_get_xact_function_calls('{guard}'::regprocedure),0)"
@@ -1053,7 +1134,13 @@ class ElectionFixture:
     def __init__(
         self, client: PreviewClient, context: dict[str, Any], booking: dict[str, Any]
     ):
-        """Books `booking` and keeps the client, context and trade identifiers."""
+        """Books `booking` and keeps the client, context and trade identifiers.
+
+        Args:
+            client: Preview client signed in as the trader.
+            context: Operation context for the fixture's reads and commands.
+            booking: Gas composition booking request with a swing right.
+        """
         self.client = client
         self.context = context
         saved = client.call(
@@ -1062,13 +1149,24 @@ class ElectionFixture:
         self.ids = {k: saved[k] for k in ("tradeId", "instrumentId")}
 
     def read(self, context: dict[str, Any] | None = None):
-        """Reads the trade's swing elections at `context` or the fixture's own."""
+        """Reads the trade's swing elections at `context` or the fixture's own.
+
+        Args:
+            context: Operation context to read at; None uses the fixture's own.
+
+        Returns:
+            The swing election view with its context, heads and elections.
+        """
         return self.client.call(
             "gas/swing/read", dict(context=context or self.context, **self.ids)
         )
 
     def retained(self):
-        """Returns the fixture's context retained at the trade's current read."""
+        """Returns the fixture's context retained at the trade's current read.
+
+        Returns:
+            The fixture's context in retained mode with the read's context id.
+        """
         return dict(
             self.context,
             knowledgeMode="retained",
@@ -1076,7 +1174,14 @@ class ElectionFixture:
         )
 
     def command(self, *rows):
-        """Builds a record command for `rows` against the current election heads."""
+        """Builds a record command for `rows` against the current election heads.
+
+        Args:
+            *rows: Election rows to record, such as those from `acceptance`.
+
+        Returns:
+            The record command with a fresh operation id.
+        """
         heads = [
             {"day": h["day"], "revisionId": h["revisionId"]}
             for h in self.read()["heads"]
@@ -1092,11 +1197,27 @@ class ElectionFixture:
         )
 
     def record(self, command: dict[str, Any], **kwargs):
-        """Sends `command` to the swing record operation."""
+        """Sends `command` to the swing record operation.
+
+        Args:
+            command: Swing record command.
+            **kwargs: Options for the client call, such as the expected status.
+
+        Returns:
+            The record operation's response.
+        """
         return self.client.call("gas/swing/record", command, **kwargs)
 
     def prepare(self, view: dict[str, Any], row: dict[str, Any]):
-        """Prepares a one-day elect or withdraw command for `row` from `view`."""
+        """Prepares a one-day elect or withdraw command for `row` from `view`.
+
+        Args:
+            view: Swing election view whose context id the command reads at.
+            row: Election row; a None quantity prepares a withdrawal.
+
+        Returns:
+            The prepared record command.
+        """
         decision = "withdraw" if row["quantity"] is None else "elect"
         return self.client.call(
             "gas/swing/prepare",
@@ -1115,7 +1236,14 @@ class ElectionFixture:
         )["command"]
 
     def periods(self, context: dict[str, str] | None = None):
-        """Returns the ticket's swing recording periods at `context` or its own."""
+        """Returns the ticket's swing recording periods at `context` or its own.
+
+        Args:
+            context: Operation context to read at; None uses the fixture's own.
+
+        Returns:
+            The periods of the ticket's `recordSwing` action.
+        """
         ticket = self.client.call(
             "tickets/trade",
             {
@@ -1129,7 +1257,16 @@ class ElectionFixture:
 
 
 def acceptance(day: str, amount: str | None, at: str):
-    """Returns a synthetic election of `amount` on `day`, submitted `at`."""
+    """Returns a synthetic election of `amount` on `day`, submitted `at`.
+
+    Args:
+        day: Delivery day the election applies to.
+        amount: Elected quantity; None withdraws the day's election.
+        at: Submission and effective time.
+
+    Returns:
+        The election row.
+    """
     return {
         "day": day,
         "quantity": amount,
@@ -1143,7 +1280,13 @@ def acceptance(day: str, amount: str | None, at: str):
 def period_history(
     client: PreviewClient, context: dict[str, Any], booking: dict[str, Any]
 ):
-    """Checks period and term caps across retained cuts, corrections and replays."""
+    """Checks period and term caps across retained cuts, corrections and replays.
+
+    Args:
+        client: Preview client signed in as the trader.
+        context: Operation context for the fixture trades.
+        booking: Gas composition booking request whose swing right is varied.
+    """
     from tools.check_gas_swing_activation import january
 
     january_trade = ElectionFixture(client, context, january(booking))
@@ -1233,7 +1376,14 @@ def period_history(
 def monthly_count_history(
     client: PreviewClient, context: dict[str, Any], booking: dict[str, Any]
 ):
-    """Checks monthly election counts reserve and release slots independently."""
+    """Checks monthly election counts reserve and release slots independently.
+
+    Args:
+        client: Preview client signed in as the trader.
+        context: Operation context for the fixture trade.
+        booking: Gas composition booking request whose swing right gains
+            monthly change counts.
+    """
     terms = dict(
         booking["swingRights"][0],
         limitPeriod="delivery_month",
@@ -1282,7 +1432,21 @@ def late_booking_history(
     booking: dict[str, Any],
     before_booking: dict[str, str],
 ):
-    """Checks elections on a trade booked after its first election deadline."""
+    """Checks elections on a trade booked after its first election deadline.
+
+    Args:
+        client: Preview client signed in as the trader.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest naming the synthetic catalog.
+        context: Operation context for the fixture trade.
+        booking: Gas composition booking request whose swing right gains a
+            1080-hour lead time.
+        before_booking: Operation context before the booking, where the trade
+            must stay unreadable.
+
+    Raises:
+        AssertionError: When an amendment follows a withdrawn election.
+    """
     from datetime import datetime
 
     terms = dict(booking["swingRights"][0], leadHours=1080)
@@ -1367,7 +1531,15 @@ def late_booking_history(
 
 
 def native_election(catalog: str, command: dict[str, Any]):
-    """Returns SQL that records `command` through the native election function."""
+    """Returns SQL that records `command` through the native election function.
+
+    Args:
+        catalog: Catalog id passed to the native function.
+        command: Swing record command; its context is omitted from the payload.
+
+    Returns:
+        The native function call as SQL.
+    """
     wire = json.dumps({k: v for k, v in command.items() if k != "context"}).replace(
         "'", "''"
     )
@@ -1381,7 +1553,18 @@ def amendment_orderings(
     context: dict[str, Any],
     booking: dict[str, Any],
 ):
-    """Races an amendment and an election in both orders; only the winner commits."""
+    """Races an amendment and an election in both orders; only the winner commits.
+
+    Args:
+        client: Preview client signed in as the trader.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest naming the synthetic catalog.
+        context: Operation context for the fixture trades.
+        booking: Gas composition booking request with a swing right.
+
+    Raises:
+        AssertionError: When the amendment commits after an accepted election.
+    """
     from tools.check_gas_exercise import amend_rights
 
     cat = manifest["catalogId"]
@@ -1471,7 +1654,20 @@ def receipt_authority(
     context: dict[str, Any],
     booking: dict[str, Any],
 ):
-    """Checks election receipts under successor grants, hidden books and lock waits."""
+    """Checks election receipts under successor grants, hidden books and lock waits.
+
+    Args:
+        client: Preview client signed in as the trader.
+        query: Runs SQL on the preview database and returns its output; its
+            `raw` method runs psql input verbatim.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        context: Operation context for the fixture trade.
+        booking: Gas composition booking request with a swing right.
+
+    Raises:
+        AssertionError: When an election admission does not expire with its
+            original grant at commit.
+    """
     cat = manifest["catalogId"]
     trade = ElectionFixture(client, context, booking)
     draft = trade.prepare(trade.read(), acceptance(DAYS[0], "1000", AT))

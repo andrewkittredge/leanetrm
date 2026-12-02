@@ -26,7 +26,19 @@ def run_gas_reference_bootstrap(
     environment: dict[str, str],
     browser=None,
 ):
-    """An owned auxiliary API has no standalone gas frames; its recorded close retains exact native inputs."""
+    """An owned auxiliary API has no standalone gas frames; its recorded close retains exact native inputs.
+
+    Args:
+        manifest: Fixture manifest; the auxiliary API starts without its gas frames.
+        owned_root: Owned preview root holding the run id and the startup manifest.
+        dotnet: dotnet executable that starts the auxiliary API.
+        dll: Built API assembly to start.
+        environment: Process environment for the auxiliary API and browser run.
+        browser: Chromium-compatible executable for the browser scenario, or None.
+
+    Raises:
+        AssertionError: When the auxiliary API exits early or does not start in time.
+    """
     root = owned_root / "reference-only-gas"
     root.mkdir()
     run_id = (owned_root / ".openetrm-preview").read_text()
@@ -209,7 +221,18 @@ def run_resolution_authority_check(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """A direct runtime resolver cannot publish after natural authority expiry."""
+    """A direct runtime resolver cannot publish after natural authority expiry.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Fixture manifest naming the catalog, tenant and workspace.
+        psql: psql command line connected to the owned preview database.
+        environment: Process environment for the locking and resolving psql sessions.
+
+    Raises:
+        AssertionError: When a psql session fails, the resolver never waits on the lock
+            or the temporary grant does not expire.
+    """
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]
@@ -324,7 +347,19 @@ def run_reference_publication_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Raw reference responses recheck independent read expiry after storage waits."""
+    """Raw reference responses recheck independent read expiry after storage waits.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Fixture manifest naming the tenant and workspace of the grant.
+        psql: psql command line connected to the owned preview database.
+        environment: Process environment for the locking psql session.
+
+    Raises:
+        AssertionError: When the lock fails, a read finishes before the storage wait or
+            the temporary grant does not expire.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -441,7 +476,13 @@ def run_reference_publication_checks(
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks exact crude delivery/pricing bindings, replay and original valuation."""
+    """Checks exact crude delivery/pricing bindings, replay and original valuation.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+    """
     catalog_id, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -996,7 +1037,14 @@ def run_booking_checks(
     *,
     run_worker: Callable[..., Any],
 ):
-    """Checks mapped crude booking, resolution refusals and retained replay."""
+    """Checks mapped crude booking, resolution refusals and retained replay.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        run_worker: Runs one risk worker pass.
+    """
     from tools.preview_fixture import trade_booking
 
     c = PreviewClient(url)

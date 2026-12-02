@@ -10,7 +10,14 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks PPA profile and capacity reads against exact Fraction oracles."""
+    """Checks PPA profile and capacity reads against exact Fraction oracles.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the PPA fixture and reference
+            revision.
+    """
     fixture = manifest["ppa"]
     passed = 0
 

@@ -34,7 +34,16 @@ class Fixture:
     def __init__(
         self, admin: Api | PreviewClient, query, manifest, administrator, stamp, label
     ):
-        """Stores the admin client, query helper, run stamp, label and USD key SQL."""
+        """Stores the admin client, query helper, run stamp, label and USD key SQL.
+
+        Args:
+            admin: Administrator client that calls the Settings › AI operations.
+            query: Runs SQL on the preview database and returns its text output.
+            manifest: Preview manifest naming the reference catalog and revision.
+            administrator: User id recorded as the author of inserted rate sets.
+            stamp: Run stamp appended to agent names.
+            label: Label used in synthetic model display names.
+        """
         self.admin, self.query, self.administrator, self.stamp, self.label = (
             admin,
             query,
@@ -45,7 +54,11 @@ class Fixture:
         self.usd = f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','usd'"
 
     def provider(self):
-        """Returns the `anthropic` provider row from Settings › AI."""
+        """Returns the `anthropic` provider row from Settings › AI.
+
+        Returns:
+            The provider row as listed by the providers operation.
+        """
         return next(
             p
             for p in self.admin.call(PROVIDERS)["providers"]
@@ -53,7 +66,14 @@ class Fixture:
         )
 
     def provider_change(self, action: str):
-        """Applies a provider `action` such as `attest` or `enable`."""
+        """Applies a provider `action` such as `attest` or `enable`.
+
+        Args:
+            action: Provider operation path segment, such as `attest` or `enable`.
+
+        Returns:
+            The operation's response.
+        """
         return self.admin.call(
             f"{PROVIDERS}/{action}",
             provider_command("anthropic", self.provider()["version"]),
@@ -81,13 +101,27 @@ class Fixture:
         self.provider_change("enable")
 
     def row_version(self, model_id):
-        """Returns the current row version of model `model_id`."""
+        """Returns the current row version of model `model_id`.
+
+        Args:
+            model_id: Id of the model identity row.
+
+        Returns:
+            The row version as an integer.
+        """
         return int(
             self.query(f"SELECT version FROM assistant.models WHERE id='{model_id}';")
         )
 
     def version_of(self, model_id):
-        """Returns the latest capability version recorded for `model_id`."""
+        """Returns the latest capability version recorded for `model_id`.
+
+        Args:
+            model_id: Id of the model identity.
+
+        Returns:
+            The highest recorded capability version.
+        """
         return int(
             self.query(
                 f"SELECT max(version) FROM assistant.model_versions WHERE model_id='{model_id}';"
@@ -95,7 +129,11 @@ class Fixture:
         )
 
     def edit(self, model_id):
-        """Records a 4096-token output limit and low/high reasoning efforts."""
+        """Records a 4096-token output limit and low/high reasoning efforts.
+
+        Args:
+            model_id: Id of the model identity to edit at its current row version.
+        """
         self.admin.call(
             f"{MODELS}/edit",
             capabilities(
@@ -107,14 +145,26 @@ class Fixture:
         )
 
     def display_name(self, identifier: str):
-        """Returns the synthetic display name for a model identifier."""
+        """Returns the synthetic display name for a model identifier.
+
+        Args:
+            identifier: Model identifier; its last 12 characters enter the name.
+
+        Returns:
+            `Synthetic <label> model <suffix>`.
+        """
         return f"Synthetic {self.label} model {identifier[-12:]}"
 
     def model(self, identifier: str, rates: str = RATES):
         """A model identity with recorded capabilities, a rate set in force and switched on.
 
-        `rates` lists its uncached input, cache read, cache write and output rates as SQL, NULL where a dimension is not
-        offered.
+        Args:
+            identifier: Vendor model identifier to add.
+            rates: Uncached input, cache read, cache write and output rates as SQL,
+                NULL where a dimension is not offered.
+
+        Returns:
+            The new model identity's id.
         """
         added = self.admin.call(
             f"{MODELS}/add",
@@ -137,7 +187,14 @@ class Fixture:
         return added["id"]
 
     def create(self, name: str):
-        """Creates an agent named `Synthetic <name>` with the run's stamp."""
+        """Creates an agent named `Synthetic <name>` with the run's stamp.
+
+        Args:
+            name: Distinguishing part of the agent name.
+
+        Returns:
+            The created agent's state.
+        """
         return self.admin.call(
             f"{AGENTS}/create",
             {"operationId": str(uuid4()), "name": f"Synthetic {name} {self.stamp}"},
@@ -156,7 +213,19 @@ class Fixture:
         roles: list[str] | tuple[str, str] = ("trader", "risk_analyst"),
         **limits,
     ):
-        """Saves the agent's model, tools, roles, grant days and limits."""
+        """Saves the agent's model, tools, roles, grant days and limits.
+
+        Args:
+            agent_state: Agent state supplying the id and expected version.
+            model_id: Model identity the agent uses at its latest capability version.
+            tools: Tool names the agent may call.
+            days: Grant duration in days.
+            roles: Roles allowed to use the agent.
+            **limits: Overrides for the default run limits.
+
+        Returns:
+            The saved agent's state.
+        """
         return self.admin.call(
             f"{AGENTS}/save",
             {
@@ -186,7 +255,14 @@ class Fixture:
         )
 
     def publish(self, agent_state: dict[str, Any]):
-        """Publishes the agent at its expected version."""
+        """Publishes the agent at its expected version.
+
+        Args:
+            agent_state: Agent state supplying the id and expected version.
+
+        Returns:
+            The published agent's state.
+        """
         return self.admin.call(
             f"{AGENTS}/publish",
             {

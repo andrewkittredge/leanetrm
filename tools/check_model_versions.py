@@ -55,7 +55,16 @@ SECOND_MAPPING = (
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
-    """Checks migration 0060 refuses drifted helpers and repeated sources."""
+    """Checks migration 0060 refuses drifted helpers and repeated sources.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: SQL text of migration 0060.
+
+    Raises:
+        AssertionError: When the migration applies over a confirmed mapping
+            whose sources repeat.
+    """
     check_guard(
         query,
         migration,
@@ -88,7 +97,12 @@ def check_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_directory_upgrade(query: Callable[[str], Any], migration: str):
-    """Checks migration 0061 refuses drifted provider directory helpers."""
+    """Checks migration 0061 refuses drifted provider directory helpers.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: SQL text of migration 0061.
+    """
     check_guard(
         query,
         migration,
@@ -108,7 +122,12 @@ def check_directory_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_identifier_policy_upgrade(query: Callable[[str], Any], migration: str):
-    """Checks migration 0105 keeps retained facts and labels versions fixed."""
+    """Checks migration 0105 keeps retained facts and labels versions fixed.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: SQL text of migration 0105.
+    """
     check_guard(
         query,
         migration,
@@ -202,7 +221,16 @@ def check_identifier_policy_upgrade(query: Callable[[str], Any], migration: str)
 
 
 def capabilities(model: str, expected: int, **changes):
-    """A complete, synthetic capability version; each source is an explicitly invalid domain."""
+    """A complete, synthetic capability version; each source is an explicitly invalid domain.
+
+    Args:
+        model: Id of the model the version is for.
+        expected: The model's expected current version.
+        **changes: Fields that replace or add to the synthetic facts.
+
+    Returns:
+        The model capability command.
+    """
     facts = {
         "identifierPolicy": "fixed",
         "outputLimit": 64000,
@@ -222,12 +250,24 @@ def capabilities(model: str, expected: int, **changes):
 
 
 def command(model: str, expected: int):
-    """A model command for `model` at its expected version."""
+    """A model command for `model` at its expected version.
+
+    Args:
+        model: Id of the model.
+        expected: The model's expected current version.
+
+    Returns:
+        The command with a new operation id.
+    """
     return {"operationId": str(uuid4()), "modelId": model, "expectedVersion": expected}
 
 
 def check_identifier_policy_cutover(query: Callable[..., Any]):
-    """Checks the retired writer and implicit identifier policy default are gone."""
+    """Checks the retired writer and implicit identifier policy default are gone.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+    """
     old = "assistant.edit_model(uuid,uuid,integer,integer,text,date,text[],text,date,text,date,text[],text,date,text,date,text,date)"
     assert query(f"SELECT to_regprocedure('{old}') IS NULL;").strip() == "t", (
         "Retired fixed-only SQL writer remains executable"
@@ -249,7 +289,21 @@ def run_checks(
     viewer: PreviewClient,
     again,
 ):
-    """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules."""
+    """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line for the lock-holding and expiring sessions.
+        manifest: Preview manifest of the tenant and workspace.
+        environment: Environment of those psql sessions.
+        admin: First session of the preview administrator.
+        viewer: Session of the viewer.
+        again: Second session of the preview administrator, for concurrent
+            retries.
+
+    Returns:
+        The number of checks that passed.
+    """
     check_identifier_policy_cutover(query)
     contexts = Contexts(query, manifest)
     passed = 0

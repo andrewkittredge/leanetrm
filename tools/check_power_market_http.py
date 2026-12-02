@@ -19,7 +19,15 @@ def run_checks(
     hedge_trade_id,
     context: dict[str, str],
 ):
-    """Checks power contract repricing over HTTP against an independent oracle."""
+    """Checks power contract repricing over HTTP against an independent oracle.
+
+    Args:
+        client: Session switched between editor and trader profiles.
+        original: Saved operating trade request whose facility is revised and
+            which is booked again.
+        hedge_trade_id: Id of the hedge trade in the risk scope and report.
+        context: Trading context whose snapshot selects the frame.
+    """
     frame = context["snapshotId"]
     route = "physical/power-trades/"
     client.call("profile", {"profile": "editor"})

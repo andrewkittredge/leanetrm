@@ -13,7 +13,16 @@ from tools.check_booked_side_programs import literal_program
 def run_checks(
     query: Callable[[str], Any], root: Path, manifest: dict[str, Any], retained: list
 ):
-    """Checks the LNG upgrade keeps populated rows and refuses a bad predecessor."""
+    """Checks the LNG upgrade keeps populated rows and refuses a bad predecessor.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        root: Repository root holding the LNG migrations 0176 to 0179.
+        manifest: Preview manifest with the catalog, reference, tenant and
+            workspace ids.
+        retained: Pre-upgrade SQL scripts replayed inside the rolled-back
+            transaction.
+    """
 
     def body(sql: str):
         return re.sub(r"(?m)^(BEGIN|COMMIT);\s*$", "", sql)

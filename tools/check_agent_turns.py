@@ -94,7 +94,12 @@ HELPERS = (
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0069 applies: it refuses a changed helper or replaced definition, or one whose privileges differ."""
+    """Before 0069 applies: it refuses a changed helper or replaced definition, or one whose privileges differ.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        migration: Text of migration 0069, run inside rolled-back transactions.
+    """
     check_guard(
         query,
         migration,
@@ -135,7 +140,12 @@ ASK_HELPERS = (
 
 
 def check_admitted_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0071 applies: it refuses a changed ask or helper the ask relies on, or one whose privileges differ."""
+    """Before 0071 applies: it refuses a changed ask or helper the ask relies on, or one whose privileges differ.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        migration: Text of migration 0071, run inside rolled-back transactions.
+    """
     check_guard(
         query,
         migration,
@@ -195,6 +205,10 @@ def check_steps_upgrade(query: Callable[[str], Any], migration: str):
 
     The helper is one the tool steps rely on and the definition one they replace; one whose privileges differ is refused
     too.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        migration: Text of migration 0072, run inside rolled-back transactions.
     """
     check_guard(
         query,
@@ -239,6 +253,10 @@ def check_stream_upgrade(query: Callable[[str], Any], migration: str):
 
     The helper is one the stream's read relies on and the definition one it replaces. One whose privileges differ is
     refused too, among them the risk worker's to the market and reference access functions (0073).
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        migration: Text of migration 0078, run inside rolled-back transactions.
     """
     check_guard(
         query,
@@ -286,6 +304,10 @@ def check_navigation_upgrade(query: Callable[[str], Any], migration: str):
 
     The helper is one a Navigate step relies on and the definition one it replaces; one whose privileges differ is
     refused too.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        migration: Text of migration 0086, run inside rolled-back transactions.
     """
     check_guard(
         query,
@@ -325,6 +347,10 @@ def check_hosted_upgrade(query: Callable[[str], Any], migration: str):
 
     The helper is one a hosted turn's session binding relies on and the definition one it replaces; one whose privileges
     differ is refused too.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        migration: Text of migration 0087, run inside rolled-back transactions.
     """
     check_guard(
         query,
@@ -346,7 +372,12 @@ def check_hosted_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_curve_proposals_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0089 applies: it refuses a changed helper or one whose privileges differ."""
+    """Before 0089 applies: it refuses a changed helper or one whose privileges differ.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        migration: Text of migration 0089, run inside rolled-back transactions.
+    """
     helpers = (
         "assistant.agent_tools()",
         "assistant.is_navigation_target(assistant.turns,jsonb)",
@@ -373,7 +404,12 @@ def check_curve_proposals_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_job_reads_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0119 applies: it refuses a changed helper the job reads rely on or definition they replace, or one whose privileges differ."""
+    """Before 0119 applies: it refuses a changed helper the job reads rely on or definition they replace, or one whose privileges differ.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        migration: Text of migration 0119, run inside rolled-back transactions.
+    """
     helpers = (
         "assistant.agent_tools()",
         "assistant.agent_access(assistant.turns,text,text,uuid,uuid)",
@@ -405,7 +441,12 @@ def check_job_reads_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_curve_drafts_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0128 applies: it refuses a changed definition or privilege of the helpers it replaces."""
+    """Before 0128 applies: it refuses a changed definition or privilege of the helpers it replaces.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        migration: Text of migration 0128, run inside rolled-back transactions.
+    """
     helpers = (
         "assistant.agent_tools()",
         "assistant.is_navigation_target(assistant.turns,jsonb)",
@@ -439,8 +480,13 @@ def check_curve_drafts(
 ):
     """The assistant's draft-save scope (D260), playing saved drafts in SQL.
 
-    `first` and `follow` are turns of one conversation, `other` a turn of another conversation that has recorded tool
-    steps under one model call.
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        check: Asserts a named condition and prints it as passed.
+        manifest: Synthetic fixture manifest naming the catalog and revision the drafts use.
+        first: Id of a turn of one conversation.
+        follow: Id of another turn of the same conversation as `first`.
+        other: Id of a turn of another conversation that has recorded tool steps under one model call.
     """
     from tools.typed_recipe_fixture import author_token, draft_recipe, publish_recipe
 
@@ -453,7 +499,16 @@ def check_curve_drafts(
         )
 
     def curve(name: str, *generations, published: bool = False):
-        """A curve with version 1 at the last of `generations`, each a saver: None for none, 'person', or a turn id."""
+        """A curve with version 1 at the last of `generations`, each a saver: None for none, 'person', or a turn id.
+
+        Args:
+            name: Code of the synthetic curve.
+            *generations: One saver per generation, oldest first.
+            published: Whether version 1 is also published at its last generation.
+
+        Returns:
+            The curve's id and the SQL that writes it.
+        """
         identity = uuid4()
         rows = [
             draft_recipe(
@@ -616,12 +671,26 @@ def check_agent_curve_writes(
 ):
     """D260 in SQL under the agent's own request context.
 
-    `turn` runs a published version that switches on Save curve draft, asked by a market data editor under a covering
-    grant, with fencing `token`; `call` is one of its model calls, and `elsewhere` is another person's turn in another
-    conversation. The agent writes a draft only for the curve version it claimed, with the turn's token, for one
-    successful save step of that turn, while it holds DraftCustomCurves and its delegator holds WriteMarketDefinitions
-    at every write and at commit; each claim saves exactly one new generation, recorded as that step's, and the agent
-    never publishes, activates or writes anything else.
+    The agent writes a draft only for the curve version it claimed, with the turn's token, for one successful save step
+    of that turn, while it holds DraftCustomCurves and its delegator holds WriteMarketDefinitions at every write and at
+    commit; each claim saves exactly one new generation, recorded as that step's, and the agent never publishes,
+    activates or writes anything else.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        psql: psql command line for a second session that holds a lock while others wait.
+        environment: Environment variables for that psql session.
+        check: Asserts a named condition and prints it as passed.
+        contexts: Request contexts of the preview tenant and workspace the agent's contexts are issued in.
+        catalog: Id of the market data catalog the drafts are written in.
+        turn: Turn running a published version that switches on Save curve draft, asked by a market data editor under
+            a covering grant.
+        token: The turn's fencing token.
+        call: One of the turn's model calls.
+        elsewhere: Another person's turn in another conversation.
+
+    Raises:
+        AssertionError: When a commit the checks expect refused succeeds, or a claim lets a waiting write through.
     """
     principal, delegation = query(
         "SELECT a.principal_id||' '||t.delegation_id FROM assistant.turns t JOIN assistant.agents a ON a.id=t.agent_id "
@@ -972,10 +1041,19 @@ def check_assistant_curve_saves(
 ):
     """D260 through the managed store under the agent's own context.
 
-    It calls CustomCurvesStore.Save as the Save curve draft tool will run it. `turn` is a running turn of a drafting
-    agent with fencing `token` and `call` one of its model calls. Each generation the store writes records who saved it;
-    the assistant's identical save writes nothing; a refused claim writes nothing, unless the exact references it
-    resolves to have moved; and no read or receipt carries the turn's token.
+    It calls CustomCurvesStore.Save as the Save curve draft tool will run it. Each generation the store writes records
+    who saved it; the assistant's identical save writes nothing; a refused claim writes nothing, unless the exact
+    references it resolves to have moved; and no read or receipt carries the turn's token.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        check: Asserts a named condition and prints it as passed.
+        dotnet: .NET SDK executable that runs the managed store checks.
+        environment: Environment variables for the managed store checks.
+        catalog: Id of the market data catalog the drafts are saved in.
+        turn: A running turn of a drafting agent.
+        token: The turn's fencing token.
+        call: One of the turn's model calls.
     """
     principal, delegation = query(
         "SELECT a.principal_id||' '||t.delegation_id FROM assistant.turns t JOIN assistant.agents a ON a.id=t.agent_id "
@@ -1038,7 +1116,14 @@ def check_assistant_curve_saves(
     }
 
     def stored(**moved):
-        """Runs the store's checks under the agent's context; returns the identities they report."""
+        """Runs the store's checks under the agent's context; returns the identities they report.
+
+        Args:
+            **moved: Further fixture fields, such as the curve whose exact references moved.
+
+        Returns:
+            The identities the store checks report, parsed from their last output line.
+        """
         with tempfile.TemporaryDirectory() as directory:
             fixture = Path(directory) / "curve-savers.json"
             fixture.write_text(
@@ -1178,9 +1263,21 @@ def check_curve_draft_tool(
     """Save curve draft as the worker runs it (D260).
 
     AgentTools.Run, on running turns of a drafting agent a market data editor granted, records each successful save step
-    in the save's own transaction and leaves every refused one to the worker's ordinary record. `tool_turn` gives a turn
-    of that agent asked from Curve builder, pinned to a working frame, whose call stopped for tools; `editor` saves and
-    `approver` publishes as a person; `worker` holds the agent-worker lock.
+    in the save's own transaction and leaves every refused one to the worker's ordinary record.
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        check: Asserts a named condition and prints it as passed.
+        dotnet: .NET SDK executable that runs the managed tool checks.
+        environment: Environment variables for the managed tool checks.
+        catalog: Id of the market data catalog under check.
+        stamp: Suffix that makes the synthetic curve codes unique.
+        tool_turn: Gives a turn of that agent asked from Curve builder, pinned to a working frame, whose call stopped
+            for tools, with its start answer.
+        editor: Saves curves as a person.
+        approver: Publishes curves as a person.
+        worker: Holds the agent-worker lock.
+        end_turn: Ends a turn once its phase is checked.
     """
     definition = {
         "code": f"synthetic_tool_{stamp}",
@@ -1230,7 +1327,17 @@ def check_curve_draft_tool(
     }
 
     def run(phase: str, turn: Turn, started: dict[str, Any], **extra):
-        """Runs one phase of CustomCurveToolChecks; returns the identities it reports."""
+        """Runs one phase of CustomCurveToolChecks; returns the identities it reports.
+
+        Args:
+            phase: Name of the phase to run.
+            turn: Turn whose fencing token the phase presents.
+            started: The turn's start answer, naming the turn and its start.
+            **extra: Further fixture fields for the phase.
+
+        Returns:
+            The identities the phase reports, parsed from its last output line.
+        """
         with tempfile.TemporaryDirectory() as directory:
             fixture = Path(directory) / "curve-tool.json"
             fixture.write_text(
@@ -1452,6 +1559,10 @@ def check_pin_bound_upgrade(query: Callable[[str], Any], migration: str):
 
     It applies over a database whose pin_turn already carries 0122's definition, as the hosted pilot's has since its
     hotfix (D256).
+
+    Args:
+        query: Runs SQL as the preview database owner and returns its output.
+        migration: Text of migration 0122, run inside rolled-back transactions.
     """
     check_guard(
         query,
@@ -1479,6 +1590,9 @@ def conversation_0072():
 
     A schema of its own lets its parameters keep their names. It is for a transaction that creates it to compare with
     the read that replaced it and then rolls back.
+
+    Returns:
+        SQL that creates the `stream_check` schema and its conversation read, executable by the runtime.
     """
     text = (ROOT / "db/migrations/0072_tool_steps.sql").read_text()
     start = text.index("CREATE OR REPLACE FUNCTION assistant.conversation(")
@@ -1494,12 +1608,28 @@ def conversation_0072():
 
 
 def literal(value):
-    """Returns `value` as a quoted SQL literal, or `NULL` for None."""
+    """Returns `value` as a quoted SQL literal, or `NULL` for None.
+
+    Args:
+        value: Value quoted by its string form, with single quotes doubled.
+
+    Returns:
+        The SQL literal text.
+    """
     return "NULL" if value is None else "'" + str(value).replace("'", "''") + "'"
 
 
 def lapsed_in(failure: str | None, function: str):
-    """Whether a verbose error output is a lapsed authority that `function`'s own recheck refused."""
+    """Whether a verbose error output is a lapsed authority that `function`'s own recheck refused.
+
+    Args:
+        failure: Verbose error output, or None when nothing failed.
+        function: Assistant function expected to refuse; `pin_turn` also matches `pin_market_turn`, and `ask_turn`
+            matches `ask_turn_core`.
+
+    Returns:
+        True when the output is a 42501 refusal raised by `assistant.grant_actor` called directly from that function.
+    """
     entry = re.escape(function)
     if function == "pin_turn":
         entry = "(?:pin_turn|pin_market_turn)"
@@ -1533,7 +1663,22 @@ def run_checks(
     environment: dict[str, str],
     dotnet,
 ):
-    """Runs the turn, tool step, source, cancellation and recovery checks."""
+    """Runs the turn, tool step, source, cancellation and recovery checks.
+
+    Args:
+        url: Base URL of the running preview API.
+        query: Runs SQL as the preview database owner and returns its output.
+        psql: psql command line for further sessions, such as the agent worker's.
+        manifest: Synthetic fixture manifest naming the catalogs.
+        environment: Environment variables for those sessions and the managed checks.
+        dotnet: .NET SDK executable that runs the managed checks.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When a check fails or a tool step is not refused as expected.
+    """
     contexts = Contexts(query, manifest)
     passed = 0
 
@@ -1776,8 +1921,19 @@ def run_checks(
     ):
         """A step answering `turn`'s next tool request.
 
-        `access` lists what a read ran under, as (function, catalog, permission) or as JSON, and `target` is the JSON of
-        the navigation target a Navigate step issued.
+        Args:
+            turn: Running turn whose next tool request the step answers.
+            tool: Name of the requested tool.
+            operation: Operation the step ran, or None when it ran none.
+            arguments: JSON arguments of the request, or None.
+            code: Refusal code, or None for a step that succeeded.
+            at: SQL expression for when the step's read ran, or None.
+            access: What a read ran under, as (function, catalog, permission) tuples or as JSON.
+            target: JSON of the navigation target a Navigate step issued.
+            token: Fencing token presented instead of the turn's own.
+
+        Returns:
+            SQL calling `assistant.record_tool_step` with these values.
         """
         accesses = (
             access
@@ -1813,13 +1969,34 @@ def run_checks(
         code: str | None = None,
         arguments: str = '{"curve":"test_curve"}',
     ):
-        """The step of a read that ran under `access`, by default the catalog's market data."""
+        """The step of a read that ran under `access`, by default the catalog's market data.
+
+        Args:
+            turn: Running turn whose tool request the read answers.
+            tool: Name of the requested tool.
+            access: What the read ran under, as for `step_sql`.
+            code: Refusal code, or None for a read that succeeded.
+            arguments: JSON arguments of the request.
+
+        Returns:
+            The parsed answer of `record_tool_step`, run as the worker.
+        """
         return as_worker(
             f"SELECT {step_sql(turn, tool, 'market_data.curves_v1', arguments, code, 'clock_timestamp()', access or market)}::text;"
         )
 
     def declined(turn: Turn, code, tool="read_current_page", arguments="{}"):
-        """The step of a request refused before any read."""
+        """The step of a request refused before any read.
+
+        Args:
+            turn: Running turn whose tool request is refused.
+            code: Refusal code the step records.
+            tool: Name of the refused tool.
+            arguments: JSON arguments of the request.
+
+        Returns:
+            The parsed answer of `record_tool_step`, run as the worker.
+        """
         return as_worker(
             f"SELECT {step_sql(turn, tool, arguments=arguments, code=code)}::text;"
         )
@@ -1861,7 +2038,14 @@ def run_checks(
         )
 
     def dimensions(turn: Turn):
-        """Per usage dimension, the count its calls reported and how many calls left it unknown."""
+        """Per usage dimension, the count its calls reported and how many calls left it unknown.
+
+        Args:
+            turn: Turn whose usage event is read.
+
+        Returns:
+            A (count, unknown calls) pair for uncached input, cache read, cache write, output and reasoning.
+        """
         summary = usage_of(turn)
         return [
             (summary[d]["count"], summary[d]["unknownCalls"])
@@ -1869,7 +2053,16 @@ def run_checks(
         ]
 
     def ran(turn: Turn, profile: str = "trader", **request):
-        """An admitted, pinned and started turn."""
+        """An admitted, pinned and started turn.
+
+        Args:
+            turn: Turn to ask, pin and start; receives its id.
+            profile: Profile of the person who asks and pins.
+            **request: Further `ask_turn` arguments, such as the agent id.
+
+        Returns:
+            The worker's answer to starting the turn.
+        """
         asked = ask(turn, profile, **request)
         assert "turn" in asked, asked
         pin(turn, profile)
@@ -1890,7 +2083,15 @@ def run_checks(
         )
 
     def after(change, write):
-        """A worker write's answer in a transaction that first makes `change` and then rolls back."""
+        """A worker write's answer in a transaction that first makes `change` and then rolls back.
+
+        Args:
+            change: SQL run as the owner before the write.
+            write: SQL expression of the worker write, run as the runtime.
+
+        Returns:
+            The write's parsed answer.
+        """
         return answer(
             query(
                 f"BEGIN;{change}SET SESSION AUTHORIZATION preview_runtime;SELECT {write}::text;ROLLBACK;"
@@ -1901,7 +2102,15 @@ def run_checks(
         return after(change, worker_sql("open_turn_call", turn))
 
     def waits(work: Callable[[], Any], operation: str):
-        """Starts `work` in a thread and returns once it waits for a lock in `operation`, with the thread and its answer."""
+        """Starts `work` in a thread and returns once it waits for a lock in `operation`, with the thread and its answer.
+
+        Args:
+            work: Call whose result becomes the answer.
+            operation: Name of the database function in which `work` waits for a lock.
+
+        Returns:
+            The thread and a dict that receives the answer under "answer".
+        """
         answers = {}
         thread = threading.Thread(target=lambda: answers.update(answer=work()))
         thread.start()
@@ -2529,7 +2738,14 @@ def run_checks(
 
     # What stops a call (§7.1): a changed capability version, a price withdrawn, an unqualified model or provider.
     def subject(name: str):
-        """A model of its own and an agent on it, granted to the trader."""
+        """A model of its own and an agent on it, granted to the trader.
+
+        Args:
+            name: Distinguishes the model's and agent's synthetic names.
+
+        Returns:
+            The model id and the published agent's state.
+        """
         model_id = fixture.model(f"model-turn-{name}-{stamp}")
         agent_state = agent(name, model_id)
         grant(trader, agent_state)
@@ -2847,7 +3063,16 @@ def run_checks(
     cancels = [stopped.id, early.id, later.id, ending.id]
 
     def cancelled_by(source: Callable[..., Any], agent_id=None):
-        """Runs `source` while a trader turn runs: the cancel it requests and how the worker's next call then ends the turn."""
+        """Runs `source` while a trader turn runs: the cancel it requests and how the worker's next call then ends the turn.
+
+        Args:
+            source: Action expected to request the cancel.
+            agent_id: Agent the turn runs, or None for the guide.
+
+        Returns:
+            The turn's state and cancel code after `source`, its state and outcome after the next call, and whether
+            that call opened.
+        """
         turn = Turn()
         ran(turn, agent_id=agent_id)
         source()
@@ -2930,7 +3155,14 @@ def run_checks(
     hosted_issuer = "https://hosted.synthetic.invalid/local"
 
     def hosted_account(name: str):
-        """A hosted account holding the trader role, with a password it can sign in with, that has granted the guide."""
+        """A hosted account holding the trader role, with a password it can sign in with, that has granted the guide.
+
+        Args:
+            name: Distinguishes the account's synthetic login and display name.
+
+        Returns:
+            The account's principal id.
+        """
         person = str(uuid4())
         query(
             f"INSERT INTO security.principals VALUES('{person}','human',true);"
@@ -2950,7 +3182,14 @@ def run_checks(
         return person
 
     def signed_in(person: str):
-        """A new sign-in session of the account, as its digest: the authenticator finishes a verified login, as the API does."""
+        """A new sign-in session of the account, as its digest: the authenticator finishes a verified login, as the API does.
+
+        Args:
+            person: Principal id of the hosted account.
+
+        Returns:
+            The new session's token digest.
+        """
         digest = secrets.token_hex(32)
         version, password_hash = query(
             f"SELECT credential_version||' '||password_hash FROM security.hosted_accounts WHERE principal_id='{person}';"
@@ -2978,7 +3217,13 @@ def run_checks(
         )
 
     def hosted_ran(turn: Turn, person: str, digest: str):
-        """An admitted, pinned and started turn the account asked in the sign-in session `digest`."""
+        """An admitted, pinned and started turn the account asked in the sign-in session `digest`.
+
+        Args:
+            turn: Turn to ask, pin and start; receives its id.
+            person: Principal id of the hosted account that asks.
+            digest: Token digest of the sign-in session the ask binds.
+        """
         asked = answer(
             as_hosted(
                 digest,
@@ -3014,8 +3259,14 @@ def run_checks(
     def hosted_cancel(revoke: Callable[..., Any]):
         """Runs `revoke` while an account's turn runs in a sign-in session `revoke` names.
 
-        Another account's turn runs on meanwhile. Returns the cancel it requests, how the worker's next call then ends
-        the turn, and the other turn's state.
+        Another account's turn runs on meanwhile.
+
+        Args:
+            revoke: Revokes a session, called with the account's principal id and the session's digest.
+
+        Returns:
+            The cancel it requests, how the worker's next call then ends the turn, whether that call opened, and the
+            other turn's state.
         """
         person, other = (
             hosted_account(f"r{uuid4().hex[:6]}"),
@@ -3613,7 +3864,16 @@ def run_checks(
     )
 
     def as_0072(conversation_id, after: int, setup: str = ""):
-        """The conversation read and 0072's, side by side, in a transaction that rolls back."""
+        """The conversation read and 0072's, side by side, in a transaction that rolls back.
+
+        Args:
+            conversation_id: Conversation both reads return.
+            after: Event sequence after which the reads return events.
+            setup: SQL run first in the transaction.
+
+        Returns:
+            The current read's output and 0072's.
+        """
         lines = [
             line
             for line in contexts.rolled_back(
@@ -4243,6 +4503,13 @@ def run_checks(
 
         The write is sent while a revocation of their role holds the epoch row, and the answer is taken once that
         revocation commits.
+
+        Args:
+            name: Names the new trader's synthetic login.
+            write: Gives the SQL expression of a worker write for the turn.
+
+        Returns:
+            The turn and the write's answer.
         """
         grant(persona(name, ["trader"]), reader)
         turn = Turn()
@@ -4309,7 +4576,14 @@ def run_checks(
     )
 
     def compared(change):
-        """After `change`, each access as an issued agent context answers it and as the source-access check does."""
+        """After `change`, each access as an issued agent context answers it and as the source-access check does.
+
+        Args:
+            change: SQL run first in the rolled-back transaction.
+
+        Returns:
+            The issued context's answers and the source-access check's, each as comma-separated booleans.
+        """
         return query(
             f"BEGIN;{change}\nSELECT concat_ws(',',{mirrored}) AS mirrored FROM assistant.turns t WHERE t.id='{probe.id}' \\gset\n"
             "SET SESSION AUTHORIZATION preview_authenticator;\n"

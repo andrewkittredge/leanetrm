@@ -24,7 +24,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def fixture(root: Path):
-    """Returns the baseline fixture with gas pricing and imbalance days added."""
+    """Returns the baseline fixture with gas pricing and imbalance days added.
+
+    Args:
+        root: Repository root holding the synthetic fixture files.
+
+    Returns:
+        The reference, market and access SQL, with the trading fixture appended
+        to access, and the fixture manifest.
+    """
     from tools.gas_pricing_fixture import add_fixture
 
     reference, market, access, manifest = add_fixture(
@@ -39,7 +47,17 @@ def fixture(root: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], dotnet):
-    """Upgrades a populated 0444 database to 0445 and checks cash-out data holds."""
+    """Upgrades a populated 0444 database to 0445 and checks cash-out data holds.
+
+    Args:
+        query: Runs SQL on the owned database; raises `RuntimeError` on failure.
+        manifest: Fixture manifest with the catalog, tenant and workspace ids.
+        dotnet: Path of the dotnet executable that runs the baseline API.
+
+    Raises:
+        AssertionError: When the baseline API does not start or the upgrade
+            accepts drifted predecessor sources or keys.
+    """
     from tools.check_gas_pricing import request
     from tools.preview_client import PreviewClient
     from tools.run_preview import reserve_port

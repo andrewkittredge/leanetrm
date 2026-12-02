@@ -14,7 +14,13 @@ POLICY = "complete_effective_timeline_v1"
 
 
 def run_checks(url: str, manifest: dict[str, Any], query: Callable[..., Any]):
-    """Checks activation selection, pins, gaps, idempotent writes and authority."""
+    """Checks activation selection, pins, gaps, idempotent writes and authority.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Synthetic fixture manifest naming the catalog.
+        query: Runs SQL on the preview database and returns its output.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

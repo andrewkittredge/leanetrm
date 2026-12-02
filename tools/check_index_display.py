@@ -9,7 +9,16 @@ from tools.check_reference_editing import main
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks index renames, retries, denied financial edits and labels."""
+    """Checks index renames, retries, denied financial edits and labels.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, reference revision,
+            tenant and workspace.
+
+    Raises:
+        AssertionError: When an edit expected to be refused succeeds.
+    """
     catalog, source, tenant, workspace = [
         manifest[key]
         for key in (

@@ -53,7 +53,14 @@ DAY_START_MINUTE, OFFSET_SECONDS = 540, -21600
 
 
 def published_at(day: date):
-    """The last weekday before the gas day: Friday's publication prices Saturday, Sunday and Monday."""
+    """The last weekday before the gas day: Friday's publication prices Saturday, Sunday and Monday.
+
+    Args:
+        day: Gas day being priced.
+
+    Returns:
+        18:00 UTC on that weekday, as ISO text.
+    """
     before = day - timedelta(days=1)
     while before.weekday() >= 5:
         before -= timedelta(days=1)
@@ -61,7 +68,14 @@ def published_at(day: date):
 
 
 def fixing(day: date):
-    """Synthetic final daily index values that reproduce the demo's cash by month."""
+    """Synthetic final daily index values that reproduce the demo's cash by month.
+
+    Args:
+        day: Gas day of the fixing.
+
+    Returns:
+        The day's final index value.
+    """
     if day.month == 9:
         return Decimal("2.90")
     if day.month == 10 or day <= date(2026, 11, 2):
@@ -79,6 +93,10 @@ def marks():
 
     The daily branch covers the whole daily term, since the published curve is evaluated over its complete
     shape; an ended gas day is marked at its own fixing and is never demanded by the started lifecycle.
+
+    Returns:
+        Daily rows from the term start through November, then one December
+            monthly row; `source` indexes `SOURCES`.
     """
     basis = Decimal("0.08")
 
@@ -102,7 +120,19 @@ def marks():
 
 
 def add_fixture(reference: str, market, security, manifest: dict[str, Any]):
-    """Add the in-term hub location, curves, fixings, marks and accounts."""
+    """Add the in-term hub location, curves, fixings, marks and accounts.
+
+    Args:
+        reference: Reference fixture SQL, returned unchanged.
+        market: Market fixture SQL extended with the location, curves,
+            fixings and marks.
+        security: Security fixture SQL extended with the accounts.
+        manifest: Preview manifest whose frames gain the close and expired
+            frames.
+
+    Returns:
+        The updated `(reference, market, security, manifest)`.
+    """
     for frame in manifest["frames"]:
         frame["observationIds"] = list(frame["observationIds"])
     refs = [
@@ -253,7 +283,17 @@ INSERT INTO security.role_grants SELECT gen_random_uuid(),'{principal}',id,'{TEN
 
 
 def custom_curves(publish: Callable[[Any], Any], sources: dict, catalog: str):
-    """Publish the mixed location curve: daily hub plus basis through November, then one monthly December point."""
+    """Publish the mixed location curve: daily hub plus basis through November, then one monthly December point.
+
+    Args:
+        publish: Saves and publishes a custom curve definition and returns the
+            published curve.
+        sources: Curve sources by code, with their contracts.
+        catalog: Market catalog id of the published branch curves.
+
+    Returns:
+        The published mixed location curve.
+    """
 
     def branch(code: str, name: str, hub, basis: str):
         return daily_branch(publish, sources, code, name, hub, basis)
@@ -316,7 +356,22 @@ def daily_branch(
     basis_weight: str = "1",
     omit=None,
 ):
-    """A location curve of hub plus basis_weight times basis per source contract pair; omit leaves out the pair starting that day."""
+    """A location curve of hub plus basis_weight times basis per source contract pair; omit leaves out the pair starting that day.
+
+    Args:
+        publish: Saves and publishes a custom curve definition and returns the
+            published curve.
+        sources: Curve sources by code, with their contracts.
+        code: Code of the new curve.
+        name: Display name of the new curve.
+        hub: Source code of the hub curve.
+        basis: Source code of the basis curve.
+        basis_weight: Weight applied to each basis contract.
+        omit: Delivery start of the contract pair to leave out; none when None.
+
+    Returns:
+        The published location curve.
+    """
     pairs = [
         pair
         for pair in zip(sources[hub]["contracts"], sources[basis]["contracts"])
@@ -385,7 +440,18 @@ def daily_branch(
 
 
 def premium_curve(publish: Callable[..., Any], sources: dict, omit: str | None = None):
-    """A daily location curve at hub plus 3.25 times basis: the Nov 7-9 weekend strip marks 3.14 + 0.26 = 3.40 against its 3.22 fixing."""
+    """A daily location curve at hub plus 3.25 times basis: the Nov 7-9 weekend strip marks 3.14 + 0.26 = 3.40 against its 3.22 fixing.
+
+    Args:
+        publish: Saves and publishes a custom curve definition and returns the
+            published curve.
+        sources: Curve sources by code, with their contracts.
+        omit: Delivery start of the contract pair to leave out, giving the
+            `_gap` curve; none when None.
+
+    Returns:
+        The published premium location curve.
+    """
     return daily_branch(
         publish,
         sources,
@@ -404,7 +470,19 @@ def trade(
     setup: str,
     curve: dict[str, Any],
 ):
-    """Receive 100 MMBtu per gas day, 1 September to 31 December 2026; pay the daily index plus 0.00 on the 10th of the next month."""
+    """Receive 100 MMBtu per gas day, 1 September to 31 December 2026; pay the daily index plus 0.00 on the 10th of the next month.
+
+    Args:
+        context: Trading context included in the request.
+        location: Catalog location supplying the definition revision and
+            delivery point.
+        books: Books whose first entry receives the trade.
+        setup: Gas setup id.
+        curve: Published curve projecting the daily index.
+
+    Returns:
+        The gas composition booking request.
+    """
     calendar = {
         "revision": {"catalogId": RCAT, "revisionId": RREV},
         "code": "test_utc_every_day",

@@ -36,7 +36,13 @@ class ProcessRssSampler:
     """
 
     def __init__(self, pid: int | None, interval_seconds: float = 0.1, read=None):
-        """Store the process, interval and reader and prepare the thread."""
+        """Store the process, interval and reader and prepare the thread.
+
+        Args:
+            pid: Process id of the owned API to sample.
+            interval_seconds: Seconds between background samples.
+            read: Reads the resident bytes of `pid`; defaults to the API RSS reader.
+        """
         from tools.benchmark_interval_series import api_resident_bytes
 
         self.pid, self.interval = pid, interval_seconds
@@ -58,14 +64,22 @@ class ProcessRssSampler:
             self._sample()
 
     def __enter__(self):
-        """Take a boundary sample and start background sampling."""
+        """Take a boundary sample and start background sampling.
+
+        Returns:
+            This sampler.
+        """
         self.started = time.perf_counter()
         self._sample()
         self.thread.start()
         return self
 
     def __exit__(self, *_):
-        """Stop sampling and take a final sample unless the thread is stuck."""
+        """Stop sampling and take a final sample unless the thread is stuck.
+
+        Args:
+            *_: Exception type, value and traceback, which are ignored.
+        """
         self.stop.set()
         # The production reader itself has a ten-second subprocess deadline.
         # A stuck sampler must not prevent the measured failure being reported.
@@ -77,7 +91,12 @@ class ProcessRssSampler:
         self.ended = time.perf_counter()
 
     def report(self):
-        """Summarize sample count, gaps, peak and completion RSS and errors."""
+        """Summarize sample count, gaps, peak and completion RSS and errors.
+
+        Returns:
+            The sampling status, interval, sample count, observation span, largest
+                gap, sampled peak and completion RSS and recorded errors.
+        """
         gaps = [b[0] - a[0] for a, b in zip(self.samples, self.samples[1:])]
         return {
             "status": "sampled" if self.samples and not self.errors else "incomplete",
@@ -97,7 +116,18 @@ class ProcessRssSampler:
 
 
 def api_artifacts(pid: int | None):
-    """Hash the private DLLs named by the owned API command, not mutable build output."""
+    """Hash the private DLLs named by the owned API command, not mutable build output.
+
+    Args:
+        pid: Process id of the owned preview API.
+
+    Returns:
+        SHA-256 and last-modified time keyed by API and market-data DLL name.
+
+    Raises:
+        RuntimeError: When the command does not name exactly one API DLL or the
+            DLL is outside the marked disposable preview.
+    """
     command = subprocess.run(
         ["ps", "-ww", "-o", "command=", "-p", str(pid)],
         capture_output=True,
@@ -133,12 +163,27 @@ def api_artifacts(pid: int | None):
 
 
 def instant(value: datetime):
-    """Format a datetime as a UTC ISO instant with a `Z` suffix."""
+    """Format a datetime as a UTC ISO instant with a `Z` suffix.
+
+    Args:
+        value: Aware datetime to format.
+
+    Returns:
+        The UTC ISO 8601 text ending in `Z`.
+    """
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def midnight(day: str, zone: str):
-    """Return local midnight of `day` in `zone` as a UTC datetime."""
+    """Return local midnight of `day` in `zone` as a UTC datetime.
+
+    Args:
+        day: ISO calendar date.
+        zone: IANA time zone whose midnight starts the day.
+
+    Returns:
+        The UTC instant of that local midnight.
+    """
     return datetime.fromisoformat(day).replace(tzinfo=ZoneInfo(zone)).astimezone(UTC)
 
 
@@ -150,7 +195,19 @@ def expected_value(
     peak_start: int = 7,
     contract_mw: int = 80,
 ):
-    """Integrate independent weekday civil-time membership; no HTTP output inputs."""
+    """Integrate independent weekday civil-time membership; no HTTP output inputs.
+
+    Args:
+        first: First local delivery date, inclusive.
+        last: Local end date, exclusive.
+        zone: IANA time zone of the civil delivery clock.
+        minutes: Native interval length in minutes.
+        peak_start: Local hour the sixteen-hour weekday peak block starts.
+        contract_mw: Contract capacity in MW.
+
+    Returns:
+        The exact expected value, interval count, elapsed hours and peak hours.
+    """
     start, end = midnight(first, zone), midnight(last, zone)
     at = start
     step = timedelta(minutes=minutes)
@@ -173,7 +230,19 @@ def terms(
     last: str = "2031-12-01",
     five: bool = True,
 ):
-    """Build PPA profile terms for a workload, optionally with five Sides."""
+    """Build PPA profile terms for a workload, optionally with five Sides.
+
+    Args:
+        manifest: Preview fixture manifest with the PPA booking workloads.
+        minutes: Interval length that selects the workload clock and series.
+        first: First delivery date, inclusive.
+        last: Delivery end date, exclusive.
+        five: Whether to add fixed-charge, certificate delivery and certificate
+            payment memberships to the two base Sides.
+
+    Returns:
+        The PPA terms for the selected workload.
+    """
     from tools.check_ppa_bookings_http import profile_terms
 
     result = profile_terms(manifest)
@@ -228,7 +297,14 @@ class HttpFixture:
     """Trader and editor preview clients for the PPA HTTP workloads."""
 
     def __init__(self, url: str, manifest: dict[str, Any], frame):
-        """Open trader and editor sessions and select a non-PPA frame."""
+        """Open trader and editor sessions and select a non-PPA frame.
+
+        Args:
+            url: Loopback origin of the preview API.
+            manifest: Preview fixture manifest with the PPA booking workloads.
+            frame: Initial frame, replaced by the first workspace frame without a
+                PPA bundle.
+        """
         self.manifest, self.frame, self.heads = manifest, frame, {}
         self.client = PreviewClient(url)
         self.client.bootstrap()
@@ -243,11 +319,24 @@ class HttpFixture:
         self.editor.bootstrap()
 
     def cutoff(self):
-        """Return the current interval-series knowledge cutoff."""
+        """Return the current interval-series knowledge cutoff.
+
+        Returns:
+            The `knownAt` instant of the interval-series read.
+        """
         return self.client.call("interval-series")["knownAt"]
 
     def revise(self, series, first: str, values: list[Any]):
-        """Revise one interval-series segment and track its head revision."""
+        """Revise one interval-series segment and track its head revision.
+
+        Args:
+            series: Id of the interval series to revise.
+            first: Instant at which the segment starts.
+            values: Interval values of the segment.
+
+        Returns:
+            The revise response with the interval count and new revision.
+        """
         body = {
             "requestId": str(uuid4()),
             "seriesId": series,
@@ -264,7 +353,16 @@ class HttpFixture:
         return result
 
     def load(self, minutes: int, first: str, last: str):
-        """Upload shape and forecast inputs in chunks; return the count."""
+        """Upload shape and forecast inputs in chunks; return the count.
+
+        Args:
+            minutes: Interval length that selects the workload series.
+            first: First local date, inclusive.
+            last: Local end date, exclusive.
+
+        Returns:
+            The number of intervals uploaded to each series.
+        """
         fixture = self.manifest["ppaBookings"]["workloads"][str(minutes)]
         start, end = midnight(first, fixture["zone"]), midnight(last, fixture["zone"])
         step = timedelta(minutes=minutes)
@@ -292,7 +390,24 @@ class HttpFixture:
         expected: int = 200,
         **changes,
     ):
-        """Request a PPA preview for draft terms, trades or books."""
+        """Request a PPA preview for draft terms, trades or books.
+
+        Args:
+            selected_terms: PPA terms with the definition and reference revisions.
+            first: Draft coverage start.
+            last: Draft coverage end.
+            quantity: Draft contract quantity.
+            scope: `draft`, `trades` or `books`.
+            ids: Selected trade or book ids.
+            known: Knowledge cutoff; defaults to the current interval-series cutoff.
+            frame: Snapshot id; defaults to the fixture frame.
+            detail: Months whose detail rows are requested.
+            expected: Expected HTTP status.
+            **changes: Request body fields that override the built ones.
+
+        Returns:
+            The PPA preview response.
+        """
         body = {
             "snapshotId": frame or self.frame,
             "definitionRevisionId": selected_terms["definitionRevisionId"],
@@ -320,7 +435,18 @@ class HttpFixture:
         book: str | None = None,
         quantity: str = "80",
     ):
-        """Build a new PPA booking request body for the given coverage."""
+        """Build a new PPA booking request body for the given coverage.
+
+        Args:
+            selected_terms: PPA terms to book.
+            first: Coverage start.
+            last: Coverage end.
+            book: Book id; defaults to the second synthetic book.
+            quantity: Contract quantity.
+
+        Returns:
+            The booking request with a fresh operation id.
+        """
         if book is None:
             book = "d1000000-0000-0000-0000-000000000002"
         body = {
@@ -348,7 +474,18 @@ class HttpFixture:
         book: str | None = None,
         quantity: str = "80",
     ):
-        """Book PPA terms once; return the outcome and request body."""
+        """Book PPA terms once; return the outcome and request body.
+
+        Args:
+            selected_terms: PPA terms to book.
+            first: Coverage start.
+            last: Coverage end.
+            book: Book id; defaults to the second synthetic book.
+            quantity: Contract quantity.
+
+        Returns:
+            The booking response and the request body sent.
+        """
         body = self.booking_request(selected_terms, first, last, book, quantity)
         return self.client.call("ppa/book", body), body
 
@@ -365,6 +502,19 @@ class HttpFixture:
         Each client attempt cancels before the server's unchanged20s deadline.
         Retry only transport timeout, with the exact original operation/terms.
         A structured refusal or any other server error remains a failed check.
+
+        Args:
+            selected_terms: PPA terms to book.
+            first: Coverage start.
+            last: Coverage end.
+            book: Book id; defaults to the second synthetic book.
+            quantity: Contract quantity.
+
+        Returns:
+            The booking response and the request body sent.
+
+        Raises:
+            TimeoutError: When the twelfth attempt also times out.
         """
         body = self.booking_request(selected_terms, first, last, book, quantity)
         for attempt in range(12):
@@ -380,7 +530,15 @@ class HttpFixture:
 
 
 def check_http_reuse(fixture: HttpFixture):
-    """Two durable trade bindings share one covered unit calculation in one request."""
+    """Two durable trade bindings share one covered unit calculation in one request.
+
+    Args:
+        fixture: Preview sessions that load inputs, book and preview.
+
+    Returns:
+        The reuse report, with work counts on success or the error on a
+            qualification miss.
+    """
     report = {
         "instruments": 1,
         "bindings": 2,
@@ -439,7 +597,14 @@ def check_http_reuse(fixture: HttpFixture):
 
 
 def retained_storage(query: Callable[[Any], Any]):
-    """Application-visible content counts and allocated bytes, including TOAST/indexes."""
+    """Application-visible content counts and allocated bytes, including TOAST/indexes.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+
+    Returns:
+        Row count, table-and-TOAST bytes and index bytes keyed by schedule table.
+    """
     tables = (
         "side_schedules",
         "side_schedule_rows",
@@ -464,7 +629,15 @@ def retained_storage(query: Callable[[Any], Any]):
 
 
 def storage_delta(before: dict[str, dict[str, int]], after: dict[str, dict[str, int]]):
-    """Return per-table metric differences between two storage readings."""
+    """Return per-table metric differences between two storage readings.
+
+    Args:
+        before: Storage reading taken before booking.
+        after: Storage reading taken after booking.
+
+    Returns:
+        Each table's metrics in `after` minus those in `before`.
+    """
     return {
         table: {metric: values[metric] - before[table][metric] for metric in values}
         for table, values in after.items()
@@ -474,7 +647,17 @@ def storage_delta(before: dict[str, dict[str, int]], after: dict[str, dict[str, 
 def run_benchmark(
     fixture: HttpFixture, query: Callable[..., Any], api_pid: int | None, dotnet
 ):
-    """Run the reuse check and timed hourly and quarter-hour PPA workloads."""
+    """Run the reuse check and timed hourly and quarter-hour PPA workloads.
+
+    Args:
+        fixture: Preview sessions that load inputs, book and preview.
+        query: Runs SQL on the preview database and returns its text result.
+        api_pid: Process id of the owned API that is sampled and hashed.
+        dotnet: Path of the dotnet executable whose SDK version is reported.
+
+    Returns:
+        The benchmark report with environment, reuse check and workload results.
+    """
     from tools.benchmark_interval_series import environment
 
     metadata = environment(query, dotnet)

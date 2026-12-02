@@ -39,7 +39,16 @@ def _insert(market, definitions: list[str], observations: list[str]):
 
 
 def prepare_primary(market, manifest: dict[str, Any]):
-    """The target and override indices have distinct final series for one month."""
+    """The target and override indices have distinct final series for one month.
+
+    Args:
+        market: Market fixture SQL that gains the override curve and series.
+        manifest: Preview manifest; gains the fixing frames and their observations
+            in place.
+
+    Returns:
+        The extended market SQL.
+    """
     references = [
         f"INSERT INTO ref_data.price_index_definitions SELECT catalog_id,revision_id,'{code}',commodity_code,location_code,currency_code,quote_unit_code,quote_multiplier,calendar_code FROM ref_data.price_index_definitions WHERE(catalog_id,revision_id,code)=({R},'test_price');"
         for code in (INDEX, UNQUALIFIED)
@@ -81,7 +90,16 @@ def prepare_primary(market, manifest: dict[str, Any]):
 
 
 def prepare_daily(market, manifest: dict[str, Any]):
-    """Each daily override fixing has its own immutable series and final fact."""
+    """Each daily override fixing has its own immutable series and final fact.
+
+    Args:
+        market: Market fixture SQL that gains the daily fixing series.
+        manifest: Preview manifest; gains the fixing frames and their observations
+            in place.
+
+    Returns:
+        The extended market SQL.
+    """
     revision = manifest["revisionId"]
     definitions = []
     actuals = []
@@ -127,7 +145,14 @@ def run_checks(
     manifest: dict[str, Any],
     frames: dict,
 ):
-    """Checks selected settlement indices in pricing, risk and booking."""
+    """Checks selected settlement indices in pricing, risk and booking.
+
+    Args:
+        client: Trader session that prices, values and books the swaps.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the trading catalog.
+        frames: Initial workspace frames by their instant to the second.
+    """
     from tools.check_blotter_valuation_status import risk_request
     from tools.check_index_fixings import booking, draft, swap_index
 

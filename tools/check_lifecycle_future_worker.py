@@ -23,7 +23,14 @@ from tools.preview_fixture import fixture as baseline
 
 
 def fixture(root: Path):
-    """Returns the baseline preview fixture with fixing frames enabled."""
+    """Returns the baseline preview fixture with fixing frames enabled.
+
+    Args:
+        root: Repository root the fixture files are read from.
+
+    Returns:
+        The baseline reference, market, security and manifest fixture.
+    """
     return baseline(root, fixing_frames=True)
 
 
@@ -38,7 +45,20 @@ def checks(
     | None = None,
     job_checks: Callable[[Any, Any, Any], Any] | None = None,
 ):
-    """Runs the futures economic workers and checks source and margin replay."""
+    """Runs the futures economic workers and checks source and margin replay.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        execution_price: Execution price of the booked futures trade.
+        daily_at: Time of the daily margin occurrence.
+        daily_due_at: Due time of the daily margin occurrence.
+        source_fields: Builds extra worker packet fields from query, manifest and source.
+        job_checks: Runs further checks on the submitted worker job receipts.
+
+    Raises:
+        RuntimeError: When the risk worker exits with an error.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

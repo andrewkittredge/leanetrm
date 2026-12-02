@@ -9,7 +9,18 @@ PUBLISHED = "1918e843d3f761ae794312ab0ce254df33ef0197aedd8004e1893454bc701098"
 
 
 def owner_only_prefix(query: Callable[..., Any], prefix: str):
-    """Checks a prefix keeps the published writer and owner-only swing calls."""
+    """Checks a prefix keeps the published writer and owner-only swing calls.
+
+    Args:
+        query: Runs SQL on the database being upgraded.
+        prefix: Migration prefix named in failures and the PASS line.
+
+    Raises:
+        AssertionError: When the writer differs from the published one, a swing
+            object is accessible to a runtime role, or a role may call an
+            owner-only swing function.
+        RuntimeError: When a refused call fails for another reason.
+    """
     assert (
         query("""SELECT to_regclass('security.gas_swing_booking_frames') IS NULL AND
         to_regprocedure('security.attest_gas_swing_booking_frame(uuid,uuid,uuid,jsonb,uuid,timestamptz,timestamptz)') IS NULL""")
@@ -73,7 +84,16 @@ def owner_only_prefix(query: Callable[..., Any], prefix: str):
 
 
 def resource_cases(query: Callable[..., Any]):
-    """Checks native swing booking work against the portable resource fixture."""
+    """Checks native swing booking work against the portable resource fixture.
+
+    Args:
+        query: Runs SQL on the database under test.
+
+    Raises:
+        AssertionError: When a case's work or refusal differs from the fixture,
+            or a thirty-year first deadline is admitted.
+        RuntimeError: When that deadline fails for another reason.
+    """
     import json
     from pathlib import Path
 
@@ -181,7 +201,15 @@ def resource_cases(query: Callable[..., Any]):
 
 
 def install_chain(query: Callable[[str], Any], migrations):
-    """Installs the swing migrations in order, checking guards and each prefix."""
+    """Installs the swing migrations in order, checking guards and each prefix.
+
+    Args:
+        query: Runs SQL on the database being upgraded.
+        migrations: The 0403, 0404 and 0405 migration files, in order.
+
+    Returns:
+        The gas program shape function source before the final migration.
+    """
     from tools.check_fact_anchor_upgrade import run_checks
     from tools.check_gas_swing import overload_guard, period_predecessor, predecessor
 
@@ -220,7 +248,24 @@ def native_prefixes(
     label: str,
     retained: Callable[[], None] | None = None,
 ):
-    """Checks booking replay and expanded-booking refusal at each migration prefix."""
+    """Checks booking replay and expanded-booking refusal at each migration prefix.
+
+    Args:
+        query: Runs SQL on the database being upgraded.
+        book: Books a request through the native writer and returns its receipt.
+        manifest: Preview manifest naming the catalog.
+        migrations: The 0403, 0404 and 0405 migration files, in order.
+        base: Base gas composition booking request.
+        label: Rehearsal name used in the PASS lines.
+        retained: Checks the populated fixture's retained facts after each
+            prefix; when None the database must hold no trades.
+
+    Raises:
+        AssertionError: When a prefix admits an expanded native booking or the
+            final rollback fixture commits.
+        RuntimeError: When a refused booking or the rollback fails for another
+            reason.
+    """
     import json
     from copy import deepcopy
     from uuid import uuid4
@@ -299,7 +344,16 @@ def populated_chain(
     migrations: list[Path],
     base,
 ):
-    """Rehearse the actual chain in a registered, independently seeded 0402 sibling."""
+    """Rehearse the actual chain in a registered, independently seeded 0402 sibling.
+
+    Args:
+        query: Runs SQL on the seeded sibling database.
+        book: Books a request through the sibling's native writer and returns
+            its receipt.
+        manifest: Preview manifest naming the catalog.
+        migrations: The 0403, 0404 and 0405 migration files, in order.
+        base: Base gas composition booking request.
+    """
     import json
     from copy import deepcopy
     from uuid import uuid4

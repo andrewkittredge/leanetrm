@@ -6,7 +6,12 @@ from uuid import uuid4
 
 
 def run_checks(Client: type, check: Callable[..., None]):
-    """Checks shared-scenario risk pins, reuse, stresses and authority."""
+    """Checks shared-scenario risk pins, reuse, stresses and authority.
+
+    Args:
+        Client: Preview client class instantiated for each profile.
+        check: Records a named check that passes when its condition holds.
+    """
     risk = Client()
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})

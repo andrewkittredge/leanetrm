@@ -19,7 +19,18 @@ def run_checks(
     client: PreviewClient | None = None,
     administrator=None,
 ):
-    """Checks booking facts are server-set, replayed exactly and immutable."""
+    """Checks booking facts are server-set, replayed exactly and immutable.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database; when None the SQL boundary
+            checks are skipped.
+        manifest: Preview manifest naming the catalog, revision, tenant and
+            workspace for the SQL checks.
+        client: Signed-in session to book with; a new session is opened when None.
+        administrator: Session used for administration and the second booker;
+            a new session is opened when None.
+    """
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

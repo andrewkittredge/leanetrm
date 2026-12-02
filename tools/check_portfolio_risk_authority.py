@@ -16,7 +16,19 @@ def run_checks(
     manifest: dict[str, Any],
     temporary: Path,
 ):
-    """Checks risk publication is refused once a permission expires mid-response."""
+    """Checks risk publication is refused once a permission expires mid-response.
+
+    Args:
+        Client: Preview client class; its instance reads as the risk profile.
+        query: Runs SQL on the preview database to stage expiring grants.
+        check: Records a named check result.
+        manifest: Preview fixture manifest with the tenant and workspace.
+        temporary: Directory holding the owned PostgreSQL log.
+
+    Raises:
+        AssertionError: When portfolio risk publishes after a permission expired,
+            or the risk read fails otherwise.
+    """
     risk = Client()
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})

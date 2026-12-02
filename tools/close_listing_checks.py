@@ -19,7 +19,22 @@ def check_listings(
     pins,
     members: list[dict[str, int | str]],
 ):
-    """Checks retiring a close hides current choices but keeps retained facts."""
+    """Checks retiring a close hides current choices but keeps retained facts.
+
+    Args:
+        query: Runs SQL on the owned database as its owner.
+        runtime: Runs SQL in a runtime context for a login, trader by default.
+        reject: Asserts that an action is refused with the named code.
+        literal: Renders a value as a JSONB SQL literal.
+        manifest: Fixture manifest with the catalog, revision and frames.
+        close: Close registered from the 18 December frame's exact sources.
+        close_request: Request id that registered `close`.
+        pins: Observation pins of `close`.
+        members: Curve members of `close`.
+
+    Returns:
+        A close registered on the active `test_current_inputs` session.
+    """
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     code = "test_source_inputs"
 

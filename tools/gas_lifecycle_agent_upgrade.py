@@ -6,7 +6,15 @@ from typing import Any
 
 
 def checks(query: Callable[..., Any], migration: Path):
-    """Checks the 0305 upgrade refuses drift in the three agent-role functions."""
+    """Checks the 0305 upgrade refuses drift in the three agent-role functions.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Migration about to be applied; the checks run only for 0305.
+
+    Raises:
+        AssertionError: When the migration accepts changed function metadata.
+    """
     if migration.name != "0305_gas_lifecycle_agent_role.sql":
         return
     from tools.assistant_context import migration_body

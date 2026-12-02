@@ -11,7 +11,16 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks a generated future keeps its causal option event and adoption."""
+    """Checks a generated future keeps its causal option event and adoption.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+
+    Raises:
+        AssertionError: When a known-history read with an unknown event or binding, an
+            unlinked read, or a read from a pre-event source succeeds.
+    """
     action_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

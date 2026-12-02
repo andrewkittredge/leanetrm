@@ -12,7 +12,12 @@ from tools.gas_loan_quantity_fixture import configure
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Matures a native loan and runs the managed fee check without commodity inputs."""
+    """Matures a native loan and runs the managed fee check without commodity inputs.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text output.
+        manifest: Fixture manifest with the catalog id.
+    """
     state = configure(query, manifest)
     cash = mature(query, manifest, state)
     catalog = manifest["catalogId"]

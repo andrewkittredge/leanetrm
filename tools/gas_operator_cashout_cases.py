@@ -23,7 +23,24 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
-    """Checks signed cashout fixings, prefix rounding and the immutable bank."""
+    """Checks signed cashout fixings, prefix rounding and the immutable bank.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        call: Runs SQL as the trader in one committed transaction.
+        capture: Captures an operation context, optionally for a given day.
+        read: Reads a claim's reconciliation source at a context.
+        record: Records a gas-owned action.
+        amend: Submits a quantity reconciliation with its body, operation id and
+            context.
+        packet: Shared operator case packet with the account, claims and cashout
+            terms.
+
+    Returns:
+        Each signed fixing case's claim, settlement and cash ids with its original
+        and current observations and source.
+    """
     catalog = manifest["catalogId"]
     account = packet["accountId"]
     terms = packet["cashoutTerms"]
@@ -413,7 +430,20 @@ def reverse_order(
     terms: dict[str, Any],
     packet,
 ):
-    """Checks a reverse-order proposal keeps its reviewed order and prefix law."""
+    """Checks a reverse-order proposal keeps its reviewed order and prefix law.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        capture: Captures an operation context, optionally for a given day.
+        read: Reads a claim's reconciliation source at a context.
+        record: Records a gas-owned action.
+        amend: Submits a quantity reconciliation with its body, operation id and
+            context.
+        catalog: Id of the synthetic catalog.
+        account: Operator account id; not used here.
+        terms: Cashout terms with their source code and role.
+        packet: Shared operator case packet with the original observation id.
+    """
     tag = "synthetic_operator_native_prefix_order"
     point = str(uuid4())
     query(

@@ -9,13 +9,23 @@ from tools.preview_client import PreviewClient
 
 
 def observe_nodes(query: Callable[..., Any]):
-    """Reports one synthetic ready worker node as the fixture worker role."""
+    """Reports one synthetic ready worker node as the fixture worker role.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+    """
     query("""SET SESSION AUTHORIZATION jobs_fixture_worker;
     SELECT automation.observe_nodes('syntheticcluster00000000001','[{"id":"syntheticnode0000000000001","version":7,"name":"Synthetic shared worker","role":"worker","state":"ready","availability":"active","cpuNano":1000000000,"memoryBytes":1073741824,"workloadNode":true}]'::jsonb);""")
 
 
 def prepare(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Seeds a synthetic worker, collector and two power collection jobs."""
+    """Seeds a synthetic worker, collector and two power collection jobs.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers for the catalogs, tenant and
+            workspace.
+    """
     # This projection is synthetic. No Docker or host connection is configured.
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     worker = str(uuid4())
@@ -49,7 +59,13 @@ def prepare(query: Callable[[str], Any], manifest: dict[str, Any]):
 
 
 def run_checks(url: str, query: Callable[[str], Any] | None = None):
-    """Runs the HTTP job creation, editing, replay and ownership checks."""
+    """Runs the HTTP job creation, editing, replay and ownership checks.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+            The database and collection job checks are skipped when omitted.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})
@@ -216,7 +232,12 @@ def run_checks(url: str, query: Callable[[str], Any] | None = None):
 
 
 def check_collection_jobs(url: str, query: Callable[..., Any]):
-    """Runs the collection job metadata, replay, conflict and fencing checks."""
+    """Runs the collection job metadata, replay, conflict and fencing checks.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+    """
     import json
     import time
     from concurrent.futures import ThreadPoolExecutor

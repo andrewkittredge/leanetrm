@@ -12,7 +12,15 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def check_ppa(client: PreviewClient, frame, trade, binding, native_rows: list):
-    """Checks PPA schedule windows, pages, detail and totals match native rows."""
+    """Checks PPA schedule windows, pages, detail and totals match native rows.
+
+    Args:
+        client: Signed-in preview client.
+        frame: Frame id of the position.
+        trade: PPA trade id.
+        binding: PPA binding id.
+        native_rows: Native schedule rows the inspected pages must match.
+    """
     position = {
         "context": {
             "snapshotId": frame,
@@ -103,7 +111,14 @@ def check_ppa(client: PreviewClient, frame, trade, binding, native_rows: list):
 
 
 def check_pivot(client: PreviewClient, position: dict[str, Any], slot: int, rows: list):
-    """Checks Side pivot groups sum the inspected rows and refuse a price measure."""
+    """Checks Side pivot groups sum the inspected rows and refuse a price measure.
+
+    Args:
+        client: Signed-in preview client.
+        position: Position whose Side schedule is pivoted.
+        slot: Side slot to pivot.
+        rows: Inspected schedule rows the groups must sum.
+    """
     spec = {
         "convention": "schedule_row_totals_v1",
         "groupBy": ["side"],
@@ -146,7 +161,12 @@ def check_pivot(client: PreviewClient, position: dict[str, Any], slot: int, rows
 
 
 def check_totals(totals: dict[str, Any], rows: list):
-    """A page's totals are the exact sums of every row of its Side or window, by row kind, and present value over all rows."""
+    """A page's totals are the exact sums of every row of its Side or window, by row kind, and present value over all rows.
+
+    Args:
+        totals: Totals reported for a page.
+        rows: Every row of its Side or window.
+    """
     assert totals["rows"] == len(rows)
     assert (
         Fraction(totals["presentValue"])
@@ -170,7 +190,14 @@ def check_totals(totals: dict[str, Any], rows: list):
 
 
 def fraction_text(value: dict[str, Any]):
-    """Returns a fraction value as `numerator/denominator` text."""
+    """Returns a fraction value as `numerator/denominator` text.
+
+    Args:
+        value: Fraction as text or as a numerator and denominator mapping.
+
+    Returns:
+        The fraction text; text input is returned unchanged.
+    """
     return (
         str(value)
         if isinstance(value, str)
@@ -184,7 +211,14 @@ def check_swap(
     saved: dict[str, Any],
     instrument_type: str = "financial_swap",
 ):
-    """Checks each swap Side's schedule PV matches the native valuation."""
+    """Checks each swap Side's schedule PV matches the native valuation.
+
+    Args:
+        client: Signed-in preview client.
+        frame: Frame of the position.
+        saved: Booking receipt of the swap.
+        instrument_type: Instrument type of the position.
+    """
     position = {
         "context": {
             "snapshotId": frame["id"],
@@ -268,7 +302,16 @@ def check_swap(
 def check_swap_head(
     client, query, manifest: dict[str, Any], frame, saved, booking: dict[str, Any]
 ):
-    """Checks a hidden amended head refuses reads while pinned knowledge still reads."""
+    """Checks a hidden amended head refuses reads while pinned knowledge still reads.
+
+    Args:
+        client: Signed-in preview client.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest; not used here.
+        frame: Frame of the position.
+        saved: Booking receipt of the swap.
+        booking: Original booking request the amendment changes.
+    """
     position = {
         "context": {
             "snapshotId": frame["id"],
@@ -331,7 +374,14 @@ def run_checks(
     manifest: dict[str, Any],
     saved: dict[str, Any],
 ):
-    """Checks gas Side schedule pages, evidence, paging and authority refusals."""
+    """Checks gas Side schedule pages, evidence, paging and authority refusals.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest; not used here.
+        saved: Booking receipt of the gas trade.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -590,7 +640,13 @@ def run_checks(
 def check_due_swap(
     client: PreviewClient, before: dict[str, Any], later: dict[str, Any]
 ):
-    """Checks a due swap payment without recorded cash shows no value or paid state."""
+    """Checks a due swap payment without recorded cash shows no value or paid state.
+
+    Args:
+        client: Signed-in preview client.
+        before: Frame the swap is booked at.
+        later: Later frame, after the payment is due, at which it is inspected.
+    """
     from tools.preview_fixture import trade_booking
 
     context = {
@@ -704,7 +760,16 @@ def check_physical(
     instrument_type: str,
     expected: list[int],
 ):
-    """Checks each physical Side's schedule PV sums to its `expected` total."""
+    """Checks each physical Side's schedule PV sums to its `expected` total.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database; not used here.
+        manifest: Preview manifest; not used here.
+        saved: Booking receipt of the physical trade.
+        instrument_type: `physical_crude` or `physical_lng`.
+        expected: Expected schedule PV total of each Side, in order.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

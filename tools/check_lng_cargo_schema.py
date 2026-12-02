@@ -13,7 +13,14 @@ from tools.lng_fixture import REVISION
 
 
 def physical_selection(manifest: dict[str, Any]):
-    """The synthetic LNG product, terminals and custody points to resolve."""
+    """The synthetic LNG product, terminals and custody points to resolve.
+
+    Args:
+        manifest: Preview manifest naming the reference catalog and revision.
+
+    Returns:
+        The physical selection request of the synthetic LNG cargo.
+    """
     return {
         "referenceCatalogId": manifest["referenceCatalogId"],
         "referenceRevisionId": manifest["referenceRevisionId"],
@@ -29,7 +36,11 @@ def physical_selection(manifest: dict[str, Any]):
 
 
 def run_schema_checks(query: Callable[[str], Any]):
-    """Checks the LNG tables and booking function exist with forced row security."""
+    """Checks the LNG tables and booking function exist with forced row security.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+    """
     required = [
         "lng_products",
         "lng_custody_points",
@@ -62,7 +73,12 @@ def run_schema_checks(query: Callable[[str], Any]):
 
 
 def run_resolution_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks LNG delivery resolution maps exact physical terms and coverage."""
+    """Checks LNG delivery resolution maps exact physical terms and coverage.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalogs, tenant and workspace.
+    """
     catalog = manifest["catalogId"]
     context = capture_context(query, manifest, "2020-12-18")
     bind = f"SELECT security.use_market_context('{catalog}','{context}');"
@@ -121,7 +137,19 @@ def run_booking_authority_check(
     environment: dict[str, str],
     receipt: dict[str, Any],
 ):
-    """A completed command still needs booking authority after publication waits."""
+    """A completed command still needs booking authority after publication waits.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, tenant and workspace.
+        psql: psql command line of the lock-holding and replaying sessions.
+        environment: Environment for those psql sessions.
+        receipt: Booking receipt of the LNG trade whose request is replayed.
+
+    Raises:
+        AssertionError: When a psql session fails, or the replay or the grant
+            expiry does not happen in time.
+    """
     catalog = manifest["catalogId"]
     body = query(
         f"SELECT request FROM trading.trades WHERE(catalog_id,id)=('{catalog}','{receipt['tradeId']}');"

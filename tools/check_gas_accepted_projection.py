@@ -24,7 +24,17 @@ children = []
 
 
 def run_owned(arguments: list[str], root: Path, environment, timeout: int):
-    """Runs a command in its own process group and stops the group afterwards."""
+    """Runs a command in its own process group and stops the group afterwards.
+
+    Args:
+        arguments: Command and its arguments.
+        root: Working directory of the command.
+        environment: Environment variables of the command.
+        timeout: Seconds to wait for the command to finish.
+
+    Returns:
+        The completed process with its return code and captured output.
+    """
     process = subprocess.Popen(
         arguments,
         cwd=root,
@@ -43,7 +53,12 @@ def run_owned(arguments: list[str], root: Path, environment, timeout: int):
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Runs the cashout upgrade checks, then checks 0296 refuses helper drift."""
+    """Runs the cashout upgrade checks, then checks 0296 refuses helper drift.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        migration: Migration about to be applied; the drift checks run for 0296.
+    """
     cashout_upgrade(query, migration)
     if migration.name != "0296_gas_accepted_projection.sql":
         return
@@ -88,7 +103,18 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def accepted_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture: Path):
-    """Configures accepted-quantity projection profiles, then qualifies the workers."""
+    """Configures accepted-quantity projection profiles, then qualifies the workers.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+        fixture: Saved owned-holdings check input with the account, book,
+            contract, mark, host and instant.
+
+    Raises:
+        AssertionError: When a missing policy choice or empty cashout model is
+            accepted.
+    """
     f = json.loads(fixture.read_text())
     catalog = manifest["catalogId"]
 
@@ -439,7 +465,15 @@ def accepted_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture
 
 
 def qualify(query: Callable[..., Any], target: Path):
-    """Runs the native check and frozen risk workers on `target`'s saved jobs."""
+    """Runs the native check and frozen risk workers on `target`'s saved jobs.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        target: Saved check input with the manifest, host and risk jobs.
+
+    Raises:
+        RuntimeError: When the native check or a risk worker exits with an error.
+    """
     f = json.loads(target.read_text())
     catalog = f["manifest"]["catalogId"]
     root = Path(__file__).resolve().parents[1]
@@ -525,7 +559,12 @@ def qualify(query: Callable[..., Any], target: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the owned holdings checks with the accepted projection checks."""
+    """Runs the owned holdings checks with the accepted projection checks.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+    """
     owned_checks(query, manifest, economic_worker=accepted_checks)
 
 

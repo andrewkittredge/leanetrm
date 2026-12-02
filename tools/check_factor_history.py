@@ -11,7 +11,13 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, manifest, query: Callable[[str], Any]):
-    """Checks aligned factor history scope, admission, knowledge and authority."""
+    """Checks aligned factor history scope, admission, knowledge and authority.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        query: Runs SQL on the preview database and returns its text output.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})

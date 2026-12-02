@@ -16,7 +16,15 @@ def directory_checks(
     expected_trade,
     manifest: dict[str, Any],
 ):
-    """Checks the physical directory keeps held positions when sources are hidden."""
+    """Checks the physical directory keeps held positions when sources are hidden.
+
+    Args:
+        client: Preview API client that reads the directory and quantities.
+        context: Snapshot and knowledge context for the directory reads.
+        query: Runs SQL on the preview database to hide and restore source rows.
+        expected_trade: Id of the booked gas trade the directory must list.
+        manifest: Preview manifest passed to the delivery authority check.
+    """
     request = {
         "context": {**context, "convention": "trading_workspace_v1"},
         "bookIds": [],
@@ -162,7 +170,19 @@ def contract_delivery_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
-    """Whole-window products expose their retained total, never a fabricated daily split."""
+    """Whole-window products expose their retained total, never a fabricated daily split.
+
+    Args:
+        client: Preview API client that reads the delivery view.
+        path: API path of the product's delivery read.
+        request: Delivery read naming the trade, binding and revision.
+        quantity: Exact contractual quantity expected for the whole window.
+        start: Expected delivery window start as ISO text.
+        end: Expected delivery window end as ISO text.
+        capability: Capability code the view must advertise.
+        query: Runs SQL on the preview database for the authority check.
+        manifest: Preview manifest passed to the delivery authority check.
+    """
     from datetime import datetime
     from uuid import uuid4
 
@@ -230,7 +250,14 @@ def contract_delivery_checks(
 
 
 def january_delivery_frame(workspace: dict[str, Any]):
-    """The scenarios explicitly operate at the original January 15 08:00 input."""
+    """The scenarios explicitly operate at the original January 15 08:00 input.
+
+    Args:
+        workspace: Workspace read listing frames and the initial frame ids.
+
+    Returns:
+        Id of the single initial frame at 2021-01-15 08:00.
+    """
     frames = [
         f
         for f in workspace["frames"]
@@ -242,7 +269,12 @@ def january_delivery_frame(workspace: dict[str, Any]):
 
 
 def mixed_directory_checks(client: PreviewClient, query: Callable[..., Any]):
-    """A mixed book keeps every holding, but this delivery page lists only its native consumers."""
+    """A mixed book keeps every holding, but this delivery page lists only its native consumers.
+
+    Args:
+        client: Preview API client that books gas trades and reads positions.
+        query: Runs SQL on the preview database to revoke and restore a reader grant.
+    """
     from tools.preview_client import initial_frame
     from tools.preview_fixture import gas_purchase
 

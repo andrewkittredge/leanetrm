@@ -11,7 +11,17 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query: Callable[[str], Any], manifest):
-    """Checks Side calendar authoring over HTTP and its native retention."""
+    """Checks Side calendar authoring over HTTP and its native retention.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog and reference revision.
+
+    Raises:
+        RuntimeError: When a native program write fails other than by accepting
+            a mismatched program.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

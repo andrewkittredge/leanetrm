@@ -23,7 +23,23 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
-    """Checks explicit ordinary-use closure, zero withdrawal and policy identity."""
+    """Checks explicit ordinary-use closure, zero withdrawal and policy identity.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog id.
+        call: Runs SQL under an issued trader context and returns its text result.
+        capture: Resolves an operation context for a business day.
+        read: Unused; accepted for the shared case signature.
+        record: Records an operator action with its body and returns the outcome.
+        amend: Unused; accepted for the shared case signature.
+        packet: Reconciliation packet with the counterpart cases, account and
+            policy.
+
+    Raises:
+        AssertionError: When a reduced operator title resizes or omits its
+            surviving loss.
+    """
     catalog = manifest["catalogId"]
     case = next(row for row in packet["counterpartCases"] if row["receiptLotId"])
     claim = case["claimId"]

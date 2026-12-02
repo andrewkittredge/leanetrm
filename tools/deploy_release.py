@@ -56,7 +56,18 @@ ATTESTATION_NAME = BUNDLE_NAME + ".sigstore.json"
 def admitted_run(
     run: dict[str, Any], repository: str, branch: str, workflow: str, commit: str
 ):
-    """Whether `run` is a successful push run of `workflow` on `branch` at `commit`."""
+    """Whether `run` is a successful push run of `workflow` on `branch` at `commit`.
+
+    Args:
+        run: GitHub Actions workflow run record.
+        repository: Expected `owner/name` of the run's repository.
+        branch: Expected head branch.
+        workflow: Expected workflow file name.
+        commit: Expected head commit SHA.
+
+    Returns:
+        True when every field matches and the run ids are integers.
+    """
     return (
         run.get("event") == "push"
         and run.get("head_branch") == branch
@@ -71,7 +82,16 @@ def admitted_run(
 
 
 def next_action(state: dict[str, Any], commit: str):
-    """Returns `current`, `quarantined` or `discover` for `commit` given `state`."""
+    """Returns `current`, `quarantined` or `discover` for `commit` given `state`.
+
+    Args:
+        state: Persisted deployment state.
+        commit: Candidate release commit SHA.
+
+    Returns:
+        `current` when it is active, `quarantined` when refused before, otherwise
+        `discover`.
+    """
     require(
         state.get("phase", "idle") not in {"switching", "checking", "blocked"},
         "operator recovery required after interrupted deployment",
@@ -92,7 +112,20 @@ def attestation_command(
     workflow: str,
     commit: str,
 ):
-    """Returns the `gh attestation verify` command pinned to the release workflow."""
+    """Returns the `gh attestation verify` command pinned to the release workflow.
+
+    Args:
+        gh: Path of the GitHub CLI.
+        artifact: Downloaded release bundle.
+        attestation: Downloaded Sigstore attestation bundle.
+        repository: Expected `owner/name` of the signing repository.
+        branch: Expected source branch.
+        workflow: Expected signer workflow file name.
+        commit: Expected source commit SHA.
+
+    Returns:
+        The command's argument list.
+    """
     return [
         gh,
         "attestation",
@@ -125,19 +158,36 @@ SCHEMA_DUMP = re.compile(
 
 
 def schema_fingerprint(data: bytes):
-    """Returns the SHA-256 of a pg_dump script's schema text, ignoring its header."""
+    """Returns the SHA-256 of a pg_dump script's schema text, ignoring its header.
+
+    Args:
+        data: Complete pg_dump script bytes.
+
+    Returns:
+        The hexadecimal digest of the schema text.
+    """
     dump = SCHEMA_DUMP.match(data)
     require(dump, "unrecognized schema dump")
     return hashlib.sha256(dump["schema"]).hexdigest()
 
 
 def atomic_json(path: Path, value: dict[str, Any]):
-    """Atomically writes `value` to `path` as sorted, indented JSON."""
+    """Atomically writes `value` to `path` as sorted, indented JSON.
+
+    Args:
+        path: File to replace.
+        value: JSON object to write.
+    """
     atomic_bytes(path, (json.dumps(value, sort_keys=True, indent=2) + "\n").encode())
 
 
 def atomic_bytes(path: Path, data: bytes):
-    """Atomically and durably replaces `path` with owner-only `data`."""
+    """Atomically and durably replaces `path` with owner-only `data`.
+
+    Args:
+        path: File to replace.
+        data: Bytes to write.
+    """
     path = Path(path)
     with tempfile.NamedTemporaryFile(
         dir=path.parent, prefix="." + path.name, delete=False
@@ -159,7 +209,18 @@ def atomic_bytes(path: Path, data: bytes):
 
 
 def command(args: list[Any], *, timeout: int = 120):
-    """Runs an operator command and returns its bounded stdout, raising on failure."""
+    """Runs an operator command and returns its bounded stdout, raising on failure.
+
+    Args:
+        args: Command and arguments.
+        timeout: Seconds before the command is stopped.
+
+    Returns:
+        The command's stdout bytes, at most 32 MiB.
+
+    Raises:
+        InfrastructureError: When the command exits with a nonzero status.
+    """
     result = subprocess.run(
         args, env=PROCESS_ENV, capture_output=True, timeout=timeout, check=False
     )
@@ -185,7 +246,19 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
     """Follows redirects only to HTTPS GitHub download hosts."""
 
     def redirect_request(self, request, response, code, message, headers, new_url):
-        """Refuses a redirect outside the allowed HTTPS GitHub hosts."""
+        """Refuses a redirect outside the allowed HTTPS GitHub hosts.
+
+        Args:
+            request: Original request.
+            response: Redirect response.
+            code: HTTP status code of the redirect.
+            message: HTTP reason phrase.
+            headers: Response headers.
+            new_url: Redirect target.
+
+        Returns:
+            The redirected request built by the base handler.
+        """
         parsed = urllib.parse.urlsplit(new_url)
         require(
             parsed.scheme == "https"
@@ -205,7 +278,13 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def download(url: str, target: Path, maximum: int):
-    """Downloads `url` to a new file at `target`, refusing more than `maximum` bytes."""
+    """Downloads `url` to a new file at `target`, refusing more than `maximum` bytes.
+
+    Args:
+        url: HTTPS URL to download.
+        target: Path of the file to create; it must not exist.
+        maximum: Largest accepted response size in bytes.
+    """
     opener = urllib.request.build_opener(SafeRedirect())
     request = urllib.request.Request(
         url,
@@ -230,7 +309,15 @@ def download(url: str, target: Path, maximum: int):
 
 
 def api(repository, suffix: str):
-    """Returns the decoded JSON of a GitHub REST API request for `repository`."""
+    """Returns the decoded JSON of a GitHub REST API request for `repository`.
+
+    Args:
+        repository: `owner/name` of the repository.
+        suffix: Path under the repository's API URL.
+
+    Returns:
+        The decoded response, at most 4 MiB.
+    """
     with tempfile.TemporaryDirectory(prefix="openetrm-api-") as temporary:
         target = Path(temporary) / "response"
         download(
@@ -242,12 +329,26 @@ def api(repository, suffix: str):
 
 
 def inspect_container(name):
-    """Returns the `docker inspect` record of container `name`."""
+    """Returns the `docker inspect` record of container `name`.
+
+    Args:
+        name: Container name or id.
+
+    Returns:
+        The container's inspect record.
+    """
     return json.loads(command(["docker", "inspect", name]))[0]
 
 
 def environment(path: Path):
-    """Reads the deployment environment, requiring exactly its known plain fields."""
+    """Reads the deployment environment, requiring exactly its known plain fields.
+
+    Args:
+        path: Deployment environment file of `KEY=value` lines.
+
+    Returns:
+        The environment values by key.
+    """
     values = {}
     for line in Path(path).read_text().splitlines():
         if not line or line.startswith("#"):
@@ -280,7 +381,12 @@ def environment(path: Path):
 
 
 def require_environment(values: dict[str, str], settings: dict[str, Any]):
-    """Requires the deployment environment to match the installed settings."""
+    """Requires the deployment environment to match the installed settings.
+
+    Args:
+        values: Deployment environment values by key.
+        settings: Installed deployment settings.
+    """
     expected = {
         "STATE_ROOT": settings["applicationStateRoot"],
         "PRIVATE_ROOT": settings["privateRoot"],
@@ -297,7 +403,12 @@ def require_environment(values: dict[str, str], settings: dict[str, Any]):
 
 
 def require_rendered(rendered: dict[str, Any], settings: dict[str, Any]):
-    """Requires the rendered Compose project's expected names and boundaries."""
+    """Requires the rendered Compose project's expected names and boundaries.
+
+    Args:
+        rendered: Rendered Compose project configuration.
+        settings: Installed deployment settings.
+    """
     services = rendered["services"]
     api_service = services["api"]
     require(
@@ -350,7 +461,14 @@ def require_rendered(rendered: dict[str, Any], settings: dict[str, Any]):
 
 
 def api_resources(rendered: dict[str, Any]):
-    """The rendered API's explicit memory, processor and process limits, as Docker records them in a container's HostConfig."""
+    """The rendered API's explicit memory, processor and process limits, as Docker records them in a container's HostConfig.
+
+    Args:
+        rendered: Rendered Compose project configuration.
+
+    Returns:
+        The `Memory`, `NanoCpus` and `PidsLimit` values.
+    """
     memory, processors, processes = (
         str(rendered["services"]["api"].get(name))
         for name in ["mem_limit", "cpus", "pids_limit"]
@@ -370,7 +488,14 @@ def api_resources(rendered: dict[str, Any]):
 
 
 def resource_flags(resources: dict[str, int]):
-    """Returns the `docker` flags that apply the API resource limits."""
+    """Returns the `docker` flags that apply the API resource limits.
+
+    Args:
+        resources: `api_resources` limits.
+
+    Returns:
+        The `--memory`, `--cpus` and `--pids-limit` arguments.
+    """
     return [
         "--memory",
         str(resources["Memory"]),
@@ -385,6 +510,14 @@ def resource_differences(actual: dict[str, Any], resources: dict[str, int]):
     """The limits a container runs under that differ from the rendered API's.
 
     Memory and processes exactly, processors to a thousandth, since Compose computes NanoCPUs in single precision.
+
+    Args:
+        actual: Container inspect record.
+        resources: `api_resources` limits.
+
+    Returns:
+        The differing limits with their rendered values, comma-separated; empty
+        when none differ.
     """
     host = actual["HostConfig"]
 
@@ -402,7 +535,12 @@ def resource_differences(actual: dict[str, Any], resources: dict[str, int]):
 
 
 def require_resources(actual: dict[str, Any], resources: dict[str, int]):
-    """A promoted or recovered API runs under the rendered API's limits."""
+    """A promoted or recovered API runs under the rendered API's limits.
+
+    Args:
+        actual: Container inspect record.
+        resources: `api_resources` limits.
+    """
     differences = resource_differences(actual, resources)
     require(
         not differences,
@@ -415,13 +553,25 @@ def failure_line(error):
 
     Only its classification, so provider and database output, cookies and private configuration stay private. A host
     limits mismatch adds the differing limits, which are the installation's own.
+
+    Args:
+        error: Exception that failed the run.
+
+    Returns:
+        The `DEPLOYMENT_FAILED` journal line.
     """
     line = "DEPLOYMENT_FAILED " + type(error).__name__
     return line + ": " + str(error) if isinstance(error, HostResourceMismatch) else line
 
 
 def require_actual(actual: dict[str, Any], settings: dict[str, Any], image: str):
-    """Requires the serving API container to match the expected image and boundaries."""
+    """Requires the serving API container to match the expected image and boundaries.
+
+    Args:
+        actual: Serving API container inspect record.
+        settings: Installed deployment settings.
+        image: Expected image id.
+    """
     # Only owned checks name a check endpoint (docs/ai-assistant.md §5.2, docs/issue-reports.md); a serving API never does.
     require(
         not any(
@@ -476,7 +626,16 @@ def require_actual(actual: dict[str, Any], settings: dict[str, Any], image: str)
 
 
 def fence_rules(table: str, chain: str, hook: str):
-    """A live nftables chain's rules, with counters cleared, once its hook line matches."""
+    """A live nftables chain's rules, with counters cleared, once its hook line matches.
+
+    Args:
+        table: inet table name.
+        chain: Chain name.
+        hook: Exact hook line the chain must contain.
+
+    Returns:
+        The chain's rule lines without structure lines or counter values.
+    """
     live = command(["nft", "list", "chain", "inet", table, chain]).decode()
     require(hook in live, "live " + table + " fence priority mismatch")
     rules = []
@@ -496,6 +655,9 @@ def egress_fence(settings: dict[str, Any]):
 
     Its persisted file unchanged, its recorded rules live, and the bridge they name still the ingress network's, which a
     recreated network changes. None records an installation without one.
+
+    Args:
+        settings: Installed deployment settings with the egress guard record.
     """
     guard = settings["egressGuard"]
     if guard is None:
@@ -523,7 +685,12 @@ def egress_fence(settings: dict[str, Any]):
 
 
 def write_environment(path: Path, values: dict[str, str]):
-    """Atomically writes `values` to `path` as `KEY=value` lines."""
+    """Atomically writes `values` to `path` as `KEY=value` lines.
+
+    Args:
+        path: Environment file to replace.
+        values: Environment values by key.
+    """
     atomic_bytes(
         Path(path),
         "".join(key + "=" + value + "\n" for key, value in values.items()).encode(),
@@ -531,7 +698,15 @@ def write_environment(path: Path, values: dict[str, str]):
 
 
 def http_checks(origin: str, *, port=None, certificate: str | None = None):
-    """Requires the sign-in and bootstrap routes to answer with the expected headers."""
+    """Requires the sign-in and bootstrap routes to answer with the expected headers.
+
+    Args:
+        origin: Public HTTPS origin of the application.
+        port: Loopback port to request directly with the origin's host header;
+            None requests `origin` itself.
+        certificate: CA certificate for curl to trust, or None for the system
+            store.
+    """
     for route, expected in [("/auth", "200"), ("/api/bootstrap", "401")]:
         args = [
             "curl",
@@ -575,7 +750,11 @@ class Deployment:
     """One host's attested release deployment and its persisted operator state."""
 
     def __init__(self, settings: dict[str, Any]):
-        """Stores the settings, loads saved state and sets up the Compose command."""
+        """Stores the settings, loads saved state and sets up the Compose command.
+
+        Args:
+            settings: Installed deployment settings.
+        """
         self.settings = settings
         self.state_root = Path(settings["stateDirectory"])
         self.state_path = self.state_root / "state.json"
@@ -596,12 +775,22 @@ class Deployment:
         self.candidate_file = self.state_root / "candidate-host.json"
 
     def save(self, phase: list | str, **values):
-        """Records `phase` and `values` in the state and persists it atomically."""
+        """Records `phase` and `values` in the state and persists it atomically.
+
+        Args:
+            phase: Deployment phase to record.
+            **values: Other state fields to update.
+        """
         self.state.update(values, phase=phase)
         atomic_json(self.state_path, self.state)
 
     def baseline(self):
-        """Verifies the installation, fences and database; returns the baseline."""
+        """Verifies the installation, fences and database; returns the baseline.
+
+        Returns:
+            The completed initialization record from the installation's
+            initialization file.
+        """
         s = self.settings
         require(
             sha256(s["composeFile"]) == s["composeSha256"],
@@ -715,7 +904,21 @@ class Deployment:
     def candidate(
         self, image, values: dict[str, str], origin, resources: dict[str, int]
     ):
-        """Creates and starts a limited candidate API container and awaits readiness."""
+        """Creates and starts a limited candidate API container and awaits readiness.
+
+        Args:
+            image: Candidate image id.
+            values: Deployment environment values with the private and state roots.
+            origin: Public origin whose host the readiness checks present.
+            resources: `api_resources` limits applied to the candidate.
+
+        Raises:
+            HostResourceMismatch: When the host records the candidate under other
+                limits than `resources`.
+            ReleaseError: When the candidate is still not ready after 15 attempts.
+            InfrastructureError: When the candidate's readiness command still fails
+                after 15 attempts.
+        """
         s = self.settings
         gateway = json.loads(
             command(["docker", "network", "inspect", s["ingressNetwork"]])
@@ -821,7 +1024,14 @@ class Deployment:
         self.save(self.state.get("phase", "idle"), ownedImages=remaining)
 
     def run(self):
-        """Admits and promotes the head's attested release, or defers or backs off."""
+        """Admits and promotes the head's attested release, or defers or backs off.
+
+        Raises:
+            InfrastructureError: When a host command or readiness check fails; the
+                head backs off. Network, timeout and subprocess errors do the same.
+            ReleaseError: When the release fails admission or promotion; the head
+                is quarantined, as for any other unexpected error.
+        """
         s = self.settings
         # An interrupted preflight cannot have changed the serving image. Its owned candidate is disposable.
         if self.state.get("phase") in {"preparing", "preflight"}:
@@ -1177,7 +1387,12 @@ class Deployment:
             raise
 
     def recover(self):
-        """Reconciles an interrupted switch to the target or the previous image."""
+        """Reconciles an interrupted switch to the target or the previous image.
+
+        Raises:
+            ReleaseError: When the serving image is neither the target nor the
+                previous image.
+        """
         require(
             self.state.get("phase") in {"blocked", "switching", "checking"},
             "there is no interrupted switch to recover",

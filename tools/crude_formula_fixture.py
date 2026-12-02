@@ -59,7 +59,15 @@ LATE_SETTLEMENT = ("2027-01-19", "G", "69.50")
 
 
 def key(kind: str, n: int):
-    """Returns the synthetic UUID of kind `kind` and ordinal `n`."""
+    """Returns the synthetic UUID of kind `kind` and ordinal `n`.
+
+    Args:
+        kind: Hex marker of the identity kind.
+        n: Ordinal of the identity.
+
+    Returns:
+        The UUID text.
+    """
     return f"c7c7{kind}000-0000-0000-0000-{n:012d}"
 
 
@@ -74,6 +82,16 @@ def observation(
 
     The observations table requires observed_at <= received_at, and these instants need not precede the current time.
     Knowledge comes from the committing transaction, never from this column.
+
+    Args:
+        oid: Observation id.
+        contract: Key of the observed contract's series.
+        day: Observation day; observed and received at 12:00 UTC.
+        value: Observed price.
+        role: Observation role.
+
+    Returns:
+        The INSERT statement for the final observation.
     """
     return (
         f"INSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REV}','{SERIES[contract]}',{R},'fixture',"
@@ -85,6 +103,13 @@ def prepare(market, manifest: dict[str, Any]):
     """Add the synthetic crude definitions to the primary bundle.
 
     Also extend its effective period through these contexts and add one 12:00 close per context date.
+
+    Args:
+        market: Market seed SQL of the primary bundle.
+        manifest: Fixture manifest.
+
+    Returns:
+        The extended market SQL and a manifest copy with the new frames.
     """
     refs = [
         commodity(R, "synthetic_crude", "Synthetic crude oil", "volume", "drop"),

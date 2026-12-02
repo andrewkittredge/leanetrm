@@ -37,14 +37,25 @@ EXPECTED = {
 
 
 def require_constant_statements(counts: dict):
-    """Asserts statement counts are equal and nonzero across unselected closes."""
+    """Asserts statement counts are equal and nonzero across unselected closes.
+
+    Args:
+        counts: Statement count per measured number of closes.
+    """
     assert len(set(counts.values())) == 1 and min(counts.values()) > 0, (
         f"Statements grow with unselected closes: {counts}"
     )
 
 
 def projection(answer):
-    """Keep business answers; random fixture identities and capture instants vary per run."""
+    """Keep business answers; random fixture identities and capture instants vary per run.
+
+    Args:
+        answer: Market dates response.
+
+    Returns:
+        A copy without per-run ids; the context keeps only its effective day.
+    """
     value = deepcopy(answer)
     value.pop("frameCatalog", None)
     if value.get("context"):
@@ -59,7 +70,11 @@ def projection(answer):
 
 @contextmanager
 def original_read_probe(query: Callable[[Any], Any]):
-    """Identify the materializing identity transaction from its native point reads."""
+    """Identify the materializing identity transaction from its native point reads.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+    """
     signature = "security.read_observation_pins(uuid,uuid,uuid[])"
     pins = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
     query("""CREATE TABLE public.synthetic_calendar_read_context(id uuid PRIMARY KEY);
@@ -98,7 +113,15 @@ def mixed_source_checks(
     source: dict[str, Any],
     publication_check: bool = True,
 ):
-    """Independent evaluate oracle for the same exact mixed close under a metadata fault."""
+    """Independent evaluate oracle for the same exact mixed close under a metadata fault.
+
+    Args:
+        client: Preview client signed in to read market dates.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        source: Primary frame whose close is recorded with a retained secondary frame.
+        publication_check: Also check disclosure rechecks supplemental source authority.
+    """
     session = "synthetic_calendar_mixed"
     publish_session(
         query,
@@ -231,7 +254,13 @@ def mixed_source_checks(
 
 
 def limited_matrix_check(client: PreviewClient, query: Callable[..., Any], older):
-    """Discovery attests all frames; a successful newest read attests only its candidate again."""
+    """Discovery attests all frames; a successful newest read attests only its candidate again.
+
+    Args:
+        client: Preview client signed in to read market dates.
+        query: Runs SQL on the preview database and returns its text output.
+        older: Id of the session's oldest close, which must not be read again.
+    """
     signature = "security.read_market_close_parts(uuid,uuid[],uuid)"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
     query(
@@ -271,7 +300,13 @@ def limited_matrix_check(client: PreviewClient, query: Callable[..., Any], older
 def discovery_work_check(
     client: PreviewClient, query: Callable[..., Any], request: dict[str, str]
 ):
-    """Warm readers reauthorize headers without rebuilding unchanged discovery payloads."""
+    """Warm readers reauthorize headers without rebuilding unchanged discovery payloads.
+
+    Args:
+        client: Preview client signed in to read market dates.
+        query: Runs SQL on the preview database and returns its text output.
+        request: Market dates request for the measured close session.
+    """
     signature = "security.read_market_close_parts(uuid,uuid[],uuid)"
     native = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
     query(
@@ -314,7 +349,13 @@ def discovery_work_check(
 def native_source_work_check(
     client: PreviewClient, query: Callable[..., Any], request: dict[str, str]
 ):
-    """One-source matrix admission must not repeat source authority for every close."""
+    """One-source matrix admission must not repeat source authority for every close.
+
+    Args:
+        client: Preview client signed in to read market dates.
+        query: Runs SQL on the preview database and returns its text output.
+        request: Market dates request for the measured close session.
+    """
     signatures = [
         "security.read_market_close_parts(uuid,uuid[],uuid)",
         "security.market_fact_visible(uuid,uuid,uuid)",
@@ -399,7 +440,13 @@ def native_source_work_check(
 def native_hidden_work_check(
     client: PreviewClient, query: Callable[..., Any], request: dict[str, str]
 ):
-    """A fully visible session needs source admission, not one admission per day."""
+    """A fully visible session needs source admission, not one admission per day.
+
+    Args:
+        client: Preview client signed in to read market dates.
+        query: Runs SQL on the preview database and returns its text output.
+        request: Market dates request for the measured close session.
+    """
     signature = "security.market_fact_visible(uuid,uuid,uuid)"
     fact = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
     hidden = query(
@@ -463,7 +510,14 @@ def hidden_boundaries_check(
     manifest: dict[str, Any],
     request: dict[str, str],
 ):
-    """Hidden metadata remains exact for empty, wide, replaced and null projections."""
+    """Hidden metadata remains exact for empty, wide, replaced and null projections.
+
+    Args:
+        client: Preview client signed in to read market dates.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        request: Market dates request for the measured close session.
+    """
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -551,7 +605,12 @@ def hidden_boundaries_check(
 
 
 def batch_authority_check(query: Callable[..., Any], manifest: dict[str, Any]):
-    """A prepublished successor grant cannot extend a native batch's initial authority."""
+    """A prepublished successor grant cannot extend a native batch's initial authority.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+    """
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -663,7 +722,14 @@ def failed_build_check(
     manifest: dict[str, Any],
     measure: Callable[[str, dict[str, Any] | None], Any],
 ):
-    """Selected roots with independently invalid future pins must not restore a per-close SQL loop."""
+    """Selected roots with independently invalid future pins must not restore a per-close SQL loop.
+
+    Args:
+        client: Preview client signed in to read market dates.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        measure: Calls an API path; returns its answer and statement and timing figures.
+    """
     session = "synthetic_calendar_failed_builds"
 
     def listing(code: str, listed: bool):
@@ -832,7 +898,12 @@ def failed_build_check(
 
 
 def native_missing_close_check(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Scalar drift cannot remove the reader's independent missing-ID refusal."""
+    """Scalar drift cannot remove the reader's independent missing-ID refusal.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+    """
     scalar = query(
         "SELECT pg_get_functiondef('security.market_close_visible(uuid,uuid)'::regprocedure);"
     )
@@ -860,7 +931,12 @@ def native_missing_close_check(query: Callable[..., Any], manifest: dict[str, An
 
 
 def native_admission_parity(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Compare private set admission with the independently retained scalar oracle."""
+    """Compare private set admission with the independently retained scalar oracle.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+    """
     signature = "security.market_close_batch_visible(uuid,uuid[])"
     if query(f"SELECT to_regprocedure('{signature}') IS NULL;") == "t":
         return
@@ -926,7 +1002,18 @@ def run_checks(
     *,
     verify: bool = True,
 ):
-    """Checks calendar reads match the original and keep constant statement counts."""
+    """Checks calendar reads match the original and keep constant statement counts.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        psql: psql command line for the concurrent locking sessions.
+        environment: Process environment for those psql sessions.
+        log: PostgreSQL log whose statements each measured request adds.
+        api_pid: Process id of the API, whose CPU time is measured.
+        verify: False runs only the statement-count benchmark.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})

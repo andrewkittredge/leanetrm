@@ -46,7 +46,11 @@ RECORDS = state("model_calls", "model_call_outcomes")
 
 
 def released(query: Callable[..., Any]):
-    """Returns once no session holds the agent-worker lock; a backend lets go of it after its client has gone."""
+    """Returns once no session holds the agent-worker lock; a backend lets go of it after its client has gone.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+    """
     deadline = time.monotonic() + 5
     while query(f"SELECT count(*) FROM({HOLDERS})h;") != "0":
         assert time.monotonic() < deadline, "The agent-worker lock was not released"
@@ -54,7 +58,12 @@ def released(query: Callable[..., Any]):
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
-    """Checks the 0062 provider test upgrade refuses helper drift."""
+    """Checks the 0062 provider test upgrade refuses helper drift.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: SQL text of migration 0062.
+    """
     check_guard(
         query,
         migration,
@@ -74,7 +83,12 @@ def check_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_start_upgrade(query: Callable[[str], Any], migration: str):
-    """Checks the 0065 worker start upgrade refuses helper drift."""
+    """Checks the 0065 worker start upgrade refuses helper drift.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: SQL text of migration 0065.
+    """
     check_guard(
         query,
         migration,
@@ -94,7 +108,12 @@ def check_start_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_directory_upgrade(query: Callable[[str], Any], migration: str):
-    """Checks the 0064 provider directory upgrade refuses helper drift."""
+    """Checks the 0064 provider directory upgrade refuses helper drift.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: SQL text of migration 0064.
+    """
     check_guard(
         query,
         migration,
@@ -134,7 +153,14 @@ class Worker:
         query: Callable[..., Any],
         start: bool = True,
     ):
-        """Opens a psql session that takes the lock and, if `start`, a generation."""
+        """Opens a psql session that takes the lock and, if `start`, a generation.
+
+        Args:
+            psql: psql command line of the worker session.
+            environment: Environment for the worker session.
+            query: Runs SQL on the preview database as owner and returns its text output.
+            start: Also starts the next worker generation.
+        """
         self.query = query
         query(f"SELECT pg_terminate_backend(pid) FROM({HOLDERS})h;")
         released(query)
@@ -156,17 +182,32 @@ class Worker:
         )
 
     def run(self, sql: str):
-        """Runs SQL in the worker session and returns its output."""
+        """Runs SQL in the worker session and returns its output.
+
+        Args:
+            sql: Statements to run in the worker session.
+
+        Returns:
+            The session's output lines, joined.
+        """
         self.send(sql)
         return self.receive()
 
     def send(self, sql: str):
-        """Sends SQL to the worker session, followed by an end marker."""
+        """Sends SQL to the worker session, followed by an end marker.
+
+        Args:
+            sql: Statements to send to the worker session.
+        """
         self.process.stdin.write(f"{sql}\n\\echo WORKER_DONE\n")
         self.process.stdin.flush()
 
     def receive(self):
-        """Reads the worker session's output up to the end marker."""
+        """Reads the worker session's output up to the end marker.
+
+        Returns:
+            The output lines before the end marker, joined.
+        """
         lines = []
         while (line := self.process.stdout.readline()).strip() != "WORKER_DONE":
             assert line, self.process.stderr.read()
@@ -182,12 +223,26 @@ class Worker:
 
 
 def bytea(value: bytes):
-    """`value` as SQL that reads the same whatever the session's standard_conforming_strings."""
+    """`value` as SQL that reads the same whatever the session's standard_conforming_strings.
+
+    Args:
+        value: Bytes the SQL expression yields.
+
+    Returns:
+        A `decode` call of the bytes' hexadecimal text.
+    """
     return f"decode('{value.hex()}','hex')"
 
 
 def usage(*dimensions):
-    """close_test's ten usage arguments: per dimension a count, 'nb' for not billed, or None for unknown."""
+    """close_test's ten usage arguments: per dimension a count, 'nb' for not billed, or None for unknown.
+
+    Args:
+        *dimensions: Each usage dimension's count, 'nb' or None.
+
+    Returns:
+        The SQL argument list for `close_test`.
+    """
     return ",".join(
         "NULL,'unknown'"
         if d is None
@@ -205,7 +260,18 @@ def run_checks(
     environment: dict[str, str],
     admin: PreviewClient,
 ):
-    """`admin` is a session of the preview administrator, shared with the other modules."""
+    """`admin` is a session of the preview administrator, shared with the other modules.
+
+    Args:
+        query: Runs SQL on the preview database as owner and returns its text output.
+        psql: psql command line of the worker and background sessions.
+        manifest: Preview manifest naming the tenant, workspace and reference catalog.
+        environment: Environment for those psql sessions.
+        admin: Administrator session that configures and tests the providers.
+
+    Returns:
+        The number of checks that passed.
+    """
     contexts = Contexts(query, manifest)
     configure_probe(admin)
     passed = 0
@@ -1025,7 +1091,14 @@ def run_checks(
     )
 
     def background(statement: str):
-        """Runs `statement` in the preview administrator's context in a session of its own, returning that session."""
+        """Runs `statement` in the preview administrator's context in a session of its own, returning that session.
+
+        Args:
+            statement: SQL run in the administrator's context and committed.
+
+        Returns:
+            The running psql process, its input already closed.
+        """
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'{ISSUER}','admin','human_interactive','{contexts.tenant}','{contexts.workspace}',NULL,'preview_runtime',60);"

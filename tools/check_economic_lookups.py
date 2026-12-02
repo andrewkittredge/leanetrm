@@ -18,7 +18,14 @@ def run_checks(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
-    """Checks futures and swap economic-key lookups, bindings and reuse."""
+    """Checks futures and swap economic-key lookups, bindings and reuse.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+        client: Existing preview session to reuse; a new one for `url` when omitted.
+    """
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

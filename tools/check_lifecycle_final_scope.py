@@ -22,7 +22,12 @@ SIGNATURES = (
 
 
 def before_migration(query: Callable[..., Any], migration):
-    """Records helper ids and checks the final-scope migration's upgrade guard."""
+    """Records helper ids and checks the final-scope migration's upgrade guard.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Path of the migration about to be applied.
+    """
     economic.before_migration(query, migration)
     if migration.name != "0281_lifecycle_projection_final_scope.sql":
         return
@@ -40,7 +45,13 @@ def before_migration(query: Callable[..., Any], migration):
 
 
 def final_scope(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks workers read only declared finals with their exact opening lineage."""
+    """Checks workers read only declared finals with their exact opening lineage.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers for the catalog, revision,
+            tenant and workspace.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -313,7 +324,12 @@ def final_scope(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the economic lifecycle checks, then the final-input scope checks."""
+    """Runs the economic lifecycle checks, then the final-input scope checks.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers passed to both check sets.
+    """
     economic.checks(query, manifest)
     final_scope(query, manifest)
 

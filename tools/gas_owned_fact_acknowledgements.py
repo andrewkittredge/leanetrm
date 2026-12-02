@@ -8,7 +8,18 @@ from uuid import uuid4
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]):
-    """Checks acknowledgements resolve original snapshots without duplicate effects."""
+    """Checks acknowledgements resolve original snapshots without duplicate effects.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant, workspace and issuer.
+        state: Loan quantity fixture with the owned account, loan, policies and
+            read instant.
+
+    Raises:
+        AssertionError: When a financial acknowledgement accepts another actor
+            or a changed operation payload.
+    """
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

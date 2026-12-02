@@ -21,6 +21,13 @@ def change_beside_reader(query: Callable[..., Any], change: str):
 
     Like every authorized request, the reader holds the security epoch; it reads units only once the change waits
     for it. The change must let that reader finish rather than deadlock with it.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        change: SQL that changes the unit reads and commits.
+
+    Raises:
+        AssertionError: When the reader finishes before the change runs.
     """
     application = "delivery_unit_reader_" + uuid4().hex
     changer = application + "_change"
@@ -57,7 +64,16 @@ def check(
     query: Callable[[Any], Any],
     manifest: dict[str, Any],
 ):
-    """Checks that `ReadMarketData` expiring in the unit-label wait refuses."""
+    """Checks that `ReadMarketData` expiring in the unit-label wait refuses.
+
+    Args:
+        client: Trader session whose request must be refused.
+        path: API route of the request.
+        body: Request body.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the tenant and workspace of the
+            expiring grant.
+    """
     principal = query(
         "SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';"
     )

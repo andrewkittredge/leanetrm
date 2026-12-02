@@ -16,7 +16,18 @@ from tools.preview_fixture import trade_booking
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks durable PPA storage commands against independently authored terms."""
+    """Checks durable PPA storage commands against independently authored terms.
+
+    Args:
+        query: Runs SQL on the disposable database, raising `RuntimeError` on failure.
+        manifest: Preview manifest naming catalogs, revisions, workspace, curves and PPA assets.
+
+    Returns:
+        Number of checks that passed.
+
+    Raises:
+        AssertionError: When storage accepts a command it must refuse.
+    """
     catalog, definition, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (

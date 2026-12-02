@@ -16,7 +16,15 @@ def checks(
     *,
     issuer: str = "https://preview.invalid",
 ):
-    """Checks a successor grant cannot extend a command's expired gas read term."""
+    """Checks a successor grant cannot extend a command's expired gas read term.
+
+    Args:
+        query: Runs SQL on the owned database as owner and returns its text.
+        call: Runs SQL as the trader and returns its text result.
+        command: SQL of the ordinary reconciliation command whose authority expires.
+        manifest: Preview fixture manifest naming the catalog.
+        issuer: Identity issuer of the trader's grants.
+    """
     catalog = manifest["catalogId"]
     before = query(
         f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"

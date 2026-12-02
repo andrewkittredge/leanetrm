@@ -22,7 +22,18 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, Any],
 ):
-    """Checks display reference allocation across archives, failures and concurrency."""
+    """Checks display reference allocation across archives, failures and concurrency.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        psql: Command that starts psql on the preview database.
+        environment: Environment for the psql processes.
+
+    Raises:
+        AssertionError: When the second allocation exits early or does not wait
+            for its uncommitted predecessor.
+    """
     run_upgrade_checks(query, psql, environment)
     catalog = str(UUID(manifest["catalogId"]))
     publication = query(
@@ -263,7 +274,14 @@ def run_checks(
 def run_upgrade_checks(
     query: Callable[..., Any], psql: list[Path | str], environment: dict[str, str]
 ):
-    """Apply the full additive migration to populated, separately owned storage."""
+    """Apply the full additive migration to populated, separately owned storage.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        psql: Command that starts psql on the preview database; its database is
+            replaced by the upgrade clone.
+        environment: Environment for the psql processes.
+    """
     from tools.preview_fixture import fixture, trading_fixture
 
     root = Path(__file__).resolve().parents[1]
@@ -349,7 +367,13 @@ def run_upgrade_checks(
 def run_http_checks(
     url: str, query: Callable[..., Any], client: PreviewClient | None = None
 ):
-    """Checks native booking retries return the same reference over HTTP."""
+    """Checks native booking retries return the same reference over HTTP.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        client: Preview client to reuse; a new one is created when omitted.
+    """
     from tools.preview_client import PreviewClient
     from tools.preview_fixture import trade_booking
 

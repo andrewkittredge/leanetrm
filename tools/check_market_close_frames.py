@@ -21,7 +21,22 @@ def run_checks(
     close_id,
     context: dict[str, Any],
 ):
-    """Checks close-parts guards, context refusal and the recent-close index."""
+    """Checks close-parts guards, context refusal and the recent-close index.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest with the catalog, revision, tenant and
+            workspace ids.
+        psql: psql command line for the separate lock and reader sessions.
+        environment: Process environment for those psql sessions.
+        close_id: Market close whose parts are read.
+        context: Retained operation context, with its id, effective day and
+            knowledge cutoff, that the reads bind to.
+
+    Raises:
+        AssertionError: When a psql session fails, the reader never waits on the
+            locked table or the reader grant does not expire.
+    """
     catalog = manifest["catalogId"]
     cut = json.loads(
         Contexts(query, manifest).runtime(
@@ -210,7 +225,16 @@ def check_generated_history(
     curve: str,
     contract_id,
 ):
-    """Checks a generated close's history lists its exact price and lineage."""
+    """Checks a generated close's history lists its exact price and lineage.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest naming the synthetic catalog.
+        run_id: Id of the generated close and origin of its workspace frame.
+        curve: Curve code whose history is read.
+        contract_id: Contract whose history is read.
+    """
     reader = PreviewClient(url)
     reader.bootstrap()
     reader.call("profile", {"profile": "viewer"})

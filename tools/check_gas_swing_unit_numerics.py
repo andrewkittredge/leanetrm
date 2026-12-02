@@ -18,7 +18,16 @@ ATOM = D("1e-18")
 
 
 def value(case: dict[str, Any], spacing: int):
-    """Returns the held swing value by exact enumeration on a `spacing`-second grid."""
+    """Returns the held swing value by exact enumeration on a `spacing`-second grid.
+
+    Args:
+        case: Swing case: its days, quantity choices, change count, upper total, held
+            quantity and optional first day and monthly reset.
+        spacing: Grid spacing in seconds.
+
+    Returns:
+        The per-unit value rounded to 1e-18, times the held quantity.
+    """
     days = case["Days"]
     stops = [row["Seconds"] for row in days]
     ticks = sorted({0, *stops, *range(stops[0] % spacing, stops[-1] + 1, spacing)})
@@ -88,7 +97,15 @@ def value(case: dict[str, Any], spacing: int):
 
 
 def run(dotnet: Path):
-    """Checks managed swing values against exact and analytic/finer references."""
+    """Checks managed swing values against exact and analytic/finer references.
+
+    Args:
+        dotnet: Path of the .NET executable that runs the managed check assembly.
+
+    Raises:
+        AssertionError: When a managed value differs from its exact reference beyond
+            tolerance, or the analytic/finer comparison fails.
+    """
 
     def row(seconds: int, physical: str, fixed: str, sigma: str):
         return {

@@ -56,7 +56,19 @@ def principal_plan(
     updates: dict | None = None,
     added: dict[str, str] | None = None,
 ):
-    """Builds the expected delivery principal plan from the literal totals."""
+    """Builds the expected delivery principal plan from the literal totals.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text result.
+        catalog: Catalog id of the position.
+        holding: Gas owned position id.
+        updates: Replacement quantities by performance id.
+        added: Extra performance row included in the plan.
+
+    Returns:
+        The continuation plan with the expected version, source observation and
+        one step per performance in performed order.
+    """
     updates = {} if updates is None else updates
     rows = json.loads(
         query(

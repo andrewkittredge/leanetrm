@@ -31,7 +31,21 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Runs the audited interval series storage checks."""
+    """Runs the audited interval series storage checks.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog, reference, tenant and
+            workspace ids.
+        psql: psql command line for the session that holds the knowledge gate.
+        environment: Environment for the psql process.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When storage accepts an invalid interval series operation.
+    """
     catalog, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (
@@ -123,7 +137,15 @@ def run_checks(
         )
 
     def bulk(fault: str | None = None):
-        """1,000 hourly intervals valued 0.5; `fault` spoils row 500 alone."""
+        """1,000 hourly intervals valued 0.5; `fault` spoils row 500 alone.
+
+        Args:
+            fault: `duplicate`, `short`, `bound` or `format` to spoil row 500,
+                or None for valid rows.
+
+        Returns:
+            SQL array expressions of the starts, ends and values.
+        """
         shift = "-(i=500)::int" if fault == "duplicate" else ""
         start = f"TIMESTAMPTZ '2028-01-01T00:00:00Z'+make_interval(hours=>i-1{shift})"
         minutes = "CASE WHEN i=500 THEN 30 ELSE 60 END" if fault == "short" else "60"
@@ -158,7 +180,14 @@ def run_checks(
         return at.replace("Z", "+00:00")
 
     def hold_gate():
-        """A separate session that holds the shared knowledge gate lock until release()."""
+        """A separate session that holds the shared knowledge gate lock until release().
+
+        Returns:
+            The psql process holding the lock.
+
+        Raises:
+            AssertionError: When the session exits before it holds the lock.
+        """
         holder = subprocess.Popen(
             [str(p) for p in psql],
             env=environment,
@@ -181,7 +210,15 @@ def run_checks(
         assert holder.returncode == 0, error
 
     def without_reference(profile: str, sql: str):
-        """`sql` for a caller whose workspace keeps its market catalog but has lost the reference catalog."""
+        """`sql` for a caller whose workspace keeps its market catalog but has lost the reference catalog.
+
+        Args:
+            profile: Preview login whose context runs `sql`.
+            sql: Statement run in that context.
+
+        Returns:
+            A rolled-back transaction that removes the reference scope first.
+        """
         return (
             f"BEGIN;DELETE FROM security.reference_catalog_scopes WHERE catalog_id='{reference}';"
             + runtime(issue(profile), sql)

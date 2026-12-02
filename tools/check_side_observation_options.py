@@ -14,7 +14,14 @@ def run_checks(
     catalog: dict[str, Any],
     manifest: dict[str, Any],
 ):
-    """Checks observation options' capabilities, calendars and authority."""
+    """Checks observation options' capabilities, calendars and authority.
+
+    Args:
+        client: Authenticated trader client that reads the options.
+        context: Swap catalog context of the reads.
+        catalog: Swap catalog with the index choices.
+        manifest: Preview fixture manifest with the definition revision.
+    """
     endpoint = "swaps/observation-options"
     before = client.call(
         "trading/blotter",

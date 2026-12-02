@@ -29,7 +29,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def summary(values: list[float]):
-    """Sample latencies with their median, 95th percentile and maximum."""
+    """Sample latencies with their median, 95th percentile and maximum.
+
+    Args:
+        values: Sample latencies in milliseconds.
+
+    Returns:
+        The samples with their p50, p95 and maximum.
+    """
     ordered = sorted(values)
     return {
         "samplesMs": values,
@@ -40,7 +47,14 @@ def summary(values: list[float]):
 
 
 def artifact_hash(directory: Path):
-    """SHA-256 over the relative paths and contents of files in `directory`."""
+    """SHA-256 over the relative paths and contents of files in `directory`.
+
+    Args:
+        directory: Directory whose files are hashed.
+
+    Returns:
+        The hex digest.
+    """
     digest = hashlib.sha256()
     for path in sorted(directory.rglob("*")):
         if path.is_file():
@@ -58,6 +72,17 @@ def seed_dashboard(
 
     One Latest levels widget of up to twelve curves, one Price chart and one Positions widget whose definition shocks
     every held contract, with one completed run at the newest close.
+
+    Args:
+        url: Base URL of the owned preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        run_worker: Runs one risk worker pass over the queued jobs.
+
+    Returns:
+        Counts of the seeded widgets, curves, definition, held targets and completed run parts.
+
+    Raises:
+        RuntimeError: When the definition run's jobs do not all complete.
     """
     risk = PreviewClient(url)
     risk.bootstrap()
@@ -167,7 +192,13 @@ def seed_dashboard(
 
 
 def main():
-    """Seeds an owned preview, times page readiness and writes the report."""
+    """Seeds an owned preview, times page readiness and writes the report.
+
+    Raises:
+        RuntimeError: When the owned database, API, seeding, reference pages, pinned result, browser run or
+            cleanup is not as required.
+        SystemExit: When `--enforce-budget` is set and a page exceeds its budget.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--dotnet", type=Path, required=True)

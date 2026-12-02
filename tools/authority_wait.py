@@ -11,6 +11,15 @@ def lock_holder(application: str, lock: str, ended: str, released: str | None = 
     be one that only the operation takes, and only after its first guard. An operation that enters with no authority has
     none to end: with `false` for `ended` the holder shows only that a session waited, and `released` must say when it
     may go on.
+
+    Args:
+        application: Application name the holder session sets.
+        lock: SQL statement that takes the held lock.
+        ended: SQL condition that is true once the authority has ended.
+        released: SQL condition that lets the holder commit after a session waited; `ended` when omitted.
+
+    Returns:
+        The holder session's SQL script.
     """
     return (
         f"SET application_name='{application}';BEGIN;{lock};"

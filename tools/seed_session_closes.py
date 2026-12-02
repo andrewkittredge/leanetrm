@@ -16,7 +16,15 @@ CALENDAR = "test_utc_every_day"
 
 
 def owner_of(query: Callable[..., Any], manifest: dict[str, Any]):
-    """The synthetic approver, who defines, publishes and records the seeded sessions and closes."""
+    """The synthetic approver, who defines, publishes and records the seeded sessions and closes.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic tenant and workspace ids.
+
+    Returns:
+        The approver's principal id.
+    """
     return query(
         f"SELECT principal_id FROM security.workspace_memberships WHERE(tenant_id,workspace_id,login_handle)=('{manifest['tenantId']}','{manifest['workspaceId']}','approver');"
     )
@@ -31,7 +39,19 @@ def publish_session(
     calendar: str = CALENDAR,
     owner=None,
 ):
-    """Insert one published session with its versions in order, each {'curves', 'cutoff', 'from', 'to'}."""
+    """Insert one published session with its versions in order, each {'curves', 'cutoff', 'from', 'to'}.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic and reference catalog and
+            revision ids.
+        code: Session code.
+        name: Session name.
+        versions: Session versions in order.
+        calendar: Calendar code of every version.
+        owner: Principal id that defines and publishes it; the approver when
+            omitted.
+    """
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     reference = (
         f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'"
@@ -63,6 +83,20 @@ def record_close(
     """Record a frame as the next close of a session version on its UTC business day; return the close id.
 
     A later close of the same session and day replaces it.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic and reference catalog and
+            revision ids.
+        code: Session code.
+        version: Session version.
+        frame: Frame with its instant, observation pins and curve contracts.
+        owner: Principal id that records the close; the approver when omitted.
+        retained: Definition revision and frame selection of each further input
+            market.
+
+    Returns:
+        The close id.
     """
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     reference = (
@@ -124,6 +158,19 @@ def seed(
 
     Frames at the instant prefixes in `working` stay working snapshots, for a check that needs one where a close would
     otherwise be.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the frames to seed.
+        working: Instant prefixes of frames that stay working snapshots.
+        input_markets: Further input markets whose frame selections each close
+            retains.
+
+    Returns:
+        The manifest frames.
+
+    Raises:
+        ValueError: When an input market repeats a source for one close.
     """
     owner = owner_of(query, manifest)
     # One session per cutoff time; consecutive days carrying the same curves share a version, and a change of curves starts the

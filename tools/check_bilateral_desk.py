@@ -12,7 +12,15 @@ from tools.preview_fixture import blank_agreement_pdf, trade_booking, trading_fi
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks desk eligibility, agreement documents, holds and carried revisions."""
+    """Checks desk eligibility, agreement documents, holds and carried revisions.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog id.
+
+    Raises:
+        AssertionError: When an operation expected to be refused succeeds.
+    """
     catalog = manifest["catalogId"]
     query(trading_fixture(catalog, bilateral_products=[]))
     party = trade_booking()

@@ -26,7 +26,16 @@ def interrupted_reads(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Hold the first date binding after its cutoff has committed, in this disposable database."""
+    """Hold the first date binding after its cutoff has committed, in this disposable database.
+
+    Args:
+        viewer: Viewer client whose date reads are held, disconnected and replayed.
+        request: Market dates request read by the viewer.
+        manifest: Synthetic preview manifest with the close frames.
+        query: Runs SQL on the owned preview database and returns its output.
+        psql: Command prefix for the session that holds the advisory lock.
+        environment: Environment for the `psql` session.
+    """
     lock = "pg_advisory_xact_lock(367,1)"
 
     def wait_for_binding(blocked: bool):
@@ -109,7 +118,20 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks calendar cuts bracket a price correction and agree across viewers."""
+    """Checks calendar cuts bracket a price correction and agree across viewers.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the owned preview database and returns its output;
+            `query.raw` bypasses the request transport.
+        manifest: Synthetic preview manifest.
+        psql: Command prefix for the separate lock-holding session.
+        environment: Environment for the `psql` session.
+
+    Raises:
+        AssertionError: When a cutoff with inconsistent publication evidence is
+            accepted or a temporary calendar binding survives commit.
+    """
     catalog = manifest["catalogId"]
     count = "SELECT (to_regclass('market_data.temporal_contexts') IS NOT NULL)::integer"
     child_counts = "SELECT " + ",".join(

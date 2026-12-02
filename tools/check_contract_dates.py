@@ -22,7 +22,19 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks shared contract date rules, publication, cutoffs and authority."""
+    """Checks shared contract date rules, publication, cutoffs and authority.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest.
+        psql: Command prefix that opens separate sessions on the owned cluster.
+        environment: Environment for the `psql` sessions.
+
+    Raises:
+        AssertionError: When the locking `psql` session exits before it holds
+            its lock.
+    """
 
     def client(profile: str):
         value = PreviewClient(url)

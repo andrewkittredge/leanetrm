@@ -13,7 +13,15 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Records corrected and final settlements, then runs the native margin check."""
+    """Records corrected and final settlements, then runs the native margin check.
+
+    Args:
+        query: Runs SQL on the owned reference database and returns its text result.
+        manifest: Fixture manifest with the catalog, revision, tenant and workspace ids.
+
+    Raises:
+        RuntimeError: When the managed margin check exits with a nonzero status.
+    """
     catalog = manifest["catalogId"]
     host = query("SHOW unix_socket_directories;")
     assert Path(host).resolve().name.startswith("oetrm-ref-")

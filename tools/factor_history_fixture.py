@@ -5,7 +5,18 @@ from typing import Any
 
 
 def calendar(reference: str, manifest: dict[str, Any]):
-    """Weekday UTC history and calendar-day New York windows; no exchange holiday claim."""
+    """Weekday UTC history and calendar-day New York windows; no exchange holiday claim.
+
+    Args:
+        reference: Reference fixture SQL ending in an explicit commit.
+        manifest: Fixture manifest naming the reference catalog and revision.
+
+    Returns:
+        The reference SQL with the calendars, New York clock and its publications added before the last commit.
+
+    Raises:
+        ValueError: When the reference SQL has no `COMMIT;` boundary.
+    """
     catalog, revision = (
         manifest[k] for k in ("referenceCatalogId", "referenceRevisionId")
     )
@@ -45,6 +56,10 @@ def seed(query: Callable[..., Any], manifest: dict[str, Any]):
     This is called only by the owned preview after its database identity check.
     The deterministic weekly/cyclical paths are generated examples, not observed
     exchange prices. Every retry keeps the same business keys and values.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Fixture manifest naming the catalog and its input market revisions.
     """
     catalog = manifest["catalogId"]
     revisions = [

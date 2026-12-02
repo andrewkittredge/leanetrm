@@ -11,7 +11,16 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks captured gas ancestry refuses unknown future links and initial targets."""
+    """Checks captured gas ancestry refuses unknown future links and initial targets.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+
+    Raises:
+        AssertionError: When an initial unknown financial target is admitted
+            into source ancestry.
+    """
     pending_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

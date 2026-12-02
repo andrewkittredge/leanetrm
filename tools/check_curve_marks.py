@@ -12,12 +12,27 @@ from tools.check_booked_side_programs import runtime_query
 
 
 def literal(value: dict[str, Any] | list):
-    """Quote `value` as a SQL `jsonb` literal."""
+    """Quote `value` as a SQL `jsonb` literal.
+
+    Args:
+        value: JSON-serializable value to quote.
+
+    Returns:
+        The SQL literal text.
+    """
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 def run_checks(query: Callable[..., Any], manifest):
-    """Check atomic mark batches, certified cutoffs, heads and receipt owners."""
+    """Check atomic mark batches, certified cutoffs, heads and receipt owners.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the market catalog.
+
+    Raises:
+        AssertionError: When a write from bound historical input is accepted.
+    """
     cat = manifest["catalogId"]
 
     def run(statement, **kwargs):
@@ -357,7 +372,14 @@ def run_checks(query: Callable[..., Any], manifest):
 def check_workspace_reassignment(
     query, manifest: dict[str, Any], original_owner, command: dict[str, Any]
 ):
-    """A human's new workspace may read the catalog without owning the old receipt."""
+    """A human's new workspace may read the catalog without owning the old receipt.
+
+    Args:
+        query: Runs SQL on the preview database; `query.raw` runs it untransformed.
+        manifest: Preview manifest naming the tenant, workspace and catalogs.
+        original_owner: Receipt owner of the catalog's original workspace.
+        command: Mark command recorded under the original owner.
+    """
     tenant, workspace, catalog, reference = (
         manifest[k]
         for k in ("tenantId", "workspaceId", "catalogId", "referenceCatalogId")
@@ -400,7 +422,15 @@ def check_workspace_reassignment(
 
 
 def check_upgrade_overlap(query: Callable[[str], Any], migration: Path):
-    """Exercise real predecessor admission while the complete migration is waiting."""
+    """Exercise real predecessor admission while the complete migration is waiting.
+
+    Args:
+        query: Runs SQL on the preview cluster and returns its text output.
+        migration: Path of the curve mark editor migration file.
+
+    Raises:
+        AssertionError: When the legacy writer does not reach its admission barrier.
+    """
     from tools.preview_fixture import fixture
     from tools.seed_fixture_market import load_fixture
 

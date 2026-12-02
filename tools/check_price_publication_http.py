@@ -11,7 +11,15 @@ from tools.price_publication_fixture import index_binding
 
 
 def prepare_market(market, manifest: dict[str, Any]):
-    """One compatible quote without a fixing binding, before the fixture is sealed."""
+    """One compatible quote without a fixing binding, before the fixture is sealed.
+
+    Args:
+        market: Market fixture SQL containing one reference revision seal.
+        manifest: Preview manifest naming the reference catalog and revision.
+
+    Returns:
+        The SQL with an alias of the `test_gas_outright` quote inserted before the seal.
+    """
     marker = "UPDATE ref_data.revisions SET"
     assert market.count(marker) == 1
     catalog, revision = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
@@ -24,7 +32,13 @@ def prepare_market(market, manifest: dict[str, Any]):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks price publication catalog, save, preview, ingestion and correction."""
+    """Checks price publication catalog, save, preview, ingestion and correction.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the market catalog and revision.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})

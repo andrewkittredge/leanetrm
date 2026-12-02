@@ -20,7 +20,17 @@ from tools.preview_fixture import (
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks futures margin journals, corrections, history and sealing."""
+    """Checks futures margin journals, corrections, history and sealing.
+
+    Args:
+        query: Runs SQL on the owned database; raises `RuntimeError` on failure.
+        manifest: Fixture manifest with the catalog, tenant, workspace and
+            reference identifiers.
+
+    Raises:
+        AssertionError: When a direct sealing write is admitted.
+        RuntimeError: When an API check process fails.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

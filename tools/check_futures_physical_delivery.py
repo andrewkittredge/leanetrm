@@ -16,7 +16,15 @@ from tools.preview_fixture import catalogue_fixture, futures_brokers_sql
 
 
 def fixture(root: Path):
-    """Builds the lifecycle action fixture with a later dated rate profile."""
+    """Builds the lifecycle action fixture with a later dated rate profile.
+
+    Args:
+        root: Repository root that holds the fixture sources.
+
+    Returns:
+        The reference, market and security SQL and manifest of the lifecycle
+            action fixture.
+    """
     # This consumer values after the front future's final. It selects a dated
     # rate profile whose first pillar remains future then, rather than rolling
     # the expired option-premium pillar silently.
@@ -33,7 +41,19 @@ def checks(
     configuration_checks: Callable[..., Any] | None = None,
     carrying: str = "currency_curve_v1",
 ):
-    """Checks exact physical delivery configuration and native physical finals."""
+    """Checks exact physical delivery configuration and native physical finals.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+        configuration_checks: Checks the configured delivery instead of the
+            native finals; called with the query, manifest and prepared state.
+        carrying: Principal carrying policy of the delivery profile.
+
+    Raises:
+        AssertionError: When a statement that must be refused succeeds.
+        RuntimeError: When the native physical final check project fails.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

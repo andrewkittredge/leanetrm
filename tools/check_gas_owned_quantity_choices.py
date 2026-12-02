@@ -9,7 +9,15 @@ from tools.gas_owned_reconciliation_seal import upgrade_checks
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks the choice reader refuses an envelope over its encoded budget."""
+    """Checks the choice reader refuses an envelope over its encoded budget.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+
+    Raises:
+        AssertionError: When the reader accepts an envelope larger than 16 MiB.
+    """
     baseline(query, manifest)
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")

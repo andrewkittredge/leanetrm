@@ -12,7 +12,14 @@ if TYPE_CHECKING:
 
 
 def checks(f: ParkLoanFixture, book: str, context, at: str):
-    """Checks closed presence selectors and expired original authority."""
+    """Checks closed presence selectors and expired original authority.
+
+    Args:
+        f: Park and Loan fixture that owns the queries and trader context.
+        book: Book whose presence is admitted.
+        context: Operation context the presence is read under.
+        at: Instant the presence is read at.
+    """
 
     def selected(values: list[str]):
         return "ARRAY[" + ",".join("'" + value + "'" for value in values) + "]::uuid[]"

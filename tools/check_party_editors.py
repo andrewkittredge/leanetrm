@@ -7,7 +7,11 @@ from tools.preview_fixture import futures_brokers
 
 
 def run_checks(url: str):
-    """Checks party name limits, editor history, retries, conflicts and revocation."""
+    """Checks party name limits, editor history, retries, conflicts and revocation.
+
+    Args:
+        url: Base URL of the preview API.
+    """
 
     def client(profile: str):
         c = PreviewClient(url)

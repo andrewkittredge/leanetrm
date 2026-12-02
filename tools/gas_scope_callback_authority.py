@@ -9,7 +9,13 @@ from tools.check_futures_margin_adoption import successor_grants
 def checks(
     query: Callable[..., Any], manifest: dict[str, Any], verify: Callable[..., Any]
 ):
-    """Delays the final scope callback to prove it rechecks the original expiry."""
+    """Delays the final scope callback to prove it rechecks the original expiry.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the identity issuer.
+        verify: Runs the managed scope verification for a named mode.
+    """
     signature = "security.require_gas_owned_projection_scope(uuid,uuid,timestamptz,uuid[],boolean,timestamptz)"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
     needle = "RETURN security.require_gas_owned_projection_scope_pre_risk(catalog,context,at_time,books,configured,until_at);"

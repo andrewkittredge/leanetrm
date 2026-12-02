@@ -26,7 +26,13 @@ class Events:
     """A live market event stream read on a background thread."""
 
     def __init__(self, client, selection):
-        """Opens the live event stream for `selection` and starts reading it."""
+        """Opens the live event stream for `selection` and starts reading it.
+
+        Args:
+            client: Signed-in client whose URL, API prefix and cookies the
+                stream uses.
+            selection: Live context id whose events are streamed.
+        """
         address = urlsplit(client.url)
         self.connection = http.client.HTTPConnection(
             address.hostname, address.port, timeout=20
@@ -68,11 +74,22 @@ class Events:
             pass
 
     def next(self, timeout: float = 5):
-        """Returns the next event, waiting at most `timeout` seconds."""
+        """Returns the next event, waiting at most `timeout` seconds.
+
+        Args:
+            timeout: Seconds to wait for an event.
+
+        Returns:
+            The event's `event` name and decoded `data`.
+        """
         return self.events.get(timeout=timeout)
 
     def quiet(self):
-        """Fails if any event arrives within a short quiet period."""
+        """Fails if any event arrives within a short quiet period.
+
+        Raises:
+            AssertionError: When an event arrives within 0.7 seconds.
+        """
         try:
             unexpected = self.next(0.7)
         except queue.Empty:
@@ -94,7 +111,13 @@ class Events:
 
 
 def run_checks(url: str, manifest: dict[str, Any], query: Callable[[str], Any]):
-    """Checks live contexts reprice, stream committed corrections and refuse booking."""
+    """Checks live contexts reprice, stream committed corrections and refuse booking.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Preview manifest with the synthetic catalog identifiers.
+        query: Runs SQL on the preview database and returns its text result.
+    """
     live = PreviewClient(url)
     live.bootstrap()
     live.call("profile", {"profile": "viewer"})

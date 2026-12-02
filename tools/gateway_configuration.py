@@ -24,7 +24,19 @@ BLOTTER_READ_SECONDS = 60
 
 
 def render_template(template: str, values: dict[str, Any]):
-    """Substitutes validated operator values into the gateway template."""
+    """Substitutes validated operator values into the gateway template.
+
+    Args:
+        template: Gateway template with `${NAME}` placeholders.
+        values: Operator value for each name in `VARIABLES`.
+
+    Returns:
+        The rendered configuration.
+
+    Raises:
+        ValueError: When a value is missing, extra or malformed, or the template
+            names an unknown placeholder.
+    """
     if set(values) != VARIABLES:
         raise ValueError("Supply every explicit gateway placeholder.")
     for name, value in values.items():
@@ -48,7 +60,20 @@ def render_template(template: str, values: dict[str, Any]):
 
 
 def render_gateway(template: str, values: dict[str, Any], limits: dict[str, int]):
-    """Fills bounded API limits into the template, then the operator values."""
+    """Fills bounded API limits into the template, then the operator values.
+
+    Args:
+        template: Gateway template with `${NAME}` placeholders.
+        values: Operator value for each name in `VARIABLES`.
+        limits: API request byte and time limits from the host configuration.
+
+    Returns:
+        The rendered configuration.
+
+    Raises:
+        ValueError: When a limit is missing or out of bounds, or the revision body
+            limit is below the ordinary body limit.
+    """
     selected = {}
     for name, minimum, maximum in [
         ("requestBytes", 1024, 32768),
@@ -79,7 +104,11 @@ def render_gateway(template: str, values: dict[str, Any], limits: dict[str, int]
 
 
 def main():
-    """Renders the gateway configuration to a new output file."""
+    """Renders the gateway configuration to a new output file.
+
+    Raises:
+        ValueError: When the host configuration has no limits object.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", type=Path, required=True)
     parser.add_argument(

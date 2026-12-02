@@ -17,7 +17,14 @@ from tools.owned_lifecycle_browser import run as run_browser
 
 
 def fixture(root: Path):
-    """Adds the mixed-quantity day calendar to the native fixture."""
+    """Adds the mixed-quantity day calendar to the native fixture.
+
+    Args:
+        root: Repository root the fixture files are read from.
+
+    Returns:
+        The reference, market and security SQL and the manifest.
+    """
     reference, market, security, manifest = native_fixture(root)
     marker = "UPDATE ref_data.revisions SET state='sealed'"
     assert market.count(marker) == 1

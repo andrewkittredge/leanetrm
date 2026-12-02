@@ -9,7 +9,12 @@ from tools.preview_fixture import futures_brokers, trade_booking
 
 
 def run_checks(url, client: PreviewClient | None = None):
-    """Checks trader and memo fields amend, keep history and grant no authority."""
+    """Checks trader and memo fields amend, keep history and grant no authority.
+
+    Args:
+        url: Loopback origin of the preview API.
+        client: Existing client to reuse; a new one is opened on `url` if None.
+    """
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

@@ -17,7 +17,15 @@ EARLY, LATE = "2020-12-15T16:00:00Z", "2020-12-16T16:00:00Z"
 
 
 def run_checks(query: Callable[..., Any], manifest):
-    """Checks spread mark publication, revisions, idempotency and knowledge reads."""
+    """Checks spread mark publication, revisions, idempotency and knowledge reads.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` when it fails.
+        manifest: Preview manifest naming the catalog, revision, tenant and workspace.
+
+    Raises:
+        AssertionError: When a retained spread mark is rewritten.
+    """
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
 
     def runtime(sql: str, actor: str = "editor"):

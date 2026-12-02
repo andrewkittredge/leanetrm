@@ -31,7 +31,12 @@ from tools.synthetic_side_calendars import all_dates_policy, side_calendar_polic
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Runs action upgrade checks and guards the swap task source migration."""
+    """Runs action upgrade checks and guards the swap task source migration.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        migration: Migration about to be applied; the guard checks run for 0289.
+    """
     action_upgrade_checks(query, migration)
     if migration.name != "0289_lifecycle_swap_task_sources.sql":
         return
@@ -69,7 +74,15 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def fixture(root: Path):
-    """Returns the preview fixture with fixing frames included."""
+    """Returns the preview fixture with fixing frames included.
+
+    Args:
+        root: Repository root that holds the fixture sources.
+
+    Returns:
+        The reference, market and security SQL and manifest of the preview
+            fixture.
+    """
     return baseline(root, fixing_frames=True)
 
 
@@ -96,7 +109,24 @@ def checks(
     ]
     | None = None,
 ):
-    """Checks swap lifecycle settings, snapshots, status receipts and reversals."""
+    """Checks swap lifecycle settings, snapshots, status receipts and reversals.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+        economic_worker: Runs the economic projection packet in place of the
+            native check; called with the query, manifest, packet path, native
+            runner and packet.
+        schedule_only: Whether to stop after the scheduled determination checks.
+        cross_trade_checks: Runs cross-trade checks on the prepared booking and
+            then stops.
+
+    Raises:
+        AssertionError: When the owned status writer never reaches its
+            publication fence.
+        RuntimeError: When the native lifecycle check project exits with an
+            error.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -788,7 +818,19 @@ def scheduled_checks(
     policy: dict[str, int | str],
     snapshot: str,
 ):
-    """Checks scheduled swap determination and refusal of incomplete task sources."""
+    """Checks scheduled swap determination and refusal of incomplete task sources.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, revision and frames.
+        call: Runs SQL under an issued trader context and returns its text result.
+        managed: Runs a packet through the native lifecycle check and returns
+            its outputs by name.
+        booking: Swap booking request reused with fresh operation ids.
+        profile: Swap lifecycle profile fields saved for each booked trade.
+        policy: Lifecycle policy fields saved as an automatic policy.
+        snapshot: Snapshot id of the bookings.
+    """
     catalog = manifest["catalogId"]
 
     def lit(value: dict[str, Any] | list):
@@ -808,7 +850,14 @@ def scheduled_checks(
     )
 
     def close_inputs(frame_at: str):
-        """The exact retained frame's observations and curve members, as a close pins them."""
+        """The exact retained frame's observations and curve members, as a close pins them.
+
+        Args:
+            frame_at: Instant of the manifest frame to pin.
+
+        Returns:
+            The frame's observation pins and its base forward curve members.
+        """
         frame = next(f for f in manifest["frames"] if f["at"] == frame_at)
         pinned = ",".join(repr(v) + "::uuid" for v in frame["observationIds"])
         pins = json.loads(
@@ -829,7 +878,16 @@ def scheduled_checks(
         return pins, members
 
     def record_close(name: str, frame_at: str, day: str):
-        """Record the session's close for `day` at its 08:00 cutoff, pinning the frame observed by then."""
+        """Record the session's close for `day` at its 08:00 cutoff, pinning the frame observed by then.
+
+        Args:
+            name: Name of the close.
+            frame_at: Instant of the manifest frame whose inputs are pinned.
+            day: Business day of the close.
+
+        Returns:
+            The registered close id.
+        """
         inputs = close_inputs(frame_at)
         return call(
             f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','{name}','synthetic_swap_lifecycle_close','{day}','{day}T08:00:00Z',{lit(inputs[0])},{lit(inputs[1])});"

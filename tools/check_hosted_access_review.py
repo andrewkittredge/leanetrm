@@ -1,11 +1,30 @@
-"""Access reviews (D505) against the hosted API: an access administrator confirms exactly the accounts, access and roles
-they read, once per request identity; a confirmation of changed or altered access is refused, and only access
-administrators may read or record reviews."""
+"""Access reviews (D505) against the hosted API.
 
+An access administrator confirms exactly the accounts, access and roles they read, once per request identity; a
+confirmation of changed or altered access is refused, and only access administrators may read or record reviews.
+"""
+
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(Client, query, admin_login, member_login, password):
+def run_checks(
+    Client: type,
+    query: Callable[..., Any],
+    admin_login: str,
+    member_login: str,
+    password: str,
+):
+    """Checks access reviews record what was read, once, by administrators only.
+
+    Args:
+        Client: Hosted API client class; each instance is a new session.
+        query: Runs SQL on the preview database and returns its text output.
+        admin_login: Login of an access administrator.
+        member_login: Login of a member without access administration.
+        password: Password of both accounts.
+    """
     admin = Client()
     admin.login(admin_login, password)
     admin.bootstrap()

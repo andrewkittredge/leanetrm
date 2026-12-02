@@ -5,7 +5,11 @@ from typing import Any
 
 
 def check_schema(query: Callable[[str], Any]):
-    """Checks no saved context relations, lookup APIs or dependencies remain."""
+    """Checks no saved context relations, lookup APIs or dependencies remain.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+    """
     retired = (
         "market_data.temporal_contexts",
         "market_data.market_contexts",
@@ -77,7 +81,16 @@ def check_schema(query: Callable[[str], Any]):
 
 
 def check_native_reads(query, manifest: dict[str, Any]):
-    """Checks runtime reads refuse unbound authority and release on commit."""
+    """Checks runtime reads refuse unbound authority and release on commit.
+
+    Args:
+        query: Runs SQL through the native read transport; its `raw` attribute
+            runs SQL directly. Both raise `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+
+    Raises:
+        AssertionError: When a read commits without releasing its operation inputs.
+    """
     catalog = manifest["catalogId"]
     for role, code in [
         ("openetrm_runtime", "read_source_denied"),
@@ -175,7 +188,19 @@ def run_checks(
     browser: Callable[..., Any] | None = None,
     run_worker: Callable[..., Any] | None = None,
 ):
-    """Checks current reads, historical replay and worker input reconstruction."""
+    """Checks current reads, historical replay and worker input reconstruction.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        browser: Optional browser check run after the HTTP checks.
+        run_worker: Optional risk worker runner; when given, the worker input
+            reconstruction checks run too.
+
+    Raises:
+        AssertionError: When an admitted risk job accepts another input tuple.
+    """
     import json
     from uuid import uuid4
 

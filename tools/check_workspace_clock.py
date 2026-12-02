@@ -23,6 +23,18 @@ def capture_fixture_clock(
 
     The disposable database owner acts as the isolated issuer and runtime in
     sequence. run_checks below qualifies their real two-connection protocol.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, tenant and workspace.
+        source: Captured market input with its context `id` and `effective_on`
+            date.
+        as_of: Trading valuation time bound for the capture.
+        calendar: Calendar evidence that is captured.
+        clock: Clock evidence that is captured.
+
+    Returns:
+        The output of the capture transaction.
     """
     catalog = manifest["catalogId"]
     token = query(
@@ -45,7 +57,16 @@ def capture_fixture_clock(
 
 @contextmanager
 def runtime_session(psql: list[Path | str], environment: dict[str, str]):
-    """Yields a SQL runner bound to one runtime backend for the whole check."""
+    """Yields a SQL runner bound to one runtime backend for the whole check.
+
+    Args:
+        psql: Command that opens the runtime database session.
+        environment: Environment for that session.
+
+    Yields:
+        Runs SQL on that backend and returns its output, raising
+            `AssertionError` when the SQL fails.
+    """
     # Keep this exact backend across rollback and retry so a PID-only proof fails the check.
     with subprocess.Popen(
         psql,
@@ -81,7 +102,14 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks clock capture requires its exact issuer token, source and authority."""
+    """Checks clock capture requires its exact issuer token, source and authority.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, tenant and workspace.
+        psql: Command that opens the runtime database session.
+        environment: Environment for that session.
+    """
     catalog, tenant, workspace = (
         str(UUID(manifest[k])) for k in ("catalogId", "tenantId", "workspaceId")
     )

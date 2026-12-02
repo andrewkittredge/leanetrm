@@ -4,7 +4,12 @@ from collections.abc import Callable
 
 
 def run_checks(Client: type, check: Callable[..., None]):
-    """Checks schedule drafts, publication permissions and published resolution."""
+    """Checks schedule drafts, publication permissions and published resolution.
+
+    Args:
+        Client: Preview client class; each instance is a new session.
+        check: Records a named passing condition or raises `AssertionError`.
+    """
     editor = Client()
     editor.bootstrap()
     editor.call("profile", {"profile": "editor"})

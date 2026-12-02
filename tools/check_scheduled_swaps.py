@@ -37,7 +37,15 @@ UNPRICED_FEBRUARY = "2021-01-16T08:00:00"
 
 
 def prepare(market, manifest: dict[str, Any]):
-    """Adds scheduled-power frames, curves and observations to the market fixture."""
+    """Adds scheduled-power frames, curves and observations to the market fixture.
+
+    Args:
+        market: Market seed SQL ending in COMMIT.
+        manifest: Fixture manifest; gains the scheduled-power frames.
+
+    Returns:
+        The market SQL with these rows and the contract observation rows added.
+    """
     for frame in manifest["frames"]:
         frame["observationIds"] = list(frame["observationIds"])
     base = next(
@@ -120,6 +128,12 @@ def check_unvalued_lifecycle(
 
     Its row states why, with no PV, mark or lifecycle measures, and every other fact it states where the close values it; totals leave
     it out, and a risk run, the same run queued and the risk catalog list it with that reason.
+
+    Args:
+        c: Lifecycle swap client signed in as the trader.
+        workspace: Workspace read whose frames are selected by time.
+        trade: Id of the swap whose lifecycle is under way.
+        run_worker: Runs one risk worker pass.
     """
 
     def frame(at: str):
@@ -245,6 +259,15 @@ def check_running_amendment(
 
     January keeps its terms, its determination and its run settings; February is repriced and March is added. Cash is an
     independent decimal oracle over the stated quantities, agreed prices and one separately priced March mark.
+
+    Args:
+        c: Lifecycle swap client signed in as the trader.
+        w: Workspace read whose frames are selected by time.
+        context: Trading context the swap is booked under.
+        body: Scheduled swap booking request to amend.
+        composed: The same booking in composed form, without the scheduled terms.
+        currency: Currency of the swap's cash.
+        query: Runs SQL on the preview database, or None to skip the database checks.
     """
     partial = next(f for f in w["frames"] if f["at"].startswith("2021-01-15T08:00:00"))
     at = {**context, "snapshotId": partial["id"]}
@@ -756,7 +779,17 @@ def check_running_amendment(
 
 
 def run_checks(url, query=None, manifest=None, *, run_worker):
-    """Checks scheduled swap valuation, amendment, settlement and cash over HTTP."""
+    """Checks scheduled swap valuation, amendment, settlement and cash over HTTP.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database, or None to skip the database checks.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        run_worker: Runs one risk worker pass, or None to skip the worker checks.
+
+    Returns:
+        The partial frame, the mixed and netted trade ids and the swap currency.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

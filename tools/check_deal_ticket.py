@@ -32,7 +32,14 @@ def independent_choice_reads(
     context: dict[str, str],
     draft: dict[str, Any],
 ):
-    """Static, draft and party discovery do not acquire unrelated pricing assignments."""
+    """Static, draft and party discovery do not acquire unrelated pricing assignments.
+
+    Args:
+        c: Trader client that reads the choices and lookups.
+        query: Runs SQL on the preview database and returns its text output.
+        context: Current gas trading context of the draft.
+        draft: Ticket draft whose choices and lookups are read.
+    """
     retained = {
         **context,
         "knowledgeMode": "retained",
@@ -226,6 +233,11 @@ def assert_declared(
 
     The description declares it for the kind of the cell's side, and this holds on every row and the totals. A
     coming-soon column reads nothing.
+
+    Args:
+        view: Ticket schedule view whose rows and totals are checked.
+        body: Gas composition request naming the physical and cash sides.
+        description: Served ticket description declaring each side kind's columns.
     """
     columns = {
         k["kind"]: {c["id"] for c in k["columns"] if c["soon"] is None}
@@ -249,9 +261,18 @@ def stored_single_point(
 ):
     """A stored single-point gas booking, as its retired booking entry wrote one: no route books these any more, so the check writes it.
 
-    `composed` is a booked composition of the single-point shape: one physical side, then its payment and its fee, each a whole membership
-    charged on the side's delivered quantity and paid at one instant. Its retained programs are published again, unchanged, as the
-    programs of a single-point instrument and trade of their own, through the owner connection; `request` is the retained booking body.
+    The retained programs of `composed` are published again, unchanged, as the programs of a single-point instrument and
+    trade of their own, through the owner connection.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        catalog: Catalog id of the trades.
+        composed: Trade id of a booked composition of the single-point shape: one physical side, then its payment and its fee,
+            each a whole membership charged on the side's delivered quantity and paid at one instant.
+        request: Retained booking body.
+
+    Returns:
+        The new single-point trade id.
     """
     trade, operation = str(uuid4()), request["operationId"]
     query(f"""BEGIN;
@@ -286,7 +307,13 @@ COMMIT;""")
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks gas ticket schedules, totals, clock refusals and fuel balance."""
+    """Checks gas ticket schedules, totals, clock refusals and fuel balance.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -545,7 +572,18 @@ def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
 
 
 def check_ticket_operations(c, context, cat, description, body, view, query, manifest):
-    """The ticket routes run the gas operations from a ticket draft, under the read's context."""
+    """The ticket routes run the gas operations from a ticket draft, under the read's context.
+
+    Args:
+        c: Trader client that calls the ticket routes.
+        context: Current gas trading context.
+        cat: Gas catalog read at `context`.
+        description: Served physical gas ticket description.
+        body: Gas composition request the ticket draft mirrors.
+        view: Schedule view of that request's preview.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+    """
 
     def refused(path: str, request: dict[str, Any], code: str):
         error = c.call(path, request, expected=422)

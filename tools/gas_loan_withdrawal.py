@@ -16,7 +16,20 @@ def checks(
     state,
     manifest,
 ):
-    """Withdraws a whole loan to zero and checks its owners, uses and fee facts."""
+    """Withdraws a whole loan to zero and checks its owners, uses and fee facts.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        call: Runs SQL in an issued trader runtime context and returns its output.
+        record: Records an owned gas action on the loan account; not used here.
+        evidence: Records a revised evidence quantity and returns its id.
+        capture: Resolves an operation context and returns its id.
+        state: Booked loan state with its account, loan, time and lot ids.
+        manifest: Fixture manifest naming the catalog.
+
+    Returns:
+        The context, loan, stock, return, lot and account ids after the withdrawal.
+    """
     catalog, account, loan, at = (
         manifest["catalogId"],
         state["account"],

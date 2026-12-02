@@ -11,7 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def validate(stack: dict[str, Any]):
-    """Raises unless the worker stack keeps its placement and secret boundaries."""
+    """Raises unless the worker stack keeps its placement and secret boundaries.
+
+    Args:
+        stack: Rendered worker stack configuration.
+
+    Raises:
+        ValueError: When a service, placement, secret, network or identity rule fails.
+    """
     services = stack["services"]
     if set(services) != {"scheduler", "controller"}:
         raise ValueError("The worker stack must contain only its two trusted services.")

@@ -11,7 +11,15 @@ from tools.preview_client import PreviewClient
 
 
 def prepare(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Registers a synthetic pilot operator role and scheduler; returns its worker."""
+    """Registers a synthetic pilot operator role and scheduler; returns its worker.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+
+    Returns:
+        The principal id of the pilot service worker.
+    """
     # Only this new disposable fixture receives the combined operation role.
     # Existing application roles and their permissions remain unchanged.
     role, worker = str(uuid4()), str(uuid4())
@@ -38,7 +46,15 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks pilot close capture, authority, configuration and history."""
+    """Checks pilot close capture, authority, configuration and history.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        psql: psql command line for the owned database.
+        environment: Process environment for the psql sessions.
+    """
     catalog = manifest["catalogId"]
     assert (
         query("SELECT to_regclass('market_data.market_closes') IS NOT NULL;") == "t"

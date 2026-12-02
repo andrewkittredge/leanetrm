@@ -14,7 +14,14 @@ from tools.ci_dependencies import prepare_packages, select_installation
 
 
 def digest(data: bytes):
-    """Returns the SHA-256 hex digest of `data`."""
+    """Returns the SHA-256 hex digest of `data`.
+
+    Args:
+        data: Bytes to hash.
+
+    Returns:
+        The lowercase hexadecimal digest.
+    """
     return hashlib.sha256(data).hexdigest()
 
 
@@ -50,7 +57,14 @@ class DependencyCacheTests(unittest.TestCase):
         self.downloads = []
 
     def make_archive(self, members: dict[str, bytes]):
-        """Builds a gzip tarball of `members` and pins it as the lock's bundle."""
+        """Builds a gzip tarball of `members` and pins it as the lock's bundle.
+
+        Args:
+            members: Archive member names mapped to their contents.
+
+        Returns:
+            The archive bytes.
+        """
         stream = io.BytesIO()
         with tarfile.open(fileobj=stream, mode="w:gz") as archive:
             for name, data in members.items():
@@ -66,7 +80,13 @@ class DependencyCacheTests(unittest.TestCase):
         return data
 
     def download(self, url: str, path: Path):
-        """Records `url` and writes its synthetic bytes to `path`."""
+        """Records `url` and writes its synthetic bytes to `path`.
+
+        Args:
+            url: Requested URL; a `.tar.gz` URL serves the bundle, any other the
+                package named by its last path segment.
+            path: File that receives the bytes.
+        """
         self.downloads.append(url)
         path.write_bytes(
             self.archive

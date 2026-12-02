@@ -30,7 +30,15 @@ PROBE_DELAY = 0.05
 
 
 def summary(milliseconds: list, wire_bytes):
-    """Median and maximum milliseconds alongside the sampled wire bytes."""
+    """Median and maximum milliseconds alongside the sampled wire bytes.
+
+    Args:
+        milliseconds: Elapsed times of the measured samples.
+        wire_bytes: Response size reported with the timings.
+
+    Returns:
+        The `medianMs`, `maxMs` and `wireBytes` summary.
+    """
     return {
         "medianMs": round(statistics.median(milliseconds), 1),
         "maxMs": round(max(milliseconds), 1),
@@ -39,7 +47,16 @@ def summary(milliseconds: list, wire_bytes):
 
 
 def ordinary(c: PreviewClient, path: str, body: dict[str, Any]):
-    """One ordinary read: elapsed milliseconds, body bytes as sent, and the parsed value."""
+    """One ordinary read: elapsed milliseconds, body bytes as sent, and the parsed value.
+
+    Args:
+        c: Authenticated client whose session sends the request.
+        path: API route posted to, without the API prefix.
+        body: JSON request body.
+
+    Returns:
+        Elapsed milliseconds, the response body's wire bytes and the decoded JSON.
+    """
     headers = {
         "Origin": c.url,
         "Accept-Encoding": "gzip",
@@ -62,7 +79,18 @@ def ordinary(c: PreviewClient, path: str, body: dict[str, Any]):
 
 
 def channel_read(c: PreviewClient, stream, channel, operation: str, body):
-    """One channel read: elapsed milliseconds from submission to its response event, the event's data bytes, and its result."""
+    """One channel read: elapsed milliseconds from submission to its response event, the event's data bytes, and its result.
+
+    Args:
+        c: Authenticated client that submits the read.
+        stream: Open event stream of the response channel.
+        channel: Id of the response channel.
+        operation: Channel operation name of the read.
+        body: Request body of the read.
+
+    Returns:
+        Elapsed milliseconds, the response event's data bytes and its result.
+    """
     request = {
         "channelId": channel,
         "requestId": str(uuid4()),
@@ -93,7 +121,18 @@ def channel_read(c: PreviewClient, stream, channel, operation: str, body):
 
 
 def measure(c: PreviewClient, client_id: str, operation: str, path, body):
-    """Ordinary and channel timings of one read, each after a warm-up."""
+    """Ordinary and channel timings of one read, each after a warm-up.
+
+    Args:
+        c: Authenticated client that issues both kinds of read.
+        client_id: Client id that opens the response channel.
+        operation: Channel operation name of the read.
+        path: Ordinary API route of the same read.
+        body: Request body shared by both transports.
+
+    Returns:
+        The operation, route and `summary` of each transport.
+    """
     opened = c.call("async-reads/channels", {"clientId": client_id})
     stream = Stream(c, opened["channelId"])
     try:
@@ -122,7 +161,17 @@ def measure(c: PreviewClient, client_id: str, operation: str, path, body):
 def wait_behind(
     holder: PreviewClient, path: str, body: dict[str, Any], probe: PreviewClient
 ):
-    """GET access timed PROBE_DELAY after an ordinary read of `holder` starts, with that read's own duration."""
+    """GET access timed PROBE_DELAY after an ordinary read of `holder` starts, with that read's own duration.
+
+    Args:
+        holder: Client whose ordinary read is in flight.
+        path: Route of the held read.
+        body: Request body of the held read.
+        probe: Client that times the access request.
+
+    Returns:
+        Median and maximum access waits with the held read's median duration.
+    """
     waits, held = [], []
     for _ in range(SAMPLES):
         result = {}
@@ -149,7 +198,14 @@ def wait_behind(
 
 
 def same_session(c: PreviewClient):
-    """A second connection pool carrying the first client's session."""
+    """A second connection pool carrying the first client's session.
+
+    Args:
+        c: Signed-in client whose cookies and CSRF token are copied.
+
+    Returns:
+        A new client sharing that session.
+    """
     probe = PreviewClient(c.url)
     for cookie in c.jar:
         probe.jar.set_cookie(cookie)
@@ -165,7 +221,18 @@ def run_benchmark(
     dotnet,
     api_pid: int,
 ):
-    """Runs every covered read and access wait and returns the report."""
+    """Runs every covered read and access wait and returns the report.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database for the environment report.
+        manifest: Preview manifest; this benchmark does not read it.
+        dotnet: Path of the dotnet executable reported in the environment.
+        api_pid: Process id of the API whose RSS is sampled.
+
+    Returns:
+        The benchmark report with workload, environment, reads and access waits.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})

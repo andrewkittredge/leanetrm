@@ -31,6 +31,12 @@ def prepare(manifest: dict[str, Any]):
 
     Booking consumes sealed definitions/reference terms, not a price snapshot.
     No later quote is relabelled as known before the November delivery.
+
+    Args:
+        manifest: Preview fixture manifest whose frames are extended.
+
+    Returns:
+        A copy of the manifest with the unpriced authoring frames appended.
     """
     from copy import deepcopy
 
@@ -64,7 +70,19 @@ def run_checks(
     *,
     quarter_only: bool = False,
 ):
-    """Checks monthly gross settlement previews, rounding, lineage and access."""
+    """Checks monthly gross settlement previews, rounding, lineage and access.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, reference revision,
+            tenant and workspace.
+        dotnet: Path of the dotnet executable that renders the power days.
+        temporary: Directory for the calendar request and rendered SQL.
+        environment: Environment of the power-day rendering process.
+        quarter_only: Whether to check only the quarter-hour Central asset and
+            stop there.
+    """
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]

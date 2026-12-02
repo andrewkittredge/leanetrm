@@ -22,7 +22,19 @@ def selected_scope(
     bindings: list | None = None,
     timeout: int = 60,
 ):
-    """Checks a selected trade's risk matches its positions in the whole report."""
+    """Checks a selected trade's risk matches its positions in the whole report.
+
+    Args:
+        client: API session of the risk profile.
+        request: Whole-portfolio risk request with one bump.
+        trade: Id of the selected trade.
+        whole: Risk report of `request`, whose positions are the oracle.
+        run_worker: Runs the risk worker once, or None to skip the queued-job
+            parity.
+        bindings: Expected held binding ids of the trade, or None to skip that
+            check.
+        timeout: Seconds each API call may take.
+    """
     catalog = client.call(
         "portfolio/risk/catalog",
         {key: request[key] for key in ("context", "bookIds", "portfolioIds")}
@@ -92,7 +104,16 @@ def joint_scope(
     run_worker: Callable[..., Any] | None = None,
     timeout: int = 60,
 ):
-    """Shared named/FD PV oracles exercise every selected product, including nonlinear options."""
+    """Shared named/FD PV oracles exercise every selected product, including nonlinear options.
+
+    Args:
+        client: API session of the risk profile.
+        selected: Risk request of the selected trade with one bump.
+        oracle: Risk report of `selected`, whose positions are the oracle.
+        run_worker: Runs the risk worker once, or None to skip the queued-job
+            parity.
+        timeout: Seconds each API call may take.
+    """
     bump = selected["bumps"][0]
     shifts = [
         {

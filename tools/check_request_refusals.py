@@ -18,6 +18,14 @@ def unreadable(body: dict[str, Any], text: str, overflow: dict[str, Any]):
 
     `text` names one of the body's text members, whose value every variant carries;
     `overflow` is the body with a whole number beyond its member's range.
+
+    Args:
+        body: Readable request body.
+        text: Name of one of the body's text members.
+        overflow: The body with a whole number beyond its member's range.
+
+    Returns:
+        Tuples of the case name, unreadable payload, expected status and code.
     """
     encoded = json.dumps(body)
     return [
@@ -46,7 +54,16 @@ def unreadable(body: dict[str, Any], text: str, overflow: dict[str, Any]):
 
 
 def is_refusal(answer: dict[str, Any], code: str, sent: dict[str, int] | int | str):
-    """Whether an answer names only the code and a message, without echoing what was sent."""
+    """Whether an answer names only the code and a message, without echoing what was sent.
+
+    Args:
+        answer: Decoded refusal answer.
+        code: Expected refusal code.
+        sent: Value sent in the request, which the message must not contain.
+
+    Returns:
+        True when the answer is such a refusal.
+    """
     return (
         isinstance(answer, dict)
         and set(answer) == {"code", "message"}
@@ -56,7 +73,14 @@ def is_refusal(answer: dict[str, Any], code: str, sent: dict[str, int] | int | s
 
 
 def one_message_per_code(answers: list):
-    """Whether answers with the same code share one message, so no message depends on what was sent."""
+    """Whether answers with the same code share one message, so no message depends on what was sent.
+
+    Args:
+        answers: Decoded refusal answers.
+
+    Returns:
+        True when each code has exactly one message.
+    """
     messages = {}
     for answer in answers:
         messages.setdefault(answer["code"], set()).add(answer["message"])
@@ -64,7 +88,15 @@ def one_message_per_code(answers: list):
 
 
 def run_checks(url: str, log: Path):
-    """Returns its administrator session, which the later page-assistant modules reuse."""
+    """Returns its administrator session, which the later page-assistant modules reuse.
+
+    Args:
+        url: Base URL of the preview API.
+        log: API log file that refused requests must leave unchanged.
+
+    Returns:
+        The administrator session.
+    """
     passed = 0
 
     def check(name: str, condition: bool = True):

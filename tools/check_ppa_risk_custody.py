@@ -22,7 +22,19 @@ def run_checks(
     request: dict[str, Any],
     ppa_trade,
 ):
-    """Checks PPA risk workers' input custody, revocation and descendant refusal."""
+    """Checks PPA risk workers' input custody, revocation and descendant refusal.
+
+    Args:
+        c: Preview client that submits the risk job.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        request: Portfolio risk request over the PPA books.
+        ppa_trade: Id of the booked PPA trade.
+
+    Raises:
+        AssertionError: When a fenced or cancelled worker keeps reading PPA identities,
+            or builds a source outside its admitted descendants.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

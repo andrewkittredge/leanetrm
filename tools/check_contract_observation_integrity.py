@@ -5,7 +5,11 @@ from typing import Any
 
 
 def run(query: Callable[..., Any]):
-    """Checks stored prompt selections reject invalid definition/reference edits."""
+    """Checks stored prompt selections reject invalid definition/reference edits.
+
+    Args:
+        query: Runs SQL on the disposable preview database and returns its output.
+    """
     # The ordinary booking just completed with prompt selection and no selected
     # contract. Its definition must still be constrained despite that NULL key.
     assert (
@@ -57,7 +61,11 @@ ROLLBACK;""")
 
 
 def check_snapshots(query: Callable[..., Any]):
-    """Checks exact snapshot foreign keys reject wrong or missing revisions."""
+    """Checks exact snapshot foreign keys reject wrong or missing revisions.
+
+    Args:
+        query: Runs SQL on the disposable preview database and returns its output.
+    """
     query("""BEGIN;
 CREATE SCHEMA observation_integrity_probe;
 DO $check$
@@ -113,7 +121,11 @@ ROLLBACK;""")
 
 
 def check_parent_snapshots(query: Callable[..., Any]):
-    """Checks observation terms and children match their parent snapshots."""
+    """Checks observation terms and children match their parent snapshots.
+
+    Args:
+        query: Runs SQL on the disposable preview database and returns its output.
+    """
     query("""BEGIN;
 CREATE SCHEMA observation_integrity_probe;
 ALTER TABLE trading.swap_contract_observation_terms DISABLE TRIGGER immutable_record;
@@ -167,7 +179,11 @@ ROLLBACK;""")
 
 
 def check_series_contract(query: Callable[..., Any]):
-    """Checks a stored observation rejects another contract's series."""
+    """Checks a stored observation rejects another contract's series.
+
+    Args:
+        query: Runs SQL on the disposable preview database and returns its output.
+    """
     query("""BEGIN;
 ALTER TABLE trading.swap_contract_observations DISABLE TRIGGER immutable_record;
 DO $check$

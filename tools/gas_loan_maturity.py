@@ -8,7 +8,17 @@ from uuid import uuid4
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]):
-    """Checks loan principal matures into unpaid cash and returns its state."""
+    """Checks loan principal matures into unpaid cash and returns its state.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant, workspace
+            and issuer ids.
+        state: Loan fixture state with its account, loan, book and fee bank digest.
+
+    Returns:
+        The matured loan's context, instant, ids, repayment and expected PV.
+    """
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

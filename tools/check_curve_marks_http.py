@@ -16,7 +16,14 @@ from tools.preview_client import PreviewClient
 
 
 def add_grid_curves(market):
-    """Adds twenty synthetic grid curves to the `market` seed SQL."""
+    """Adds twenty synthetic grid curves to the `market` seed SQL.
+
+    Args:
+        market: Market seed SQL containing the revision update marker.
+
+    Returns:
+        The seed SQL with the curve inserts placed before the marker.
+    """
     # The maximum-size browser desk shares the synthetic future's admitted contracts.
     # Its display names exercise both a spaced name and a long unbroken label.
     from tools.preview_fixture import M
@@ -39,7 +46,13 @@ def add_grid_curves(market):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks curve mark publishing, review, races and receipts over HTTP."""
+    """Checks curve mark publishing, review, races and receipts over HTTP.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest.
+    """
 
     def client(profile: str):
         c = PreviewClient(url)
@@ -438,7 +451,22 @@ def check_native_receipt(
     curves,
     counts: Callable[[], Any],
 ):
-    """Checks native canonical mark admission, refusals and exact retry."""
+    """Checks native canonical mark admission, refusals and exact retry.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest.
+        editor: Editor client that reads operation status and replays the batch.
+        batch: Reviewed mark batch whose context and changes seed the native batch.
+        curves: Selectable curves; correlation variants use three of one currency.
+        counts: Returns the mark request, fact and publication row counts.
+
+    Returns:
+        The kind, owner id and operation id of the committed native batch.
+
+    Raises:
+        AssertionError: When a non-canonical native batch is admitted.
+    """
     catalog = manifest["catalogId"]
 
     def native(sql: str):
@@ -556,7 +584,13 @@ def check_native_receipt(
 
 
 def check_catalogue_read_only(query, setup: Callable[[], Any]):
-    """Model a grant gap deterministically: catalogue sampling sees no import grant."""
+    """Model a grant gap deterministically: catalogue sampling sees no import grant.
+
+    Args:
+        query: Database helper whose `raw` method replaces and restores the
+            editor setup function.
+        setup: Requests the curve mark editor setup and returns its response.
+    """
     signature = "security.curve_mark_editor_setup(uuid,uuid,timestamptz,jsonb,text,integer,integer)"
     original = query.raw(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
     sample = "import_until timestamptz=security.authority_until('ImportObservations')"
@@ -579,7 +613,13 @@ def check_catalogue_read_only(query, setup: Callable[[], Any]):
 def check_expired(
     query: Callable[..., Any], manifest: dict[str, Any], attempt: Callable[[], Any]
 ):
-    """A later import grant cannot replace the deadline captured before the status lock."""
+    """A later import grant cannot replace the deadline captured before the status lock.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest naming the tenant and workspace.
+        attempt: Records a mark batch as the editor and returns the refusal body.
+    """
     role = query("SELECT id FROM security.roles WHERE code='market_data_editor';")
     actor = query(
         "SELECT principal_id FROM security.identity_bindings WHERE subject='editor';"

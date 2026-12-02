@@ -22,13 +22,26 @@ class NativeReadTransport:
     marker = "OPENETRM_SYNTHETIC_READ_INPUTS:"
 
     def __init__(self, inputs_file: Path | None = None):
-        """Starts with no captured sources and an optional inputs file."""
+        """Starts with no captured sources and an optional inputs file.
+
+        Args:
+            inputs_file: File that receives the captured sources whenever they
+                change.
+        """
         self.sources = {}
         self.lock = RLock()
         self.inputs_file = Path(inputs_file) if inputs_file else None
 
     def prepare(self, sql: str):
-        """Adds captured source registrations and read-input collection to `sql`."""
+        """Adds captured source registrations and read-input collection to `sql`.
+
+        Args:
+            sql: SQL of one native client request.
+
+        Returns:
+            The SQL with registrations and collection added, or unchanged when it
+            binds no context, creates a function first or ends no transaction.
+        """
         bindings = re.compile(
             r"(SELECT|PERFORM)\s+security\.use_context\([^;]+\);", re.IGNORECASE
         )
@@ -76,7 +89,14 @@ class NativeReadTransport:
         return sql[:boundary] + collection + release + sql[boundary:]
 
     def receive(self, output):
-        """Retains read inputs collected in `output` and returns the rest."""
+        """Retains read inputs collected in `output` and returns the rest.
+
+        Args:
+            output: Text output of a prepared request.
+
+        Returns:
+            The output without the collected read-input lines.
+        """
         with self.lock:
             return self._receive(output)
 
@@ -139,12 +159,28 @@ class NativeReadTransport:
 
 
 def captured_input(query, identifier):
-    """An input value captured by this synthetic client, never a database lookup."""
+    """An input value captured by this synthetic client, never a database lookup.
+
+    Args:
+        query: Native query function carrying the captured sources.
+        identifier: Captured context identifier.
+
+    Returns:
+        The captured source record.
+    """
     return query.read_sources[identifier]
 
 
 def register_captured_input(query: Callable[..., Any], identifier: str):
-    """Supply an observed full input tuple to an interactive native operation."""
+    """Supply an observed full input tuple to an interactive native operation.
+
+    Args:
+        query: Native query function carrying the captured sources.
+        identifier: Captured context identifier.
+
+    Returns:
+        SQL that registers the captured source.
+    """
     source = captured_input(query, identifier)
     return (
         f"SELECT security.register_read_source('{source['catalog_id']}','{identifier}','{source['effective_on']}',"
@@ -153,7 +189,16 @@ def register_captured_input(query: Callable[..., Any], identifier: str):
 
 
 def native_query(raw_query, inputs_file=None):
-    """Wrap one disposable native client's request/response transport."""
+    """Wrap one disposable native client's request/response transport.
+
+    Args:
+        raw_query: Runs SQL on the database and returns its text output.
+        inputs_file: File that receives the captured sources.
+
+    Returns:
+        A query function that carries read inputs between requests; its `raw`
+        attribute is `raw_query` and `read_sources` holds the captured sources.
+    """
     transport = NativeReadTransport(inputs_file)
 
     def query(sql: str):
@@ -165,7 +210,16 @@ def native_query(raw_query, inputs_file=None):
 
 
 def captured_context(query: Callable[..., Any], identifier: str):
-    """The context coordinates of a captured input."""
+    """The context coordinates of a captured input.
+
+    Args:
+        query: Native query function carrying the captured sources.
+        identifier: Captured context identifier.
+
+    Returns:
+        The context identifier, effective date, knowledge time and known-through
+        prefix.
+    """
     source = captured_input(query, identifier)
     return {
         "contextId": identifier,
@@ -176,7 +230,15 @@ def captured_context(query: Callable[..., Any], identifier: str):
 
 
 def select_context_inputs(catalog: str, context):
-    """Explicit native equivalent of the HTTP date/cutoff selection operation."""
+    """Explicit native equivalent of the HTTP date/cutoff selection operation.
+
+    Args:
+        catalog: Catalog identifier.
+        context: Captured context coordinates.
+
+    Returns:
+        SQL that raises when the coordinates no longer resolve to the context.
+    """
     return (
         f"DO $inputs$BEGIN IF NOT EXISTS(SELECT 1 FROM security.resolve_read_cut('{catalog}',"
         f"'{context['effectiveOn']}','{context['knownAt']}',false) c WHERE c.id='{context['contextId']}'::uuid "
@@ -186,7 +248,15 @@ def select_context_inputs(catalog: str, context):
 
 
 def select_owned_inputs(catalog: str, source: dict[str, Any]):
-    """Reconstruct a synthetic business owner's exact coordinates and lineage."""
+    """Reconstruct a synthetic business owner's exact coordinates and lineage.
+
+    Args:
+        catalog: Catalog identifier.
+        source: Captured source record of the owner.
+
+    Returns:
+        SQL that raises when the owner's coordinates or lineage changed.
+    """
     return (
         f"DO $inputs$DECLARE resolved uuid;BEGIN resolved=security.resolve_operation_context('{catalog}','{source['effective_on']}',"
         f"'{source['known_at']}');IF resolved IS DISTINCT FROM '{source['id']}'::uuid THEN RAISE EXCEPTION 'Synthetic owned correlation changed';END IF;"

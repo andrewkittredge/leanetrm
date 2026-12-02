@@ -26,7 +26,15 @@ USAGE = {
 
 
 def event(name: str, data: dict[str, Any]):
-    """One server-sent event named `name` with compact JSON `data`."""
+    """One server-sent event named `name` with compact JSON `data`.
+
+    Args:
+        name: Event name.
+        data: Event payload.
+
+    Returns:
+        The event text, ending in a blank line.
+    """
     return f"event: {name}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
 
 
@@ -36,7 +44,17 @@ def recording(
     usage: dict[str, int | str] | None = None,
     text: str | None = "ready",
 ):
-    """A synthetic Messages stream in the documented event flow, ending at message_stop."""
+    """A synthetic Messages stream in the documented event flow, ending at message_stop.
+
+    Args:
+        model: Model identifier the stream reports.
+        stop: Stop reason of the final message delta.
+        usage: Final usage; `USAGE` when omitted.
+        text: Text of the single text block; no content block when None.
+
+    Returns:
+        The stream's server-sent event text.
+    """
     return _message(model, "" if text is None else _text(0, text), stop, usage)
 
 
@@ -45,6 +63,15 @@ def tool_use(model: str, requests, text: str | None = None, usage=None):
 
     It has optional text, then a tool_use block for each (id, name, input) request, its input arriving as partial JSON
     split in two.
+
+    Args:
+        model: Model identifier the stream reports.
+        requests: (id, name, input) tool requests, in order.
+        text: Optional text block before the tool requests.
+        usage: Final usage; `USAGE` when omitted.
+
+    Returns:
+        The stream's server-sent event text, stopping with `tool_use`.
     """
     blocks = "" if text is None else _text(0, text)
     for index, (identifier, name, arguments) in enumerate(
@@ -143,7 +170,16 @@ def _message(model: str, blocks: str, stop: str, usage: dict[str, int | str] | N
 
 
 def stream(body: str, release: Event | None = None, rest: str = ""):
-    """A 200 event stream: `body`, then, once `release` is set, `rest`."""
+    """A 200 event stream: `body`, then, once `release` is set, `rest`.
+
+    Args:
+        body: Event text written at once.
+        release: Event that lets `rest` follow, waited for up to 30 seconds; None ends after `body`.
+        rest: Event text written after `release` is set.
+
+    Returns:
+        A response function that writes the stream to a request handler.
+    """
 
     def respond(handler):
         handler.send_response(200)
@@ -165,7 +201,11 @@ def stream(body: str, release: Event | None = None, rest: str = ""):
 
 
 def echo():
-    """A synthetic recording served as the model the request names, for checks that cannot script the identifier."""
+    """A synthetic recording served as the model the request names, for checks that cannot script the identifier.
+
+    Returns:
+        A response function that streams the recording to a request handler.
+    """
 
     def respond(handler: BalanceFeeService):
         stream(recording(json.loads(handler.body)["model"]))(handler)
@@ -176,7 +216,16 @@ def echo():
 def status(
     code: int, body: dict[str, dict[str, str] | str] | None = None, headers: tuple = ()
 ):
-    """A response with status `code`, extra `headers` and an optional JSON `body`."""
+    """A response with status `code`, extra `headers` and an optional JSON `body`.
+
+    Args:
+        code: HTTP status code.
+        body: JSON body; an empty body when None.
+        headers: Extra (name, value) headers.
+
+    Returns:
+        A response function that writes the response to a request handler.
+    """
 
     def respond(handler):
         payload = b"" if body is None else json.dumps(body).encode()
@@ -196,6 +245,16 @@ def scripted(spec: dict[str, Any], releases: dict[str, Any]):
 
     It is `text`, a call for `tools` after optional text, or either held after its first content block until the
     release `hold` names is set.
+
+    Args:
+        spec: The named response: optional `text`, `tools` as [id, name, input] lists and `hold`.
+        releases: Release events by name; a held response adds its own when missing.
+
+    Returns:
+        A response function that streams the scripted response to a request handler.
+
+    Raises:
+        ValueError: When `spec` has other keys, non-text `text` or malformed `tools`.
     """
     if (
         not isinstance(spec, dict)
@@ -248,14 +307,21 @@ class FakeProvider:
         return f"http://127.0.0.1:{self.server.server_port}"
 
     def respond(self, *responses):
-        """Appends `responses` to the script, to be served in order."""
+        """Appends `responses` to the script, to be served in order.
+
+        Args:
+            *responses: Response functions, each serving one request.
+        """
         self.script.extend(responses)
 
     def control(self):
         """A loopback listener for the browser checks, which run in another process.
 
         POST /respond appends the responses a JSON list names, POST /release/<name> lets a held one finish, and GET
-        /state counts what was received and what is still scripted. Returns its URL.
+        /state counts what was received and what is still scripted.
+
+        Returns:
+            The control listener's loopback base URL.
         """
         self.controller = ThreadingHTTPServer(("127.0.0.1", 0), _Control)
         self.controller.daemon_threads = True

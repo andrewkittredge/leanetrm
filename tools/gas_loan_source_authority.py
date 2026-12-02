@@ -45,7 +45,20 @@ def checks(
     claim,
     context,
 ):
-    """Checks the loan source reader refuses once its original grant has expired."""
+    """Checks the loan source reader refuses once its original grant has expired.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text output.
+        call: Runs SQL in a trader runtime session and returns its text output.
+        read: Reads a loan's reconciliation at a context as the trader.
+        manifest: Preview manifest naming the catalog, tenant and workspace.
+        claim: Id of the loan whose source is read.
+        context: Id of the current operation context.
+
+    Raises:
+        AssertionError: When the reader never reaches its final helper or returns
+            after its original deadline.
+    """
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

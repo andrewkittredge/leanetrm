@@ -16,7 +16,14 @@ def run_checks(
     manifest: dict[str, Any],
     booked: dict[str, Any],
 ):
-    """Reverses, voids and reissues crude cash records and checks retained balances."""
+    """Reverses, voids and reissues crude cash records and checks retained balances.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog.
+        booked: Booking receipt of the crude trade whose cash records are corrected.
+    """
     assert (
         query(
             "SELECT bool_and(scale(trading.crude_round_cash(x,2))<=2 AND trading.crude_round_cash(x,2)::ref_data.exact_number=y) FROM(VALUES(0.005::numeric,0::numeric),(-0.005,0),(0.015,0.02),(-0.015,-0.02)) AS cases(x,y);"

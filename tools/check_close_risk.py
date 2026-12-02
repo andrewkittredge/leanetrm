@@ -26,7 +26,20 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks existing-close book risk admission, retries and refusals."""
+    """Checks existing-close book risk admission, retries and refusals.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest.
+        dotnet: The `dotnet` executable that publishes and runs the worker.
+        owned_root: Root of the disposable preview, which must hold its marker
+            and running cluster.
+        app_environment: API process environment; the worker inherits it without
+            the preview and ASP.NET settings.
+        psql: Command prefix for the owned cluster (unused).
+        environment: Environment for `psql` (unused).
+    """
     root = Path(owned_root).resolve()
     assert (root / ".openetrm-preview").is_file() and (
         root / "data/postmaster.pid"

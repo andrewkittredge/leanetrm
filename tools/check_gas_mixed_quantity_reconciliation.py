@@ -22,7 +22,18 @@ def checks(
     *,
     run_correction: Callable[..., Any] | None = None,
 ):
-    """Runs the mixed ordinary and physical quantity correction checks."""
+    """Runs the mixed ordinary and physical quantity correction checks.
+
+    Args:
+        query: Runs SQL on the owned database; raises `RuntimeError` on failure.
+        manifest: Fixture manifest with the catalog, tenant, workspace and issuer.
+        run_correction: Submits the correction packet instead of the API check
+            process; returns its operation id, selected context and the
+            publication order before it.
+
+    Raises:
+        AssertionError: When a half-correction or an unrelated title is admitted.
+    """
     quantity_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

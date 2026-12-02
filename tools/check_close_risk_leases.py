@@ -20,7 +20,13 @@ from tools.preview_client import PreviewClient
 
 
 def check_work(work: dict[str, Any], cells: int, admission: dict[str, Any]):
-    """Independent count for twelve native months, two sides and energy factors."""
+    """Independent count for twelve native months, two sides and energy factors.
+
+    Args:
+        work: Work counters the completed close-risk report records.
+        cells: Native interval rows of the loaded workload.
+        admission: Work declared when the job was admitted.
+    """
     months, factors = 12, 24
     scenarios = 1 + 2 * factors
     assert (
@@ -65,7 +71,22 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks close-risk worker leases and durable completion under faults."""
+    """Checks close-risk worker leases and durable completion under faults.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the owned preview database and returns its text result.
+        manifest: Preview manifest with the catalog, PPA workloads and close instant.
+        dotnet: Path of the dotnet executable that publishes and runs the worker.
+        owned_root: Root of the owned preview cluster; receives worker connection
+            files and logs.
+        app_environment: API environment the worker environment is derived from.
+        psql: psql command line for statements that must be refused.
+        environment: Environment for `psql`.
+
+    Raises:
+        AssertionError: When a lease, fault or completion check fails.
+    """
     root = Path(owned_root).resolve()
     repository = Path(__file__).resolve().parents[1]
     assert (root / ".openetrm-preview").is_file() and (

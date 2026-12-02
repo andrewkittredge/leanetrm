@@ -13,7 +13,15 @@ from tools.preview_fixture import fixture as native_fixture
 
 
 def fixture(root: Path):
-    """Returns the native fixture with a synthetic fee currency added."""
+    """Returns the native fixture with a synthetic fee currency added.
+
+    Args:
+        root: Repository root that holds the fixture sources.
+
+    Returns:
+        The reference, market and security SQL and the manifest with its
+        identity issuer.
+    """
     reference, market, security, manifest = native_fixture(root)
     assert (
         reference.count("COMMIT;") == 1
@@ -40,7 +48,14 @@ def checks(
     after_amendments: Callable[[Any, dict[str, Any], dict[str, Any]], Any]
     | None = None,
 ):
-    """Runs the owned-holdings baseline, then checks fixed loan fee sources."""
+    """Runs the owned-holdings baseline, then checks fixed loan fee sources.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text result.
+        manifest: Fixture manifest with the catalog, tenant, workspace and issuer.
+        after_amendments: Optional follow-on check called with `query`,
+            `manifest` and the amendment packet.
+    """
     # Keep the shared native/managed financial baseline. Its separate ordinary
     # qualifier also tests a deliberately pending cashout source correction;
     # this consumer needs an uncontested whole-book source for ordinary fee PV.

@@ -21,7 +21,19 @@ from tools.preview_fixture import futures_brokers_sql
 def configured(
     query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]
 ):
-    """Checks physical admission authority and delegated discovery with no stock."""
+    """Checks physical admission authority and delegated discovery with no stock.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text result.
+        manifest: Fixture manifest with the catalog, tenant, workspace, issuer and
+            revision ids.
+        setup: Prepared delivery state: the margin request, adoption, book,
+            contract, booking, margin policy, delivery profile and its instant.
+
+    Raises:
+        AssertionError: When the preview or the revocation does not reach the
+            owned read security fence, or the revocation escapes it.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -332,7 +344,12 @@ def configured(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the physical delivery checks using `configured` for configuration."""
+    """Runs the physical delivery checks using `configured` for configuration.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text result.
+        manifest: Fixture manifest with the catalog, tenant and workspace ids.
+    """
     physical_checks(query, manifest, configuration_checks=configured)
 
 

@@ -37,7 +37,15 @@ ENDED = ("completed", "failed", "cancelled", "interrupted")
 
 
 def opening(model: str, text: str):
-    """A Messages stream up to its first text delta, as message_start reports the input."""
+    """A Messages stream up to its first text delta, as message_start reports the input.
+
+    Args:
+        model: Model identifier reported in message_start.
+        text: Text of the first content block delta.
+
+    Returns:
+        The server-sent event text of the stream's opening.
+    """
     start = {k: v for k, v in USAGE.items() if k != "output_tokens_details"} | {
         "output_tokens": 1,
         "service_tier": "standard",
@@ -73,7 +81,14 @@ def opening(model: str, text: str):
 
 
 def delta(text: str):
-    """A content block delta event that streams `text`."""
+    """A content block delta event that streams `text`.
+
+    Args:
+        text: Text appended to content block 0.
+
+    Returns:
+        The server-sent event text.
+    """
     return event(
         "content_block_delta",
         {
@@ -85,7 +100,14 @@ def delta(text: str):
 
 
 def closing(stop: str = "end_turn"):
-    """The rest of the stream that `opening` began."""
+    """The rest of the stream that `opening` began.
+
+    Args:
+        stop: Stop reason reported in message_delta.
+
+    Returns:
+        The server-sent event text that ends the message.
+    """
     return (
         event("content_block_stop", {"type": "content_block_stop", "index": 0})
         + event(
@@ -110,7 +132,21 @@ def run_checks(
     fake: FakeProvider,
     trap: Trap,
 ):
-    """Runs the HTTP turn checks; returns the administrator and trader sessions."""
+    """Runs the HTTP turn checks; returns the administrator and trader sessions.
+
+    Args:
+        url: Base URL of the preview API for new sessions.
+        query: Runs SQL on the preview database and returns its text result.
+        psql: psql command line for the session that holds the epoch row.
+        manifest: Preview manifest with the catalog ids.
+        environment: Environment for the psql process.
+        log: API log file that must never contain the provider key.
+        fake: Loopback fake provider that serves scripted responses.
+        trap: Proxy trap that must record no connections.
+
+    Returns:
+        The administrator and trader sessions, for the checks that follow.
+    """
     assert not fake.script, "An earlier suite left responses scripted."
     contexts = Contexts(query, manifest)
     passed = 0
@@ -213,7 +249,17 @@ def run_checks(
         timeout: int = 15,
         until: Callable[[Any, Any], bool] = lambda t, events: t["state"] in ENDED,
     ):
-        """The turn and its events once `until` holds, by default once the turn has ended."""
+        """The turn and its events once `until` holds, by default once the turn has ended.
+
+        Args:
+            turn: Turn to read, with its id and conversation id.
+            session: Session that reads the conversation.
+            timeout: Seconds to wait before the check fails.
+            until: Predicate on the turn and its events that ends the wait.
+
+        Returns:
+            The current turn and its events.
+        """
         deadline = time.monotonic() + timeout
         while True:
             current, events = read(turn, session)
@@ -223,7 +269,15 @@ def run_checks(
             time.sleep(0.05)
 
     def texting(turn: Turn, session: PreviewClient = trader):
-        """The turn once its first text was published."""
+        """The turn once its first text was published.
+
+        Args:
+            turn: Turn to read.
+            session: Session that reads the conversation.
+
+        Returns:
+            The current turn and its events.
+        """
         return settled(
             turn,
             session,
@@ -231,7 +285,14 @@ def run_checks(
         )
 
     def stalling(text: str = "Partial "):
-        """A response that streams `text` and then waits; the checks release whatever is left at the end."""
+        """A response that streams `text` and then waits; the checks release whatever is left at the end.
+
+        Args:
+            text: Text streamed before the response waits.
+
+        Returns:
+            The event that releases the rest of the response.
+        """
         release = threading.Event()
         stalled.append(release)
         fake.respond(
@@ -247,6 +308,12 @@ def run_checks(
 
         The comments go on until the client drops the connection, which `dropped` records. Once `more` is set, it sends
         one more delta first.
+
+        Args:
+            text: Text streamed before the comments start.
+
+        Returns:
+            The `more` and `dropped` events.
         """
         more, dropped = threading.Event(), threading.Event()
 
@@ -271,7 +338,11 @@ def run_checks(
         return more, dropped
 
     def hold_epoch():
-        """Holds the epoch row FOR UPDATE in a session of its own until the returned session's input is closed."""
+        """Holds the epoch row FOR UPDATE in a session of its own until the returned session's input is closed.
+
+        Returns:
+            The psql process holding the lock.
+        """
         holder = subprocess.Popen(
             psql,
             env=environment,
@@ -297,7 +368,14 @@ def run_checks(
         return holder
 
     def outcomes(turn: dict[str, Any]):
-        """The turn's call outcomes, in attempt order."""
+        """The turn's call outcomes, in attempt order.
+
+        Args:
+            turn: Turn whose model calls are read.
+
+        Returns:
+            The outcomes joined by spaces.
+        """
         return query(
             f"SELECT string_agg(o.outcome,' ' ORDER BY c.attempt) FROM assistant.model_calls c JOIN assistant.model_call_outcomes o "
             f"ON o.call_id=c.id WHERE c.turn_id='{turn['id']}';"

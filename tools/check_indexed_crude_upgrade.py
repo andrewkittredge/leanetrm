@@ -16,7 +16,12 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def check_lifecycle_guard(query: Callable[..., Any], migration: Path):
-    """Checks the migration guard refuses a changed crude lifecycle helper."""
+    """Checks the migration guard refuses a changed crude lifecycle helper.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        migration: Migration whose guard block is replayed.
+    """
     signature = "security.require_crude_lifecycle(uuid,uuid,boolean)"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure)")
     guard = (
@@ -53,7 +58,15 @@ def run_checks(
     manifest: dict[str, Any],
     migrations: list[Path],
 ):
-    """Populates the indexed crude predecessor, upgrades it and checks preservation."""
+    """Populates the indexed crude predecessor, upgrades it and checks preservation.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic and reference catalog ids.
+        migrations: Pending migrations applied in order over the populated
+            predecessor.
+    """
     assert (
         migrations
         and query("SELECT to_regclass('trading.crude_assessment_sides') IS NULL") == "t"
@@ -276,7 +289,18 @@ def indexed_predecessor(
     context: dict[str, str],
     fixed: dict[str, Any],
 ):
-    """Retain a pre-allocation payment with the original accepted raw wire form."""
+    """Retain a pre-allocation payment with the original accepted raw wire form.
+
+    Args:
+        c: Signed-in trader client.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        context: Crude booking context.
+        fixed: Fixed-price crude booking terms the indexed terms are built from.
+
+    Returns:
+        The recorded payment's raw request and accepted outcome.
+    """
     catalog = c.call("crude/catalog", context)
 
     def source(name: str):

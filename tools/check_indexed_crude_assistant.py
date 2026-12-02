@@ -25,7 +25,16 @@ def run_checks(
     fake: FakeProvider,
     booking: dict[str, Any],
 ):
-    """Checks assistant discovery, pinned cash previews and approved commands."""
+    """Checks assistant discovery, pinned cash previews and approved commands.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest for the assistant fixture contexts.
+        fake: Fake model provider that scripts and records the assistant's turns.
+        booking: Indexed crude booking request, booked again with a fresh
+            operation id and frame.
+    """
 
     def client(profile: str):
         c = PreviewClient(url)

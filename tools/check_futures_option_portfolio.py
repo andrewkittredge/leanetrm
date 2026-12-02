@@ -42,7 +42,17 @@ TIMEOUT = 300
 def run_checks(
     url: str, query: Callable[[str], Any], manifest, *, run_worker: Callable[..., Any]
 ):
-    """The Blotter and portfolio risk checks against the independent oracles."""
+    """The Blotter and portfolio risk checks against the independent oracles.
+
+    Args:
+        url: Base URL of the owned exchange preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic exchange fixture manifest naming the seeded ids.
+        run_worker: Runs one risk worker pass over the queued jobs.
+
+    Returns:
+        The booking receipt of the CL future held beside the options.
+    """
     base = PreviewClient(url)
     base.bootstrap()
     c = PreviewClient(url, "exchange")
@@ -596,7 +606,17 @@ def run_checks(
     }
 
     def too_small(target, size: Decimal, smallest: Decimal, declaring=None):
-        """The refusal's sentence for one shock: the target, its size and the smallest shock that spans two price steps."""
+        """The refusal's sentence for one shock: the target, its size and the smallest shock that spans two price steps.
+
+        Args:
+            target: Label of the shocked factor.
+            size: Size of the refused shock.
+            smallest: Smallest shock that spans two price steps.
+            declaring: Label of the factor that smallest shock is for; the target itself when None.
+
+        Returns:
+            The sentence the refusal message must contain.
+        """
         return f"{target}: a shock of {plain(size)} is smaller than that for {declaring or 'it'}; shock by at least {plain(smallest)}."
 
     refused = c.call("portfolio/risk", request_with({}), expected=422, timeout=TIMEOUT)
@@ -749,6 +769,15 @@ def run_checks(
         """The option's delta, in contracts, and gamma, as a share, from the independent tree.
 
         The tree is at the run's own calibration receipt and its base futures price, lifted by any nested stress.
+
+        Args:
+            run: Risk run report holding the position and its calibration receipts.
+            key: Key of the held option, such as "on" or "lo".
+            lift: Nested stress added to the base futures price.
+
+        Returns:
+            The reported delta per contract less the tree's, and the reported gamma's relative difference from the
+            tree's.
         """
         option, values = held[key][1], position(key, run=run)["values"]
         receipt = next(
@@ -1330,7 +1359,15 @@ def run_checks(
 
 
 def years(frame: dict[str, Any], option: dict[str, Any]):
-    """The option's time to expiry at the frame under act_365_fixed_instant_v1: exact elapsed time over a 365-day year."""
+    """The option's time to expiry at the frame under act_365_fixed_instant_v1: exact elapsed time over a 365-day year.
+
+    Args:
+        frame: Workspace frame of the valuation instant.
+        option: Option series with its `expiryAt`.
+
+    Returns:
+        The years to expiry.
+    """
     elapsed = (
         datetime.fromisoformat(option["expiryAt"]) - datetime.fromisoformat(frame["at"])
     ) // timedelta(microseconds=1)
@@ -1342,7 +1379,17 @@ def years(frame: dict[str, Any], option: dict[str, Any]):
 def rebuilt_price_step(
     futures: Decimal, volatility: Decimal, expiry_years: Decimal, steps: int = 400
 ):
-    """The price step of the tree rebuilt around the futures price: futures × (exp(2 × volatility × √(years ÷ steps)) − 1) (futures-options.md)."""
+    """The price step of the tree rebuilt around the futures price: futures × (exp(2 × volatility × √(years ÷ steps)) − 1) (futures-options.md).
+
+    Args:
+        futures: Futures price the tree is centred on.
+        volatility: Annual volatility.
+        expiry_years: Time to expiry in years.
+        steps: Number of tree steps.
+
+    Returns:
+        The price step.
+    """
     with localcontext() as exact_context:
         exact_context.prec = 50
         return futures * ((2 * volatility * (expiry_years / steps).sqrt()).exp() - 1)
@@ -1359,6 +1406,16 @@ def centred_price_step(
 
     It is futures × (u ÷ d − 1), where u = h(d1) ÷ h(d2), d = (1 − h(d1)) ÷ (1 − h(d2)) and h is the Peizer-Pratt
     inversion (futures-options.md).
+
+    Args:
+        futures: Futures price.
+        strike: Option strike the tree is centred on.
+        volatility: Annual volatility.
+        expiry_years: Time to expiry in years.
+        steps: Number of tree steps.
+
+    Returns:
+        The price step.
     """
     with localcontext() as exact_context:
         exact_context.prec = 50
@@ -1377,12 +1434,27 @@ def centred_price_step(
 
 
 def plain(value: Decimal):
-    """A decimal as the backend prints one: no exponent and no trailing zeros."""
+    """A decimal as the backend prints one: no exponent and no trailing zeros.
+
+    Args:
+        value: Decimal to print.
+
+    Returns:
+        Its fixed-point text.
+    """
     return format(value.normalize(), "f")
 
 
 def two_steps(step: Decimal, tick: Decimal):
-    """Two price steps in whole trading ticks."""
+    """Two price steps in whole trading ticks.
+
+    Args:
+        step: Tree price step.
+        tick: Trading tick size.
+
+    Returns:
+        Twice the step, rounded up to a whole number of ticks.
+    """
     with localcontext() as exact_context:
         exact_context.prec = 50
         return (2 * step / tick).to_integral_value(rounding=ROUND_CEILING) * tick
@@ -1401,6 +1473,18 @@ def american_greeks(
 
     The tree starts two steps before the valuation instant, so the futures price and both its neighbours are nodes, and
     the Greeks are read from those three nodes rather than from repricing.
+
+    Args:
+        right: Option right, "call" or "put".
+        futures: Futures price.
+        strike: Option strike.
+        volatility: Annual volatility.
+        expiry_years: Time to expiry in years.
+        discount: Discount factor to expiry.
+        steps: Number of tree steps to expiry.
+
+    Returns:
+        The delta and gamma.
     """
     spread = volatility * sqrt(expiry_years / steps)
     up, step_discount = (
@@ -1432,7 +1516,16 @@ def american_greeks(
 
 
 def booked_premium(query: Callable[..., Any], manifest: dict[str, Any], trade):
-    """The premium booked for `trade`, without trailing zeros."""
+    """The premium booked for `trade`, without trailing zeros.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the trade catalog.
+        trade: Id of the futures option trade.
+
+    Returns:
+        The premium as text.
+    """
     return query(
         f"SELECT trim_scale(premium) FROM trading.futures_option_trade_revisions WHERE catalog_id='{manifest['catalogId']}' AND trade_id='{trade}';"
     )

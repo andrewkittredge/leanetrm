@@ -9,7 +9,13 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks exact contract terms through the authored-curve HTTP routes."""
+    """Checks exact contract terms through the authored-curve HTTP routes.
+
+    Args:
+        url: Loopback origin of the preview API.
+        query: Unused; accepted for the shared check signature.
+        manifest: Unused; accepted for the shared check signature.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

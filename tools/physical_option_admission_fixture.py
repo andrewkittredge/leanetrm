@@ -11,7 +11,16 @@ from tools.economic_worker_fixture import provision
 
 
 def prepare(query: Callable[..., Any], manifest: dict[str, Any], login: str):
-    """Provisions the worker, a source reader and gapped gas read grants."""
+    """Provisions the worker, a source reader and gapped gas read grants.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text output.
+        manifest: Preview manifest naming the tenant, workspace and identity issuer.
+        login: Database login of the worker.
+
+    Returns:
+        The instant the worker's first Gas read grant ends.
+    """
     provision(query, manifest, login, permissions=())
     reader = str(uuid4())
     query(f"""WITH role AS(INSERT INTO security.roles VALUES('{reader}','synthetic_option_source_reader','Synthetic read-only option source reader') RETURNING id),
@@ -37,7 +46,22 @@ def check(
     foreign: dict[str, Any],
     original_until,
 ):
-    """Checks the worker's native physical option read admission and cutoffs."""
+    """Checks the worker's native physical option read admission and cutoffs.
+
+    Args:
+        query: Runs SQL on the owned preview database; raises `RuntimeError` when it
+            fails.
+        manifest: Preview manifest naming the catalog.
+        login: Database login of the worker.
+        packet: Saved worker packet; its `.economic-worker.json` sibling holds the
+            receipts.
+        foreign: Booking receipt of an option outside the worker's scope.
+        original_until: What `prepare` returns.
+
+    Raises:
+        AssertionError: When the counterexample without the final minimum is not
+            accepted.
+    """
     receipts = json.loads(packet.with_suffix(".economic-worker.json").read_text())
     selected = json.loads(packet.read_text())
     catalog = manifest["catalogId"]

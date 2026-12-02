@@ -21,7 +21,15 @@ class CloseRiskFixtureTests(unittest.TestCase):
     """Checks the close-risk source period against frozen fixture clocks."""
 
     def inputs(self, clock: datetime):
-        """Builds the composed preview fixture inputs with time frozen at `clock`."""
+        """Builds the composed preview fixture inputs with time frozen at `clock`.
+
+        Args:
+            clock: Aware instant every patched `datetime.now` returns.
+
+        Returns:
+            The reference, market and security SQL and manifest after the interval
+                curve and PPA fixtures are prepared.
+        """
 
         class FrozenDateTime(datetime):
             @classmethod
@@ -53,7 +61,14 @@ class CloseRiskFixtureTests(unittest.TestCase):
         return inputs
 
     def periods(self, market):
-        """Returns the owned market's `revision_periods` date ranges."""
+        """Returns the owned market's `revision_periods` date ranges.
+
+        Args:
+            market: Market fixture SQL whose revision period inserts are parsed.
+
+        Returns:
+            The (first, last) date pairs of the owned market's revision periods.
+        """
         return [
             (date.fromisoformat(first), date.fromisoformat(last))
             for first, last in re.findall(

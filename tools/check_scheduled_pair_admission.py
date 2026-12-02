@@ -13,7 +13,16 @@ from tools.synthetic_schedule_stage import copy_stage
 def run_checks(
     query: Callable[..., Any], manifest: dict[str, Any], request: dict[str, Any]
 ):
-    """Admits a matching scheduled pair and refuses differing currency or quantity."""
+    """Admits a matching scheduled pair and refuses differing currency or quantity.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog and reference ids.
+        request: Staged scheduled swap request whose schedule each probe copies.
+
+    Raises:
+        RuntimeError: When a probe fails other than by accepting a mutated pair.
+    """
     catalog = manifest["catalogId"]
     rc = manifest["referenceCatalogId"]
     rr = manifest["referenceRevisionId"]

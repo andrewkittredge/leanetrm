@@ -16,7 +16,13 @@ if TYPE_CHECKING:
 
 
 def run(c: LifecycleSwapClient, context: dict[str, str], manifest):
-    """Checks scheduled observation conventions and a custom projection binding."""
+    """Checks scheduled observation conventions and a custom projection binding.
+
+    Args:
+        c: Lifecycle swap client that reads the catalog and books swaps.
+        context: Swap catalog context naming the snapshot and convention.
+        manifest: Preview manifest naming the reference catalog and revision.
+    """
     catalog = c.call("swaps/catalog", context)
     daily = next(i for i in catalog["indices"] if i["curve"] == "daily_gas")
     monthly = next(i for i in catalog["indices"] if i["curve"] == "base_forward")

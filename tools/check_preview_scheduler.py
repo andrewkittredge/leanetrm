@@ -27,7 +27,14 @@ def run_checks(
     manifests: dict[str, Any],
     seed: Callable[..., Any],
 ):
-    """`manifests` maps each preview example to its manifest; `seed(example)` repeats that example's policy seed."""
+    """`manifests` maps each preview example to its manifest; `seed(example)` repeats that example's policy seed.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifests: Manifest of each preview example, by example name.
+        seed: Repeats the named example's lifecycle policy seed.
+    """
     assert set(manifests) == set(EXPECTED), manifests.keys()
     for example, manifest in manifests.items():
         catalog = manifest["catalogId"]

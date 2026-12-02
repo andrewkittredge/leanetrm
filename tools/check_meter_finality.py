@@ -19,7 +19,24 @@ def run_checks(
     dotnet,
     temporary: Path,
 ):
-    """Checks meter finality publication, corrections and concurrent commands."""
+    """Checks meter finality publication, corrections and concurrent commands.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, revisions, scope and
+            PPA meter series.
+        psql: psql command for the concurrent and gate-holding sessions.
+        environment: Environment for the psql and API processes.
+        dotnet: Path of the dotnet executable that renders the power days.
+        temporary: Directory for the calendar request and rendered SQL.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When ambiguous coverage, a mismatched head end, mutable
+            storage, a revoked scope or an expired commit authority is admitted.
+    """
     catalog, definition, tenant, workspace = [
         manifest[k] for k in ("catalogId", "revisionId", "tenantId", "workspaceId")
     ]

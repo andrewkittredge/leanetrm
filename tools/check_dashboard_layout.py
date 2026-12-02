@@ -12,7 +12,17 @@ if TYPE_CHECKING:
 
 
 def widget(kind: str, config: dict[str, Any], x: int, y: int):
-    """Returns a new 4x3 dashboard widget of `kind` placed at (`x`, `y`)."""
+    """Returns a new 4x3 dashboard widget of `kind` placed at (`x`, `y`).
+
+    Args:
+        kind: Widget kind.
+        config: Kind-specific widget configuration.
+        x: Board column of the widget.
+        y: Board row of the widget.
+
+    Returns:
+        The widget with a fresh id, its board placement and a morning-view order.
+    """
     return {
         "id": str(uuid4()),
         "kind": kind,
@@ -23,7 +33,13 @@ def widget(kind: str, config: dict[str, Any], x: int, y: int):
 
 
 def run_checks(url: str, query: Callable[[str], Any], browsers: list[PreviewClient]):
-    """browsers: two sessions of the preview, which these checks switch to their own users."""
+    """browsers: two sessions of the preview, which these checks switch to their own users.
+
+    Args:
+        url: Base URL of the preview API; unused by these checks.
+        query: Runs SQL on the preview database; unused by these checks.
+        browsers: The trader session followed by the other session.
+    """
     passed = 0
 
     def check(name: str, condition: bool = True):

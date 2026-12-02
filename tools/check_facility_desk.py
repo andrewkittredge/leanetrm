@@ -11,7 +11,17 @@ from tools.storage_facility_fixture import StorageFacilityFixture
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Saves a storage desk profile and checks its pricing, ratchets and ports."""
+    """Saves a storage desk profile and checks its pricing, ratchets and ports.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest for the storage facility fixture and
+            definition revision.
+
+    Raises:
+        AssertionError: When a withdrawal port is accepted for injection or a
+            gas-day entitlement accepts ports with different day starts.
+    """
     f = StorageFacilityFixture(query, manifest)
     cat, point = f.catalog, f.point
     facility, inp, outp = [str(uuid4()) for _ in range(3)]

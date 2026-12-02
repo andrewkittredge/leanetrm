@@ -15,14 +15,23 @@ if TYPE_CHECKING:
 
 
 def install_proxy(query: Callable[..., Any]):
-    """Installs a definer wrapper that records a trading history boundary."""
+    """Installs a definer wrapper that records a trading history boundary.
+
+    Args:
+        query: Runs SQL on the owned preview database.
+    """
     query("""CREATE FUNCTION public.synthetic_history_boundary(catalog uuid,operation uuid,source uuid) RETURNS void
         LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS
         $$SELECT trading.record_history_boundary($1,$2,$3)$$;""")
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks the trading archive boundary admits or refuses each context."""
+    """Checks the trading archive boundary admits or refuses each context.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, tenant and workspace.
+    """
     catalog, tenant, workspace = [
         str(UUID(manifest[k])) for k in ("catalogId", "tenantId", "workspaceId")
     ]
@@ -171,7 +180,17 @@ def run_http_checks(
     owned_root: Path,
     client: PreviewClient | None = None,
 ):
-    """Install one test-only boundary in the launcher's owned cluster, then remove it."""
+    """Install one test-only boundary in the launcher's owned cluster, then remove it.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text
+            output.
+        manifest: Preview manifest naming the catalog.
+        url: Base URL of the preview API.
+        owned_root: Owned preview root whose data directory the database must
+            use.
+        client: Signed-in session to use; a new session is opened when None.
+    """
     from tools.preview_client import PreviewClient, initial_frame
 
     owned_root = Path(owned_root).resolve()

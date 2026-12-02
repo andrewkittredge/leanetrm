@@ -21,13 +21,31 @@ class Refusal(ValueError):
 
 
 def require(condition, code: str):
-    """Raises `Refusal` with `code` unless `condition` holds."""
+    """Raises `Refusal` with `code` unless `condition` holds.
+
+    Args:
+        condition: Contract condition that must be truthy.
+        code: Structured refusal code reported when the condition fails.
+
+    Raises:
+        Refusal: When `condition` is falsy.
+    """
     if not condition:
         raise Refusal(code)
 
 
 def native_month(year: int, month: int, zone: str, minutes: int):
-    """Returns the UTC cells of a local-zone month at a 15- or 60-minute cadence."""
+    """Returns the UTC cells of a local-zone month at a 15- or 60-minute cadence.
+
+    Args:
+        year: Calendar year of the local month.
+        month: Calendar month number (1-12).
+        zone: IANA time zone that defines the local month boundaries.
+        minutes: Cell length in minutes; only 15 and 60 are accepted.
+
+    Returns:
+        Consecutive `(start, end)` UTC cell pairs covering the month.
+    """
     require(minutes in (15, 60), "cadence")
     z = ZoneInfo(zone)
     start = datetime(year, month, 1, tzinfo=z).astimezone(UTC)
@@ -47,7 +65,18 @@ def gross_cash(
     strike: Fraction,
     sign: int,
 ):
-    """Returns signed cash for the contract's MW share of whole-asset energy."""
+    """Returns signed cash for the contract's MW share of whole-asset energy.
+
+    Args:
+        whole_asset_mwh: Metered whole-asset energy per asset, all non-negative.
+        capacity_mw: Positive capacity per asset, aligned with `whole_asset_mwh`.
+        contract_mw: Contracted MW that sets the share of the summed asset energy.
+        strike: Price per MWh applied to the contract's share.
+        sign: Payment direction, -1 or 1.
+
+    Returns:
+        Exact signed cash before rounding.
+    """
     require(len(whole_asset_mwh) == len(capacity_mw) > 0, "asset_coverage")
     require(all(x is not None and x >= 0 for x in whole_asset_mwh), "meter_required")
     require(
@@ -64,7 +93,15 @@ def gross_cash(
 
 
 def round_cash(amount: Fraction | int, policy: str):
-    """Rounds cash half-even to cents under the named rounding policy."""
+    """Rounds cash half-even to cents under the named rounding policy.
+
+    Args:
+        amount: Exact cash amount to round.
+        policy: Rounding policy name; must be the supported per-occurrence policy.
+
+    Returns:
+        The amount rounded to cents, half to even, keeping its sign.
+    """
     require(policy == ROUND, "rounding_policy")
     scaled = abs(F(amount)) * 100
     quotient, remainder = divmod(scaled.numerator, scaled.denominator)
@@ -91,7 +128,15 @@ class Family:
     assignments: tuple  # trusted explicit (binding, side) lineage mappings
 
     def occurrence(self, year: int, month: int):
-        """Returns the family's occurrence key for a settlement month."""
+        """Returns the family's occurrence key for a settlement month.
+
+        Args:
+            year: Settlement year.
+            month: Settlement month number.
+
+        Returns:
+            The `(catalog, trade, family name, year, month)` occurrence key.
+        """
         return self.catalog, self.trade, self.name, year, month
 
 
@@ -143,7 +188,22 @@ def plan(
     active_to: datetime,
     as_of: datetime,
 ):
-    """Plans one contribution per active native cell from the selected head."""
+    """Plans one contribution per active native cell from the selected head.
+
+    Args:
+        family: Settlement family whose zone, terms and lineage the bindings must match.
+        year: Settlement year.
+        month: Settlement month number.
+        minutes: Native cell length in minutes.
+        history: Bindings recorded at each trade head, keyed by head number.
+        selected_head: Trade head whose bindings are planned; other heads are ignored.
+        active_from: UTC start of the active period; must be a native cell boundary.
+        active_to: UTC end of the active period; must be a native cell boundary.
+        as_of: Business time, which must fall at or after the month's end.
+
+    Returns:
+        The `PlannedOccurrence` with one contribution per active cell.
+    """
     grid = native_month(year, month, family.zone, minutes)
     require(as_of >= grid[-1][1], "month_not_complete")
     require(
@@ -216,7 +276,18 @@ def select_final(
     as_of: datetime,
     known_at: datetime,
 ):
-    """Returns the visible final reading and its finality head for a target."""
+    """Returns the visible final reading and its finality head for a target.
+
+    Args:
+        target: `(asset/source/stage key, UTC start, UTC end)` reading target.
+        readings: Supplied reading revisions, all validated before selection.
+        publications: Supplied finality heads, validated as per-target chains.
+        as_of: Business time limiting effective finality heads.
+        known_at: Knowledge cutoff limiting heads and readings.
+
+    Returns:
+        The `(reading, finality head)` pair finalized by the latest visible head.
+    """
     # Validate supplied facts before selection, including excluded future facts.
     require(
         len({(r.target, r.revision) for r in readings}) == len(readings),
@@ -296,7 +367,25 @@ def preview(
     rounding,
     approval_policy: str,
 ):
-    """Prices a planned occurrence from final readings into a `Proposal`."""
+    """Prices a planned occurrence from final readings into a `Proposal`.
+
+    Args:
+        family: Settlement family of the occurrence.
+        year: Settlement year.
+        month: Settlement month number.
+        book: Book recorded on the proposal.
+        trade_head: Trade head the plan must have been made from.
+        planned: Planned occurrence whose contributions are priced.
+        readings: Supplied reading revisions for the contributions' assets.
+        publications: Supplied finality heads for those readings.
+        as_of: Business time used to select final readings.
+        known_at: Knowledge cutoff used to select final readings.
+        rounding: Rounding policy applied to the exact total.
+        approval_policy: Approval policy name; must be the supported policy.
+
+    Returns:
+        The `Proposal` with exact and rounded cash and the pinned finality heads.
+    """
     rows = planned.rows
     require(
         planned.occurrence == family.occurrence(year, month)
@@ -358,7 +447,17 @@ class Actor:
 
 
 def authority(actors, account, permission, book):
-    """Returns the actor's principal if it holds `permission` on `book`."""
+    """Returns the actor's principal if it holds `permission` on `book`.
+
+    Args:
+        actors: Trusted actor snapshots to search.
+        account: Account acting on the book.
+        permission: Permission required in addition to read.
+        book: Book the actor must belong to.
+
+    Returns:
+        The principal of the authorized actor.
+    """
     actor = next((a for a in actors if a.account == account), None)
     require(
         actor is not None
@@ -397,7 +496,21 @@ def approve(
     expires: datetime,
     actors: tuple[Actor, ...],
 ):
-    """Issues a two-principal approval expiring within 24 hours."""
+    """Issues a two-principal approval expiring within 24 hours.
+
+    Args:
+        id: Approval identifier.
+        proposal: Exact proposal being approved.
+        expected: Accepted-revision count the approval applies to.
+        maker: Account that proposes; needs propose permission on the book.
+        checker: Account that approves; must resolve to a different principal.
+        now: Issue time.
+        expires: Expiry, after `now` and at most 24 hours later.
+        actors: Trusted actor snapshots used to resolve both principals.
+
+    Returns:
+        The issued `Approval`.
+    """
     m = authority(actors, maker, "propose", proposal.book)
     c = authority(actors, checker, "approve", proposal.book)
     require(m != c, "separation")
@@ -447,7 +560,21 @@ def accept(
     now,
     certified_at,
 ):
-    """Accepts an approved command, returning the new state and receipt."""
+    """Accepts an approved command, returning the new state and receipt.
+
+    Args:
+        state: Current accepted state.
+        command: Acceptance command carrying its proposal and approval.
+        actors: Trusted actor snapshots used to recheck authority.
+        current_heads: Current finality heads; must match the proposal's pins.
+        current_trade_head: Current trade head; must match the proposal's head.
+        now: Acceptance time, which must fall within the approval window.
+        certified_at: Knowledge time recorded on the receipt.
+
+    Returns:
+        The `(new state, receipt)` pair; a retried command returns the unchanged
+            state and its original receipt.
+    """
     p, approval = command.proposal, command.approval
     permission = "accept" if command.expected == 0 else "adjust"
     authority(actors, command.actor, permission, p.book)
@@ -544,8 +671,19 @@ def value_partition(
 ):
     """`paid` is immutable external S4 evidence, not a payment command.
 
-    provisional: (contribution key, signed exact cash, due) known rows only.
-    Discount is explicit, even for no-discounting (factor1).
+    Args:
+        provisional: (contribution key, signed exact cash, due) known rows only;
+            rows covered by a visible acceptance are excluded.
+        accepted: Accepted receipts; those visible at `as_of`/`known_at` count.
+        paid: Full payments of accepted obligations, deducted once visible.
+        as_of: Business time for visibility and for deciding what is overdue.
+        known_at: Knowledge cutoff for receipts and payments.
+        discount: Explicit factor for cash not yet due, even for
+            no-discounting (factor1).
+
+    Returns:
+        The `Balance` of discounted primary value, overdue cash, the complete
+            value (None when anything is overdue) and the unaccepted row count.
     """
     visible = [a for a in accepted if a.effective <= as_of and a.known <= known_at]
     require(len({p.obligation for p in paid}) == len(paid), "duplicate_payment")

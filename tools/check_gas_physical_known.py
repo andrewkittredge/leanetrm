@@ -17,7 +17,12 @@ from tools.check_reference_editing import main
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Runs the delivery upgrade checks, then guards 0277's known-history read."""
+    """Runs the delivery upgrade checks, then guards 0277's known-history read.
+
+    Args:
+        query: Runs SQL on the owned database; raises `RuntimeError` on failure.
+        migration: Migration about to be applied; only 0277 is guarded here.
+    """
     performance_upgrade_checks(query, migration)
     if migration.name != "0277_gas_applied_source_reconciliation.sql":
         return
@@ -58,7 +63,17 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the delivery checks, then checks knowledge-only physical attachments."""
+    """Runs the delivery checks, then checks knowledge-only physical attachments.
+
+    Args:
+        query: Runs SQL on the owned database; raises `RuntimeError` on failure.
+        manifest: Fixture manifest with the catalog, tenant, workspace, issuer
+            and example instant.
+
+    Raises:
+        AssertionError: When an unknown parent binding is admitted.
+        RuntimeError: When the API check process fails.
+    """
     performance_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

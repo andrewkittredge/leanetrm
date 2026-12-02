@@ -10,7 +10,11 @@ class FinancialComparisonTests(unittest.TestCase):
     """Checks which report fields the `financial` replay comparison keeps."""
 
     def report(self):
-        """Returns a synthetic portfolio risk report with work counters."""
+        """Returns a synthetic portfolio risk report with work counters.
+
+        Returns:
+            A new report dictionary that a test may modify.
+        """
         return {
             "totals": [{"amount": "25/3"}],
             "context": {"id": "synthetic-cutoff"},

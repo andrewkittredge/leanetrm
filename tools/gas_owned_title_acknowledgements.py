@@ -11,7 +11,16 @@ from tools.check_gas_fee_existing_origins import _tables as gas_tables
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]):
-    """Checks title and loan acknowledgements preserve original fixed-fee terms."""
+    """Checks title and loan acknowledgements preserve original fixed-fee terms.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+        state: Recorded title-transfer loan facts: account, time, loan, source, policy and book.
+
+    Raises:
+        AssertionError: When a retained title or principal receipt accepts another actor or payload.
+    """
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

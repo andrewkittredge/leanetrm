@@ -22,7 +22,15 @@ NAMESPACE = UUID("1833468b-b5d8-45f0-856b-3c036b69b20c")
 
 
 def history_frames(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Expose the generated dated observations through ordinary curve-history reads."""
+    """Expose the generated dated observations through ordinary curve-history reads.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Fixture manifest; the last 96 history frames are prepended.
+
+    Raises:
+        ValueError: When the synthetic weekday history is incomplete.
+    """
     from tools.preview_fixture import CAT, REV
 
     rows = json.loads(
@@ -50,6 +58,17 @@ def book(client: PreviewClient, body: dict[str, Any]):
 
     Where another seed has recorded a second agreement with the counterparty, the booking names the demo's framework
     agreement, as a trader would choose it, rather than leave the choice to the desk.
+
+    Args:
+        client: Trader session that books the trade.
+        body: Gas composition booking request.
+
+    Returns:
+        The booking result.
+
+    Raises:
+        AssertionError: When booking fails other than for an ambiguous agreement.
+        ValueError: When there is not exactly one synthetic framework agreement.
     """
     try:
         return client.call("gas/composition/book", body)
@@ -76,7 +95,19 @@ def book(client: PreviewClient, body: dict[str, Any]):
 
 
 def seed(url: str, run_id: str, owned_root: Path):
-    """Book the demo gas trades, quantities and allocation, and save a summary."""
+    """Book the demo gas trades, quantities and allocation, and save a summary.
+
+    Args:
+        url: Base URL of the owned preview API.
+        run_id: Run id of the owned preview, checked before seeding.
+        owned_root: Owned preview root; the summary is saved there.
+
+    Returns:
+        The summary of booked trades, obligations, ledger, plan and contexts.
+
+    Raises:
+        ValueError: When the expected synthetic books and counterparties are absent.
+    """
     client = owned_client(url, run_id, owned_root)
     workspace = client.call("workspace")
     before = {

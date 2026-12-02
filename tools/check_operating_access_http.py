@@ -52,7 +52,15 @@ def run_checks(
     plan: dict[str, Any],
     operating: dict[str, dict[str, Any]],
 ):
-    """`facility_command` saved the battery, `plan` is its supplied plan and `operating` names the booked right."""
+    """`facility_command` saved the battery, `plan` is its supplied plan and `operating` names the booked right.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its output.
+        facility_command: Facility save command, whose `facility` names the battery.
+        plan: Supplied-plan preview request for the battery.
+        operating: Booked operating right with its trade, book and hedge trade.
+    """
     client = PreviewClient(url)
     client.bootstrap()
 

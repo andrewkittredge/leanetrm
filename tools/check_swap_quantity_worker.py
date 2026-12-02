@@ -11,7 +11,15 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def run(url: str, query: Callable[[Any], Any], manifest, at: str, trade):
-    """Checks the retained quantity worker's DST bounds and authority fences."""
+    """Checks the retained quantity worker's DST bounds and authority fences.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        at: Instant of the frame the swap was booked at.
+        trade: Id of the booked power swap whose quantities are read.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "risk"})

@@ -28,7 +28,18 @@ CURVE_NAMES = {
 
 
 def fixture(export_path: Path):
-    """Build the preview SQL and manifest from the exported managed case."""
+    """Build the preview SQL and manifest from the exported managed case.
+
+    Args:
+        export_path: JSON export of the managed mixed case.
+
+    Returns:
+        The reference, market and security SQL and the manifest.
+
+    Raises:
+        ValueError: When a curve input uses an expiry rule other than
+            `require_live`.
+    """
     data = json.loads(export_path.read_text())
     cat, rev, rcat, rrev = (
         data[k]

@@ -17,7 +17,14 @@ def run_checks(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
-    """Checks commission determination at booking, amendment and on request."""
+    """Checks commission determination at booking, amendment and on request.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        client: Existing session to use instead of a new client for `url`.
+    """
     passed = 0
 
     def check(name: str, condition: bool):

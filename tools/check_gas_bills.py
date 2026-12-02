@@ -29,7 +29,20 @@ def bill_checks(
     after: dict[str, str],
     url: str,
 ):
-    """Issues a monthly gas bill and adjustment note and checks their review rules."""
+    """Issues a monthly gas bill and adjustment note and checks their review rules.
+
+    Args:
+        c: Trader session that books the trade and issues the bill.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog.
+        terms: Gas composition booking request copied for each booked trade.
+        before: Trading context before January delivery.
+        after: Trading context in the January delivery frame.
+        url: Base URL of the preview API for the other sessions.
+
+    Returns:
+        The billed trade id under `tradeId`.
+    """
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 

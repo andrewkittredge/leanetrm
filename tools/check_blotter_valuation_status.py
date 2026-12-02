@@ -74,7 +74,14 @@ OPERATIONS = UUID("e1000000-0000-0000-0000-000000000003")
 
 
 def close_context(frame: dict[str, Any]):
-    """The trading context of a close, with current knowledge."""
+    """The trading context of a close, with current knowledge.
+
+    Args:
+        frame: Workspace frame of the close.
+
+    Returns:
+        The trading-workspace context at the close's snapshot.
+    """
     return {
         "snapshotId": frame["id"],
         "convention": "trading_workspace_v1",
@@ -83,7 +90,16 @@ def close_context(frame: dict[str, Any]):
 
 
 def blotter(c, frame, view: dict[str, Any] = TRADES):
-    """A Blotter read at a close, and the retained context it was read under."""
+    """A Blotter read at a close, and the retained context it was read under.
+
+    Args:
+        c: Client that reads the Blotter.
+        frame: Workspace frame of the close.
+        view: Blotter view to read; trade rows by default.
+
+    Returns:
+        The Blotter read and its retained context.
+    """
     read = c.call("trading/blotter", {"context": close_context(frame), "view": view})
     return read, {
         **close_context(frame),
@@ -93,7 +109,14 @@ def blotter(c, frame, view: dict[str, Any] = TRADES):
 
 
 def book_key(item: dict[str, Any]):
-    """What a book total keeps apart: book, instrument type, quantity specification and currency."""
+    """What a book total keeps apart: book, instrument type, quantity specification and currency.
+
+    Args:
+        item: Blotter row or book total.
+
+    Returns:
+        The grouping key tuple.
+    """
     return (
         item["bookId"],
         item["instrumentType"],
@@ -103,12 +126,26 @@ def book_key(item: dict[str, Any]):
 
 
 def key(item: dict[str, Any]):
-    """Identifies a position by its trade and binding."""
+    """Identifies a position by its trade and binding.
+
+    Args:
+        item: Position row from a Blotter read or risk report.
+
+    Returns:
+        The (trade id, binding id) pair.
+    """
     return item["tradeId"], item["bindingId"]
 
 
 def unvalued_rows(rows: list):
-    """The positions a Blotter read reports unvalued, as a risk run lists them: each with the book it is held in."""
+    """The positions a Blotter read reports unvalued, as a risk run lists them: each with the book it is held in.
+
+    Args:
+        rows: Holdings of a Blotter read.
+
+    Returns:
+        The unvalued positions with their reasons, in position order.
+    """
     return sorted(
         (
             {
@@ -127,17 +164,39 @@ def unvalued_rows(rows: list):
 
 
 def excluded(report: dict[str, Any]):
-    """Returns the positions a risk run excluded, in position order."""
+    """Returns the positions a risk run excluded, in position order.
+
+    Args:
+        report: Risk run report.
+
+    Returns:
+        Its excluded positions sorted by trade and binding.
+    """
     return sorted(report["excludedPositions"], key=key)
 
 
 def values(report: dict[str, Any]):
-    """Each position's values under a run's first factor."""
+    """Each position's values under a run's first factor.
+
+    Args:
+        report: Risk run report.
+
+    Returns:
+        The values keyed by (trade id, binding id).
+    """
     return {key(p): p["values"] for p in report["factors"][0]["positions"]}
 
 
 def risk_catalog(c, context: dict[str, Any]):
-    """Reads the portfolio risk catalog for every book at `context`."""
+    """Reads the portfolio risk catalog for every book at `context`.
+
+    Args:
+        c: Client that reads the catalog.
+        context: Retained trading context to read at.
+
+    Returns:
+        The risk catalog.
+    """
     return c.call(
         "portfolio/risk/catalog",
         {"context": context, "bookIds": [], "portfolioIds": []},
@@ -145,7 +204,14 @@ def risk_catalog(c, context: dict[str, Any]):
 
 
 def ng_factor(choices: dict[str, Any]):
-    """The factor of the February contract on the custom monthly NG curve, which every close observes."""
+    """The factor of the February contract on the custom monthly NG curve, which every close observes.
+
+    Args:
+        choices: Risk catalog listing the factors.
+
+    Returns:
+        The factor of the 2021-02 `ng_monthly` contract.
+    """
     return next(
         f["factor"]
         for f in choices["factors"]
@@ -156,7 +222,18 @@ def ng_factor(choices: dict[str, Any]):
 def risk_request(
     choices: dict[str, Any], context: dict[str, Any], factor, books=(), size="0.1"
 ):
-    """A run of one bump on one factor under the policies the catalog offers."""
+    """A run of one bump on one factor under the policies the catalog offers.
+
+    Args:
+        choices: Risk catalog whose convention and policies the run uses.
+        context: Retained trading context of the run.
+        factor: Factor to bump.
+        books: Books to run over; none selects every authorized book.
+        size: Bump size.
+
+    Returns:
+        The holdings-detail risk run request.
+    """
     return {
         "context": context,
         "bookIds": list(books),
@@ -173,7 +250,15 @@ def risk_request(
 
 
 def run_checks(url: str, session=None):
-    """Runs the valuation status checks against the preview API at `url`."""
+    """Runs the valuation status checks against the preview API at `url`.
+
+    Args:
+        url: Base URL of the preview API.
+        session: Client to reuse; a new one for `url` when None.
+
+    Returns:
+        The client, signed in, for the risk checks to reuse.
+    """
     passed = 0
 
     def check(name: str, condition: bool):
@@ -631,6 +716,10 @@ def run_risk_checks(session, run_worker: Callable[[], None]):
     Each run shocks one exact contract. What it keeps must be the result of a run over exactly the positions
     the close values: their Blotter values at that close, the futures sensitivity, and the same numbers whichever
     other positions the selected books add or leave out. A queued run retains the same list.
+
+    Args:
+        session: Signed-in client returned by `run_checks`.
+        run_worker: Runs one risk worker pass over the queued jobs.
     """
     passed = 0
 
@@ -808,6 +897,9 @@ def run_scheduled_checks(session):
     It is booked at Dec 18, 2020 on the standard monthly curve with discounting, as the seeded monthly swaps are, so Dec 18
     values it and Dec 31 cannot, for the reason it cannot value them. Its two sides state a quantity for each month and so
     no single quantity, and one fixed price that both fixed months share.
+
+    Args:
+        session: Signed-in client that books and reads the swap.
     """
     passed = 0
 

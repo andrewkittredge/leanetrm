@@ -9,7 +9,17 @@ from uuid import uuid4
 def run_checks(
     query: Callable[..., Any], manifest: dict[str, Any], target_revision: str
 ):
-    """Checks storage rejects display edits and activations with invalid item links."""
+    """Checks storage rejects display edits and activations with invalid item links.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the reference catalog and revision, tenant
+            and workspace ids.
+        target_revision: Display revision named by the invalid activation.
+
+    Raises:
+        AssertionError: When storage accepts an invalid exact reference relationship.
+    """
     catalog = manifest["referenceCatalogId"]
     source = manifest["referenceRevisionId"]
     actor = query(

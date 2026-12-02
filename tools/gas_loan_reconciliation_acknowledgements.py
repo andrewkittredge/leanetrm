@@ -11,7 +11,18 @@ def checks(
     command: Callable[..., Any],
     catalog: str,
 ):
-    """Checks that forged acknowledgement receipts refuse at their seal."""
+    """Checks that forged acknowledgement receipts refuse at their seal.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        call: Runs SQL in a request context; `rollback` rolls it back.
+        command: Returns the SQL of a loan reconciliation command with the given
+            operation id.
+        catalog: Catalog id whose publications must not change.
+
+    Raises:
+        AssertionError: When a forged acknowledgement receipt is accepted.
+    """
     before = query(
         f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"
     )

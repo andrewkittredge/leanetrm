@@ -18,7 +18,12 @@ original_needs_gas = None
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Runs the upgrade guards for the 0291 and 0298 gas risk migrations."""
+    """Runs the upgrade guards for the 0291 and 0298 gas risk migrations.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        migration: Migration file about to be applied.
+    """
     global original_needs_gas
     action_upgrade_checks(query, migration)
     if migration.name == "0291_risk_gas_consumers.sql":
@@ -61,7 +66,12 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks risk job gas scope over booked physical and option holdings."""
+    """Checks risk job gas scope over booked physical and option holdings.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+    """
     # Reuse the separately qualified native booking/adoption/final/correction
     # producers. These are real synthetic rows, not invented accepted facts.
     physical_checks(query, manifest)

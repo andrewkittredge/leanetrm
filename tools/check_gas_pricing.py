@@ -16,7 +16,15 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def request(c: PreviewClient):
-    """Return a booking context and a gas composition with pricing entries."""
+    """Return a booking context and a gas composition with pricing entries.
+
+    Args:
+        c: Signed-in trader client.
+
+    Returns:
+        The booking context and the gas composition request with indexed pricing
+        entries.
+    """
     workspace = c.call("workspace")
     context = {
         "snapshotId": initial_frame(workspace, "2020-12-18")["id"],
@@ -122,7 +130,19 @@ def run_checks(
     run_worker,
     admin_load,
 ):
-    """Book gas pricing entries, run every pricing check and return the trade."""
+    """Book gas pricing entries, run every pricing check and return the trade.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        run_worker: Runs the risk worker once.
+        admin_load: Runs the administrative in-term load of a request and returns
+            the completed process.
+
+    Returns:
+        The booked trade id, instrument id and snapshot id.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -238,7 +258,13 @@ def run_checks(
 
 
 def modern_ticket_replay(c: PreviewClient, context, source):
-    """Check ticket retries replay unchanged commands and conflict on change."""
+    """Check ticket retries replay unchanged commands and conflict on change.
+
+    Args:
+        c: Signed-in trader client.
+        context: Booking context.
+        source: Gas composition request the replayed booking is built from.
+    """
     body = deepcopy(source)
     body["operationId"] = str(uuid4())
     body["cashSides"] = [
@@ -294,7 +320,15 @@ def modern_ticket_replay(c: PreviewClient, context, source):
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: Path):
-    """Check the upgrade refuses drifted predecessors and ignores search path."""
+    """Check the upgrade refuses drifted predecessors and ignores search path.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        migration: Pricing migration whose body is replayed.
+
+    Raises:
+        AssertionError: When a changed pricing predecessor is accepted.
+    """
     from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
@@ -338,7 +372,17 @@ def staged_booking(
     at: str = "2020-12-18T16:00:00Z",
     fields: dict[str, Any] | None = None,
 ):
-    """Replay the original sealed programs with a new authenticated command in a rollback-only transaction."""
+    """Replay the original sealed programs with a new authenticated command in a rollback-only transaction.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        original: Booked request whose sealed programs are copied.
+        invalid: New booking or amendment command that must be refused.
+        code: Refusal code the command must raise.
+        at: Instant passed to the native writer.
+        fields: Exact admission detail the refusal must carry, if given.
+    """
     from tools.check_booked_side_programs import runtime_query
 
     cat = manifest["catalogId"]
@@ -373,7 +417,13 @@ def staged_booking(
 
 
 def native_admission(query: Callable[..., Any], manifest: dict[str, Any], body):
-    """Check native admission refuses invalid share, band and date entries."""
+    """Check native admission refuses invalid share, band and date entries.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        body: Booked gas composition request the invalid entries are built from.
+    """
     mutations = [
         ("share", None),
         ("share", "0"),
@@ -403,7 +453,16 @@ def billing_checks(
     booked: dict[str, Any],
     plain,
 ):
-    """Check billing refuses pricing entries but accepts whole fixed cash."""
+    """Check billing refuses pricing entries but accepts whole fixed cash.
+
+    Args:
+        c: Signed-in trader client.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        body: Booked request with pricing entries.
+        booked: Receipt of `body`'s booking.
+        plain: Composition with whole fixed cash and no pricing entries.
+    """
     from tools.check_booked_side_programs import runtime_query
 
     after = {
@@ -491,7 +550,17 @@ def billing_checks(
 
 
 def route_checks(c, context, body, booked, run_worker, admin_load):
-    """Check pricing entry values on the preview, editor, Blotter and risk routes."""
+    """Check pricing entry values on the preview, editor, Blotter and risk routes.
+
+    Args:
+        c: Signed-in trader client.
+        context: Booking context.
+        body: Booked request with pricing entries.
+        booked: Receipt of `body`'s booking.
+        run_worker: Runs the risk worker once.
+        admin_load: Runs the administrative in-term load of a request and returns
+            the completed process.
+    """
     from tools.check_portfolio_risk import VIEW, financial
 
     trade = booked["tradeId"]

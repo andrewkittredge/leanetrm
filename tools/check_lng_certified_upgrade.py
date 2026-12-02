@@ -16,7 +16,15 @@ def run_checks(
     receipt: dict[str, Any],
     migrations: list[Path],
 ):
-    """Checks a populated LNG cargo survives the certified contract upgrade."""
+    """Checks a populated LNG cargo survives the certified contract upgrade.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        receipt: Booking receipt of the LNG cargo booked before the upgrade.
+        migrations: Deferred 0433-0435 migrations, applied in order.
+    """
     catalog = manifest["catalogId"]
     tables = [
         "lng_instruments",

@@ -20,7 +20,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def api_artifact(path):
-    """Returns the resolved API build directory, requiring its three artifacts."""
+    """Returns the resolved API build directory, requiring its three artifacts.
+
+    Args:
+        path: API build output directory.
+
+    Returns:
+        The resolved directory path.
+
+    Raises:
+        ValueError: When the API assembly, deps or runtime config file is
+            missing.
+    """
     source = Path(path).resolve()
     for name in [
         "OpenEtrm.Api.dll",
@@ -36,7 +47,11 @@ def api_artifact(path):
 
 
 def build_assets(dotnet):
-    """Restores and builds the API checks and worker, then builds the web assets."""
+    """Restores and builds the API checks and worker, then builds the web assets.
+
+    Args:
+        dotnet: Path of the .NET SDK executable.
+    """
     for project in ["tests/OpenEtrm.Api.Checks", "src/OpenEtrm.Worker"]:
         subprocess.run(
             [str(dotnet), "restore", project, "--locked-mode"],
@@ -78,7 +93,26 @@ def run(
     artifacts: list[str] | tuple = (),
     api_bin=None,
 ):
-    """Starts the owned API and worker and runs the browser `script` against them."""
+    """Starts the owned API and worker and runs the browser `script` against them.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text.
+        manifest: Preview manifest written for the API and worker.
+        dotnet: Path of the .NET runtime executable.
+        browser: Browser executable passed to the script.
+        children: Started processes are appended here and stopped on exit.
+        fixture: Lifecycle fixture ids written to the browser target file.
+        script: Repository-relative Node browser script to run.
+        worker_enabled: Also starts the worker.
+        timeout: Seconds the browser script may run.
+        artifacts: Preview-root file names copied to the temporary directory
+            after the script passes.
+        api_bin: API build directory to run; None uses the Debug build.
+
+    Raises:
+        RuntimeError: When the API exits or is not healthy within 25 seconds,
+            or the browser script fails.
+    """
     api_source = api_artifact(
         ROOT / "src/OpenEtrm.Api/bin/Debug/net10.0" if api_bin is None else api_bin
     )

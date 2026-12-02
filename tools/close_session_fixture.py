@@ -17,7 +17,18 @@ def draft(
     curves: list[str] | tuple = ("future",),
     effective: tuple[str, str] = ("2020-12-01", "2021-12-01"),
 ):
-    """Build a synthetic close-session draft body."""
+    """Build a synthetic close-session draft body.
+
+    Args:
+        code: Session code.
+        calendar: Calendar code of the session.
+        cutoff: Local cutoff time, HH:MM.
+        curves: Curve codes the session closes.
+        effective: Effective-from and effective-to dates.
+
+    Returns:
+        The draft body.
+    """
     return {
         "code": code,
         "name": f"Synthetic {code}",
@@ -32,7 +43,16 @@ def draft(
 def publish(
     editor: PreviewClient, approver: PreviewClient, body: dict[str, list[str] | str]
 ):
-    """Save a draft and publish it; returns the published version."""
+    """Save a draft and publish it; returns the published version.
+
+    Args:
+        editor: Client that saves the draft.
+        approver: Client that publishes it.
+        body: Close-session draft body.
+
+    Returns:
+        The published version.
+    """
     saved = editor.call(
         "close-sessions/save", {"requestId": str(uuid4()), "draft": body}
     )
@@ -46,7 +66,16 @@ def publish(
 
 
 def principal(query: Callable[[Any], Any], manifest: dict[str, Any], login: str):
-    """Look up the principal id of `login` in the manifest's workspace."""
+    """Look up the principal id of `login` in the manifest's workspace.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Fixture manifest naming the tenant and workspace.
+        login: Login handle of the workspace member.
+
+    Returns:
+        The principal id.
+    """
     return query(
         f"SELECT principal_id FROM security.workspace_memberships WHERE(tenant_id,workspace_id,login_handle)=('{manifest['tenantId']}','{manifest['workspaceId']}','{login}');"
     )
@@ -59,7 +88,18 @@ def grant(
     login: str,
     session: str,
 ):
-    """Grant `login` the close `session` from 2020 with no practical end."""
+    """Grant `login` the close `session` from 2020 with no practical end.
+
+    Args:
+        admin: Administrator client that records the grant.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Fixture manifest naming the tenant and workspace.
+        login: Login handle of the member to grant.
+        session: Close session code.
+
+    Returns:
+        The grant response.
+    """
     return admin.call(
         "close-sessions/grants",
         {
@@ -84,7 +124,20 @@ def sql_session(
     effective: tuple[str, str] = ("2020-12-01", "2021-12-01"),
     curve_sources: dict[str, Any] | None = None,
 ):
-    """Publish a session over an exact definition revision directly, with grants, for checks that build their own bundle."""
+    """Publish a session over an exact definition revision directly, with grants, for checks that build their own bundle.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Fixture manifest naming the catalog, revision, tenant and workspace.
+        code: Session code.
+        calendar: Calendar code of the session.
+        cutoff: Local cutoff time.
+        curves: Curve codes the session closes.
+        logins: Login handles granted the session.
+        revision: Definition revision of the session; the manifest's when None.
+        effective: Effective-from and effective-to dates.
+        curve_sources: Definition revision per curve code, overriding `revision`.
+    """
     catalog, revision = manifest["catalogId"], revision or manifest["revisionId"]
     owner = principal(query, manifest, "approver")
     sources = curve_sources or {}
@@ -120,6 +173,17 @@ def record(
     The session is at the frame's time of day and curves. The close publishes that session and grants the recorder once
     per preview. Built-in closes keep their own sessions. A check expecting a refusal passes its status, so the
     recording reaches the refusal past the session grant.
+
+    Args:
+        who: Client that records the close.
+        frame: Workspace frame to close.
+        name: Name of the close.
+        login: Login handle of the recorder to grant the session.
+        request_id: Request id of the recording; a new one when None.
+        expected: HTTP status the recording must return.
+
+    Returns:
+        The recording response.
     """
     curves = sorted(frame["curveContracts"])
     cutoff = frame["at"][11:16]
@@ -174,7 +238,16 @@ def record(
 
 
 def grant_member(admin: PreviewClient, login: str, session: str):
-    """Grant a workspace member, found by login in the access directory, a session's recording authority."""
+    """Grant a workspace member, found by login in the access directory, a session's recording authority.
+
+    Args:
+        admin: Administrator client that reads the directory and records the grant.
+        login: Login handle of the member.
+        session: Close session code.
+
+    Returns:
+        The grant response.
+    """
     member = next(m for m in admin.call("admin")["members"] if m["login"] == login)
     return admin.call(
         "close-sessions/grants",

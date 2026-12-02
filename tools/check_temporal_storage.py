@@ -11,7 +11,21 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(query, psql, environment: dict[str, Any], manifest: dict[str, Any], url):
-    """Checks RLS scoping, commit certification and knowledge cutoff visibility."""
+    """Checks RLS scoping, commit certification and knowledge cutoff visibility.
+
+    Args:
+        query: Runs SQL on the owned preview database; its `read_sources` collects
+            captured read sources.
+        psql: psql command for concurrent sessions.
+        environment: Environment for those psql sessions.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+        url: Base URL of the preview application.
+
+    Raises:
+        AssertionError: When a concurrent session fails, or an expected lock wait
+            or capability expiry does not occur.
+    """
     catalog = str(UUID(manifest["catalogId"]))
     tenant = str(UUID(manifest["tenantId"]))
     workspace = str(UUID(manifest["workspaceId"]))

@@ -10,7 +10,12 @@ from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, client: PreviewClient | None = None):
-    """Checks generated payment dates, commodity rules and retained schedules."""
+    """Checks generated payment dates, commodity rules and retained schedules.
+
+    Args:
+        url: Base URL of the preview API.
+        client: Signed-in session to use; a new session is opened when None.
+    """
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

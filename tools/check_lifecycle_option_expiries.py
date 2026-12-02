@@ -26,7 +26,12 @@ CASES = (
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Checks migration 0293 refuses drifted helpers and keeps their identity."""
+    """Checks migration 0293 refuses drifted helpers and keeps their identity.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        migration: Migration file about to be applied.
+    """
     if migration.name != "0293_option_instruction_review.sql":
         return
     from tools.assistant_context import check_guard
@@ -76,7 +81,14 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def fixture(root: Path):
-    """Adds synthetic option series, contracts and prices for the expiry cases."""
+    """Adds synthetic option series, contracts and prices for the expiry cases.
+
+    Args:
+        root: Repository root the scheduling fixture is built from.
+
+    Returns:
+        The reference, market and security SQL and the manifest.
+    """
     reference, market, security, manifest = task_fixture(root)
     catalog, revision, rcat, rrev = (
         manifest[k]
@@ -155,7 +167,16 @@ INSERT INTO market_data.curve_members SELECT '{catalog}','{revision}','nymex_on'
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks the expiry rule matrix, instructions and exercise windows."""
+    """Checks the expiry rule matrix, instructions and exercise windows.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Preview fixture manifest with the catalog, tenant, workspace and identity issuer.
+
+    Raises:
+        AssertionError: When expiry consumes a fixing absent from the exact source.
+        RuntimeError: When the native expiry read check project fails.
+    """
     catalog = manifest["catalogId"]
     issuer = manifest["identityIssuer"]
     query(

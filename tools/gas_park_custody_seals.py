@@ -13,7 +13,13 @@ if TYPE_CHECKING:
 
 
 def reservation_owner(f: CustodyFixture, accept_policy: str, return_policy: str):
-    """Proves one reservation funds one custody owner until its source refreshes."""
+    """Proves one reservation funds one custody owner until its source refreshes.
+
+    Args:
+        f: Park custody fixture the commands are recorded through.
+        accept_policy: Policy bound to the custody accept action.
+        return_policy: Policy bound to the custody return action.
+    """
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
     account, book = f.account("synthetic_custody_exclusive_reservations")
     title_policy = f.bind(account, "gas.owned.receive_title")
@@ -208,7 +214,13 @@ def reservation_owner(f: CustodyFixture, accept_policy: str, return_policy: str)
 
 
 def source_currency(f: CustodyFixture, accept_policy: str, return_policy: str):
-    """Keep future stock boundaries and revised quantities in the reviewed cut."""
+    """Keep future stock boundaries and revised quantities in the reviewed cut.
+
+    Args:
+        f: Park custody fixture the commands are recorded through.
+        accept_policy: Policy bound to the custody accept action.
+        return_policy: Policy bound to the custody return action.
+    """
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
     account, book = f.account("synthetic_custody_stock_source")
     title_policy = f.bind(account, "gas.owned.receive_title")
@@ -429,7 +441,12 @@ def source_currency(f: CustodyFixture, accept_policy: str, return_policy: str):
 
 
 def no_use(f: CustodyFixture, accept_policy: str):
-    """Attack every installed stock use with an identified custody reservation."""
+    """Attack every installed stock use with an identified custody reservation.
+
+    Args:
+        f: Park custody fixture the commands are recorded through.
+        accept_policy: Policy bound to the custody accept action.
+    """
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
     account, book = f.account("synthetic_custody_no_use")
     policies = {

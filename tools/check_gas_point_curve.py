@@ -12,7 +12,13 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Configures a point pricing curve and checks bookings retain its selection."""
+    """Configures a point pricing curve and checks bookings retain its selection.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database; unused by these API checks.
+        manifest: Preview manifest whose catalog id identifies the forecast curve.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

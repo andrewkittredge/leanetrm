@@ -41,7 +41,15 @@ class HostedStream(Stream):
     """
 
     def __init__(self, client, origin, tls, conversation, after=0):
-        """Opens the hosted event stream of `conversation` after event `after`."""
+        """Opens the hosted event stream of `conversation` after event `after`.
+
+        Args:
+            client: Signed-in client whose cookies the request carries.
+            origin: Hosted HTTPS origin of the TLS proxy.
+            tls: SSL context that trusts the proxy's certificate.
+            conversation: Conversation whose events are streamed.
+            after: Last event already seen; the stream starts after it.
+        """
         address = urlsplit(origin)
         self.connection = http.client.HTTPSConnection(
             address.hostname, address.port, context=tls, timeout=25
@@ -70,11 +78,24 @@ class Api:
     """A signed-in hosted client as the assistant fixture calls one: paths under /api/, answers only."""
 
     def __init__(self, client: PreviewClient):
-        """Stores the signed-in hosted `client`."""
+        """Stores the signed-in hosted `client`.
+
+        Args:
+            client: Signed-in hosted client the calls go through.
+        """
         self.client = client
 
     def call(self, path: str, body: dict[str, Any] | None = None, expected: int = 200):
-        """Calls `path` under /api/ and returns only the answer."""
+        """Calls `path` under /api/ and returns only the answer.
+
+        Args:
+            path: Route under /api/.
+            body: JSON request body, or None for a read without one.
+            expected: HTTP status the call must answer with.
+
+        Returns:
+            The decoded answer, without the response headers.
+        """
         return self.client.call("/api/" + path, body, expected=expected)[0]
 
 
@@ -93,6 +114,22 @@ def run_checks(
     """`Client` signs in over the hosted proxy, and `provision` invites and claims an account with `password`.
 
     `keys` names the installation's two credential key files.
+
+    Args:
+        Client: Hosted client class that signs in over the TLS proxy.
+        provision: Invites and claims an account for a login with the given
+            roles and returns its principal.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the synthetic fixture identifiers.
+        fake: Loopback fake model provider that serves scripted responses.
+        trap: Counts connections that must never be made.
+        origin: Hosted HTTPS origin of the TLS proxy.
+        tls: SSL context that trusts the proxy's certificate.
+        keys: Paths of the installation's two credential key files.
+        password: Password each provisioned account claims with.
+
+    Returns:
+        The number of passed checks.
     """
     passed = 0
 
@@ -106,6 +143,16 @@ def run_checks(
         """Runs a sign-in or claim, which share the installation's limit of 12 a minute (HostedAuthentication).
 
         One refused 429 is tried again once that minute has passed.
+
+        Args:
+            work: Sign-in or claim to run.
+
+        Returns:
+            What `work` returns.
+
+        Raises:
+            AssertionError: When `work` fails other than with a 429, or still
+                answers 429 after 75 seconds.
         """
         deadline = time.monotonic() + 75
         while True:
@@ -140,7 +187,12 @@ def run_checks(
         return current
 
     def received(count: int, timeout: int = 10):
-        """Returns once the fake provider has received `count` requests."""
+        """Returns once the fake provider has received `count` requests.
+
+        Args:
+            count: Number of requests the fake provider must have received.
+            timeout: Seconds to wait before failing.
+        """
         deadline = time.monotonic() + timeout
         while len(fake.received) < count:
             assert time.monotonic() < deadline, len(fake.received)
@@ -229,7 +281,14 @@ def run_checks(
         )[0]["turn"]
 
     def stalled(client: PreviewClient):
-        """A turn of `client`'s that has streamed some text and waits until its release is set."""
+        """A turn of `client`'s that has streamed some text and waits until its release is set.
+
+        Args:
+            client: Signed-in client that asks the turn.
+
+        Returns:
+            The asked turn and the event that releases the rest of its stream.
+        """
         release = threading.Event()
         reached = len(fake.received)
         fake.respond(

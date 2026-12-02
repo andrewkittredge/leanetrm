@@ -62,7 +62,12 @@ APPEND_PRICE = (
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
-    """Checks migration 0051 refuses changed helper settings or grants."""
+    """Checks migration 0051 refuses changed helper settings or grants.
+
+    Args:
+        query: Runs SQL on the owned preview database.
+        migration: SQL text of migration 0051.
+    """
     check_guard(
         query,
         migration,
@@ -82,7 +87,12 @@ def check_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_rule_upgrade(query: Callable[[str], Any], migration: str):
-    """Checks migration 0053 refuses changed price-append or currency helpers."""
+    """Checks migration 0053 refuses changed price-append or currency helpers.
+
+    Args:
+        query: Runs SQL on the owned preview database.
+        migration: SQL text of migration 0053.
+    """
     check_guard(
         query,
         migration,
@@ -99,7 +109,17 @@ def check_rule_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_name_rule_upgrade(query: Callable[[str], Any], migration: str):
-    """Checks migration 0059's helper guard, isolation and stored display names."""
+    """Checks migration 0059's helper guard, isolation and stored display names.
+
+    Args:
+        query: Runs SQL on the owned preview database; raises `RuntimeError` on
+            failure.
+        migration: SQL text of migration 0059.
+
+    Raises:
+        AssertionError: When the migration applies under repeatable read or over
+            stored display names that break the rule.
+    """
     check_guard(
         query,
         migration,
@@ -133,7 +153,15 @@ def check_name_rule_upgrade(query: Callable[[str], Any], migration: str):
     )
 
     def stored(names: tuple):
-        """Models stored under 0051's rule with these display names, in a workspace that rolls back with the check."""
+        """Models stored under 0051's rule with these display names, in a workspace that rolls back with the check.
+
+        Args:
+            names: Display names, one model each.
+
+        Returns:
+            The new model ids and the SQL that inserts their tenant, workspace,
+            provider and models.
+        """
         tenant, workspace, provider, models = (
             uuid4(),
             uuid4(),
@@ -204,7 +232,18 @@ def run_checks(
     viewer: PreviewClient,
     again,
 ):
-    """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules."""
+    """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        psql: psql command line for sessions that hold locks or expire authority.
+        manifest: Preview manifest with the synthetic fixture identifiers.
+        environment: Environment for `psql`.
+        admin: Preview administrator session.
+        viewer: Viewer session.
+        again: Second preview administrator session, for overlapping retries.
+    """
     contexts = Contexts(query, manifest)
     passed = 0
 

@@ -13,7 +13,11 @@ PROMPT = "Synthetic connectivity test question."
 
 
 def configure_probe(admin: PreviewClient):
-    """Saves the provider-test instructions and question as page prompts."""
+    """Saves the provider-test instructions and question as page prompts.
+
+    Args:
+        admin: Preview client signed in with authority to save page prompts.
+    """
     path = "settings/ai/page-prompts"
     versions = admin.call(path)["configuration"]["prompts"]
     for scope, text in (

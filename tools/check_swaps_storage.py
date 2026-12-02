@@ -18,7 +18,19 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks swap admission, row security, immutable schedules and isolation."""
+    """Checks swap admission, row security, immutable schedules and isolation.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, reference revision, tenant
+            and workspace.
+        psql: psql command line used to open concurrent sessions.
+        environment: Environment for the concurrent psql sessions.
+
+    Raises:
+        AssertionError: When a concurrent session fails, a swap write does not wait on its
+            fence or final revision insert, or a capability or market grant does not expire.
+    """
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]
@@ -259,7 +271,16 @@ def run_checks(
     default = f"SELECT security.swap_discount_default('{catalog}','{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','usd','{REVISION}','2020-12-18T16:00:00Z')->>'id';"
 
     def mappings(source, ids: list[Any], effective: str):
-        """Publish copies of one retained mapping under explicit identities and instant."""
+        """Publish copies of one retained mapping under explicit identities and instant.
+
+        Args:
+            source: Id of the retained currency discount default to copy.
+            ids: Ids of the published copies.
+            effective: Effective instant of the copies.
+
+        Returns:
+            SQL that publishes the copies under the publication lock.
+        """
         identities = ",".join(f"'{i}'" for i in ids)
         return f"""SELECT pg_advisory_xact_lock(730849102);
          INSERT INTO trading.publications SELECT '{catalog}',max(publication_order)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';
@@ -268,7 +289,15 @@ def run_checks(
           FROM trading.currency_discount_defaults d CROSS JOIN unnest(ARRAY[{identities}]::uuid[]) m(id) WHERE d.catalog_id='{catalog}' AND d.id='{source}';"""
 
     def read_after(owner_sql: str, sql: str):
-        """Read as the runtime after owner writes in one rolled-back transaction."""
+        """Read as the runtime after owner writes in one rolled-back transaction.
+
+        Args:
+            owner_sql: SQL the owner runs first.
+            sql: SQL the runtime then runs under a fresh request context.
+
+        Returns:
+            The transaction's SQL text.
+        """
         return f"BEGIN; {owner_sql} SET SESSION AUTHORIZATION preview_runtime; SELECT security.use_context('{issue()}'); {sql} ROLLBACK;"
 
     previous = query(runtime(bind + default))

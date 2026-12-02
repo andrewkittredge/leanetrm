@@ -11,7 +11,16 @@ from tools.preview_client import PreviewClient
 
 
 def prepare_market(market, manifest: dict[str, Any]):
-    """Independent synthetic physical forwards with explicit last-trade expiries."""
+    """Independent synthetic physical forwards with explicit last-trade expiries.
+
+    Args:
+        market: Market fixture SQL with exactly one market revision update.
+        manifest: Preview manifest; its qualifying frames gain the new curve's
+            contracts.
+
+    Returns:
+        The market SQL with the forward contracts and curve inserted.
+    """
     marker = "UPDATE market_data.revisions SET"
     assert market.count(marker) == 1
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
@@ -60,7 +69,14 @@ INSERT INTO market_data.constituent_mappings SELECT(jsonb_populate_record(NULL::
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks release-aware price schedules, pending rows and refusals."""
+    """Checks release-aware price schedules, pending rows and refusals.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog, revision, tenant and
+            workspace ids.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

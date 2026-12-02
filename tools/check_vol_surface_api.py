@@ -58,7 +58,15 @@ def run_checks(
     run_worker: Callable[..., Any],
     worker_login: str,
 ):
-    """Checks surface fit jobs, stored reads, analyses and option chains over HTTP."""
+    """Checks surface fit jobs, stored reads, analyses and option chains over HTTP.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Exchange example manifest naming the catalog, issuer, tenant and workspace.
+        run_worker: Runs the surface fit worker over queued jobs.
+        worker_login: Database login of the fit worker, used to claim and finish jobs directly.
+    """
 
     def sign_in():
         base = PreviewClient(url)
@@ -137,6 +145,12 @@ def run_checks(
 
         A recorded close counts its day on its convention's clock and names none; a working
         snapshot names one.
+
+        Args:
+            snapshot: Id of the workspace frame the fit runs at.
+
+        Returns:
+            The sensitivity selection, with no clock at a recorded close.
         """
         at_close = any(
             f["id"] == snapshot and f.get("close")
@@ -1192,7 +1206,14 @@ def run_checks(
     )
 
     def admission(capture: str):
-        """Captures contexts in one transaction, binds the last one named `bound`, and submits a fit at it."""
+        """Captures contexts in one transaction, binds the last one named `bound`, and submits a fit at it.
+
+        Args:
+            capture: PL/pgSQL statements that assign the `bound` (and optionally `later`) contexts.
+
+        Returns:
+            `admitted` when the fit was submitted, otherwise the raised P0001 refusal message.
+        """
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -2040,6 +2061,10 @@ def grant_browser_fitter(query: Callable[[str], Any], manifest):
 
     The grant goes through the synthetic fitter role run_checks created; those checks fit as
     the trader in a risk worker the preview serves for them.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Exchange example manifest naming the tenant and workspace.
     """
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     query(f"""INSERT INTO security.role_grants SELECT gen_random_uuid(),m.principal_id,r.id,'{tenant}','{workspace}',clock_timestamp(),'9999-12-31',false

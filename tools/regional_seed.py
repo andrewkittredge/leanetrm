@@ -30,9 +30,21 @@ CURRENCIES = (
 def install(query: Callable[[str], Any], manifest: dict[str, Any], *, identity=None):
     """Append the selected source preset. Replays verify facts and reuse identities.
 
-    query is the explicitly owned seed connection, never an application runtime
-    connection. identity, when supplied, is an authenticated hosted owner session;
-    it cannot manufacture an application principal or bypass its permissions.
+    Args:
+        query: The explicitly owned seed connection, never an application runtime
+            connection.
+        manifest: Preview or hosted pilot manifest with its mode, catalog,
+            reference revision and source frames.
+        identity: When supplied, an authenticated hosted owner session; it cannot
+            manufacture an application principal or bypass its permissions.
+
+    Returns:
+        The seed version, definition and reference revisions, commodity,
+            quantity code, frames and currencies.
+
+    Raises:
+        ValueError: When a hosted load lacks its owner session or the source
+            quote, standard-day frames or supplemental sources are not exact.
     """
     if (
         manifest.get("mode") not in ("local-synthetic-preview", "hosted-pilot")
@@ -681,7 +693,32 @@ def plan(
     hosted=None,
     identity=None,
 ):
-    """Create/reuse the exact seed book and prepare the native application plan."""
+    """Create/reuse the exact seed book and prepare the native application plan.
+
+    Args:
+        query: The owned seed connection; runs SQL and returns its text result.
+        manifest: Preview or hosted pilot manifest with its mode, catalog and
+            primary revisions.
+        seed: Installed seed from `install` with its revisions and frames.
+        actors: Profile of each application role that runs the plan.
+        principals: Principal ids granted access to the close sessions.
+        portfolio_id: Id of the existing portfolio that holds the seed book.
+        parties: Legal entity and counterparty ids and revisions of the swaps.
+        select_for: Profiles the plan selects the seeded frames for.
+        hosted: Hosted installation recorded in the plan; required for a hosted
+            pilot.
+        identity: Hosted owner session that fences the book write; required for
+            a hosted pilot.
+
+    Returns:
+        The plan with its sources, actors, sessions, swaps, book, catalogue
+            request and retirements.
+
+    Raises:
+        ValueError: When a hosted pilot lacks its installation or session, the
+            portfolio or a party version is unavailable, the catalogue command
+            belongs to another actor or a catalogue curve differs.
+    """
     if manifest.get("mode") == "hosted-pilot" and (hosted is None or identity is None):
         raise ValueError(
             "regional_seed_identity: supply the exact hosted installation and owner session"

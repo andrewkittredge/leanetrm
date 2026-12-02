@@ -20,7 +20,17 @@ if TYPE_CHECKING:
 
 
 def prepare_discount(reference: str, market: str, security, manifest: dict[str, Any]):
-    """One exact native hour supports the historical discount control."""
+    """One exact native hour supports the historical discount control.
+
+    Args:
+        reference: Reference fixture SQL, returned unchanged.
+        market: Market fixture SQL that gains the discount-hour curve and its mark.
+        security: Security fixture SQL, returned unchanged.
+        manifest: Preview manifest; a copy gains the discount frames and curve.
+
+    Returns:
+        The reference, market and security SQL and the extended manifest copy.
+    """
     from datetime import datetime
 
     from tools.preview_fixture import CAT, REV, M, R, identity
@@ -83,7 +93,17 @@ def run_checks(
     due: Callable[[dict[str, Any]], None],
     work: Callable[..., Any],
 ):
-    """An enabled PPA discount retains its exact receipt and independent PV."""
+    """An enabled PPA discount retains its exact receipt and independent PV.
+
+    Args:
+        owner: Owner session that records the close and runs the risk job.
+        fixture: PPA HTTP fixture whose trader books the discounted trade.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog and discount curve.
+        request: Close-book risk job request copied for each new job.
+        due: Makes a created job due now.
+        work: Runs the worker on a due job and returns its report.
+    """
     frames = owner.call("workspace")["frames"]
     frame = next(
         f
@@ -190,7 +210,17 @@ def check_floating_pair(
     due: Callable[..., None],
     work: Callable[[Any], Any],
 ):
-    """Existing-close scope and receipts retain both independent floating sides."""
+    """Existing-close scope and receipts retain both independent floating sides.
+
+    Args:
+        owner: Owner session that records the close and runs the risk job.
+        trader: Trader session that books the floating pair.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog and definition revision.
+        request: Close-book risk job request copied for the new job.
+        due: Makes a created job due now.
+        work: Runs the worker on a due job and returns its report.
+    """
     import json
 
     from tools.preview_fixture import trade_booking

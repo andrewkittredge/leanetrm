@@ -12,7 +12,15 @@ EXITING = PermissionError(errno.EPERM, "Operation not permitted")
 
 
 def check(label: str, code: str, exits_first: bool = False, refused: bool = False):
-    """Runs `code` in a new session and checks its whole group is stopped."""
+    """Runs `code` in a new session and checks its whole group is stopped.
+
+    Args:
+        label: Name printed when the check passes.
+        code: Python source the child runs; it prints `ready` once started.
+        exits_first: Whether the child exits first, leaving a grandchild in its
+            group.
+        refused: Whether group signals are refused as for an exiting group.
+    """
     process = subprocess.Popen(
         [sys.executable, "-u", "-c", code],
         stdout=subprocess.PIPE,
@@ -39,7 +47,11 @@ def check(label: str, code: str, exits_first: bool = False, refused: bool = Fals
 
 
 def check_refused_survivor():
-    """Checks a group that survives refused signals is reported, not stopped."""
+    """Checks a group that survives refused signals is reported, not stopped.
+
+    Raises:
+        AssertionError: When the surviving group is reported stopped.
+    """
     process = subprocess.Popen(
         [sys.executable, "-u", "-c", 'import time;print("ready");time.sleep(60)'],
         stdout=subprocess.PIPE,
@@ -67,7 +79,11 @@ def check_refused_survivor():
 
 
 def check_partial_cleanup():
-    """Checks partial cleanup keeps only the group that could not be stopped."""
+    """Checks partial cleanup keeps only the group that could not be stopped.
+
+    Raises:
+        AssertionError: When incomplete cleanup is reported successful.
+    """
     groups = [
         subprocess.Popen(
             [sys.executable, "-u", "-c", 'import time;print("ready");time.sleep(60)'],

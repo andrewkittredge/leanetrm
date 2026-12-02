@@ -18,7 +18,14 @@ def run_checks(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
-    """Checks trade party versions persist, amend and reject invalid parties."""
+    """Checks trade party versions persist, amend and reject invalid parties.
+
+    Args:
+        url: Base URL of the preview API, for a new client.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        client: Existing client to reuse, or None for a new one.
+    """
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

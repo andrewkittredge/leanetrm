@@ -8,7 +8,12 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks timed cash identities and native cash header admission."""
+    """Checks timed cash identities and native cash header admission.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text output.
+        manifest: Preview manifest naming the market catalog and reference revision.
+    """
     reference = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]
     vectors = [

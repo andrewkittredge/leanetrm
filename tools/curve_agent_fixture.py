@@ -17,7 +17,19 @@ def prepare(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
-    """Sets up an older schedule with an absent calendar; returns its catalog and id."""
+    """Sets up an older schedule with an absent calendar; returns its catalog and id.
+
+    Args:
+        url: Base URL of the preview API, used when `client` is None.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the market catalog, tenant and
+            workspace.
+        client: Session switched to the editor profile; a new session is
+            opened when None.
+
+    Returns:
+        The new reference catalog id and the schedule id.
+    """
     if client is None:
         client = PreviewClient(url)
         client.bootstrap()

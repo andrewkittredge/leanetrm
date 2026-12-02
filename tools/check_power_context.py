@@ -19,7 +19,16 @@ def run_checks(
     temporary: Path,
     environment: dict[str, str],
 ):
-    """Checks power curve and close admission against two recorded sources."""
+    """Checks power curve and close admission against two recorded sources.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the tenant, workspace, catalogs and revisions.
+        dotnet: Path of the dotnet executable that runs the native check.
+        temporary: Owned directory with the database socket and the check's packet.
+        environment: Environment of the native check.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "approver"})

@@ -8,7 +8,15 @@ from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
-    """Checks that 0200 refuses drifted splice guards or node-kind constraints."""
+    """Checks that 0200 refuses drifted splice guards or node-kind constraints.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Path of the 0200 splice migration under test.
+
+    Raises:
+        AssertionError: When the migration admits a dropped node-kind constraint.
+    """
     signatures = (
         "market_data.guard_panel_weight()",
         "market_data.guard_panel_publication()",

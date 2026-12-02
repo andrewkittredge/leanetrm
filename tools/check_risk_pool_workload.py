@@ -31,7 +31,16 @@ def run(
     worker: Callable[[dict[str, Any]], dict[str, float]],
     barrier: Callable[[], ReadBarrier],
 ):
-    """Runs two concurrent simulations on two pool workers and checks disclosure."""
+    """Runs two concurrent simulations on two pool workers and checks disclosure.
+
+    Args:
+        manifest: Synthetic fixture identifiers, including the reference catalog.
+        query: Runs SQL on the preview database and returns its text output.
+        admin: Preview client signed in as an administrator.
+        risk: Preview client signed in as a risk user.
+        worker: Runs one pool worker task and returns its timing and memory.
+        barrier: Creates a barrier that holds the trade revisions lock.
+    """
     paths = 1024
     tasks = [
         {"id": TASK, "node": NODE, "slot": 1, "state": "running"},

@@ -21,7 +21,15 @@ def checks(
     port: str,
     rejected: Callable[[Any, str], None],
 ):
-    """Checks one reported flow backs a physical activity and a contract allocation."""
+    """Checks one reported flow backs a physical activity and a contract allocation.
+
+    Args:
+        fixture: Storage facility fixture.
+        facility: Id of the storage facility.
+        version: Id of the facility's defined asset version.
+        port: Id of the facility port the activity uses.
+        rejected: Requires an operation to fail naming an error code.
+    """
     initial_at = fixture.at
     before_link = fixture.capture()
     source = fixture.source()

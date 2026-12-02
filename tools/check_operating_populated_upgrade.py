@@ -51,12 +51,26 @@ TABLES = (
 
 
 def literal(value: str):
-    """Quote `value` as a SQL string literal."""
+    """Quote `value` as a SQL string literal.
+
+    Args:
+        value: Text to quote.
+
+    Returns:
+        The quoted literal.
+    """
     return "'" + value.replace("'", "''") + "'"
 
 
 def history_sql(catalog: str):
-    """Return SQL digesting each operating table's rows in `catalog`."""
+    """Return SQL digesting each operating table's rows in `catalog`.
+
+    Args:
+        catalog: Catalog identifier the rows belong to.
+
+    Returns:
+        A query returning each table's row count and digest as JSON text.
+    """
     values = []
     for table in TABLES:
         rows = (
@@ -69,7 +83,14 @@ def history_sql(catalog: str):
 
 
 def helper_definitions(query: Callable[..., Any]):
-    """Read the operating upgrade's helpers at the current migration boundary."""
+    """Read the operating upgrade's helpers at the current migration boundary.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+
+    Returns:
+        Each helper's function definition keyed by signature.
+    """
     return {
         signature: query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
         for signature in HELPERS
@@ -82,7 +103,16 @@ def run_checks(
     positions: list[dict[str, Any]],
     predecessors: dict[str, Any] | None,
 ):
-    """`positions` contain the actual legacy battery, thermal and solar bookings."""
+    """`positions` contain the actual legacy battery, thermal and solar bookings.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers for the catalog, tenant and
+            workspace.
+        positions: The legacy bookings, each with its booking request.
+        predecessors: Helper definitions from before migration 0356, keyed by
+            signature.
+    """
     root = Path(__file__).resolve().parents[1]
     catalog = str(UUID(manifest["catalogId"]))
     assert {row["kind"] for row in positions} == {"battery", "thermal", "solar"}

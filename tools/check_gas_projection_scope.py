@@ -19,14 +19,28 @@ from tools.preview_fixture import fixture as base_fixture
 
 
 def fixture(root: Path):
-    """Returns the base fixture with the preview identity issuer."""
+    """Returns the base fixture with the preview identity issuer.
+
+    Args:
+        root: Repository root that holds the fixture sources.
+
+    Returns:
+        The reference, market and security SQL and the manifest.
+    """
     reference, market, security, manifest = base_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], *, probe: str = "base"):
-    """Checks that a base wait cannot recapture Gas scope authority or publish."""
+    """Checks that a base wait cannot recapture Gas scope authority or publish.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text result.
+        manifest: Fixture manifest with the catalog, tenant, workspace and issuer.
+        probe: `base` for the base-wait probes, `callback` for the callback
+            probes only, or `both`.
+    """
     assert probe in ("base", "callback", "both")
     baseline(query, manifest, economic_worker=worker_checks)
     host = Path(query("SHOW unix_socket_directories;"))
@@ -181,7 +195,12 @@ if __name__ == "__main__":
     from tools.gas_projection_scope_upgrade import checks as scope_upgrade
 
     def upgrade(query: Callable[..., Any], migration):
-        """Runs the worker and projection scope upgrade checks."""
+        """Runs the worker and projection scope upgrade checks.
+
+        Args:
+            query: Runs SQL on the owned database and returns its text result.
+            migration: Path of the migration about to be applied.
+        """
         worker_upgrade(query, migration)
         scope_upgrade(query, migration)
 

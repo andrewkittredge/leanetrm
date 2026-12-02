@@ -25,7 +25,11 @@ from tools.gateway_configuration import render_gateway
 
 
 def available_port():
-    """Returns a currently free local TCP port."""
+    """Returns a currently free local TCP port.
+
+    Returns:
+        A loopback port that was free when probed.
+    """
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         return listener.getsockname()[1]
@@ -35,7 +39,11 @@ class SyntheticApplication(BaseHTTPRequestHandler):
     """A synthetic upstream that records requests and mimics the application routes."""
 
     def log_message(self, *_args):
-        """Suppresses request logging."""
+        """Suppresses request logging.
+
+        Args:
+            *_args: Log format and values, which are ignored.
+        """
 
     def do_GET(self):
         """Answers a GET or HEAD request."""
@@ -119,7 +127,15 @@ class SyntheticApplication(BaseHTTPRequestHandler):
 
 
 def run_checks(nginx):
-    """Runs the gateway route checks with owned nginx and a synthetic upstream."""
+    """Runs the gateway route checks with owned nginx and a synthetic upstream.
+
+    Args:
+        nginx: Path of the nginx executable to run.
+
+    Raises:
+        RuntimeError: When Python runs without assertions or owned nginx exits
+            or does not become ready.
+    """
     if not __debug__:
         raise RuntimeError(
             "Assertion-enabled Python is required; do not use -O for routing verification."

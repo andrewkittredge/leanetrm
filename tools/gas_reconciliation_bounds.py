@@ -5,7 +5,17 @@ from typing import Any
 
 
 def check(query: Callable[..., Any], catalog: str, stock, read: Callable[[], Any]):
-    """Checks the correction reader refuses an oversized related-resource scope."""
+    """Checks the correction reader refuses an oversized related-resource scope.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        catalog: Trading catalog id.
+        stock: Id of the owned gas position the synthetic reservations name.
+        read: Runs the correction read under the oversized scope.
+
+    Raises:
+        AssertionError: When the reader accepts 16,385 related resource facts.
+    """
     signature = (
         "security.read_gas_owned_reconciliation(uuid,uuid,jsonb,uuid,timestamptz)"
     )

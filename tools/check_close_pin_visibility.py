@@ -7,7 +7,13 @@ from uuid import UUID, uuid4
 
 
 def run_checks(query: Callable[[Any], Any], claim: dict[str, Any], profile):
-    """Checks that close pins need certified evidence and survive later corrections."""
+    """Checks that close pins need certified evidence and survive later corrections.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        claim: Claimed close-risk run with its id, worker id and fence.
+        profile: Close-risk profile naming its catalog, close and context ids.
+    """
     run, worker = str(UUID(claim["id"])), str(UUID(claim["workerId"]))
     fence = int(claim["fence"])
     catalog, close, context = (

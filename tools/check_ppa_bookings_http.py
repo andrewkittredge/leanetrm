@@ -19,7 +19,16 @@ def run_checks(
     api_pid: int | None = None,
     dotnet=None,
 ):
-    """PPA navigation, capability and durable booking checks over HTTP."""
+    """PPA navigation, capability and durable booking checks over HTTP.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest with the PPA booking fixture.
+        benchmark: Also runs the PPA HTTP benchmark.
+        api_pid: Process id of the API, sampled by the benchmark.
+        dotnet: Path of the dotnet executable whose version the benchmark reports.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     from tools.check_market_navigation import run_checks as navigation_checks
@@ -76,7 +85,18 @@ def durable_checks(
     client: PreviewClient,
     frame,
 ):
-    """Durable PPA booking checks against independent oracles."""
+    """Durable PPA booking checks against independent oracles.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest with the PPA booking fixture.
+        client: Trader session that books and reads the PPAs.
+        frame: Id of the non-PPA frame the requests select.
+
+    Returns:
+        The number of checks that passed.
+    """
     from copy import deepcopy
     from fractions import Fraction
     from uuid import uuid4
@@ -509,7 +529,17 @@ def durable_checks(
 def valuation_checks(
     url: str, query: Callable[..., Any], manifest: dict[str, Any], frame
 ):
-    """Independent economic oracles through the public authorized operation."""
+    """Independent economic oracles through the public authorized operation.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest with the PPA booking fixture.
+        frame: Id of the non-PPA frame the fixture starts on.
+
+    Returns:
+        The PPA HTTP fixture, for the later checks.
+    """
     import json
     from copy import deepcopy
     from fractions import Fraction
@@ -1190,7 +1220,13 @@ def valuation_checks(
 def composed_checks(
     fixture: HttpFixture, query: Callable[..., Any], manifest: dict[str, Any]
 ):
-    """Independent mixed-side and direct-runtime admission checks; synthetic only."""
+    """Independent mixed-side and direct-runtime admission checks; synthetic only.
+
+    Args:
+        fixture: PPA HTTP fixture that loads inputs and books.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest with the PPA booking fixture.
+    """
     import json
     from copy import deepcopy
     from fractions import Fraction

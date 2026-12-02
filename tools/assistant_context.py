@@ -15,12 +15,28 @@ WINDOW = "CURRENT_TIMESTAMP-INTERVAL '1 day',CURRENT_TIMESTAMP+INTERVAL '1 day'"
 
 
 def expect(sql: str, code: str):
-    """Wraps `sql` in a `DO` block that passes only if it fails with SQLSTATE `code`."""
+    """Wraps `sql` in a `DO` block that passes only if it fails with SQLSTATE `code`.
+
+    Args:
+        sql: Statements expected to fail.
+        code: SQLSTATE the failure must have.
+
+    Returns:
+        The `DO` block's SQL.
+    """
     return f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; EXCEPTION WHEN SQLSTATE '{code}' THEN NULL; END $$;"
 
 
 def refused(sql: str, message: str):
-    """Wraps `sql` in a `DO` block that passes only if it raises exactly `message`."""
+    """Wraps `sql` in a `DO` block that passes only if it raises exactly `message`.
+
+    Args:
+        sql: Statements expected to fail.
+        message: Exact error message the failure must have.
+
+    Returns:
+        The `DO` block's SQL.
+    """
     # Any other error, and the sentinel itself, escapes the handler.
     return (
         f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; "
@@ -29,7 +45,14 @@ def refused(sql: str, message: str):
 
 
 def migration_body(migration: str):
-    """A migration's statements without its own transaction, to run inside a check's."""
+    """A migration's statements without its own transaction, to run inside a check's.
+
+    Args:
+        migration: SQL text of the migration file.
+
+    Returns:
+        The statements without the leading `BEGIN;` and trailing `COMMIT;`.
+    """
     return migration.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")
 
 
@@ -40,7 +63,19 @@ def check_guard(
     guard: str,
     changes: list[Any] | tuple,
 ):
-    """Before migration `number` applies: it refuses a helper whose definition or privileges differ from those it was written against."""
+    """Before migration `number` applies: it refuses a helper whose definition or privileges differ from those it was written against.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: SQL text of the migration.
+        number: Migration number named in the messages.
+        guard: Guard name the migration's refusal must start with.
+        changes: (SQL change, helper name) pairs; each change is applied before
+            the migration in a rolled-back transaction.
+
+    Raises:
+        AssertionError: When the migration applies over a changed helper.
+    """
     body = migration_body(migration)
     for change, helper in changes:
         try:
@@ -65,6 +100,15 @@ def refused_at(failure: str | None, code: str, site: str):
     """Whether a verbose error output refuses with `code` at the frame matching `site`.
 
     For an authorization error, that frame is the recheck that called actor().
+
+    Args:
+        failure: Verbose psql error output, or None when the statement succeeded.
+        code: Text, such as a SQLSTATE, the output must contain.
+        site: Regular expression the refusing frame must match.
+
+    Returns:
+        True when the output contains `code` and the refusing frame matches
+        `site`.
     """
     frames = [line.removeprefix("CONTEXT:  ") for line in (failure or "").splitlines()]
     frames = [frame for frame in frames if frame.startswith("PL/pgSQL function")]
@@ -83,7 +127,14 @@ def refused_at(failure: str | None, code: str, site: str):
 
 
 def state(*tables):
-    """A digest of every row in the named assistant tables."""
+    """A digest of every row in the named assistant tables.
+
+    Args:
+        *tables: Names of the assistant tables to digest.
+
+    Returns:
+        SQL that selects an md5 digest of every row of those tables.
+    """
     return (
         "SELECT md5(string_agg(value,E'\\n' ORDER BY value)) FROM("
         + " UNION ALL ".join(
@@ -100,6 +151,16 @@ def holding(
     """Runs `work` while another session holds `lock`, so a command needing it waits there.
 
     That session then ends its transaction with `ending`.
+
+    Args:
+        psql: psql command line for the lock-holding session.
+        environment: Environment of the lock-holding session.
+        lock: SQL statement that takes the lock.
+        work: Called once the lock is held.
+        ending: Statement that ends the holder's transaction.
+
+    Returns:
+        What `work` returns.
     """
     holder = subprocess.Popen(
         psql,
@@ -123,7 +184,14 @@ def holding(
 
 
 def waiting(query: Callable[..., Any], count: int, operation: str, timeout: int = 4):
-    """Returns once `count` backends running `operation` wait on a lock, or fails after `timeout` seconds."""
+    """Returns once `count` backends running `operation` wait on a lock, or fails after `timeout` seconds.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        count: Number of waiting backends to wait for.
+        operation: Name of the SQL function the waiting backends call.
+        timeout: Seconds to wait before failing.
+    """
     deadline = time.monotonic() + timeout
     while query(
         f"SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%{operation}(%';"
@@ -138,7 +206,12 @@ class Contexts:
     """Binds request contexts in the preview workspace, or in identities that roll back with their check."""
 
     def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
-        """Stores `query` and resolves the tenant, workspace and administrator."""
+        """Stores `query` and resolves the tenant, workspace and administrator.
+
+        Args:
+            query: Runs SQL on the preview database and returns its text output.
+            manifest: Preview manifest holding the tenant and workspace ids.
+        """
         self.query = query
         self.tenant, self.workspace = (
             str(UUID(manifest[key])) for key in ("tenantId", "workspaceId")
@@ -148,7 +221,15 @@ class Contexts:
         )
 
     def runtime(self, profile: str, statement: str):
-        """Runs `statement` as the runtime role in a new context for `profile`."""
+        """Runs `statement` as the runtime role in a new context for `profile`.
+
+        Args:
+            profile: Identity subject the context is issued for.
+            statement: SQL run in the issued context.
+
+        Returns:
+            The text output of the statement's transaction.
+        """
         token = self.query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'{ISSUER}','{profile}','human_interactive','{self.tenant}','{self.workspace}',NULL,'preview_runtime',60);"
@@ -166,7 +247,19 @@ class Contexts:
         delegation: str,
         statement: str,
     ):
-        """Runs `setup`, then `statement` in a context for `subject`, and rolls back."""
+        """Runs `setup`, then `statement` in a context for `subject`, and rolls back.
+
+        Args:
+            setup: SQL run first in the same transaction.
+            subject: Identity subject the context is issued for.
+            login_kind: Login kind of the issued context, such as `human_interactive`.
+            workspace: Workspace the context is issued in.
+            delegation: SQL expression of the delegation id, or `NULL`.
+            statement: SQL run in the issued context.
+
+        Returns:
+            The text output of the rolled-back transaction.
+        """
         return self.query(
             f"BEGIN; {setup}\nSET SESSION AUTHORIZATION preview_authenticator;\n"
             f"SELECT security.issue_context('{ISSUER}','{subject}','{login_kind}','{self.tenant}','{workspace}',{delegation},"
@@ -182,6 +275,14 @@ class Contexts:
         The agent holds access_administrator, and the delegation also covers those `also` names. Agent principals hold
         only the agent reader role (migration 0066); the setup lifts that guard inside its own rolled-back transaction,
         so an operation's refusal of a delegated context shows on its own.
+
+        Args:
+            statement: SQL the agent runs.
+            permission: Permission the delegation grants.
+            also: Further permissions the delegation covers.
+
+        Returns:
+            The text output of the rolled-back transaction.
         """
         agent, delegation, permissions = uuid4(), uuid4(), (permission, *also)
         return self.rolled_back(
@@ -207,7 +308,14 @@ class Contexts:
         )
 
     def second_workspace(self, statement: str):
-        """The preview administrator runs `statement` in a new workspace of the same tenant."""
+        """The preview administrator runs `statement` in a new workspace of the same tenant.
+
+        Args:
+            statement: SQL the administrator runs in the new workspace.
+
+        Returns:
+            The text output of the rolled-back transaction.
+        """
         workspace = uuid4()
         return self.rolled_back(
             f"INSERT INTO security.workspaces VALUES('{self.tenant}','{workspace}','assistant_isolation');"
@@ -242,6 +350,23 @@ class Contexts:
         inside its term. `warm` runs first in the same session, before the lock is taken, so a first-use wait such as
         compiling a function lands elsewhere. `held` names a (relation, lock mode) the session must already hold once it
         waits, proving where it waits. Returns the statement's verbose error output, or None if it succeeded.
+
+        Args:
+            psql: psql command line for both sessions.
+            environment: Environment of both psql sessions.
+            expiry: `grant` to expire the selected role grants, `context` to let the
+                request context expire.
+            lock: SQL statement the other session takes the lock with.
+            statement: SQL run as `subject`.
+            grants: SQL predicate on `security.role_grants` selecting the grants that
+                end.
+            warm: SQL run first in the same session, or None.
+            held: (relation, lock mode) the session must hold once it waits, or None.
+            subject: Identity subject the statement runs as.
+            admission: SQL function that admits the issued context token.
+
+        Returns:
+            The statement's verbose error output, or None if it succeeded.
         """
         principal = self.query(
             f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{ISSUER}' AND subject='{subject}';"

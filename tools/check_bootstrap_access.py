@@ -11,7 +11,18 @@ if TYPE_CHECKING:
 
 
 def run_checks(c: PreviewClient, check: Callable[..., None], query: Callable[..., Any]):
-    """Checks bootstrap access mirrors fresh reads and cannot outlive revocation."""
+    """Checks bootstrap access mirrors fresh reads and cannot outlive revocation.
+
+    Args:
+        c: Authenticated client that switches profiles and reads bootstrap data.
+        check: Records a named check result.
+        query: Runs SQL on the preview database to revoke and restore the viewer's
+            grants.
+
+    Raises:
+        AssertionError: When the viewer identity binding is not unique or the
+            viewer has no active grant.
+    """
     legacy = c.call("bootstrap?includeFrames=false")
     check(
         "legacy bootstrap keeps its response shape without an access projection",

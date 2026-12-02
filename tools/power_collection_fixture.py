@@ -16,7 +16,14 @@ class Collector:
         manifest: dict[str, Any],
         sources: dict[str, Any],
     ):
-        """`sources` maps a key to {'provider', 'sourceId', 'clock'}."""
+        """`sources` maps a key to {'provider', 'sourceId', 'clock'}.
+
+        Args:
+            query: Runs SQL on the owned preview database and returns its text output.
+            manifest: Preview manifest naming the catalogs, reference revision, tenant
+                and workspace.
+            sources: Each source's provider, source id and clock, by key.
+        """
         self.query, self.sources = query, sources
         c, self.reference, self.revision, tenant, scope = [
             manifest[k]
@@ -57,8 +64,18 @@ class Collector:
     ):
         """Publish and certify one day's collection.
 
-        Returns the batch id and knowledge time of the intervals it changed, or None when every price was already
-        recorded (D238).
+        Args:
+            key: Key of the collected source.
+            day: Operating day collected.
+            start: Start instant of the first interval.
+            count: Number of intervals.
+            minutes: Length of each interval in minutes.
+            prices: Price of each interval, in order.
+            revision: Source revision stated on every row.
+
+        Returns:
+            The batch id and knowledge time of the intervals it changed, or None when every price was already
+            recorded (D238).
         """
         source = self.sources[key]
         end = start + timedelta(minutes=count * minutes)

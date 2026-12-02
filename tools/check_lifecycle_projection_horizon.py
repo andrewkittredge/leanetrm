@@ -16,7 +16,13 @@ _upgrade = {}
 
 
 def bootstrap(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Loads trading fixtures, operating policies and the reference catalogue."""
+    """Loads trading fixtures, operating policies and the reference catalogue.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+    """
     query(trading_fixture(manifest["catalogId"]))
     query(
         f"SELECT security.initialize_operating_policies('{manifest['tenantId']}','{manifest['workspaceId']}');"
@@ -25,7 +31,12 @@ def bootstrap(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def before_migration(query: Callable[..., Any], migration):
-    """Before 0271, seeds a close session and captures an old date context."""
+    """Before 0271, seeds a close session and captures an old date context.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        migration: Migration about to be applied; only 0271 is prepared for.
+    """
     if migration.name != "0271_lifecycle_projection_horizon.sql":
         return
     reference, market, security, manifest = fixture(Path(__file__).resolve().parents[1])
@@ -52,12 +63,31 @@ def before_migration(query: Callable[..., Any], migration):
 
 
 def loaded_fixture(root: Path):
-    """Returns the pre-upgrade manifest if seeded, else the baseline fixture."""
+    """Returns the pre-upgrade manifest if seeded, else the baseline fixture.
+
+    Args:
+        root: Repository root holding the fixture sources.
+
+    Returns:
+        The reference, market and security fixture SQL and the manifest; the SQL
+        is empty when the pre-upgrade manifest was seeded.
+    """
     return ("", "", "", _upgrade["manifest"]) if _upgrade else fixture(root)
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks certified horizon selection, native finals and old cutoff refusal."""
+    """Checks certified horizon selection, native finals and old cutoff refusal.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, revision, tenant and
+            workspace ids.
+
+    Raises:
+        AssertionError: When an expected refusal is accepted, including a
+            backdated session publication or a successor grant extending the
+            original admission.
+    """
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
     if not _upgrade:
         bootstrap(query, manifest)

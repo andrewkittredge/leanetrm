@@ -14,7 +14,15 @@ from tools.release_bundle import COMMIT, REPOSITORY, inspect_image, require, sha
 
 
 def prepare_context(root: Path, api: Path, worker: Path, web: Path, context: Path):
-    """Copy the outputs, provider license and Dockerfile into a build context."""
+    """Copy the outputs, provider license and Dockerfile into a build context.
+
+    Args:
+        root: Repository root holding the licenses and Dockerfile.
+        api: API publish output.
+        worker: Worker publish output.
+        web: Built web assets.
+        context: Build context directory to create; it must not exist.
+    """
     # Validate both executable outputs before any Docker build or publication.
     for source, assembly in [(api, "OpenEtrm.Api"), (worker, "OpenEtrm.Worker")]:
         require(

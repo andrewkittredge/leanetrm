@@ -24,7 +24,27 @@ def add_fixture(
     clock: str = "test_utc",
     months: tuple = (("2021-01-01", "2021-02-01"),),
 ):
-    """Adds a synthetic delivery point and location curve marked on every frame."""
+    """Adds a synthetic delivery point and location curve marked on every frame.
+
+    Args:
+        reference: Reference fixture SQL, returned unchanged.
+        market: Market fixture SQL that receives the references, definitions
+            and marks.
+        security: Security fixture SQL, returned unchanged.
+        manifest: Synthetic fixture manifest whose frames gain the marks.
+        price: Mark for every month, or one mark per month.
+        prefix: Code prefix of the point, curve, group and series.
+        number: First identity number of the contracts and series.
+        curve_name: Display name of the location curve.
+        quote: Quote code of the curve and its series.
+        target: Target code of the curve.
+        start_minute: Gas day start minute of the delivery convention.
+        clock: Clock code of the point and its delivery convention.
+        months: Start and end dates of each monthly contract.
+
+    Returns:
+        The reference, extended market, security SQL and the manifest.
+    """
     point, curve, group, assignment = (
         prefix + suffix for suffix in ("_point", "_location", "_group", "_assignment")
     )

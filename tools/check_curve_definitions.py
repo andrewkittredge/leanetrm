@@ -11,7 +11,13 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks curve definition previews, publication, window admission and rolling."""
+    """Checks curve definition previews, publication, window admission and rolling.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+    """
 
     def client(profile: str):
         value = PreviewClient(url)
@@ -23,7 +29,15 @@ def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     cat = manifest["catalogId"]
 
     def close(who: PreviewClient, day: str):
-        """The one close the fixture records on a day, as the session lists it."""
+        """The one close the fixture records on a day, as the session lists it.
+
+        Args:
+            who: Client whose workspace lists the closes.
+            day: ISO date of the close.
+
+        Returns:
+            The close's frame id.
+        """
         frames = [
             f["id"]
             for f in who.call("workspace")["frames"]

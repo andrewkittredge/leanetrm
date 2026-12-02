@@ -19,7 +19,11 @@ class FakeIssueTracker:
     """behaviour: create | refuse (422) | unavailable (503, nothing created) | lose (created, connection closed unanswered)."""
 
     def __init__(self, repository: str):
-        """Starts an empty tracker for `repository` on a loopback port."""
+        """Starts an empty tracker for `repository` on a loopback port.
+
+        Args:
+            repository: Owner/name path the fake serves under `/repos/`.
+        """
         (
             self.repository,
             self.behaviour,

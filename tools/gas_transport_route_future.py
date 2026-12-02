@@ -15,7 +15,14 @@ if TYPE_CHECKING:
 def future_memberships(
     f: RouteFixture, refuses: Callable[[Any, str], None], route, other
 ):
-    """Checks a future own membership blocks adoption but not other releases."""
+    """Checks a future own membership blocks adoption but not other releases.
+
+    Args:
+        f: Route fixture that reads and records routes.
+        refuses: Asserts that a callable raises a `RuntimeError` mentioning the given code.
+        route: Id of the route given a future own membership.
+        other: Id of an independent route whose release stays usable.
+    """
 
     def release(facts: dict[str, Any], key: str, evidence: str):
         previous = next(p for p in facts["plans"] if p["business_key"] == key)

@@ -76,14 +76,27 @@ DEFINITION = {
 
 
 def stored_terms(version: dict[str, Any]):
-    """Returns the observation terms of the `observed` node in `version`."""
+    """Returns the observation terms of the `observed` node in `version`.
+
+    Args:
+        version: Saved custom curve definition version.
+
+    Returns:
+        The node's `observationTerms`.
+    """
     return next(
         node for node in version["definition"]["nodes"] if node["id"] == "observed"
     )["observationTerms"]
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks storage, database rules and publication of observation terms."""
+    """Checks storage, database rules and publication of observation terms.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+    """
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -228,8 +241,13 @@ def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     ):
         """Run `statement` under the runtime role after `setup`, in a rolled-back transaction.
 
-        It must fail with `sqlstate` and, when given, the exact exception name or a
-        message containing the table name.
+        Args:
+            statement: PL/pgSQL statement that must be refused.
+            sqlstate: SQLSTATE the statement must fail with.
+            message: When given, the exact exception name or a table name the message must contain.
+            setup: SQL run in the transaction before `statement`.
+            profile: Profile whose issued context the runtime role uses.
+            grant: Whether to grant `WriteMarketDefinitions` to the market data approver role first.
         """
         match = (
             ""

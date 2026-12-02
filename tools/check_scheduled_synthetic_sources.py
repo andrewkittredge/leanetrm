@@ -20,7 +20,17 @@ def run(
     projection: dict[str, Any],
     saved: dict[str, Any],
 ):
-    """Checks forecast-priced cash, version pinning and index precedence."""
+    """Checks forecast-priced cash, version pinning and index precedence.
+
+    Args:
+        c: Lifecycle swap client; switches profiles as the checks need.
+        context: Swap context the trade is read at.
+        terms: Scheduled swap booking request copied for the refusals.
+        definition: Published custom curve definition the successor copies.
+        published: Published custom curve that the successor replaces.
+        projection: Custom projection reference the booked swap uses.
+        saved: Booking receipt of the swap.
+    """
     # The synthetic two-date mean uses independently specified fixture marks:
     # December17=3.09 and December18=3.10; quantity100 and fixed3 give9.5.
     initial = c.call(

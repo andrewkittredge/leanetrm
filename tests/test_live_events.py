@@ -11,7 +11,14 @@ class LiveEventTests(unittest.TestCase):
     """Server-sent event parsing in the live calculation check."""
 
     def read(self, payload: bytes):
-        """Parses `payload` with an `Events` reader and returns the reader."""
+        """Parses `payload` with an `Events` reader and returns the reader.
+
+        Args:
+            payload: Raw server-sent event stream bytes.
+
+        Returns:
+            The reader with parsed events queued.
+        """
         stream = Events.__new__(Events)
         stream.response = io.BytesIO(payload)
         stream.events = queue.Queue()

@@ -18,7 +18,12 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: Path):
-    """Before 0221: the set-based choices refuse a helper whose definition or privileges have drifted."""
+    """Before 0221: the set-based choices refuse a helper whose definition or privileges have drifted.
+
+    Args:
+        query: Runs SQL on the database under upgrade and returns its output.
+        migration: Migration 0221 whose helper signatures are drifted.
+    """
     text = migration.read_text()
     signatures = re.findall(r"^\s*\('([^']+)','[a-f0-9]{64}'", text, re.MULTILINE)
     assert len(signatures) == 6
@@ -36,7 +41,20 @@ def upgrade_checks(query: Callable[[str], Any], migration: Path):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks facility ledger references, corrections, conservation and retries."""
+    """Checks facility ledger references, corrections, conservation and retries.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest.
+
+    Returns:
+        The shared ledger id and the three gas trade bookings it serves.
+
+    Raises:
+        AssertionError: When a changed clock grid creates another source pool
+            or an unexpected authority failure is swallowed.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

@@ -62,7 +62,14 @@ REWRITES = {
 
 
 def midnight_eastern(year: int):
-    """The first instant of a year on synthetic_eastern in standard time, as a UTC instant."""
+    """The first instant of a year on synthetic_eastern in standard time, as a UTC instant.
+
+    Args:
+        year: Calendar year whose first instant is wanted.
+
+    Returns:
+        05:00 UTC on 1 January of `year`.
+    """
     return datetime(year, 1, 1, 5, tzinfo=UTC)
 
 
@@ -70,33 +77,77 @@ SERIES_START = midnight_eastern(2027)
 
 
 def instant(at: datetime):
-    """An instant as the API takes it, in UTC with a `Z` suffix."""
+    """An instant as the API takes it, in UTC with a `Z` suffix.
+
+    Args:
+        at: UTC instant to format.
+
+    Returns:
+        The instant as `YYYY-MM-DDTHH:MM:SSZ` text.
+    """
     return at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def stored(at):
-    """An instant as reads render it."""
+    """An instant as reads render it.
+
+    Args:
+        at: UTC instant to format.
+
+    Returns:
+        The instant as ISO text with a `+00:00` offset.
+    """
     return instant(at).replace("Z", "+00:00")
 
 
 def require(condition, message: str):
-    """Raises `RuntimeError` with `message` unless `condition` holds."""
+    """Raises `RuntimeError` with `message` unless `condition` holds.
+
+    Args:
+        condition: Value that must be truthy.
+        message: Failure message naming the workload and step.
+
+    Raises:
+        RuntimeError: When `condition` is falsy.
+    """
     if not condition:
         raise RuntimeError(message)
 
 
 def cycle_value(index: int, shift: int = 0):
-    """The value an import gives the interval `index` steps after the series start; each rewrite shifts the cycle."""
+    """The value an import gives the interval `index` steps after the series start; each rewrite shifts the cycle.
+
+    Args:
+        index: Interval position counted from the series start.
+        shift: Cycle offset of the rewrite that writes the value.
+
+    Returns:
+        The decimal text from `CYCLE`.
+    """
     return CYCLE[(index + shift) % len(CYCLE)]
 
 
 def corrected_value(index: int):
-    """The value the correction writes: the cycle value with a 5 appended."""
+    """The value the correction writes: the cycle value with a 5 appended.
+
+    Args:
+        index: Interval position counted from the series start.
+
+    Returns:
+        The corrected decimal text.
+    """
     return cycle_value(index) + "5"
 
 
 def plan(workload: dict[str, Any]):
-    """The workload's imports as (first start, interval count), after checking spans against declared counts."""
+    """The workload's imports as (first start, interval count), after checking spans against declared counts.
+
+    Args:
+        workload: Workload entry with its interval minutes, declared total and revision year spans.
+
+    Returns:
+        One (first start, interval count) pair per declared revision.
+    """
     step = timedelta(minutes=workload["minutes"])
     imports = []
     for first_year, end_year, declared in workload["revisions"]:
@@ -127,6 +178,15 @@ def verify_values(
     """Rows must be exactly the cycling values of `count` consecutive intervals from `first`.
 
     Each comes from the revision `revision_at` names for its start.
+
+    Args:
+        label: Step name used in failure messages.
+        rows: Rows read from the values or changes route.
+        first: Start of the first expected interval.
+        step: Interval length.
+        count: Number of intervals expected.
+        revision_at: Maps an interval start to the revision expected to hold it.
+        shift: Cycle offset of the expected values.
     """
     require(
         len(rows) == count, f"{label}: read {len(rows)} intervals, expected {count}"
@@ -147,7 +207,18 @@ def verify_values(
 
 
 def revision(series, expected: int, first: datetime, values: list, reason: str):
-    """A revise request writing `values` from `first` over revision `expected`."""
+    """A revise request writing `values` from `first` over revision `expected`.
+
+    Args:
+        series: Identifier of the series to revise.
+        expected: Head revision the request expects to supersede.
+        first: Start of the first written interval.
+        values: Consecutive interval values as decimal text.
+        reason: Audit reason recorded with the revision.
+
+    Returns:
+        The request body with a fresh request id and one segment.
+    """
     return {
         "requestId": str(uuid4()),
         "seriesId": series,
@@ -158,7 +229,18 @@ def revision(series, expected: int, first: datetime, values: list, reason: str):
 
 
 def timed(label: str, action: Callable[..., Any]):
-    """(elapsed seconds, response) of one HTTP step; a failure names the step."""
+    """(elapsed seconds, response) of one HTTP step; a failure names the step.
+
+    Args:
+        label: Step name used in the failure message.
+        action: Callable that performs the step.
+
+    Returns:
+        The elapsed seconds and the value `action` returned.
+
+    Raises:
+        RuntimeError: When `action` raises; it names the step and chains the error.
+    """
     started = time.perf_counter()
     try:
         response = action()
@@ -168,7 +250,14 @@ def timed(label: str, action: Callable[..., Any]):
 
 
 def storage(query: Callable[..., Any]):
-    """Heap-and-TOAST and index bytes of every interval series table."""
+    """Heap-and-TOAST and index bytes of every interval series table.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+
+    Returns:
+        The (table bytes, index bytes) totals.
+    """
     table, index = (
         query("""SELECT coalesce(sum(pg_table_size(c.oid)),0),coalesce(sum(pg_indexes_size(c.oid)),0)
         FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -180,7 +269,19 @@ def storage(query: Callable[..., Any]):
 
 
 def window(client: PreviewClient, name: str, series, first, span, label: str):
-    """A read request for `span` from `first`, pinned to a fresh cutoff."""
+    """A read request for `span` from `first`, pinned to a fresh cutoff.
+
+    Args:
+        client: Editor session that fetches the cutoff.
+        name: Workload name used in step labels.
+        series: Identifier of the series to read.
+        first: Start of the window.
+        span: Length of the window.
+        label: Name of the read used in the cutoff step label.
+
+    Returns:
+        The read request body with the catalog's current `knownAt`.
+    """
     # Each read pins a fresh certified cutoff, as the screen does on every catalog load.
     _, catalog = timed(
         f"{name}: fetch the cutoff for {label}", lambda: client.call("interval-series")
@@ -196,7 +297,17 @@ def window(client: PreviewClient, name: str, series, first, span, label: str):
 def import_all(
     client: PreviewClient, workload: dict[str, Any], imports, shifts: list[int] | range
 ):
-    """Defines the workload's series and imports its revisions, the n-th with cycle shift shifts[n]."""
+    """Defines the workload's series and imports its revisions, the n-th with cycle shift shifts[n].
+
+    Args:
+        client: Editor session that calls the interval series routes.
+        workload: Workload entry naming the series, interval minutes and declared total.
+        imports: (first start, interval count) pairs from `plan`.
+        shifts: Cycle shift for each import, in order.
+
+    Returns:
+        The series id, head revision, request body sizes in bytes and revise durations in seconds.
+    """
     name, step = workload["name"], timedelta(minutes=workload["minutes"])
     _, defined = timed(
         f"{name}: define",
@@ -258,7 +369,20 @@ def read_window(
     revision_at: Callable[..., Any],
     shift: int,
 ):
-    """The 366-day read at a cutoff after the last import, checked against the imported values."""
+    """The 366-day read at a cutoff after the last import, checked against the imported values.
+
+    Args:
+        client: Editor session that calls the interval series routes.
+        name: Workload name used in step labels.
+        series: Identifier of the series to read.
+        step: Interval length.
+        head: Head revision the read must report.
+        revision_at: Maps an interval start to the revision expected to hold it.
+        shift: Cycle offset of the expected values.
+
+    Returns:
+        The read request, its elapsed seconds and the values response.
+    """
     read = window(client, name, series, WINDOW_START, READ_WINDOW, "the 366-day read")
     seconds, values = timed(
         f"{name}: read 366 days", lambda: client.call("interval-series/values", read)
@@ -285,7 +409,18 @@ def run_workload(
     workload: dict[str, Any],
     imports,
 ):
-    """Imports, reads, corrects and audits one workload; returns its report."""
+    """Imports, reads, corrects and audits one workload; returns its report.
+
+    Args:
+        client: Editor session that calls the interval series routes.
+        query: Runs SQL on the preview database; used to measure storage.
+        api_pid: Process id of the launcher-owned API whose memory is sampled.
+        workload: Workload entry from `WORKLOADS`.
+        imports: (first start, interval count) pairs from `plan`.
+
+    Returns:
+        The workload's measurements: sizes, durations, counts, storage growth and API memory.
+    """
     name, minutes = workload["name"], workload["minutes"]
     step = timedelta(minutes=minutes)
     offset = (WINDOW_START - SERIES_START) // step
@@ -427,6 +562,16 @@ def run_rewrites(
     """Successive full rewrites of one series, each timed, then one 366-day read of the last.
 
     The read and every later write meet as many stored revisions per interval as there were rewrites.
+
+    Args:
+        client: Editor session that calls the interval series routes.
+        query: Runs SQL on the preview database; used to measure storage.
+        api_pid: Process id of the launcher-owned API whose memory is sampled.
+        workload: The `REWRITES` workload entry.
+        imports: (first start, interval count) pairs from `plan`, one per rewrite.
+
+    Returns:
+        The rewrite measurements: sizes, durations, revisions per interval, storage growth and API memory.
     """
     name, step = workload["name"], timedelta(minutes=workload["minutes"])
     _, (table_before, index_before) = timed(
@@ -464,7 +609,14 @@ def run_rewrites(
 
 
 def api_resident_bytes(pid: int):
-    """Resident set of the launcher-owned API process now (not a peak)."""
+    """Resident set of the launcher-owned API process now (not a peak).
+
+    Args:
+        pid: Process id of the API.
+
+    Returns:
+        The resident set size in bytes.
+    """
     kibibytes = subprocess.run(
         ["ps", "-o", "rss=", "-p", str(pid)],
         capture_output=True,
@@ -476,7 +628,15 @@ def api_resident_bytes(pid: int):
 
 
 def environment(query: Callable[..., Any], dotnet):
-    """The database, SDK, hardware and topology the benchmark ran on."""
+    """The database, SDK, hardware and topology the benchmark ran on.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        dotnet: Path of the .NET SDK executable whose version is reported.
+
+    Returns:
+        The environment description for the report.
+    """
     sdk = subprocess.run(
         [str(dotnet), "--version"],
         cwd=ROOT,
@@ -497,7 +657,17 @@ def environment(query: Callable[..., Any], dotnet):
 
 
 def run_benchmark(url: str, query: Callable[[str], Any], dotnet, api_pid: int):
-    """The report for every workload; api_pid is the launcher-owned API process whose memory is sampled."""
+    """The report for every workload.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        dotnet: Path of the .NET SDK executable whose version is reported.
+        api_pid: The launcher-owned API process whose memory is sampled.
+
+    Returns:
+        The environment description and one report per workload.
+    """
     planned = [(run_workload, workload, plan(workload)) for workload in WORKLOADS] + [
         (run_rewrites, REWRITES, plan(REWRITES))
     ]

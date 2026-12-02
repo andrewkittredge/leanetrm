@@ -19,7 +19,16 @@ def run_checks(
     run_worker: Callable[[], None] | None = None,
     run_assistant: Callable[[Any], Any] | None = None,
 ):
-    """Books certified LNG cargo cash and checks fees, payments, actuals and replay."""
+    """Books certified LNG cargo cash and checks fees, payments, actuals and replay.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        legacy: Receipt of an LNG cargo booked without certified terms; its request is rebooked as certified.
+        run_worker: Runs one risk worker pass; when given, the LNG portfolio risk checks run on the booking.
+        run_assistant: Checks the assistant against the certified booking body; skipped when None.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

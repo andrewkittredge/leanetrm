@@ -9,7 +9,12 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[[str], Any]):
-    """Runs the per-account Blotter layout save, conflict and isolation checks."""
+    """Runs the per-account Blotter layout save, conflict and isolation checks.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database and returns its output.
+    """
     passed = 0
 
     def check(name: str, condition: bool = True):

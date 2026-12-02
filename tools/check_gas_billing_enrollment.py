@@ -26,7 +26,24 @@ def run_checks(
     *,
     dotnet,
 ):
-    """Checks billing scope scans, child lineage and enrollment controls."""
+    """Checks billing scope scans, child lineage and enrollment controls.
+
+    Args:
+        c: Authenticated client that books the trades and determines billing.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the trading catalog.
+        terms: Gas composition booking request copied for each trade.
+        frame: Gas context at the January delivery frame.
+        dotnet: Path of the dotnet executable that runs the native check.
+
+    Returns:
+        The enrollment scope's book, review policy and recurring job ids.
+
+    Raises:
+        AssertionError: When backpressure, dispatch or the recurring scan does not
+            finish as expected.
+        RuntimeError: When the native enrollment check fails.
+    """
     catalog = manifest["catalogId"]
     book = str(uuid4())
     query(

@@ -13,7 +13,17 @@ from tools.preview_fixture import futures_brokers_sql, trade_booking
 def run_checks(
     query, manifest: dict[str, Any], psql: list[Path | str], environment: dict[str, str]
 ):
-    """Checks futures storage RLS, temporal visibility and immutable booking."""
+    """Checks futures storage RLS, temporal visibility and immutable booking.
+
+    Args:
+        query: Runs SQL on the disposable cluster and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog, tenant and workspace.
+        psql: psql command line used to open concurrent sessions.
+        environment: Environment for the concurrent psql sessions.
+
+    Raises:
+        AssertionError: When a blocked booking's capability does not expire in time.
+    """
     catalog = str(UUID(manifest["catalogId"]))
     tenant = str(UUID(manifest["tenantId"]))
     workspace = str(UUID(manifest["workspaceId"]))

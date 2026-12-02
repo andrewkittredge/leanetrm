@@ -21,7 +21,23 @@ def check_unusable_marks(
     view,
     holdings,
 ):
-    """Append valid source revisions, without bypassing any immutable-data guard."""
+    """Append valid source revisions, without bypassing any immutable-data guard.
+
+    Args:
+        c: Trader session that selects marks and reads the workspace.
+        check: Asserts a named condition and counts the pass.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the market catalog.
+        workspace: Workspace response with the definitions and observations.
+        frame: Frame whose selected marks are revised.
+        context: Trading workspace context of `frame`.
+        view: Trades view of the workspace requests.
+        holdings: Holdings of the directory blotter at `frame`.
+
+    Raises:
+        AssertionError: When the fixture lacks a held or unheld future, a source
+            revision is not appended or source history forks.
+    """
     held = {row["contractId"] for row in holdings}
     future_ids = [
         row["id"]
@@ -120,7 +136,18 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
-    """Runs the deferred booking-price directory and priced catalog checks."""
+    """Runs the deferred booking-price directory and priced catalog checks.
+
+    Args:
+        c: Authenticated client that reads the trading workspace.
+        check: Asserts a named condition and counts the pass.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalogs, tenant and workspace.
+
+    Raises:
+        AssertionError: When the owned reference scope is missing before the
+            revocation check.
+    """
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
     workspace = c.call("workspace")

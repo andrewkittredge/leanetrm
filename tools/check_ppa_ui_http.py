@@ -15,7 +15,18 @@ from tools.preview_fixture import trade_booking
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any], **_):
-    """PPA authoring, directory pages and retained schedule inspection."""
+    """PPA authoring, directory pages and retained schedule inspection.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id and frames.
+        **_: Ignored further keyword arguments.
+
+    Returns:
+        Browser fixture ids: the overdue and independent-source trades, the base
+        and alternate frames and bundle, and the mixed books and trades.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -758,7 +769,14 @@ def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any], 
 def check_unpriced_blotter(
     client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any], snapshot
 ):
-    """Missing native price coverage lists the whole trade unvalued without changing other trades."""
+    """Missing native price coverage lists the whole trade unvalued without changing other trades.
+
+    Args:
+        client: Signed-in trader client.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        snapshot: Frame id of the bookings and Blotter reads.
+    """
     # April has no declared native shaped blocks. Book an explicit valid profile schedule
     # there, so this check does not depend on another suite leaving an unpriceable trade.
     refused = str(uuid4())

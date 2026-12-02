@@ -16,7 +16,19 @@ def run_checks(
     psql: list[Path | str],
     psql_environment: dict[str, str],
 ):
-    """Checks exact-pin observation reads never fall back to a broad scan."""
+    """Checks exact-pin observation reads never fall back to a broad scan.
+
+    Args:
+        query: Runs SQL on the owned preview database; its `read_sources` holds the
+            captured read sources.
+        manifest: Preview manifest with the synthetic catalog, revision, tenant and
+            workspace ids.
+        dotnet: dotnet executable that runs the managed read checks.
+        environment: Environment for the managed checks and side sessions.
+        owned_root: Directory of the owned preview.
+        psql: psql command for side sessions.
+        psql_environment: Environment for the fact authority side sessions.
+    """
     root = Path(owned_root).resolve()
     assert (root / ".openetrm-preview").is_file()
     catalog, revision, tenant, workspace = (

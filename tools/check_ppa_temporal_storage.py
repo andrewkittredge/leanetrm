@@ -7,7 +7,19 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the certified-cutoff checks against the bounded PPA readers."""
+    """Runs the certified-cutoff checks against the bounded PPA readers.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` when it fails.
+        manifest: Preview manifest with the catalogs, tenant, workspace, frames and
+            interval-curve fixture.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When revoked authority admits retained PPA pins.
+    """
     catalog, definition, reference, ref_revision, tenant, workspace = [
         manifest[k]
         for k in (

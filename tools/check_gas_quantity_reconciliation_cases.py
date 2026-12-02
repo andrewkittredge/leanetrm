@@ -12,7 +12,12 @@ from tools.gas_quantity_fixture import principal_plan
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Checks migration 0290 refuses drifted reader and producer helpers."""
+    """Checks migration 0290 refuses drifted reader and producer helpers.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        migration: Migration about to be applied; only 0290 is checked.
+    """
     if migration.name != "0290_gas_quantity_reconciliation.sql":
         return
     from tools.assistant_context import check_guard
@@ -65,7 +70,17 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks partial allocations, short reconciliation and acknowledgements."""
+    """Checks partial allocations, short reconciliation and acknowledgements.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant, workspace and
+            identity issuer.
+
+    Raises:
+        AssertionError: When an unknown performance has no structured source
+            refusal.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

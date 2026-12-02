@@ -8,7 +8,13 @@ from tools.close_session_fixture import record
 
 
 def run_checks(Client: type, check: Callable[..., None], after_browser: list[Any]):
-    """Checks that a certified cutoff hides later corrections in every read."""
+    """Checks that a certified cutoff hides later corrections in every read.
+
+    Args:
+        Client: Client class bound to the preview URL; each instance is a new session.
+        check: Asserts a named condition and prints its pass.
+        after_browser: Checks to run after the browser suite; one is appended.
+    """
     c = Client()
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

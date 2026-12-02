@@ -6,7 +6,16 @@ from uuid import uuid4
 
 
 def prepare_alias(query: Callable[..., Any], manifest: dict[str, Any], trade_id):
-    """Publishes a copy of a futures trade on an alias instrument; returns its id."""
+    """Publishes a copy of a futures trade on an alias instrument; returns its id.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog id.
+        trade_id: Id of the futures trade whose first revision is copied.
+
+    Returns:
+        The id of the copied trade.
+    """
     catalog = manifest["catalogId"]
     alias, trade, binding, event, operation = (str(uuid4()) for _ in range(5))
     query(f"""BEGIN;

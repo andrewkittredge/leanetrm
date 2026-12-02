@@ -17,7 +17,16 @@ POWER, FUEL = identity("5", 10), identity("5", 8)
 
 
 def exercise(day: str, exercised: str, energy: str = "24"):
-    """Returns a heat-rate exercise for `day` on the synthetic contracts."""
+    """Returns a heat-rate exercise for `day` on the synthetic contracts.
+
+    Args:
+        day: Delivery day exercised.
+        exercised: Exercise timestamp.
+        energy: Energy per unit exercised.
+
+    Returns:
+        The exercise body, paid on 10 March 2021.
+    """
     return {
         "deliveryDay": day,
         "exerciseAt": exercised,
@@ -29,7 +38,16 @@ def exercise(day: str, exercised: str, energy: str = "24"):
 
 
 def run_checks(query: Callable[..., Any], manifest):
-    """Checks heat-rate call booking authority, refusals, replay and positions."""
+    """Checks heat-rate call booking authority, refusals, replay and positions.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+
+    Raises:
+        AssertionError: When a retained fact can be rewritten or positions are read
+            without a knowledge context.
+    """
     catalog = manifest["catalogId"]
 
     def runtime(sql: str, actor: str = "trader"):

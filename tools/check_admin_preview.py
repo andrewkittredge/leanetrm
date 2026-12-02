@@ -5,7 +5,12 @@ from uuid import uuid4
 
 
 def run_checks(Client: type, check: Callable[..., None]):
-    """Runs the member, role, suspension and audit administration checks."""
+    """Runs the member, role, suspension and audit administration checks.
+
+    Args:
+        Client: Client class bound to the preview URL; each instance is a new session.
+        check: Asserts a named condition and prints its pass.
+    """
     viewer = Client()
     viewer.bootstrap()
     viewer.call("profile", {"profile": "viewer"})

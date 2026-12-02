@@ -15,7 +15,14 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
-    """Checks Blotter freshness versions follow context, authority and writes."""
+    """Checks Blotter freshness versions follow context, authority and writes.
+
+    Args:
+        c: Preview client whose profile the checks switch.
+        check: Records a named passing condition or raises `AssertionError`.
+        query: Runs SQL on the preview database to bump authority and publish.
+        manifest: Preview manifest with the trade catalog id.
+    """
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
     frames = c.call("workspace/navigation")["frames"]
@@ -76,7 +83,13 @@ def run_checks(
 def run_update_checks(
     c: PreviewClient, check: Callable[..., None], query: Callable[..., Any]
 ):
-    """Checks update waits release the session gate and wake on changes."""
+    """Checks update waits release the session gate and wake on changes.
+
+    Args:
+        c: Preview client whose profile the checks switch.
+        check: Records a named passing condition or raises `AssertionError`.
+        query: Runs SQL on the preview database to change authorization.
+    """
     import time
     from concurrent.futures import ThreadPoolExecutor
 

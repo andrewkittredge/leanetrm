@@ -20,7 +20,22 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
-    """Checks exact operator title and debt counterpart corrections; returns cases."""
+    """Checks exact operator title and debt counterpart corrections; returns cases.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog id.
+        call: Runs SQL as the trader in one committed transaction.
+        capture: Captures an operation context, optionally for a given day.
+        read: Reads a claim's reconciliation source at a context.
+        record: Records a gas-owned action.
+        amend: Submits a quantity reconciliation with its body, operation id and
+            context.
+        packet: Shared operator case packet with the counterpart cases.
+
+    Returns:
+        Each counterpart case's ids, contexts, command, outcome and sources.
+    """
     catalog = manifest["catalogId"]
     results = []
     for case in packet["counterpartCases"]:

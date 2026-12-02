@@ -12,7 +12,19 @@ FORECAST_CONTRACT = "50000000-0000-0000-0000-000000000053"
 
 
 def prepare(reference: str, market, manifest: dict[str, Any], *, indexed: bool = False):
-    """Adds synthetic crude references, a marked forward curve and its frames."""
+    """Adds synthetic crude references, a marked forward curve and its frames.
+
+    Args:
+        reference: Reference fixture SQL, returned unchanged.
+        market: Market fixture SQL; the crude references go before its
+            reference revision update.
+        manifest: Fixture manifest whose frames receive crude marks.
+        indexed: Whether to add the assessment and forecast index curves.
+
+    Returns:
+        The reference SQL, the extended market SQL and the manifest with its
+        `crudeMarket` revision and frames.
+    """
     refs = f"""
 {commodity(R, "synthetic_crude", "Synthetic crude oil", "volume", "drop")}
 INSERT INTO ref_data.commodity_units VALUES ({R},'synthetic_crude','petroleum_barrel','volume');
@@ -110,7 +122,16 @@ UNRELATED_REVISION = "20000000-0000-0000-0000-000000000173"
 
 
 def prepare_delivery(market, manifest: dict[str, Any]):
-    """A separately maintained delivery catalog; original pricing data stays intact."""
+    """A separately maintained delivery catalog; original pricing data stays intact.
+
+    Args:
+        market: Market fixture SQL to extend.
+        manifest: Fixture manifest.
+
+    Returns:
+        The market SQL with the delivery and an unrelated catalog added, and the
+        manifest with its `referenceCatalog` entry.
+    """
     sql = f"""
 BEGIN;
 INSERT INTO ref_data.catalogs VALUES('{DELIVERY_CATALOG}','synthetic_crude_delivery','Synthetic separate delivery masters');

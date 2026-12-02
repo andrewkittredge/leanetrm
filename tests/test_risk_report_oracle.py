@@ -8,7 +8,11 @@ from tools.check_risk_report import verify_samples
 
 
 def complete_report():
-    """Returns a complete synthetic two-currency Monte Carlo risk report."""
+    """Returns a complete synthetic two-currency Monte Carlo risk report.
+
+    Returns:
+        A new report dictionary with two samples, which `verify_samples` accepts.
+    """
     return {
         "excludedPositions": [],
         "work": {"unitPricerCalls": 6, "uniqueValuations": 2},

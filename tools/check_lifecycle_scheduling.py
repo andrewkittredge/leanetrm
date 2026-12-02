@@ -39,7 +39,13 @@ SCOPE_HELPERS = (
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Runs the action upgrade checks, then the 0279 and 0284 helper guards."""
+    """Runs the action upgrade checks, then the 0279 and 0284 helper guards.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: Migration file being applied; 0279 and 0284 add helper
+            guards.
+    """
     action_upgrade_checks(query, migration)
     selected = (
         SCHEDULE_HELPERS
@@ -82,7 +88,14 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def fixture(root: Path):
-    """The physical fixture with a synthetic lifecycle calendar added."""
+    """The physical fixture with a synthetic lifecycle calendar added.
+
+    Args:
+        root: Repository root the fixture files are read from.
+
+    Returns:
+        The reference, market and security SQL and the manifest.
+    """
     reference, market, security, manifest = physical_fixture(root)
     marker = "UPDATE ref_data.revisions SET state='sealed'"
     assert market.count(marker) == 1
@@ -95,7 +108,25 @@ def fixture(root: Path):
 
 
 def configured(query, manifest: dict[str, Any], setup: dict[str, Any]):
-    """Checks lifecycle task admission, retries, execution and review."""
+    """Checks lifecycle task admission, retries, execution and review.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant, workspace and issuer.
+        setup: Futures delivery fixture with the margin request, adoption, book,
+            contract, booking, margin policy and profile.
+
+    Returns:
+        The close session id, the automatic task definition, `setup` and the
+        review job id.
+
+    Raises:
+        AssertionError: When a replaced worker keeps its old authority, a
+            scheduled review keeps an incomplete or unrelated request, a scheduled
+            context admits another operation or an attempt chains a successor
+            grant.
+        RuntimeError: When a managed lifecycle check process fails.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -737,7 +768,12 @@ def configured(query, manifest: dict[str, Any], setup: dict[str, Any]):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks lifecycle function identities and grants, then physical checks."""
+    """Checks lifecycle function identities and grants, then physical checks.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+    """
     for signature, identity in _PUBLIC_OIDS.items():
         assert query(f"SELECT to_regprocedure('{signature}')::oid;") == identity, (
             "A qualified public lifecycle function identity changed"

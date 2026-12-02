@@ -21,7 +21,16 @@ from tools.rate_curve_fixture import discount_default
 
 
 def fixture(root: Path, *, child_original: bool = False):
-    """Builds the physical sources, optionally with a sealed child revision."""
+    """Builds the physical sources, optionally with a sealed child revision.
+
+    Args:
+        root: Repository root the physical sources are built from.
+        child_original: Also add a sealed child revision of the second source.
+
+    Returns:
+        The reference, market and security SQL and the manifest; with
+        `child_original`, the manifest names the child as `physicalChildRevision`.
+    """
     source = unique_reference(physical_sources(root))
     if not child_original:
         return source
@@ -62,7 +71,14 @@ def fixture(root: Path, *, child_original: bool = False):
 
 
 def unique_reference(source: tuple):
-    """Drops the alternate curves so one native underlying curve remains."""
+    """Drops the alternate curves so one native underlying curve remains.
+
+    Args:
+        source: Reference, market and security SQL and the manifest.
+
+    Returns:
+        The same tuple without the alternate curves' market statements.
+    """
     reference, market, security, manifest = source
     # The vanilla reference calibration contract requires a unique native
     # underlying curve. This bounded consumer does not infer a preferred curve
@@ -94,7 +110,26 @@ def option_value(
     native_child=False,
     browser: Callable[..., Any] | None = None,
 ):
-    """Books a physical futures option and checks its native value and worker."""
+    """Books a physical futures option and checks its native value and worker.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text output.
+        manifest: Preview manifest with the catalogs and source revisions.
+        call: Runs SQL in a runtime session of a profile and returns its text output.
+        capture: Resolves and returns the operation context id for 2026-10-16.
+        delivery: Configured physical delivery whose profile the child reuses.
+        margin: Saved futures margin policy.
+        book: Id of the book the options are booked in.
+        booking: Legal entity and counterparty references of the bookings.
+        contract: Id of the physical future contract the option is on.
+        mark: Id of the second source's inventory mark contract.
+        economic: Runs the economic worker checks instead of the value checks.
+        native_child: Exercises the option into a native child future and checks it.
+        browser: Called with the saved packet to run a browser check; None skips it.
+
+    Raises:
+        RuntimeError: When the native option check fails.
+    """
     catalog = manifest["catalogId"]
     primary = manifest["revisionId"]
     secondary = manifest["physicalSecondaryRevision"]
@@ -369,7 +404,15 @@ def checks(
     native_child: bool = False,
     browser: Callable[..., None] | None = None,
 ):
-    """Runs the physical futures setup with the option value checks."""
+    """Runs the physical futures setup with the option value checks.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text output.
+        manifest: Preview manifest from the physical option fixture.
+        economic: Passed to `option_value`.
+        native_child: Passed to `option_value`.
+        browser: Passed to `option_value`.
+    """
     physical_setup(
         query,
         manifest,

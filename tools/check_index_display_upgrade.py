@@ -10,7 +10,15 @@ from tools.check_reference_editing import main
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks 0425 refuses drift and preserves retained display history."""
+    """Checks 0425 refuses drift and preserves retained display history.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+
+    Raises:
+        AssertionError: When a drifted predecessor is accepted.
+    """
     catalog, source, tenant, workspace = [
         manifest[key]
         for key in (

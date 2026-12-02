@@ -23,7 +23,18 @@ def run_checks(
     capture,
     collector: Collector,
 ):
-    """Checks product selection over sourced PJM hours, holidays and corrections."""
+    """Checks product selection over sourced PJM hours, holidays and corrections.
+
+    Args:
+        client: Preview client; the publications are read as an editor.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        capture: Captured publication with its snapshot.
+        collector: Synthetic collector that publishes sourced hours.
+
+    Returns:
+        The off-peak product request over the scoped capture.
+    """
     publish = collector.publish
     client.call("profile", {"profile": "editor"})
     catalog = client.call("price-publications?snapshotId=" + capture["snapshotId"])

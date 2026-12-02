@@ -9,7 +9,19 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 
 def run_checks(url: str, export: dict[str, Any]):
-    """Checks the mixed-period preview's frames, edits and curve reads over HTTP."""
+    """Checks the mixed-period preview's frames, edits and curve reads over HTTP.
+
+    Args:
+        url: Base URL of the preview application.
+        export: Exported mixed-period seed with its catalog id, frames and curve
+            contracts.
+
+    Returns:
+        The final workspace read.
+
+    Raises:
+        AssertionError: When a named check fails.
+    """
     passed = 0
 
     def check(label: str, condition: bool):

@@ -20,7 +20,15 @@ from tools.owned_lifecycle_browser import run as browser_run
 def checks(
     query: Callable[..., Any], manifest: dict[str, Any], dotnet, browser, children: list
 ):
-    """Publishes a gas role in Agent Settings and checks its delegated execution."""
+    """Publishes a gas role in Agent Settings and checks its delegated execution.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        dotnet: Path of the .NET runtime executable.
+        browser: Browser executable for the browser check.
+        children: Started processes are appended here and stopped on exit.
+    """
     source = source_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")

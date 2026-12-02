@@ -27,7 +27,20 @@ def run_checks(
     environment: dict[str, str],
     owned_root: Path,
 ):
-    """Runs the selected fact history read, policy and cutoff checks."""
+    """Runs the selected fact history read, policy and cutoff checks.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text
+            output.
+        manifest: Preview manifest naming the catalog, revision, tenant and
+            workspace.
+        context: Captured market context id the reads are bound to.
+        pins: More than one exact observation pin id to read.
+        psql: Command that opens a separate database session.
+        environment: Environment for separate sessions.
+        owned_root: Owned preview root whose data directory the database must
+            use.
+    """
     from tools.native_read_transport import captured_input, register_captured_input
 
     inputs = captured_input(query, context)
@@ -656,7 +669,22 @@ def run_frame_checks(
     owned_root: Path,
     dotnet,
 ):
-    """Checks managed frame batches keep their original authority deadline."""
+    """Checks managed frame batches keep their original authority deadline.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text
+            output.
+        manifest: Preview manifest naming the catalog, revision, tenant and
+            workspace.
+        context: Captured market context id the reads are bound to.
+        pins: More than one exact observation pin id to read.
+        psql: Command that opens a separate database session.
+        environment: Environment for separate sessions and the API checks.
+        owned_root: Owned preview root whose data directory the database must
+            use.
+        dotnet: Path of the dotnet executable that builds and runs the API
+            checks.
+    """
     from tools.native_read_transport import captured_input
 
     inputs = captured_input(query, context)

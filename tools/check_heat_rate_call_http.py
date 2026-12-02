@@ -19,7 +19,16 @@ if TYPE_CHECKING:
 def run_checks(
     client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any]
 ):
-    """Checks heat-rate call booking, spread marking and valuation over HTTP."""
+    """Checks heat-rate call booking, spread marking and valuation over HTTP.
+
+    Args:
+        client: Signed-in client whose profile the checks switch.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the definition and reference revisions.
+
+    Returns:
+        The trade ids of the bought and the written call.
+    """
     client.call("market/current", {})
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-15")["id"]

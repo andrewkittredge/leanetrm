@@ -10,7 +10,21 @@ from tools.preview_fixture import CAT, identity
 def run(
     c, context, saved, partial_saved, exact_saved, query, run_worker, settlement=None
 ):
-    """Checks dated-observation exposure, retained risk jobs and correction replay."""
+    """Checks dated-observation exposure, retained risk jobs and correction replay.
+
+    Args:
+        c: API session of the trader who booked the swaps.
+        context: Trader's request context of the bookings.
+        saved: Booked dated-contract swap.
+        partial_saved: The swap booked at the mid-January close.
+        exact_saved: Booked swap whose source carries final settlement.
+        query: Runs SQL on the preview database and returns its text output, or
+            None to skip the database checks.
+        run_worker: Runs the risk worker once, or None to skip the retained-job
+            checks.
+        settlement: Paid and carried trades from the settlement checks, or None to
+            skip the redetermination checks.
+    """
     c.call("profile", {"profile": "risk"})
     frames = c.call("workspace")["frames"]
     trades = {saved["tradeId"], partial_saved["tradeId"], exact_saved["tradeId"]}

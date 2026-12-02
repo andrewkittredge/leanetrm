@@ -6,7 +6,16 @@ from typing import Any
 
 
 def prepare(reference: str, market, manifest: dict[str, Any]):
-    """Returns the fixture rewritten to candidate terms with native source evidence."""
+    """Returns the fixture rewritten to candidate terms with native source evidence.
+
+    Args:
+        reference: Reference fixture SQL.
+        market: Market fixture SQL.
+        manifest: Preview manifest; its futures convention is updated in place.
+
+    Returns:
+        The rewritten reference SQL, market SQL and manifest.
+    """
     r = manifest["referenceCatalogId"]
     rev = manifest["referenceRevisionId"]
     source = "20000000-0000-0000-0000-000000000091"
@@ -64,7 +73,21 @@ def run_checks(
     manifest: dict[str, Any],
     migration: str,
 ):
-    """Checks the execution-policy upgrade keeps retained rows and refuses ambiguity."""
+    """Checks the execution-policy upgrade keeps retained rows and refuses ambiguity.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        reference: Reference fixture SQL.
+        market: Market fixture SQL.
+        manifest: Preview manifest of the catalog and reference revisions.
+        migration: SQL text of the execution-policy migration.
+
+    Raises:
+        RuntimeError: When the ambiguous fixture fails for a reason other than
+            the migration's refusal.
+        AssertionError: When ambiguous retained price sources are silently
+            selected.
+    """
 
     def body(sql: str):
         return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")

@@ -46,6 +46,16 @@ def commodity(key: str, code: str, name: str, dimension: str, icon: str):
 
     An upgrade check loads fixtures before the icon column exists, so the row is built from named fields: an earlier
     schema ignores the icon, and the migration that adds the column then assigns one.
+
+    Args:
+        key: SQL text of the reference catalog and revision ids.
+        code: Commodity code.
+        name: Display name.
+        dimension: Quantity dimension code.
+        icon: Icon code.
+
+    Returns:
+        The SQL insert.
     """
     return (
         "INSERT INTO ref_data.commodities SELECT(jsonb_populate_record(NULL::ref_data.commodities,jsonb_build_object("
@@ -55,7 +65,14 @@ def commodity(key: str, code: str, name: str, dimension: str, icon: str):
 
 
 def named_curves(sql: str):
-    """Append each curve's display name to its positional insert; unknown codes fail."""
+    """Append each curve's display name to its positional insert; unknown codes fail.
+
+    Args:
+        sql: Market fixture SQL.
+
+    Returns:
+        The SQL with each curve's name from `CURVE_NAMES`.
+    """
     return re.sub(
         r"(INSERT INTO market_data\.(?:rate_)?curves VALUES \('[^']*','[^']*','([a-z0-9_]+)'[^;]*)\);",
         lambda m: f"{m.group(1)},'{CURVE_NAMES[m.group(2)]}');",
@@ -64,7 +81,14 @@ def named_curves(sql: str):
 
 
 def installed_tzdb():
-    """The tzdb release the API will use (same lookup as TimeZoneDatabase); the preview declares it explicitly."""
+    """The tzdb release the API will use (same lookup as TimeZoneDatabase); the preview declares it explicitly.
+
+    Returns:
+        The release name.
+
+    Raises:
+        RuntimeError: When `TZDIR` is set but empty, or the release cannot be read.
+    """
     tzdir = os.environ.get("TZDIR")
     if tzdir == "":
         raise RuntimeError(
@@ -103,7 +127,20 @@ def tou_products(
     product_id: Callable[[Any], str],
     calendar: dict[str, str] | str,
 ):
-    """Published TOU product rows for one market catalog, bound to that catalog's clock rules."""
+    """Published TOU product rows for one market catalog, bound to that catalog's clock rules.
+
+    Args:
+        catalog: Id of the market catalog.
+        reference: SQL text of the reference catalog and revision ids of the clocks
+            and calendars.
+        clocks: Clock code of each clock group: eastern, central, pacific and fixed_est.
+        published_at: Publication instant.
+        product_id: Maps a product's ordinal, from 1, to its id.
+        calendar: Calendar code, or one per clock group.
+
+    Returns:
+        Two SQL statements per product: its row and its published version.
+    """
     rows = []
     for n, (code, name, clock, start, end, saturday) in enumerate(
         TOU_PRODUCTS, start=1
@@ -130,12 +167,29 @@ END $tou_fixture$;""".replace("\n", " ")
 
 
 def identity(prefix: str, n: int):
-    """A synthetic UUID with a one-character `prefix` and number `n`."""
+    """A synthetic UUID with a one-character `prefix` and number `n`.
+
+    Args:
+        prefix: First character of the UUID.
+        n: Number in the last group, zero-padded to twelve digits.
+
+    Returns:
+        The UUID text.
+    """
     return f"{prefix}0000000-0000-0000-0000-{n:012d}"
 
 
 def monthly_value(kind: int, month: int, distance: int = 0):
-    """The synthetic value of series `kind` for a month, `distance` days before close."""
+    """The synthetic value of series `kind` for a month, `distance` days before close.
+
+    Args:
+        kind: Series kind, from 1 to 10.
+        month: Month ordinal.
+        distance: Days before the close.
+
+    Returns:
+        The exact value.
+    """
     m = Decimal(month)
     d = Decimal(distance)
     return {
@@ -161,7 +215,27 @@ def fixture(
     publish_clocks: bool = True,
     market_effective_to: str = "2022-01-01",
 ):
-    """current_schema=False omits rows that need migrations 0026+ (curve names, TOU products)."""
+    """current_schema=False omits rows that need migrations 0026+ (curve names, TOU products).
+
+    Args:
+        root: Repository root that holds the synthetic fixture SQL.
+        current_schema: Includes the rows that need migrations 0026 and later.
+        fixing_frames: Adds the January 2021 fixing frames; needs `current_schema`.
+        date_plan: Demo date plan for the contract, listing and rate pillar dates;
+            None keeps the fixed synthetic dates.
+        window_frames: Adds closes either side of the 2021-01-28 last trading day,
+            with a rolling rate curve.
+        publish_clocks: Publishes the power-clock captures before the reference is
+            sealed.
+        market_effective_to: End date of the market revision period.
+
+    Returns:
+        The reference, market and security SQL and the preview manifest.
+
+    Raises:
+        ValueError: When the market fixture's catalog declaration changed, or fixing
+            frames are asked for without `current_schema`.
+    """
 
     def historical(text: str):
         for old, new in [
@@ -846,7 +920,19 @@ def catalogue_fixture(
     expected_head=None,
     request_id: str = "ebc5e695-c5c3-413f-9533-cba165b4d626",
 ):
-    """Publish the explicitly selected baseline through the ordinary native command."""
+    """Publish the explicitly selected baseline through the ordinary native command.
+
+    Args:
+        manifest: Preview manifest naming the catalogs, revisions, tenant and workspace.
+        issuer: Identity issuer of the approver who publishes.
+        curve_sources: Further definition revision ids whose curves join the baseline.
+        role_revisions: Definition revision id by role, replacing the primary revision.
+        expected_head: Expected current catalogue head id; None for none.
+        request_id: Request id of the publish command.
+
+    Returns:
+        SQL that publishes the catalogue as the approver.
+    """
     catalog, revision, _reference_catalog, _reference_revision, tenant, workspace = (
         manifest[key]
         for key in (
@@ -888,7 +974,15 @@ COMMIT;
 
 
 def security_fixture(catalog: str, reference_catalog: str):
-    """SQL for the preview tenant, workspace, personas, operator and login roles."""
+    """SQL for the preview tenant, workspace, personas, operator and login roles.
+
+    Args:
+        catalog: Id of the market catalog the workspace reads.
+        reference_catalog: Id of the reference catalog the workspace owns.
+
+    Returns:
+        The SQL statements, one per line.
+    """
     security = [
         f"INSERT INTO security.tenants VALUES ('{TENANT}','preview');",
         f"INSERT INTO security.workspaces VALUES ('{TENANT}','{WORKSPACE}','synthetic_market');",
@@ -936,7 +1030,11 @@ def security_fixture(catalog: str, reference_catalog: str):
 
 
 def blank_agreement_pdf():
-    """One blank page for the document digest and admission checks."""
+    """One blank page for the document digest and admission checks.
+
+    Returns:
+        The PDF bytes.
+    """
     objects = (
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
@@ -958,7 +1056,17 @@ def blank_agreement_pdf():
 
 
 def example_products(example: str, *, gas: bool, regional: bool, ppa: bool):
-    """The product kinds the standard example seeds; other examples seed none."""
+    """The product kinds the standard example seeds; other examples seed none.
+
+    Args:
+        example: Name of the preview example.
+        gas: Seeds physical gas instead of financial swaps.
+        regional: Also seeds financial swaps.
+        ppa: Also seeds PPAs.
+
+    Returns:
+        The product kinds, possibly empty.
+    """
     if example != "standard":
         return []
     products = ["physical_gas"] if gas else ["financial_swap"]
@@ -975,7 +1083,19 @@ def trading_fixture(
     annotations: bool = True,
     bilateral_products: list | None = None,
 ):
-    """Immutable synthetic books used by the local futures booking operation."""
+    """Immutable synthetic books used by the local futures booking operation.
+
+    Args:
+        catalog: Id of the trading catalog.
+        swap_defaults: Also writes the discount defaults for both definition revisions.
+        annotations: Writes the legal entities and counterparties and their
+            agreement coverage.
+        bilateral_products: Products the agreements cover; None covers every desk
+            product and an empty list writes no coverage.
+
+    Returns:
+        The SQL transaction.
+    """
     from tools.rate_curve_fixture import discount_default
 
     defaults = (
@@ -1056,8 +1176,14 @@ COMMIT;"""
 def held_gas_measures(read, preview: dict[str, Any]):
     """A held gas read also reports its started-delivery measures; an unbooked preview has no recorded cash and reports none.
 
-    Before delivery nothing is realized unsettled and the labelled sum is the contractual PV. Returns the read without
-    them.
+    Before delivery nothing is realized unsettled and the labelled sum is the contractual PV.
+
+    Args:
+        read: Valuation of the held trade, with its measures.
+        preview: Valuation of the same terms as an unbooked preview.
+
+    Returns:
+        A copy of the read without its measures.
     """
     held = dict(read)
     measures = held.pop("measures")
@@ -1070,7 +1196,11 @@ def held_gas_measures(read, preview: dict[str, Any]):
 
 
 def trade_booking():
-    """Exact party choices for the standard synthetic trading fixture."""
+    """Exact party choices for the standard synthetic trading fixture.
+
+    Returns:
+        The legal entity and counterparty ids and revisions.
+    """
     return {
         "legalEntityId": "d4000000-0000-0000-0000-000000000001",
         "legalEntityRevision": 1,
@@ -1082,9 +1212,14 @@ def trade_booking():
 def futures_brokers(parties: dict[str, Any] | str):
     """Broker choices for a futures or futures-option booking or amendment (D494).
 
-    The booking's own counterparty version clears it, with no executing broker and no stated position effect. `parties`
-    holds counterpartyId and counterpartyRevision, as a mapping or its JSON text, so the choice exists in every
-    fixture's own party ids.
+    The booking's own counterparty version clears it, with no executing broker and no stated position effect.
+
+    Args:
+        parties: Holds counterpartyId and counterpartyRevision, as a mapping or its
+            JSON text, so the choice exists in every fixture's own party ids.
+
+    Returns:
+        The clearing and executing broker references and the position effect.
     """
     import json
 
@@ -1100,7 +1235,14 @@ def futures_brokers(parties: dict[str, Any] | str):
 
 
 def futures_brokers_sql(parties: dict[str, Any] | str):
-    """The same broker choices as a SQL string literal body, for direct native booking calls."""
+    """The same broker choices as a SQL string literal body, for direct native booking calls.
+
+    Args:
+        parties: Counterparty id and revision, as a mapping or its JSON text.
+
+    Returns:
+        The choices as JSON with single quotes doubled.
+    """
     import json
 
     return json.dumps(futures_brokers(parties)).replace("'", "''")
@@ -1114,7 +1256,16 @@ def gas_purchase(
 ):
     """One gas side received at a synthetic point through January 2021, paid at 3 with a manual usage fee on its delivered quantity.
 
-    It is the composition of one physical side that a single-point gas trade maps to; `fee=None` leaves the fee out.
+    It is the composition of one physical side that a single-point gas trade maps to.
+
+    Args:
+        context: Gas context the booking request starts from.
+        catalog: Gas catalog with the side calendars, locations, books and setup.
+        point: Delivery point of the gas side.
+        fee: Usage fee price; None leaves the fee out.
+
+    Returns:
+        The gas composition booking request.
     """
     from tools.synthetic_side_calendars import side_calendar_policy
 
@@ -1175,7 +1326,14 @@ def gas_purchase(
 
 
 def clock_capture_request(manifest: dict[str, Any]):
-    """Explicit reusable power-clock publication for this synthetic reference."""
+    """Explicit reusable power-clock publication for this synthetic reference.
+
+    Args:
+        manifest: Preview manifest naming the reference catalog and revision.
+
+    Returns:
+        The reference ids, date range and clocks to publish.
+    """
     clocks = [
         {
             "code": "test_utc",
@@ -1232,6 +1390,21 @@ def fixture_clock_payload(
     Read the exact TZif source whose release the fixture declares. Production
     publication uses the managed renderer. Native-only tests do not build or
     invoke application binaries; both fixtures publish explicit bounded cells.
+
+    Args:
+        code: Clock code, the payload id of a fixed-offset clock.
+        kind: `fixed_offset` or `iana`.
+        seconds: Offset of a fixed-offset clock, in seconds.
+        zone: IANA zone of an `iana` clock.
+        release: tzdb release the clock declares.
+        start: Local date the capture starts.
+        end: Local date the capture ends.
+
+    Returns:
+        The capture payload as compact JSON.
+
+    Raises:
+        ValueError: When `release` is not installed or an offset is not whole minutes.
     """
     if kind == "fixed_offset":
         clock = timezone(timedelta(seconds=seconds))
@@ -1269,7 +1442,14 @@ def fixture_clock_payload(
 
 
 def fixture_clock_publications(request: dict[str, Any]):
-    """Publish only on the new schema, before the synthetic reference is sealed."""
+    """Publish only on the new schema, before the synthetic reference is sealed.
+
+    Args:
+        request: Clock capture request from `clock_capture_request`.
+
+    Returns:
+        SQL that publishes each clock's capture when the schema has the publisher.
+    """
     rows = []
     literal = lambda value: (
         "NULL" if value is None else "'" + str(value).replace("'", "''") + "'"

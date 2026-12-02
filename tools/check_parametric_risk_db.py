@@ -15,7 +15,15 @@ def run_checks(
     run_worker: Callable[[], None],
     method: str = "parametric",
 ):
-    """Checks statistical risk input receipts, worker custody and evidence."""
+    """Checks statistical risk input receipts, worker custody and evidence.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+        job_id: Id of the queued statistical risk job under test.
+        run_worker: Runs one risk worker pass over the queued jobs.
+        method: Statistical method of the job: "parametric", "historical" or "monteCarlo".
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

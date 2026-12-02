@@ -8,7 +8,18 @@ from tools.preview_fixture import M, R, identity
 
 
 def add_fixture(reference: str, market, security, manifest: dict[str, Any]):
-    """Adds the swing point curves and their daily and monthly fixing series."""
+    """Adds the swing point curves and their daily and monthly fixing series.
+
+    Args:
+        reference: Reference fixture SQL.
+        market: Market fixture SQL.
+        security: Security fixture SQL.
+        manifest: Preview fixture manifest.
+
+    Returns:
+        The reference, market and security SQL and manifest with the swing
+            curves.
+    """
     monthly = (("2021-01-01", "2021-02-01"), ("2021-02-01", "2021-03-01"))
     daily = (
         ("2021-01-31", "2021-02-01"),
@@ -60,7 +71,17 @@ def add_fixture(reference: str, market, security, manifest: dict[str, Any]):
 
 
 def add_workload(reference: str, market, security, manifest: dict[str, Any]):
-    """Adds 2041 monthly workload forwards, their fixings and two later frames."""
+    """Adds 2041 monthly workload forwards, their fixings and two later frames.
+
+    Args:
+        reference: Reference fixture SQL.
+        market: Market fixture SQL.
+        security: Security fixture SQL.
+        manifest: Preview fixture manifest.
+
+    Returns:
+        The reference, market and security SQL and manifest with the workload.
+    """
     starts = [f"2041-{month:02d}-01" for month in range(1, 13)] + ["2042-01-01"]
     reference, market, security, manifest = location(
         reference,

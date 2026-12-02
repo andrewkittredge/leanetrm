@@ -9,7 +9,12 @@ from typing import Any
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks stored option products, close times, strikes, settlements and keys."""
+    """Checks stored option products, close times, strikes, settlements and keys.
+
+    Args:
+        query: Runs SQL on the exchange example database and returns its text result.
+        manifest: Exchange manifest with the reference catalog and revision ids.
+    """
     R = f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'"
     in_revision = f"(catalog_id,revision_id)=({R})"
 
@@ -20,7 +25,17 @@ def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     def rejected(
         sql: str, state: str, constraint: str = "", message: str | None = None
     ):
-        """The statements fail with this SQLSTATE on this named constraint (and message), then roll back."""
+        """The statements fail with this SQLSTATE on this named constraint (and message), then roll back.
+
+        Args:
+            sql: Statements expected to fail.
+            state: Expected SQLSTATE.
+            constraint: Expected constraint name; empty when none is named.
+            message: Expected error message, or None to accept any.
+
+        Returns:
+            True once the rejection was confirmed.
+        """
         expected = (
             ""
             if message is None

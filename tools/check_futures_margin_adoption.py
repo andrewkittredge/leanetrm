@@ -24,7 +24,15 @@ from tools.preview_fixture import (
 
 
 def margin_fixture(root: Path):
-    """Returns the base fixture with an added alternate futures mark curve."""
+    """Returns the base fixture with an added alternate futures mark curve.
+
+    Args:
+        root: Repository root passed to the base fixture.
+
+    Returns:
+        The reference, market and security SQL and the manifest, with the
+            alternate mark curve added to the market SQL.
+    """
     reference, market, security, manifest = fixture(root)
     marker = "UPDATE market_data.revisions SET state='sealed'"
     assert market.count(marker) == 1
@@ -57,6 +65,23 @@ def successor_grants(
     admission takes first, so the start-up of the block's actor falls outside it; until then the profile lacks the
     permission, and a block in which nothing waits fails. `from_entry` starts the term on entry instead, for a block
     that pauses before its actor is admitted or whose actor reads its authority before it first waits for the epoch.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the tenant and workspace of the grants.
+        profile: Identity subject whose principal receives the grants.
+        permission: Permission granted; the principal's existing roles lose it
+            until the block exits.
+        issuer: Identity issuer of `profile`.
+        from_entry: Starts the grant term on entry.
+        lapsed: Ends the original grant before the block starts.
+
+    Yields:
+        The unique name prefix of the synthetic roles and term session.
+
+    Raises:
+        BaseException: The block's own failure, chained to the term session's
+            error when that session failed first.
     """
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     principal = query(
@@ -132,7 +157,13 @@ def successor_grants(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the saved margin policy, adoption and margin authority checks."""
+    """Runs the saved margin policy, adoption and margin authority checks.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, tenant, workspace and
+            definition revision.
+    """
     catalog = manifest["catalogId"]
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     query(trading_fixture(catalog))

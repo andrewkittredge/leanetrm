@@ -46,12 +46,29 @@ MANY_FROM, MANY_TO, MANY_CONTRACTS = "2031-11-01", "2033-11-01", 8
 
 
 def p50(values: list):
-    """Returns the median of `values`."""
+    """Returns the median of `values`.
+
+    Args:
+        values: Sample timings in milliseconds.
+
+    Returns:
+        Their median.
+    """
     return statistics.median(values)
 
 
 def seeded(url: str, manifest: dict[str, Any], run_id: str, owned_root: Path):
-    """The standard example's mixed book, booked through ordinary operations."""
+    """The standard example's mixed book, booked through ordinary operations.
+
+    Args:
+        url: Base URL of the owned preview API.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        run_id: Preview run id the owner marker must hold.
+        owned_root: Root directory of the owned preview.
+
+    Returns:
+        The trader client that booked the PPAs and heat-rate swaps.
+    """
     seed_ppa(url, manifest)
     c = PreviewClient(url)
     c.bootstrap()
@@ -64,7 +81,16 @@ def seeded(url: str, manifest: dict[str, Any], run_id: str, owned_root: Path):
 
 
 def retained(c: PreviewClient, context: dict[str, str], view: dict[str, Any]):
-    """A request at the retained context that names the current knowledge, and its workspace rows."""
+    """A request at the retained context that names the current knowledge, and its workspace rows.
+
+    Args:
+        c: Client that reads the current workspace.
+        context: Current-knowledge workspace context to retain.
+        view: Blotter view the request selects.
+
+    Returns:
+        The workspace request body at the retained context.
+    """
     current = c.call(
         "trading/workspace",
         {
@@ -83,7 +109,15 @@ def retained(c: PreviewClient, context: dict[str, str], view: dict[str, Any]):
 
 
 def timed_stream(c: PreviewClient, body: dict[str, Any]):
-    """Returns the stream frames with first-rows and completion times in ms."""
+    """Returns the stream frames with first-rows and completion times in ms.
+
+    Args:
+        c: Client that reads the stream.
+        body: Workspace request body to stream.
+
+    Returns:
+        The frames, the time to the first rows frame and the time to complete.
+    """
     started = time.perf_counter()
     frames, first = [], None
     for frame in c.stream(STREAM, body):
@@ -94,7 +128,17 @@ def timed_stream(c: PreviewClient, body: dict[str, Any]):
 
 
 def measure(c: PreviewClient, body: dict[str, Any], api_pid: int):
-    """Warm-up, then alternating workspace and stream samples; the stream's rows equal the workspace's in every sample."""
+    """Warm-up, then alternating workspace and stream samples; the stream's rows equal the workspace's in every sample.
+
+    Args:
+        c: Client that issues the samples.
+        body: Workspace request body to measure.
+        api_pid: Process id of the API whose RSS is sampled.
+
+    Returns:
+        Samples and medians, position, trade and contract counts, evaluated work, frames by product, API RSS and
+        the workspace rows.
+    """
     workspace = c.call("trading/workspace", body)
     frames, _, _ = timed_stream(c, body)
     grammar(frames)
@@ -151,7 +195,13 @@ def measure(c: PreviewClient, body: dict[str, Any], api_pid: int):
 
 
 def check_incremental(c: PreviewClient, body: dict[str, Any], long_trade):
-    """On the long-PPA scope, the first rows frame arrives before the long PPA's row and before complete."""
+    """On the long-PPA scope, the first rows frame arrives before the long PPA's row and before complete.
+
+    Args:
+        c: Client that reads the stream.
+        body: Workspace request body on the long-PPA scope.
+        long_trade: Trade id of the long PPA.
+    """
     reader = Reader(c, body)
     first = reader.until(lambda f: f["type"] == "rows")
     frames = reader.finish()
@@ -181,7 +231,22 @@ def run_benchmark(
     output,
     browser=None,
 ):
-    """Measures each API scope and the browser load; writes and returns the report."""
+    """Measures each API scope and the browser load; writes and returns the report.
+
+    Args:
+        url: Base URL of the owned preview API.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        query: Runs SQL on the preview database and returns its text output.
+        dotnet: Path of the .NET SDK executable whose version is reported.
+        api_pid: Process id of the API whose RSS is sampled.
+        run_id: Preview run id the owner marker must hold.
+        owned_root: Root directory of the owned preview; also holds the browser targets and results.
+        output: Path the JSON report is written to.
+        browser: Chromium-compatible executable for the browser load, or None to skip it.
+
+    Returns:
+        The benchmark report.
+    """
     c = seeded(url, manifest, run_id, owned_root)
     frame = next(
         f

@@ -17,7 +17,15 @@ def run_checks(
     manifest: dict[str, Any],
     admin_load: Callable[..., Any],
 ):
-    """Checks location-derived daily and monthly in-term cash and retry."""
+    """Checks location-derived daily and monthly in-term cash and retry.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest; unused by these checks.
+        admin_load: Runs the administrative booking load on a JSON payload and
+            returns the completed process.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

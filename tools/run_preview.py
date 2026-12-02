@@ -34,6 +34,12 @@ def reserve_port(requested: int):
 
     A port chosen here (requested 0) stays bound until then, so a fixture's listener started in between cannot be
     given it.
+
+    Args:
+        requested: Port to use, or 0 to choose a free loopback port.
+
+    Returns:
+        The port and the reservation socket.
     """
     reservation = socket.socket()
     if requested == 0:
@@ -43,7 +49,22 @@ def reserve_port(requested: int):
 
 
 def measure_worker(command, cwd: Path | None, env: dict[str, Any], timeout: int):
-    """Return the first and peak sampled worker RSS in KiB, and reap the owned process."""
+    """Return the first and peak sampled worker RSS in KiB, and reap the owned process.
+
+    Args:
+        command: Worker command line.
+        cwd: Working directory of the worker, or None.
+        env: Environment of the worker.
+        timeout: Seconds the worker may run.
+
+    Returns:
+        The first and peak RSS samples in KiB.
+
+    Raises:
+        CalledProcessError: When the worker exits with a nonzero status.
+        RuntimeError: When the worker runs past `timeout`, a sample is invalid or
+            no positive sample is taken.
+    """
     first = None
     peak = 0
     deadline = time.monotonic() + timeout
@@ -127,7 +148,17 @@ def measure_worker(command, cwd: Path | None, env: dict[str, Any], timeout: int)
 
 
 def main():
-    """Parse the options, then run the owned workbench or the selected checks."""
+    """Parse the options, then run the owned workbench or the selected checks.
+
+    Raises:
+        KeyboardInterrupt: When a check run is interrupted or receives SIGTERM.
+        RuntimeError: When the owned cluster, preview or worker cannot start or
+            stop, the database is outside the owned cluster or an owned browser
+            check fails.
+        TimeoutExpired: When the jobs browser check runs past 120 seconds.
+        ValueError: When a fixture declares a retained close source more than
+            once.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--ephemeral-context-check",

@@ -16,7 +16,17 @@ def run_checks(
     environment: dict[str, str],
     manifest: dict[str, Any],
 ):
-    """Checks schedule and TOU storage guards, RLS and publication immutability."""
+    """Checks schedule and TOU storage guards, RLS and publication immutability.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line for the concurrent locking sessions.
+        environment: Process environment for those psql sessions.
+        manifest: Fixture manifest naming the catalog, tenant and workspace.
+
+    Raises:
+        AssertionError: When the request capability does not expire in time.
+    """
     catalog = str(UUID(manifest["catalogId"]))
     tenant = str(UUID(manifest["tenantId"]))
     workspace = str(UUID(manifest["workspaceId"]))

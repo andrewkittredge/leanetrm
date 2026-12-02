@@ -35,7 +35,12 @@ SEARCH_TABLES = {
 
 
 def run_checks(c: PreviewClient, check: Callable[..., None]):
-    """Checks reference projection, paged search and futures product reads."""
+    """Checks reference projection, paged search and futures product reads.
+
+    Args:
+        c: Session switched to the viewer profile for the reads.
+        check: Records a named check that must hold.
+    """
     c.call("profile", {"profile": "viewer"})
     full = c.call("workspace")
     catalog = c.call("workspace/catalog")
@@ -569,7 +574,18 @@ def run_scope_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
-    """Revoke only the explicitly owned fixture's reference mapping, then restore it."""
+    """Revoke only the explicitly owned fixture's reference mapping, then restore it.
+
+    Args:
+        c: Session switched to the viewer profile for the reads.
+        check: Records a named check that must hold.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the reference catalog, tenant and
+            workspace of the scope.
+
+    Raises:
+        AssertionError: When the owned reference scope is missing beforehand.
+    """
     catalog, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in ["referenceCatalogId", "tenantId", "workspaceId"]

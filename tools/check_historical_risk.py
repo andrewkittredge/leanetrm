@@ -15,7 +15,17 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[[], None],
 ):
-    """Runs the historical full-PV and empirical risk report checks."""
+    """Runs the historical full-PV and empirical risk report checks.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        query: Runs SQL on the preview database and returns its text output.
+        run_worker: Runs one risk worker pass for the submitted historical job.
+
+    Returns:
+        The client, scope, request, direct report, stored job and risk catalog.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})
@@ -443,7 +453,18 @@ def check_assistant_reads(
     history: dict[str, Any],
     insufficient,
 ):
-    """The assistant's historical summary and one-scenario drill-down are bounded projections of the Risk page's own report."""
+    """The assistant's historical summary and one-scenario drill-down are bounded projections of the Risk page's own report.
+
+    Args:
+        c: Preview client with the Risk page's reads.
+        scope: Portfolio scope of the historical study.
+        request: Historical full-PV report request.
+        direct: Direct historical report for `request`.
+        compared: `request` with a delta-normal comparison policy.
+        paired: Historical report for `compared`, including the comparison.
+        history: Captured history response whose manifest lists sessions and samples.
+        insufficient: `request` whose history requires more samples than exist.
+    """
     import json
 
     from tools.check_parametric_risk import exact_amounts

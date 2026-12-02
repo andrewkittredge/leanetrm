@@ -14,7 +14,13 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks draft PPA break-even roots, sensitivities and refusals over HTTP."""
+    """Checks draft PPA break-even roots, sensitivities and refusals over HTTP.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the PPA terms and interval curves.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

@@ -1,13 +1,26 @@
-"""The workspace's access log (D504) against the hosted API: password sign-ins, refusals and sign-outs appear in order, a
-long period pages whole, each read from a period's start is itself recorded, and only access administrators may read it."""
+"""The workspace's access log (D504) against the hosted API.
+
+Password sign-ins, refusals and sign-outs appear in order, a long period pages whole, each read from a period's start is
+itself recorded, and only access administrators may read it.
+"""
 
 import time
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlencode
 from uuid import uuid4
 
 
-def read_all(client, period):
-    """Every entry of the period, page after page, with each page's size."""
+def read_all(client: Any, period: str):
+    """Every entry of the period, page after page, with each page's size.
+
+    Args:
+        client: Signed-in hosted session that reads the log.
+        period: Query string naming the zone and the period's dates.
+
+    Returns:
+        The entries in the order read and the size of each page.
+    """
     entries, sizes, after = [], [], None
     while True:
         cursor = (
@@ -30,7 +43,24 @@ def read_all(client, period):
             return entries, sizes
 
 
-def run_checks(Client, query, restart, admin_login, member_login, password):
+def run_checks(
+    Client: type,
+    query: Callable[..., Any],
+    restart: Callable[[], None],
+    admin_login: str,
+    member_login: str,
+    password: str,
+):
+    """Checks the hosted access log's order, paging, self-recording and authority.
+
+    Args:
+        Client: Hosted API client class; each instance is a new session.
+        query: Runs SQL on the preview database and returns its text output.
+        restart: Restarts the API, beginning a fresh sign-in rate window.
+        admin_login: Login of an access administrator.
+        member_login: Login of a member without access administration.
+        password: Password of both accounts.
+    """
     # A fresh sign-in rate window for the sign-ins below.
     restart()
     today = time.strftime("%Y-%m-%d", time.gmtime())

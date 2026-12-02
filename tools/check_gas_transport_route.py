@@ -17,7 +17,15 @@ from tools.gas_transport_route_seals import seals
 
 
 def refuses(action: Callable[[], Any], code: str):
-    """Asserts `action` is refused with a `RuntimeError` that mentions `code`."""
+    """Asserts `action` is refused with a `RuntimeError` that mentions `code`.
+
+    Args:
+        action: Operation expected to be refused.
+        code: Refusal code the error must mention.
+
+    Raises:
+        AssertionError: When `action` succeeds.
+    """
     try:
         action()
     except RuntimeError as error:
@@ -27,7 +35,12 @@ def refuses(action: Callable[[], Any], code: str):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks route membership, conservation and replay leave other facts unchanged."""
+    """Checks route membership, conservation and replay leave other facts unchanged.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Preview fixture manifest naming the seeded ids.
+    """
     f = RouteFixture(query, manifest)
     protected = [
         "trading.trades",

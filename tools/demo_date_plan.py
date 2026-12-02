@@ -30,7 +30,16 @@ PILLARS = ["2021-01-18", "2021-06-18", "2021-12-18"]
 
 
 def compile_plan(dotnet, dll: Path, owned_root: Path):
-    """Compile the synthetic date schedules and mappings with the managed tool."""
+    """Compile the synthetic date schedules and mappings with the managed tool.
+
+    Args:
+        dotnet: .NET executable that runs the managed tool.
+        dll: Managed tool assembly that compiles the date seed.
+        owned_root: Owned preview directory that receives the seed input and output.
+
+    Returns:
+        The compiled plan of schedules and contract mappings.
+    """
     root = Path(owned_root)
     schedules = []
     for order, (symbol, name, dates) in enumerate(
@@ -99,7 +108,15 @@ def compile_plan(dotnet, dll: Path, owned_root: Path):
 
 
 def schedule_sql(plan: dict[str, Any], catalog: str):
-    """Return SQL inserting the plan's published date schedules."""
+    """Return SQL inserting the plan's published date schedules.
+
+    Args:
+        plan: Compiled date plan.
+        catalog: Market catalog id the schedules are inserted into.
+
+    Returns:
+        The SQL statements, one per line.
+    """
 
     def quoted(value: str):
         return "'" + value.replace("'", "''") + "'"
@@ -122,7 +139,12 @@ CONTRACT_ROWS = re.compile(
 
 
 def declare_outside_plan(manifest: dict[str, Any], sql: str):
-    """Declare, by id, each contract a fixture's own SQL inserts with its own dates rather than the demo date plan's."""
+    """Declare, by id, each contract a fixture's own SQL inserts with its own dates rather than the demo date plan's.
+
+    Args:
+        manifest: Fixture manifest whose `contractsOutsideDatePlan` list is extended.
+        sql: Fixture SQL whose contract inserts are declared.
+    """
     manifest["contractsOutsideDatePlan"] = [
         *manifest.get("contractsOutsideDatePlan", []),
         *CONTRACT_ROWS.findall(sql),
@@ -138,7 +160,19 @@ def verify_instrument_dates(
 ):
     """Refuse demo rows whose actual dates did not come from the compiled plan.
 
-    `outside_plan` names, by id, the contracts of a fixture that carries its own dates.
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        plan: Compiled date plan.
+        catalog: Market catalog id of the contracts.
+        revision: Market definition revision id of the contracts.
+        outside_plan: Ids of the contracts of a fixture that carries its own dates.
+
+    Returns:
+        The number of contracts verified.
+
+    Raises:
+        ValueError: When there are no contracts, a contract's dates have no source mapping, or the rate pillars
+            differ from their source schedule.
     """
     from datetime import datetime
 

@@ -27,7 +27,17 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks saved close reports, their sources and current reader authority."""
+    """Checks saved close reports, their sources and current reader authority.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest with the seeded catalog and workspace ids.
+        run_id: Id of the pilot close run whose saved report is read.
+        owner_profile: Preview profile that owns the report.
+        psql: psql command line for the storage-locking session.
+        environment: Process environment for that psql session.
+    """
     assert (
         query("SELECT to_regclass('automation.pilot_reports') IS NOT NULL;") == "t"
     ), "Durable portfolio reports are not implemented"

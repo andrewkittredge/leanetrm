@@ -20,7 +20,14 @@ def check_confirmation_agreements(
     manifest: dict[str, Any],
     booking: dict[str, Any],
 ):
-    """Checks separate confirmations keep chosen agreements and one group receipt."""
+    """Checks separate confirmations keep chosen agreements and one group receipt.
+
+    Args:
+        client: Preview client signed in as a trader.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the catalog.
+        booking: Gas location booking command copied with a new operation id.
+    """
     import base64
     import json
     from copy import deepcopy
@@ -115,7 +122,14 @@ def check_confirmation_agreements(
 
 @contextmanager
 def counted_revision_reads(query: Callable[..., Any]):
-    """Counts the gas trade revisions on which runtime reads evaluate row security, across sessions."""
+    """Counts the gas trade revisions on which runtime reads evaluate row security, across sessions.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+
+    Yields:
+        A function returning the number of revision reads counted so far.
+    """
     query("""CREATE SEQUENCE public.synthetic_gas_revision_reads;
         CREATE FUNCTION public.synthetic_gas_revision_read() RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
         SET search_path=pg_catalog AS $count$BEGIN PERFORM nextval('public.synthetic_gas_revision_reads');RETURN true;END$count$;
@@ -143,6 +157,18 @@ def run_checks(
     `probe_database` adds the checks that alter schema or authority, or count reads across sessions. They need the
     database to themselves, so the interactive demo, which an open page may be reading, records the history without
     them.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers, including the tenant and
+            workspace.
+        probe_database: Adds the checks that alter schema or authority, or count
+            reads across sessions.
+
+    Returns:
+        The first trade, its binding, the operating context and the first
+        service account for later checks.
     """
     c = PreviewClient(url)
     c.bootstrap()

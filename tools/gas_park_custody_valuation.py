@@ -14,7 +14,13 @@ if TYPE_CHECKING:
 
 
 def opaque_keys(f: CustodyFixture, accept_policy: str, return_policy: str):
-    """Native scalar limits and managed readers retain the same opaque keys."""
+    """Native scalar limits and managed readers retain the same opaque keys.
+
+    Args:
+        f: Custody fixture whose clock the check moves.
+        accept_policy: Id of the saved custody accept policy.
+        return_policy: Id of the saved custody return policy.
+    """
     from tools.gas_park_loan_fixture import rejected
 
     supplementary = "\U00010300"
@@ -152,7 +158,23 @@ def checkpoint(
     omit_commodity_marks: bool | None = None,
     portfolio_refusal: str | None = None,
 ):
-    """Values the custody service and its book natively, when `DOTNET` is set."""
+    """Values the custody service and its book natively, when `DOTNET` is set.
+
+    Args:
+        f: Custody fixture at the checkpoint's clock.
+        booked: Booking outcome of the custody trade.
+        book: Id of the book valued.
+        service_value: Expected custody service PV.
+        total_value: Expected base value of the whole book.
+        lots: Ids of the expected native owned positions.
+        name: Checkpoint name, used in the packet file name.
+        provider: Values the provider side, which by default omits commodity marks and native ownership.
+        omit_rates: Omits the rate marks from the valuation inputs.
+        cash_bindings: Expected number of cash bindings.
+        native_ownership: Whether native ownership is expected; not `provider` when None.
+        omit_commodity_marks: Omits the commodity marks; `provider` when None.
+        portfolio_refusal: Expected portfolio valuation refusal code, if any.
+    """
     dotnet = os.environ.get("DOTNET")
     if not dotnet:
         return
@@ -188,7 +210,12 @@ def checkpoint(
 
 
 def fee_input_demand(f: CustodyFixture, accept_policy: str):
-    """Due, paid and zero cash need neither a gas mark nor an unused rate."""
+    """Due, paid and zero cash need neither a gas mark nor an unused rate.
+
+    Args:
+        f: Custody fixture whose clock the check moves.
+        accept_policy: Id of the saved custody accept policy.
+    """
     if not os.environ.get("DOTNET"):
         return
     from tools.gas_park_loan_fixture import literal
@@ -396,7 +423,11 @@ def fee_input_demand(f: CustodyFixture, accept_policy: str):
 
 
 def directory_refusal(f: CustodyFixture):
-    """A new supported origin must not hide an unrelated incomplete trade."""
+    """A new supported origin must not hide an unrelated incomplete trade.
+
+    Args:
+        f: Custody fixture that runs the SQL and native checks.
+    """
     if not os.environ.get("DOTNET"):
         return
     book, orphan, operation = (
@@ -432,7 +463,16 @@ def directory_refusal(f: CustodyFixture):
 
 
 def run_packet(f: CustodyFixture, packet: dict[str, Any], name: str):
-    """Runs the native checks on `packet`, asserting nothing was published."""
+    """Runs the native checks on `packet`, asserting nothing was published.
+
+    Args:
+        f: Custody fixture whose database the native checks read.
+        packet: Native check inputs and expectations.
+        name: Checkpoint name, used in the packet file name.
+
+    Raises:
+        RuntimeError: When the native check process fails.
+    """
     dotnet = os.environ["DOTNET"]
     directory = Path(f.query("SHOW unix_socket_directories;")).resolve()
     path = directory / ("custody-valuation-" + name + ".json")

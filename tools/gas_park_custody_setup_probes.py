@@ -17,7 +17,19 @@ if TYPE_CHECKING:
 def qualify_setup_authority(
     f: CustodyFixture, binaries: Path, dotnet: str, customer, provider
 ):
-    """Checks setup reads refuse lost original authority after a source wait."""
+    """Checks setup reads refuse lost original authority after a source wait.
+
+    Args:
+        f: Park custody fixture with its database calls and manifest.
+        binaries: Directory holding the built managed checks.
+        dotnet: dotnet executable that runs them.
+        customer: Booking receipt of the customer Park trade.
+        provider: Booking receipt of the provider trade.
+
+    Raises:
+        AssertionError: When the setup source lock is not established or any probe
+            is not refused as expected.
+    """
     query = f.query
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     actor = query(

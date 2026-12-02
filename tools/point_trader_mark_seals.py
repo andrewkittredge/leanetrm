@@ -18,7 +18,14 @@ def same_value_changed(
     target: dict[str, str | None],
     rejected: Callable[[Any, str], None],
 ):
-    """Asserts a forged changed receipt cannot record an equal predecessor value."""
+    """Asserts a forged changed receipt cannot record an equal predecessor value.
+
+    Args:
+        f: Point trader mark fixture that runs the SQL.
+        sample: Recorded mark command whose receipt the forgery copies.
+        target: Mark target whose predecessor value the forged command repeats.
+        rejected: Asserts an action is refused with a given code.
+    """
     f.query("""CREATE FUNCTION market_data.synthetic_equal_point_change(catalog uuid,operation uuid,body jsonb,source uuid,at timestamptz,sample uuid)
  RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
  DECLARE prior market_data.point_trader_mark_commands;observation uuid=gen_random_uuid();event market_data.knowledge_events;

@@ -20,7 +20,21 @@ def checks(
     policy,
     at,
 ):
-    """Checks zero-origin, overdue and due-only fixed-fee examples."""
+    """Checks zero-origin, overdue and due-only fixed-fee examples.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text result.
+        call: Runs a statement as the trader in a committed request context and
+            returns its text result.
+        capture: Resolves a fresh operation context and returns its id.
+        record: Records an owned-holdings action with an optional policy id and
+            revision, and returns the parsed receipt.
+        read: Reads a loan's fixed fee terms source.
+        manifest: Fixture manifest naming the catalog.
+        fee: Fixture fee row with its account, lender and lender revision.
+        policy: Id of the manual fee amendment policy.
+        at: Command time of the fee amendments.
+    """
     catalog = manifest["catalogId"]
     account = fee["accountId"]
     title_at = "2020-12-20T15:00:00Z"

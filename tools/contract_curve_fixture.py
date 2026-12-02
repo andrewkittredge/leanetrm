@@ -29,8 +29,27 @@ def admitted_future_curve(
 ):
     """Returns definition SQL to run before the revision is sealed.
 
-    members: [(contract id, label, start, end, last trading date)], whose series the caller inserts. Upgrade checks
-    load the fixture into earlier schemas, which get nothing.
+    Upgrade checks load the fixture into earlier schemas, which get nothing.
+
+    Args:
+        cat: Market catalog id.
+        rev: Market revision id the curve and its members belong to.
+        ref: SQL literals of the reference catalog and revision ids.
+        code: Curve code, which also seeds the definition ids.
+        name: Curve name.
+        members: [(contract id, label, start, end, last trading date)], whose
+            series the caller inserts.
+        commodity: Commodity code of the curve.
+        location: Location code of the curve.
+        quote: Quote code of the curve.
+        profile: Profile code of the curve.
+        product: Futures product code of the curve.
+        target: Settlement target code of the curve.
+        source: Direct mark source code of the curve.
+
+    Returns:
+        A `DO` block that inserts the published contract dates, curve definition,
+            curve and members when the admission schema exists.
     """
     mapping, curve = (
         uuid5(NAMESPACE, f"{code}:dates"),
@@ -113,7 +132,17 @@ def admitted_future_curve(
 
 
 def verify_admissions(cat: str, rev: str, tenant, workspace):
-    """Run after the published fixture sources and security setup have committed, before sealing the draft revision."""
+    """Run after the published fixture sources and security setup have committed, before sealing the draft revision.
+
+    Args:
+        cat: Market catalog id.
+        rev: Market revision id whose curve members are admitted.
+        tenant: Tenant id of the issued editor context.
+        workspace: Workspace id of the issued editor context.
+
+    Returns:
+        SQL that records a contract date admission for each curve member.
+    """
     return f"""BEGIN;
 DO $admit$ DECLARE capability uuid;context uuid;BEGIN
  IF to_regclass('market_data.contract_curve_admission_requests') IS NULL THEN RETURN;END IF;
@@ -138,7 +167,18 @@ COMMIT;
 
 
 def prepare_market(market, security, manifest: dict[str, Any]):
-    """Latest-schema load only: upgrades retain the original transaction-safe fixture for their rollback checks."""
+    """Latest-schema load only: upgrades retain the original transaction-safe fixture for their rollback checks.
+
+    Args:
+        market: Market fixture SQL with one revision-sealing update.
+        security: Security setup SQL committed before the admissions.
+        manifest: Preview fixture manifest with the catalog, revision, tenant and
+            workspace.
+
+    Returns:
+        The market SQL with the security setup and admissions committed before
+            the revision is sealed.
+    """
     marker = "UPDATE market_data.revisions SET"
     assert market.count(marker) == 1
     admissions = verify_admissions(

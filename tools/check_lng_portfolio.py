@@ -18,7 +18,16 @@ def run_checks(
     manifest: dict[str, Any],
     expected_base: int = 49000,
 ):
-    """Checks retained LNG and futures PV, shocks and queued risk replay parity."""
+    """Checks retained LNG and futures PV, shocks and queued risk replay parity.
+
+    Args:
+        url: Base URL of the preview application.
+        receipt: Booking receipt of the retained LNG cargo trade.
+        run_worker: Runs the risk worker once.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the reference catalog id.
+        expected_base: Expected base present value of the cargo.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

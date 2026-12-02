@@ -17,7 +17,20 @@ def run_checks(
     fixture: list,
     manifest: dict[str, Any],
 ):
-    """Checks booking upgrades preserve original rows, events and history."""
+    """Checks booking upgrades preserve original rows, events and history.
+
+    Args:
+        query: Runs SQL on the owned cluster's main database and returns its text output.
+        psql: psql command line whose `-d` value is replaced by the new upgrade database.
+        environment: Environment for the psql subprocesses.
+        root: Repository root containing `db/migrations`.
+        fixture: Fixture SQL scripts loaded after migrations up to 0012.
+        manifest: Preview manifest naming catalogs, revisions and the workspace.
+
+    Raises:
+        AssertionError: When an upgrade-database command fails or an upgrade does not join the
+            publication fence.
+    """
     name = "leanetrm_upgrade_" + uuid4().hex
     target = list(psql)
     target[target.index("-d") + 1] = name

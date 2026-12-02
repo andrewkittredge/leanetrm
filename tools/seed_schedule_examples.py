@@ -14,7 +14,23 @@ from tools.preview_fixture import CAT, RCAT, REV, RREV, WORKSPACE
 def seed_schedule_examples(
     url: str, run_id: str, owned_root: Path, client: PreviewClient | None = None
 ):
-    """Publish the sample schedule or date plan after verifying the owned preview."""
+    """Publish the sample schedule or date plan after verifying the owned preview.
+
+    Args:
+        url: Base URL of the preview API, for a new client.
+        run_id: Run id the owned preview and its API must report.
+        owned_root: Root of the owned preview with its manifest and any date
+            seed.
+        client: Existing client to reuse, or None for a new one.
+
+    Returns:
+        The published sample schedule version, or the published date plan
+        mappings when a date seed is present.
+
+    Raises:
+        ValueError: When the preview, its fixture or identity differs, or the
+            sample schedule, calendar or publication is not as expected.
+    """
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()
@@ -94,7 +110,19 @@ def seed_schedule_examples(
 
 
 def seed_date_plan(client: PreviewClient, root: Path):
-    """Publish the exact mappings used by the offline instrument compiler."""
+    """Publish the exact mappings used by the offline instrument compiler.
+
+    Args:
+        client: Signed-in client whose profile is switched to author and publish.
+        root: Owned preview root holding the date seed input and compiled seed.
+
+    Returns:
+        The published version of each mapping.
+
+    Raises:
+        ValueError: When an existing mapping is incomplete or revised, or a
+            resolved mapping differs from the compiled dates or sources.
+    """
     source = json.loads((root / "date-seed-input.json").read_text())
     compiled = json.loads((root / "date-seed.json").read_text())
     results = []

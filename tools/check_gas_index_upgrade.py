@@ -9,7 +9,15 @@ from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
-    """Checks the 0207 upgrade refuses helper drift and unexpected constraints."""
+    """Checks the 0207 upgrade refuses helper drift and unexpected constraints.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: The 0207 migration file, replayed with each constraint dropped.
+
+    Raises:
+        AssertionError: When the upgrade admits a dropped component constraint.
+    """
     text = migration.read_text()
     signatures = [
         s

@@ -19,7 +19,15 @@ def run_checks(
     dotnet,
     environment: dict[str, str],
 ):
-    """Checks reference import budgets, receipts, retries and authorization."""
+    """Checks reference import budgets, receipts, retries and authorization.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the reference catalog, tenant and workspace.
+        temporary: Owned directory for the import plan and private files.
+        dotnet: Path of the dotnet executable that runs the import commands.
+        environment: Environment of the import commands.
+    """
     catalog = manifest["referenceCatalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]

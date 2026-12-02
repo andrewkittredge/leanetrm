@@ -25,13 +25,28 @@ class ReleaseError(RuntimeError):
 
 
 def require(condition, message: str):
-    """Raise `ReleaseError` with `message` unless `condition` holds."""
+    """Raise `ReleaseError` with `message` unless `condition` holds.
+
+    Args:
+        condition: Value whose truth the check requires.
+        message: Error message when the condition is false.
+
+    Raises:
+        ReleaseError: When `condition` is false.
+    """
     if not condition:
         raise ReleaseError(message)
 
 
 def sha256(path: Path):
-    """Return the SHA-256 hex digest of a file, read in 1 MiB parts."""
+    """Return the SHA-256 hex digest of a file, read in 1 MiB parts.
+
+    Args:
+        path: File to hash.
+
+    Returns:
+        The lowercase hexadecimal digest.
+    """
     result = hashlib.sha256()
     with Path(path).open("rb") as source:
         for part in iter(lambda: source.read(1024 * 1024), b""):
@@ -40,7 +55,15 @@ def sha256(path: Path):
 
 
 def read_exact(source, count: int):
-    """Read exactly `count` bytes, rejecting a truncated archive."""
+    """Read exactly `count` bytes, rejecting a truncated archive.
+
+    Args:
+        source: Binary stream read from.
+        count: Number of bytes required.
+
+    Returns:
+        The `count` bytes read.
+    """
     parts = []
     while count:
         part = source.read(min(count, 1024 * 1024))
@@ -59,7 +82,25 @@ def unpack(
     run_attempt: int | None,
     maximum_bytes: int = MAXIMUM_BYTES,
 ):
-    """Read USTAR headers before bodies; reject metadata extensions and all non-files."""
+    """Read USTAR headers before bodies; reject metadata extensions and all non-files.
+
+    Args:
+        artifact: Gzipped release archive.
+        destination: New directory the files are written to; must not exist.
+        repository: Expected `owner/name` source repository.
+        commit: Expected 40-character source commit.
+        run_id: Expected build run id, or None to accept any positive id.
+        run_attempt: Expected build run attempt, or None to accept any positive
+            attempt.
+        maximum_bytes: Limit on the image and on the total expanded size.
+
+    Returns:
+        The validated `release.json` manifest.
+
+    Raises:
+        ReleaseError: When an archive header or the manifest is invalid, or
+            the archive breaks the envelope, size, identity or hash checks.
+    """
     destination = Path(destination)
     destination.mkdir(mode=0o700, parents=True, exist_ok=False)
     names, total = set(), 0
@@ -175,7 +216,13 @@ def unpack(
 def require_baseline(
     manifest: dict[str, Any], baseline: list[dict[str, str]], compose_sha256: str
 ):
-    """Require migrations and compose configuration to match the reviewed baseline."""
+    """Require migrations and compose configuration to match the reviewed baseline.
+
+    Args:
+        manifest: Validated release manifest with its file hashes.
+        baseline: Reviewed migrations, each with `name` and `sha256`.
+        compose_sha256: Reviewed SHA-256 of `compose.yaml`.
+    """
     migrations = {
         name.removeprefix("migrations/"): value
         for name, value in manifest["files"].items()
@@ -194,7 +241,22 @@ def require_baseline(
 def inspect_image(
     path: Path, tag: str, expected_config: str, repository: str, commit: str
 ):
-    """Inspect a verified Docker save archive without extracting its layer paths."""
+    """Inspect a verified Docker save archive without extracting its layer paths.
+
+    Args:
+        path: Image archive from the unpacked release.
+        tag: The single image tag the archive must carry.
+        expected_config: Expected SHA-256 of the image configuration.
+        repository: Source repository the image label must name.
+        commit: Source commit the image label must name.
+
+    Returns:
+        The parsed image configuration.
+
+    Raises:
+        ReleaseError: When the archive metadata is missing or malformed, or
+            the archive breaks the member, size, tag, digest or runtime checks.
+    """
     with tarfile.open(path, "r:") as archive:
         names, total, members = set(), 0, {}
         for entry in archive:

@@ -26,7 +26,25 @@ def run_checks(
     environment: dict[str, str],
     psql: list[Path | str],
 ):
-    """Runs the actual pilot worker and checks its marks, report and idempotency."""
+    """Runs the actual pilot worker and checks its marks, report and idempotency.
+
+    Args:
+        url: Base URL of the preview application.
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog and revision ids.
+        dotnet: dotnet executable that publishes and runs the worker.
+        owned_root: Directory of the owned preview, which must hold a live cluster.
+        environment: Base environment for the worker and its side processes.
+        psql: psql command for side sessions.
+
+    Returns:
+        The id of the completed pilot-close run.
+
+    Raises:
+        AssertionError: When the owned preview is not live, or the worker does not
+            reach report publication or drain after termination.
+        RuntimeError: When publishing the worker fails.
+    """
     root = Path(owned_root).resolve()
     repository = Path(__file__).resolve().parents[1]
     if (

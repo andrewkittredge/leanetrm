@@ -9,7 +9,12 @@ from tools.gas_transport_capacity_fixture import identity, literal
 
 
 def seals(f, rejected: Callable[[Any, str], None]):
-    """Checks that owner-definer attacks on capacity seals refuse."""
+    """Checks that owner-definer attacks on capacity seals refuse.
+
+    Args:
+        f: Transport capacity fixture with its query, call and record helpers.
+        rejected: Asserts that a callable raises a `RuntimeError` naming a code.
+    """
     catalog = f.catalog
 
     def attack(statement: str, code: str):

@@ -18,7 +18,21 @@ def run_checks(
     fee,
     premium,
 ):
-    """Checks the commission ledger upgrade preserves rows, facts and identity."""
+    """Checks the commission ledger upgrade preserves rows, facts and identity.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` on failure.
+        manifest: Preview manifest with the catalog, tenant and workspace ids.
+        context: Retained trading context whose ledger is read.
+        at: Trading instant of the ledger read.
+        book: Book id that scopes the ledger read.
+        trade: Trade id that scopes the ledger read.
+        fee: Binding id of the paid commission fee.
+        premium: Binding id of the ordinary premium payment.
+
+    Raises:
+        AssertionError: When the upgrade admits a drifted predecessor helper.
+    """
     migrations = Path(__file__).resolve().parents[1] / "db/migrations"
     predecessor = next(migrations.glob("0250_*.sql")).read_text()
     start = predecessor.index("CREATE FUNCTION security.read_cash_payment_ledger(")

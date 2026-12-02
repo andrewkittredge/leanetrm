@@ -8,7 +8,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run_checks(dotnet):
-    """Runs the managed assistant workspace digest checks."""
+    """Runs the managed assistant workspace digest checks.
+
+    Args:
+        dotnet: dotnet executable that runs the managed checks.
+    """
     subprocess.run(
         [
             str(dotnet),

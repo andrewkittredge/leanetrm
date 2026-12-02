@@ -13,7 +13,14 @@ from uuid import UUID
 
 
 def literal(value: UUID | list[Any] | str):
-    """A quoted SQL string literal of `value`."""
+    """A quoted SQL string literal of `value`.
+
+    Args:
+        value: Value whose text is quoted.
+
+    Returns:
+        The SQL literal text.
+    """
     return "'" + str(value).replace("'", "''") + "'"
 
 
@@ -25,6 +32,21 @@ def hosted_write(
     Runtime callers never receive table-owner rights or a durable helper. Both
     admission and commit require the declared administrator/author permissions.
     All supplied source facts commit atomically or roll back on session expiry.
+
+    Args:
+        query: Runs SQL on the seed database and returns its text output.
+        sql: Source facts to load, as one transaction.
+        catalog: Id of the market catalog the actor must write.
+        reference_catalog: Id of the reference catalog the actor must write.
+        identity: Hosted authenticator and runtime roles and session digest; None
+            runs `sql` directly.
+
+    Returns:
+        The query's output.
+
+    Raises:
+        ValueError: When `identity` is malformed or `sql` holds more than one
+            transaction.
     """
     if identity is None:
         return query(sql)
@@ -80,7 +102,21 @@ DO $seed_commit$ BEGIN {check} END $seed_commit$;COMMIT;""")
 def rows_sql(
     table: str, rows: list[Any], keys: tuple, *, compare: tuple[str, ...] | None = None
 ):
-    """SQL inserting each new row once; an existing key with other values is refused."""
+    """SQL inserting each new row once; an existing key with other values is refused.
+
+    Args:
+        table: Qualified `ref_data` or `market_data` table.
+        rows: Rows as field mappings, all with the same fields.
+        keys: Fields of the business key.
+        compare: Fields compared with an existing row; every field when None.
+
+    Returns:
+        The SQL block, or an empty string when there are no rows.
+
+    Raises:
+        ValueError: When the table, fields, key or comparison is not explicit and
+            consistent.
+    """
     if not re.fullmatch(r"(ref_data|market_data)\.[a-z][a-z0-9_]*", table):
         raise ValueError("Select an explicit seed source table")
     if not rows:

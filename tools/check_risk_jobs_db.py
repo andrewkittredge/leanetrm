@@ -29,7 +29,18 @@ def provision_worker(
     *,
     without: tuple = (),
 ):
-    """`without` names permissions the worker must lack although Risk analyst, the role every worker is given, holds them."""
+    """`without` names permissions the worker must lack although Risk analyst, the role every worker is given, holds them.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, tenant and workspace
+            ids.
+        login: Database login of the worker.
+        without: Permissions to withhold from the worker.
+
+    Raises:
+        ValueError: When `login` is not a simple identifier.
+    """
     if not login.replace("_", "").isalnum():
         raise ValueError("Worker fixture login must be a simple identifier")
     catalog, tenant, workspace = (
@@ -48,7 +59,22 @@ def provision_worker(
 
 
 def run_checks(query: Callable[[str], Any], manifest, psql=None, environment=None):
-    """Runs the durable risk job ownership, custody and authorization checks."""
+    """Runs the durable risk job ownership, custody and authorization checks.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Preview manifest with the synthetic catalog, revision, tenant and
+            workspace ids, and frames.
+        psql: psql command for concurrent sessions; those checks are skipped when
+            `None`.
+        environment: Environment for those psql sessions.
+
+    Raises:
+        AssertionError: When an operation expected to be refused is accepted,
+            including a risk read published after its authority expired.
+        RuntimeError: When a concurrent job control fails other than by lock
+            timeout.
+    """
     assert query("SELECT to_regclass('risk.jobs') IS NOT NULL;") == "t", (
         "Durable risk storage is missing"
     )
@@ -1579,7 +1605,11 @@ def run_checks(query: Callable[[str], Any], manifest, psql=None, environment=Non
 
 
 def main():
-    """Runs the risk job checks in a newly initialized temporary PostgreSQL cluster."""
+    """Runs the risk job checks in a newly initialized temporary PostgreSQL cluster.
+
+    Raises:
+        RuntimeError: When the temporary cluster cannot be initialized or started.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     args = parser.parse_args()

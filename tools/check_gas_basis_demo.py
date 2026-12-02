@@ -18,7 +18,16 @@ def run_checks(
     query: Callable[[str], Any],
     manifest: dict[str, Any],
 ):
-    """Runs the gas basis demo pricing, facility and adoption checks."""
+    """Runs the gas basis demo pricing, facility and adoption checks.
+
+    Args:
+        url: Base URL of the preview API.
+        run_id: Preview run id that the owned database must carry.
+        root: Owned preview root holding the database and manifest.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalogs for the integrity, expiry
+            and reference checks.
+    """
     demo = seed(url, run_id, root)
     repeated = seed(url, run_id, root)
     assert all(

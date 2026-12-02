@@ -41,7 +41,14 @@ EDITOR = identity("c", 2)  # The synthetic editor defines the shape series.
 
 
 def tou_product(code: str):
-    """The synthetic identity of the TOU product `code`."""
+    """The synthetic identity of the TOU product `code`.
+
+    Args:
+        code: Code of a product in `TOU_PRODUCTS`.
+
+    Returns:
+        The product's synthetic identity.
+    """
     return identity(
         "d",
         next(
@@ -51,7 +58,11 @@ def tou_product(code: str):
 
 
 def marked_hours():
-    """Each hour of OPERATING_DAYS as (start UTC, end UTC, operating date, hour beginning, minute, occurrence)."""
+    """Each hour of OPERATING_DAYS as (start UTC, end UTC, operating date, hour beginning, minute, occurrence).
+
+    Returns:
+        The hours in order.
+    """
     zone, hours, seen = ZoneInfo("America/New_York"), [], {}
     for span in OPERATING_DAYS:
         at, end = [
@@ -76,12 +87,23 @@ def marked_hours():
 
 
 def mark(ordinal: int):
-    """The synthetic mark of marked hour `ordinal`: 40 plus 0.25 per hour."""
+    """The synthetic mark of marked hour `ordinal`: 40 plus 0.25 per hour.
+
+    Args:
+        ordinal: Ordinal of the marked hour.
+
+    Returns:
+        The mark.
+    """
     return Decimal(40) + Decimal(ordinal) / 4
 
 
 def block_contracts():
-    """{block curve: [(contract id, series id, observation id, first day, mark)]} for March, November and December 2031."""
+    """{block curve: [(contract id, series id, observation id, first day, mark)]} for March, November and December 2031.
+
+    Returns:
+        The contracts of each block curve.
+    """
     blocks = {}
     for b, code in enumerate([PEAK, OFF]):
         blocks[code] = [
@@ -98,12 +120,31 @@ def block_contracts():
 
 
 def next_month(day: date):
-    """The first day of the month after `day`."""
+    """The first day of the month after `day`.
+
+    Args:
+        day: Any day of a month.
+
+    Returns:
+        The first day of the next month.
+    """
     return date(day.year + day.month // 12, day.month % 12 + 1, 1)
 
 
 def moved(security: str):
-    """Split the security fixture: the tenant, workspace and editor identity the shape series need, and the rest."""
+    """Split the security fixture: the tenant, workspace and editor identity the shape series need, and the rest.
+
+    Args:
+        security: Security fixture SQL.
+
+    Returns:
+        The tenant, workspace and editor statements, and the remaining
+        statements.
+
+    Raises:
+        ValueError: When the fixture does not define the tenant, workspace and
+            editor exactly once.
+    """
     first = (
         f"INSERT INTO security.tenants VALUES ('{TENANT}'",
         f"INSERT INTO security.workspaces VALUES ('{TENANT}'",
@@ -121,7 +162,21 @@ def moved(security: str):
 
 
 def prepare(reference: str, market, security, manifest: dict[str, Any]):
-    """Adds the synthetic interval curves, shapes, block marks and their frames."""
+    """Adds the synthetic interval curves, shapes, block marks and their frames.
+
+    Args:
+        reference: Reference fixture SQL.
+        market: Market fixture SQL.
+        security: Security fixture SQL.
+        manifest: Preview manifest; a copy is extended.
+
+    Returns:
+        The reference, market and security SQL and the extended manifest.
+
+    Raises:
+        ValueError: When the fixture does not have exactly one explicit baseline
+            applicability period.
+    """
     manifest = deepcopy(manifest)
     refs = [
         f"INSERT INTO ref_data.calendars VALUES({R},'{HOLIDAYS}','synthetic_eastern',96,'2020-01-01','2032-01-01');",

@@ -7,7 +7,12 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks publication rechecks clock/calendar scope and replay adds no fact."""
+    """Checks publication rechecks clock/calendar scope and replay adds no fact.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its output.
+        manifest: Synthetic preview manifest.
+    """
     catalog, ref, revision, tenant, workspace = (
         manifest[k]
         for k in (

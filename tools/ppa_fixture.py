@@ -17,7 +17,17 @@ FROM, SWITCH, TO = (
 
 
 def prepare(reference: str, market: str, security: str, manifest: dict[str, Any]):
-    """Adds synthetic PPA assets, series, REC units and location assignments."""
+    """Adds synthetic PPA assets, series, REC units and location assignments.
+
+    Args:
+        reference: Reference seed SQL, returned unchanged.
+        market: Market seed SQL to extend.
+        security: Security seed SQL, returned unchanged.
+        manifest: Fixture manifest; a copy gains the PPA settings and REC observation.
+
+    Returns:
+        The reference, extended market and security SQL and the manifest copy.
+    """
     manifest = deepcopy(manifest)
     refs = [
         f"INSERT INTO ref_data.locations(catalog_id,revision_id,code,name,type_code,clock_code) VALUES({R},'synthetic_unmapped_power_location','Synthetic unpriced power location','test_physical_site','test_utc');",

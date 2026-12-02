@@ -21,7 +21,20 @@ STALE_CLOCK, STALE_TZDB = "synthetic_stale_eastern", "2000a"
 
 
 def prepare_market(market, manifest: dict[str, Any]):
-    """Add the stale clock to the synthetic reference revision before the fixture seals it."""
+    """Add the stale clock to the synthetic reference revision before the fixture seals it.
+
+    Args:
+        market: Market fixture SQL with one reference sealing statement.
+        manifest: Preview manifest naming the reference catalog and revision.
+
+    Returns:
+        The market SQL with the stale clock rule inserted before the sealing
+            statement.
+
+    Raises:
+        ValueError: When the stale clock's tzdb release is the installed one or
+            the SQL has other than one sealing statement.
+    """
     if installed_tzdb() == STALE_TZDB:
         raise ValueError(
             "The stale clock must declare a tzdb release other than the installed one"
@@ -46,6 +59,16 @@ def declared(client, path: str, body: dict[str, Any]):
 
     The body is never sent, so an early refusal cannot race the upload; a server that asks for it
     (100 Continue) has accepted the size, and the read times out.
+
+    Args:
+        client: Signed-in session whose cookies and CSRF token the request
+            carries.
+        path: API route appended to the client's API prefix.
+        body: Request body whose serialized length is declared.
+
+    Returns:
+        The response status and the refusal's `code` and `message`, or None
+            for each when the answer has no body.
     """
     address = urlsplit(client.url)
     jar = next(
@@ -74,6 +97,16 @@ def chunked(client, path: str, size: int):
 
     The body is over `size` bytes and has no declared length. With no declared length, only reading the body can find it
     too large.
+
+    Args:
+        client: Signed-in session whose cookies and CSRF token the request
+            carries.
+        path: API route appended to the client's API prefix.
+        size: Byte count the body's value exceeds.
+
+    Returns:
+        The response status and the refusal's `code` and `message`, or None
+            for each when the answer has no body.
     """
     address = urlsplit(client.url)
     jar = next(
@@ -106,7 +139,21 @@ def chunked(client, path: str, size: int):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks interval series HTTP authoring, imports, retries and temporal reads."""
+    """Checks interval series HTTP authoring, imports, retries and temporal reads.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the tenant, workspace and reference
+            catalog and revision.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When a request missing a member is not refused as
+            `request_format`.
+    """
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     passed = 0
 

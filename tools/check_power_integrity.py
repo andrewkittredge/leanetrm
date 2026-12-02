@@ -24,7 +24,19 @@ def fixture(
     attempt_other: bool = False,
     price_other: bool = False,
 ):
-    """Returns SQL for one priced attempt, optionally mismatching its catalogs."""
+    """Returns SQL for one priced attempt, optionally mismatching its catalogs.
+
+    Args:
+        query: Runs SQL on the test database; detects whether catalog columns exist.
+        manifest: Preview manifest naming the catalog, reference revision and workspace.
+        batch_other: Places the batch in a different market catalog.
+        source_other: Places the source in a different market catalog.
+        attempt_other: Places the attempt in a different market catalog.
+        price_other: Places the price in a different market catalog.
+
+    Returns:
+        The insert SQL, the attempt (and batch) id and the source id.
+    """
     catalog = manifest["catalogId"]
     rc, rr = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
@@ -68,7 +80,16 @@ def fixture(
 
 
 def rejected(query: Callable[..., Any], sql: str, state: str):
-    """Asserts `sql` fails with an error that names `state`."""
+    """Asserts `sql` fails with an error that names `state`.
+
+    Args:
+        query: Runs SQL on the test database, raising `RuntimeError` on failure.
+        sql: Statements expected to fail.
+        state: Text, such as an SQLSTATE, the error must contain.
+
+    Raises:
+        AssertionError: When `sql` succeeds.
+    """
     try:
         query(sql)
     except RuntimeError as error:
@@ -80,7 +101,12 @@ def rejected(query: Callable[..., Any], sql: str, state: str):
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
-    """Checks delivery catalog upgrades and refusal of cross-catalog relationships."""
+    """Checks delivery catalog upgrades and refusal of cross-catalog relationships.
+
+    Args:
+        query: Runs SQL on the test database and returns its text output.
+        manifest: Preview manifest naming the catalog, reference revision and workspace.
+    """
     migration = ROOT / "db/migrations/0048_delivery_catalog_integrity.sql"
     if migration.is_file():
         upgrade = migration.read_text()
@@ -201,7 +227,12 @@ def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
 
 
 def main():
-    """Runs the delivery integrity checks in a new disposable PostgreSQL cluster."""
+    """Runs the delivery integrity checks in a new disposable PostgreSQL cluster.
+
+    Raises:
+        ValueError: When Python assertions are disabled.
+        RuntimeError: When a PostgreSQL command or SQL statement fails.
+    """
     if not __debug__ or os.environ.get("PYTHONOPTIMIZE") not in (None, "", "0"):
         raise ValueError("Python assertions must remain enabled for verification.")
     parser = argparse.ArgumentParser(description=__doc__)

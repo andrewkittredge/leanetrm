@@ -14,7 +14,15 @@ SESSION = "synthetic_accepted_cashout_value"
 
 
 def fixture(root: Path):
-    """Returns the base preview fixture plus a cashout calendar with two closed days."""
+    """Returns the base preview fixture plus a cashout calendar with two closed days.
+
+    Args:
+        root: Repository root holding the synthetic fixture files.
+
+    Returns:
+        The reference SQL with the cashout calendar, and the market, security
+        and manifest parts of the base fixture.
+    """
     reference, market, security, manifest = base_fixture(root)
     cat, rev = (manifest["referenceCatalogId"], manifest["referenceRevisionId"])
     extra = f"INSERT INTO ref_data.calendars SELECT catalog_id,revision_id,'{CALENDAR}',clock_code,weekend_mask,coverage_from,coverage_to FROM ref_data.calendars WHERE(catalog_id,revision_id,code)=('{cat}','{rev}','test_business');\n INSERT INTO ref_data.calendar_days SELECT catalog_id,revision_id,'{CALENDAR}',business_date,is_business_day,description FROM ref_data.calendar_days WHERE(catalog_id,revision_id,calendar_code)=('{cat}','{rev}','test_business');\n INSERT INTO ref_data.calendar_days VALUES('{cat}','{rev}','{CALENDAR}','2020-12-21',false,'Synthetic accepted cashout closure'),('{cat}','{rev}','{CALENDAR}','2020-12-22',false,'Synthetic accepted cashout closure');"
@@ -34,7 +42,26 @@ def configure(
     *,
     mode: str = "normal",
 ):
-    """Books a cashout operator account with a claim, two settlements and payments."""
+    """Books a cashout operator account with a claim, two settlements and payments.
+
+    Args:
+        query: Runs SQL on the owned database and returns its text output.
+        manifest: Fixture manifest with the catalog and revision ids.
+        call: Runs SQL in an issued trader runtime context and returns its output.
+        capture: Resolves an operation context and returns its id.
+        read: Reads a position's operator quantity reconciliation under a context.
+        record: Records an owned gas action, under an optional policy action, on
+            an account.
+        amend: Reconciles operator quantities with a corrected body; unused here.
+        packet: Operator setup with the template account, instant, cash-out terms
+            and original observation.
+        mode: `normal`, `zero` for a zero price and no payments, `due` for an
+            earlier due date, or `paid` for fully paid cash.
+
+    Returns:
+        The worker case: its context, book, account, position, cash, profile and
+        pins, with the expected opening, residual, cash, P&L and historical VaR.
+    """
     assert mode in ("normal", "zero", "due", "paid")
     zero = mode == "zero"
     cat = manifest["catalogId"]

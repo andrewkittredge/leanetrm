@@ -17,7 +17,19 @@ def run_checks(
     environment: dict[str, str],
     claim: dict[str, Any],
 ):
-    """Checks a claim refuses once service permission expires during a wait."""
+    """Checks a claim refuses once service permission expires during a wait.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text result.
+        manifest: Preview manifest with the tenant and workspace ids.
+        psql: psql command line for the locking session and the scheduler claim.
+        environment: Environment for `psql`.
+        claim: Existing pilot run whose row the claim waits on.
+
+    Raises:
+        AssertionError: When the lock or claim session fails, the claim does not
+            wait for the run row, or the grant does not expire.
+    """
     service = query(
         "SELECT principal_id FROM automation.workers WHERE login='pilot_fixture_scheduler';"
     )

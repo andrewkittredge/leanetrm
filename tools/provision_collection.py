@@ -5,14 +5,41 @@ from uuid import UUID, uuid4
 
 
 def literal(value):
-    """Returns `value` as a SQL literal, refusing empty or control text."""
+    """Returns `value` as a SQL literal, refusing empty or control text.
+
+    Args:
+        value: Text to quote.
+
+    Returns:
+        The single-quoted literal with embedded quotes doubled.
+
+    Raises:
+        ValueError: When `value` is not nonempty text or contains a control
+            character.
+    """
     if not isinstance(value, str) or not value or any(ord(c) < 32 for c in value):
         raise ValueError("Supply explicit nonempty text without control characters.")
     return "'" + value.replace("'", "''") + "'"
 
 
 def prepare(collection: dict[str, Any], ids: dict[str, str], login: str):
-    """Returns reference and seed SQL for the collector, its sources and jobs."""
+    """Returns reference and seed SQL for the collector, its sources and jobs.
+
+    Args:
+        collection: Supplied feed mappings: sources, jobs and each provider's
+            requests per minute.
+        ids: Tenant, workspace, catalog, reference and reference revision ids of
+            the fresh seed.
+        login: Collection login; must be the dedicated one.
+
+    Returns:
+        The reference SQL for the settlement points and the seed SQL for the
+        collector, sources, jobs and request gates.
+
+    Raises:
+        ValueError: When the login, a feed contract, unit, clock, source
+            identity, job contract, window or request rate is not supported.
+    """
     if login != "openetrm_collection_login":
         raise ValueError("Use the dedicated collection login.")
     t, w, c, r, rr = [

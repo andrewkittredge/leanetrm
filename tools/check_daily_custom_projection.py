@@ -18,7 +18,14 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[[], None],
 ):
-    """Checks daily custom projection PV, risk, amendments and workers."""
+    """Checks daily custom projection PV, risk, amendments and workers.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Preview manifest with the catalog and revision ids.
+        query: Runs SQL on the preview database and returns its text result.
+        run_worker: Runs the risk worker once to process queued jobs.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

@@ -23,7 +23,20 @@ def workers(
     managed: Callable[..., Any],
     packet: dict[str, Any],
 ):
-    """Runs the native swap economic worker and checks it writes no sources."""
+    """Runs the native swap economic worker and checks it writes no sources.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest with the catalog, tenant, workspace and frames.
+        path: Packet file in the fixture's socket directory; worker receipts are
+            read beside it.
+        managed: Writes a packet to `path` and runs the managed swap check.
+        packet: Economic worker packet with the retained context and target trade.
+
+    Raises:
+        AssertionError: When the worker accepts broadened profile source arguments.
+        RuntimeError: When the frozen worker process exits unsuccessfully.
+    """
     directory = path.parent.resolve()
     assert directory.name.startswith("oetrm-ref-")
     query(
@@ -199,7 +212,12 @@ def workers(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Runs the lifecycle swap checks with the economic worker checks."""
+    """Runs the lifecycle swap checks with the economic worker checks.
+
+    Args:
+        query: Runs SQL on the preview database and returns its output.
+        manifest: Preview manifest of the loaded swap fixture.
+    """
     swap_checks(query, manifest, economic_worker=workers)
 
 

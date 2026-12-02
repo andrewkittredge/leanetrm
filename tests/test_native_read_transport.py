@@ -10,7 +10,14 @@ class NativeReadTransportChecks(unittest.TestCase):
     """Source identity and per-transaction binding checks for the transport."""
 
     def source(self, instant: str):
-        """Returns a synthetic read source known at `instant`."""
+        """Returns a synthetic read source known at `instant`.
+
+        Args:
+            instant: ISO-8601 knowledge time stored as `known_at`.
+
+        Returns:
+            The read-source mapping with fixed synthetic ids.
+        """
         return {
             "catalog_id": "00000000-0000-0000-0000-000000000001",
             "id": "00000000-0000-0000-0000-000000000002",

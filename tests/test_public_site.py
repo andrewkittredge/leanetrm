@@ -15,14 +15,23 @@ class Page(HTMLParser):
     """Collects the links, assets, headings, scripts and styles of a page."""
 
     def __init__(self, text: str):
-        """Parses `text` into the collected tag lists."""
+        """Parses `text` into the collected tag lists.
+
+        Args:
+            text: HTML source of the page.
+        """
         super().__init__()
         self.links, self.assets, self.headings, self.scripts = [], [], [], []
         self.media, self.inline_styles = [], []
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
-        """Records the start tag in each list it belongs to."""
+        """Records the start tag in each list it belongs to.
+
+        Args:
+            tag: Lower-case name of the start tag.
+            attrs: The tag's (name, value) attribute pairs.
+        """
         a = dict(attrs)
         if tag == "a":
             self.links.append(a.get("href", ""))

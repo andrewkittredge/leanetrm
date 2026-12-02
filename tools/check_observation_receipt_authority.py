@@ -8,7 +8,13 @@ from typing import Any
 def run_checks(
     query: Callable[..., Any], manifest: dict[str, Any], receipt: dict[str, Any]
 ):
-    """Checks a committed receipt replays exactly and needs current authority."""
+    """Checks a committed receipt replays exactly and needs current authority.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+        receipt: Committed swap booking receipt with its operation and instrument.
+    """
     catalog = manifest["catalogId"]
     operation = receipt["operationId"]
     original = json.loads(

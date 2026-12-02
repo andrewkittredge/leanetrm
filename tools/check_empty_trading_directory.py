@@ -16,7 +16,14 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
-    """Checks an empty trading workspace's context, view validation and authority."""
+    """Checks an empty trading workspace's context, view validation and authority.
+
+    Args:
+        c: Preview client, signed in as the trader during the checks.
+        check: Asserts a named condition and prints its pass.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Fixture manifest naming the catalog, reference, tenant and workspace.
+    """
     _catalog, reference, tenant, workspace = [
         str(UUID(manifest[key]))
         for key in ["catalogId", "referenceCatalogId", "tenantId", "workspaceId"]
@@ -241,7 +248,13 @@ def run_checks(
 def run_nonempty_checks(
     c: PreviewClient, query: Callable[[str], Any], manifest: dict[str, Any]
 ):
-    """Checks that hiding one product's revisions keeps the other's exact valuation."""
+    """Checks that hiding one product's revisions keeps the other's exact valuation.
+
+    Args:
+        c: Preview client, signed in as the trader during the checks.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture manifest; not read by these checks.
+    """
     passed = 0
 
     def check(name: str, condition: bool = True):

@@ -18,7 +18,11 @@ class CredentialKeyChecks(unittest.TestCase):
     """Checks the credential key files that hosted provisioning writes."""
 
     def assert_private_keys(self, directory: Path):
-        """Asserts both keys are distinct 32-byte files with mode 0600."""
+        """Asserts both keys are distinct 32-byte files with mode 0600.
+
+        Args:
+            directory: Directory that holds the credential key files.
+        """
         written = [(directory / name).read_bytes() for name in KEYS]
         self.assertEqual([len(key) for key in written], [32, 32])
         self.assertNotEqual(written[0], written[1])

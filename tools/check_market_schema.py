@@ -15,12 +15,26 @@ CTX = f"'{CAT}','{REV}'"
 
 
 def contract(n: int):
-    """Returns the synthetic market contract UUID numbered `n`."""
+    """Returns the synthetic market contract UUID numbered `n`.
+
+    Args:
+        n: Contract number, at most 12 digits.
+
+    Returns:
+        The contract UUID text.
+    """
     return f"50000000-0000-0000-0000-{n:012d}"
 
 
 def observation(n: int):
-    """Returns the synthetic observation UUID numbered `n`."""
+    """Returns the synthetic observation UUID numbered `n`.
+
+    Args:
+        n: Observation number, at most 12 digits.
+
+    Returns:
+        The observation UUID text.
+    """
     return f"70000000-0000-0000-0000-{n:012d}"
 
 
@@ -33,7 +47,17 @@ def run_checks(
     environment: dict[str, Any],
     children: list[Any],
 ):
-    """Applies the market migration and checks its constraints and corrections."""
+    """Applies the market migration and checks its constraints and corrections.
+
+    Args:
+        query: Runs labelled SQL on the owned cluster, optionally expecting an SQLSTATE.
+        reject: Runs a labelled statement in a rolled-back transaction and expects an SQLSTATE.
+        connection: Opens a named psql session that has run the given SQL.
+        wait_for_lock: Waits until the named session waits on a lock.
+        psql: psql command line used to open concurrent sessions.
+        environment: Environment for the concurrent psql sessions.
+        children: Opened psql processes, which the caller cleans up.
+    """
     query(
         (ROOT / "db/migrations/0002_market_data.sql").read_text(),
         label="market migration applies",

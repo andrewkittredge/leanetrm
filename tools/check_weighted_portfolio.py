@@ -17,7 +17,14 @@ def run_checks(
     query: Callable[..., Any],
     run_worker: Callable[[], None],
 ):
-    """Checks weighted multi-source curves through booking and worker PV."""
+    """Checks weighted multi-source curves through booking and worker PV.
+
+    Args:
+        url: Base URL of the preview API.
+        manifest: Preview manifest of the catalog and market revision.
+        query: Runs SQL on the preview database and returns its text output.
+        run_worker: Runs the risk worker once.
+    """
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

@@ -70,12 +70,27 @@ NEGATIVE = [
 
 
 def q(value: Decimal):
-    """Formats `value` rounded half-even to 30 fractional digits."""
+    """Formats `value` rounded half-even to 30 fractional digits.
+
+    Args:
+        value: Decimal to format.
+
+    Returns:
+        The plain decimal text of `value` with 30 fractional digits.
+    """
     return format(value.quantize(QUANTUM, rounding=ROUND_HALF_EVEN), "f")
 
 
 def rows(inputs: list[str], fn: Callable[[Any], Any]):
-    """Returns `x`/`y` oracle rows of `fn` applied to each decimal input."""
+    """Returns `x`/`y` oracle rows of `fn` applied to each decimal input.
+
+    Args:
+        inputs: Decimal inputs as text.
+        fn: Function evaluated at each input.
+
+    Returns:
+        One row per input with the input text and the formatted result.
+    """
     return [{"x": x, "y": q(fn(Decimal(x)))} for x in inputs]
 
 
@@ -148,6 +163,13 @@ def peizer_pratt(deviations: Decimal, steps):
     The probability whose binomial distribution over an odd number of steps
     has, above its middle, the normal distribution's mass below the given
     number of deviations.
+
+    Args:
+        deviations: Number of standard deviations to invert.
+        steps: Odd number of binomial steps.
+
+    Returns:
+        The binomial step probability.
     """
     scaled = deviations / (steps + Decimal(1) / 3 + Decimal("0.1") / (steps + 1))
     half = (1 - (-scaled * scaled * (steps + Decimal(1) / 6)).exp()).sqrt() / 2
@@ -161,6 +183,18 @@ def leisen_reimer(right, futures, strike, volatility, years, discount, steps):
     probability is the inversion at d2; the up and down factors are the ratios
     of the inversions at d1 and d2 and of their complements, so the tree is a
     martingale and its two middle terminal nodes lie either side of the strike.
+
+    Args:
+        right: `call`, or any other value for a put.
+        futures: Futures price.
+        strike: Strike price.
+        volatility: Annual volatility.
+        years: Time to expiry in years.
+        discount: Discount factor to expiry, spread evenly over the steps.
+        steps: Odd number of tree steps.
+
+    Returns:
+        The option value at the root of the tree.
     """
     f, k, s, t, df = (
         Decimal(v) for v in (futures, strike, volatility, years, discount)
@@ -193,7 +227,20 @@ def leisen_reimer(right, futures, strike, volatility, years, discount, steps):
 
 
 def leisen_reimer_row(right, futures, strike, volatility, years, discount, steps):
-    """Returns a Leisen-Reimer case with its tree value as an oracle row."""
+    """Returns a Leisen-Reimer case with its tree value as an oracle row.
+
+    Args:
+        right: `call`, or any other value for a put.
+        futures: Futures price.
+        strike: Strike price.
+        volatility: Annual volatility.
+        years: Time to expiry in years.
+        discount: Discount factor to expiry.
+        steps: Odd number of tree steps.
+
+    Returns:
+        The inputs as given with the formatted tree `value`.
+    """
     return {
         "right": right,
         "futures": futures,
@@ -209,13 +256,24 @@ def leisen_reimer_row(right, futures, strike, volatility, years, discount, steps
 
 
 def pi():
-    """Returns pi from Machin's formula, 16*atan(1/5) - 4*atan(1/239), at the current precision."""
+    """Returns pi from Machin's formula, 16*atan(1/5) - 4*atan(1/239), at the current precision.
+
+    Returns:
+        Pi at the current decimal precision.
+    """
     return machin_pi(getcontext().prec)
 
 
 @functools.cache
 def machin_pi(precision: int):
-    """Computes pi by Machin's formula to `precision` digits, cached per precision."""
+    """Computes pi by Machin's formula to `precision` digits, cached per precision.
+
+    Args:
+        precision: Number of significant digits.
+
+    Returns:
+        Pi rounded to `precision` digits.
+    """
 
     def atan_inverse(n: int):
         total, power, k, sign = Decimal(0), Decimal(1) / n, 1, 1
@@ -240,6 +298,12 @@ def erf(x: Decimal):
     70 + x^2/ln(10) digits to keep more than 60 after cancellation, and stops
     once a term falls below 10^-(precision + 5). Beyond |x| = 10,
     1 - |erf(x)| < 3e-45, so erf saturates to +/-1 there.
+
+    Args:
+        x: Point at which to evaluate the error function.
+
+    Returns:
+        The error function at `x`, rounded to the current precision.
     """
     if abs(x) > 10:
         return Decimal(1).copy_sign(x)
@@ -258,7 +322,14 @@ def erf(x: Decimal):
 
 
 def ncdf(x: Decimal):
-    """Returns the standard normal cumulative distribution at `x`."""
+    """Returns the standard normal cumulative distribution at `x`.
+
+    Args:
+        x: Point at which to evaluate the distribution.
+
+    Returns:
+        The probability that a standard normal variable is at most `x`.
+    """
     return (1 + erf(x / Decimal(2).sqrt())) / 2
 
 
@@ -269,7 +340,18 @@ def black76(
     years: Decimal | str,
     discount: str,
 ):
-    """Returns the discounted Black-76 call and put values on a future."""
+    """Returns the discounted Black-76 call and put values on a future.
+
+    Args:
+        futures: Futures price.
+        strike: Strike price.
+        volatility: Annual volatility.
+        years: Time to expiry in years.
+        discount: Discount factor to expiry.
+
+    Returns:
+        The discounted call and put values.
+    """
     f, k, s, t, df = (
         Decimal(v) for v in (futures, strike, volatility, years, discount)
     )
@@ -282,7 +364,19 @@ def black76(
 
 
 def black76_row(futures, strike, volatility, years, discount):
-    """Returns a Black-76 case with its discounted and undiscounted values."""
+    """Returns a Black-76 case with its discounted and undiscounted values.
+
+    Args:
+        futures: Futures price.
+        strike: Strike price.
+        volatility: Annual volatility.
+        years: Time to expiry in years.
+        discount: Discount factor to expiry.
+
+    Returns:
+        The inputs as given with the formatted discounted and undiscounted call
+        and put values.
+    """
     call, put = black76(futures, strike, volatility, years, discount)
     forward_call, forward_put = black76(futures, strike, volatility, years, "1")
     return {
@@ -304,6 +398,16 @@ def black76_greeks_row(futures, strike, price, seconds: int):
     The volatility is found by bisection; the sensitivities there are delta per
     unit of futures price, gamma per unit squared and vega per 1.00 of
     volatility.
+
+    Args:
+        futures: Futures price.
+        strike: Strike price.
+        price: Call price the volatility must reproduce.
+        seconds: Time to expiry in seconds of a 365-day year.
+
+    Returns:
+        The inputs as given with the formatted implied volatility, call and put
+        deltas, gamma and vega.
     """
     f, k, target = Decimal(futures), Decimal(strike), Decimal(price)
     years = Decimal(seconds) / (365 * 86400)

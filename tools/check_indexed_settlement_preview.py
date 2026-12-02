@@ -25,7 +25,22 @@ def run_checks(
     cadence,
     save: Callable[..., Any],
 ):
-    """Checks indexed PPA cash against an independent interval-weighted oracle."""
+    """Checks indexed PPA cash against an independent interval-weighted oracle.
+
+    Args:
+        client: Trader session that books, plans and previews settlement.
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the catalog and PPA payment indexes.
+        runtime: Runs SQL under an issued request context and returns its output.
+        payload: Fixed-price PPA booking request that the indexed booking copies.
+        frame: Id of the snapshot the lineage and previews use.
+        grid: Native (start, end) intervals of the settlement month.
+        cutoff: Returns the current interval series knowledge cutoff.
+        revise: Revises the meter series with the given values and returns the new revision.
+        publish: Publishes meter finality of a revision for the given interval indices.
+        cadence: Interval length in minutes, 15 or 60.
+        save: Runs a PPA booking action once and its retry, and returns the outcome.
+    """
     catalog = manifest["catalogId"]
     config = manifest["ppa"]["paymentIndexes"][str(cadence)]
     count = 0

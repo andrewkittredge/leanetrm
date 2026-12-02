@@ -10,7 +10,15 @@ from tools.check_reference_editing import main
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: Path):
-    """Checks the upgrade refuses a changed predecessor and keeps its attributes."""
+    """Checks the upgrade refuses a changed predecessor and keeps its attributes.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        migration: Close-validation migration file about to be applied.
+
+    Raises:
+        AssertionError: When the migration accepts a changed predecessor function.
+    """
     function = "ref_data.require_close_reproduces_milestones()"
     identity = f"'{function}'::regprocedure"
     attributes = f"SELECT (to_jsonb(p)-ARRAY['oid','prosrc'])::text FROM pg_proc p WHERE p.oid={identity};"
@@ -55,7 +63,17 @@ def run_checks(
     extra_milestones: bool = False,
     deadline_seconds: int = 5,
 ):
-    """Renames a display item in a large copied catalog within a statement deadline."""
+    """Renames a display item in a large copied catalog within a statement deadline.
+
+    Args:
+        query: Runs SQL on the owned database and returns its output.
+        manifest: Synthetic fixture manifest naming the reference catalog, revision, tenant
+            and workspace.
+        contracts: Daily futures series added to the copied catalog.
+        products: Futures products the series are spread over, each with its own close rule.
+        extra_milestones: Also adds six unknown milestones to every added series.
+        deadline_seconds: Statement timeout for the rename's save and apply.
+    """
     catalog, original, tenant, workspace = [
         manifest[k]
         for k in (

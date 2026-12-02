@@ -32,7 +32,16 @@ GUARDED = (
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
-    """Checks the 0440 migration's function guards and shape refusal."""
+    """Checks the 0440 migration's function guards and shape refusal.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        migration: Migration about to be applied; only 0440 is checked.
+
+    Raises:
+        AssertionError: When migration 0440 applies over a changed lifecycle
+            profile shape.
+    """
     if migration.name != "0440_lifecycle_close_sweeps.sql":
         return
     from tools.assistant_context import check_guard, migration_body
@@ -66,17 +75,38 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def as_scheduler(query: Callable[..., Any], sql: str):
-    """Runs `sql` as the pilot fixture scheduler."""
+    """Runs `sql` as the pilot fixture scheduler.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        sql: Statements to run under the scheduler's session authorization.
+
+    Returns:
+        The text result of `sql`.
+    """
     return query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;{sql}")
 
 
 def due_now(query: Callable[..., Any], job):
-    """Makes `job` due now."""
+    """Makes `job` due now.
+
+    Args:
+        query: Runs SQL on the preview database.
+        job: Id of the automation job to make due.
+    """
     query(f"UPDATE automation.jobs SET next_due_at=clock_timestamp() WHERE id='{job}';")
 
 
 def next_lifecycle_job(query: Callable[..., Any], manifest: dict[str, Any]):
-    """The job `claim_lifecycle_next` takes next in this workspace, by its own ordering."""
+    """The job `claim_lifecycle_next` takes next in this workspace, by its own ordering.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the tenant and workspace ids.
+
+    Returns:
+        The id of the next due active lifecycle job, or empty text if none is due.
+    """
     return query(
         f"SELECT id FROM automation.jobs WHERE(tenant_id,workspace_id)=('{manifest['tenantId']}','{manifest['workspaceId']}') AND operation='lifecycle_action_v1'"
         " AND state='active' AND next_due_at<=clock_timestamp() ORDER BY last_reconciled_at,next_due_at,id LIMIT 1;"
@@ -94,6 +124,20 @@ def page(
     """Run one page of this due sweep as the worker does: admitted inputs, then source, page and result in one transaction.
 
     `forge`, a child request, is first submitted directly under the same run and must be refused.
+
+    Args:
+        query: Runs SQL on the preview database; its `raw` form runs refused
+            statements.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+        job: Id of the sweep job that must be claimed next.
+        forge: Child job request that both creation paths must refuse.
+        after_admission: Called after input admission and before the page runs.
+
+    Returns:
+        The captured sweep source and the page's scan outcome.
+
+    Raises:
+        AssertionError: When a forged child is admitted outside the sweep page.
     """
     assert next_lifecycle_job(query, manifest) == job, (
         "A due child would be claimed before the sweep"
@@ -160,12 +204,27 @@ def page(
 
 
 def literal(value: dict[str, Any]):
-    """`value` as a quoted SQL `jsonb` literal."""
+    """`value` as a quoted SQL `jsonb` literal.
+
+    Args:
+        value: JSON object to encode.
+
+    Returns:
+        The quoted, cast SQL literal.
+    """
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 def enrollment(source: dict[str, Any], **schedule):
-    """One explicit synthetic enrollment request; every source field is stated by the caller."""
+    """One explicit synthetic enrollment request; every source field is stated by the caller.
+
+    Args:
+        source: Sweep source fields merged over the fixed discovery policies.
+        **schedule: Schedule fields that override the synthetic defaults.
+
+    Returns:
+        The enrollment request with fresh request, enrollment ids and due window.
+    """
     now = datetime.now(UTC)
     return {
         "schedule": {
@@ -199,7 +258,16 @@ def enrollment(source: dict[str, Any], **schedule):
 
 
 def save(call: Callable[..., Any], catalog: str, body: dict[str, Any]):
-    """The outcome of saving the enrollment `body` natively."""
+    """The outcome of saving the enrollment `body` natively.
+
+    Args:
+        call: Runs SQL under an issued trader context and returns its text result.
+        catalog: Catalog id the enrollment is saved in.
+        body: Enrollment request to save.
+
+    Returns:
+        The decoded `outcome` of the save.
+    """
     return json.loads(
         call(
             f"SELECT automation.save_close_sweep_enrollment('{catalog}',{literal(body)})::text;"
@@ -222,6 +290,16 @@ def swap_checks(
 
     A January period is not due at a mid-January close; at the first close on or after its end it is dispatched and
     determined; a later close does not list it again.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog id.
+        call: Runs SQL under an issued trader context and returns its text result.
+        close: Id of the mid-January close the first page must select.
+        book_swap: Books a swap into the given book id and returns the booking.
+        profile: Swap lifecycle profile fields to save for the booked trade.
+        policy_id: Lifecycle policy id of the saved profile.
+        record_close: Records a close on the given date and returns its id.
     """
     catalog = manifest["catalogId"]
     book = str(uuid4())
@@ -279,7 +357,16 @@ def swap_checks(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Checks close sweep enrollment, pages, retries, replacement and margin."""
+    """Checks close sweep enrollment, pages, retries, replacement and margin.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog and revision ids.
+
+    Raises:
+        AssertionError: When a changed enrollment reuses its request or a check
+            fails.
+    """
     prepared = prepare(query, manifest)
     call, lit, catalog, close, booked, policy, margin = (
         prepared[k]
@@ -727,7 +814,14 @@ def checks(query: Callable[..., Any], manifest: dict[str, Any]):
 def regression_checks(
     query: Callable[..., Any], manifest: dict[str, Any], case: str | None
 ):
-    """Exercise cursor/revision races through ordinary enrollment and claimed native pages."""
+    """Exercise cursor/revision races through ordinary enrollment and claimed native pages.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog and revision ids.
+        case: Race to exercise: `changed-anchor`, `replacement-cursor` or
+            `revision-child`.
+    """
     prepared = prepare(query, manifest)
     call, catalog, close, policy, margin = (
         prepared[k] for k in ("call", "catalog", "close", "policy", "margin")

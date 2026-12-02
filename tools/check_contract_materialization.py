@@ -19,7 +19,18 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
-    """Checks schedule-first contract admission, replay and authority."""
+    """Checks schedule-first contract admission, replay and authority.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview manifest with the catalog, revision, tenant and workspace ids.
+        psql: psql command line for the concurrent admission session.
+        environment: Environment for the psql process.
+
+    Raises:
+        AssertionError: When the concurrent admission session exits before it is ready.
+    """
 
     def client(profile: str):
         c = PreviewClient(url)

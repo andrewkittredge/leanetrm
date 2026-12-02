@@ -51,7 +51,15 @@ WINDOW = "clock_timestamp()-interval '1 day','9999-12-31'"
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0066 applies: it refuses to start while an agent principal holds a role, and refuses changed helpers."""
+    """Before 0066 applies: it refuses to start while an agent principal holds a role, and refuses changed helpers.
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` when it fails.
+        migration: SQL text of migration 0066.
+
+    Raises:
+        AssertionError: When the migration applies while an agent principal holds a role.
+    """
     body = migration_body(migration)
     tenant, workspace, agent = uuid4(), uuid4(), uuid4()
     held = (
@@ -154,6 +162,10 @@ def check_read_limit_upgrade(query: Callable[[str], Any], migration: str):
 
     It gives each version saved before it the 5-second bound ToolRead put on every read, or its time per turn when
     that is less (D245).
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        migration: SQL text of migration 0120.
     """
     replaced = (
         "assistant.start_turn(uuid,bytea)",
@@ -222,6 +234,13 @@ def check_history_window_upgrade(query: Callable[[str], Any], migration: str):
 
     It gives each version saved before it a window of 1,000 earlier turns, which sends every earlier turn of any
     conversation it has run (D249).
+
+    Args:
+        query: Runs SQL on the preview database; raises `RuntimeError` when it fails.
+        migration: SQL text of migration 0121.
+
+    Raises:
+        AssertionError: When the migration applies over a conversation longer than its window.
     """
     from tools.check_agent_turns import ASK
 
@@ -306,7 +325,23 @@ def run_checks(
     viewer: PreviewClient,
     again,
 ):
-    """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules."""
+    """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules.
+
+    Args:
+        query: Runs SQL on the preview database as owner and returns its text output.
+        psql: psql command line of the session that holds a lock while a request waits.
+        manifest: Preview manifest naming the reference catalog and revision.
+        environment: Environment for the lock-holding psql session.
+        admin: Administrator session that makes the agent changes.
+        viewer: Viewer session that must be refused agent administration.
+        again: Second administrator session that sends concurrent and repeated requests.
+
+    Returns:
+        The number of checks that passed.
+
+    Raises:
+        AssertionError: When a check fails.
+    """
     contexts = Contexts(query, manifest)
     passed = 0
 
@@ -532,7 +567,16 @@ def run_checks(
         return "'" + value.replace("'", "''") + "'"
 
     def sql_save(body: dict[str, Any], instructions_limit=6000, grant_days_limit=90):
-        """The save a body names, as the API sends it, with the runtime set's bounds or others."""
+        """The save a body names, as the API sends it, with the runtime set's bounds or others.
+
+        Args:
+            body: Save request body as the API sends it.
+            instructions_limit: Instructions length bound; the runtime set's by default.
+            grant_days_limit: Grant duration bound in days; the runtime set's by default.
+
+        Returns:
+            SQL call of `assistant.save_agent_version` with the body's values.
+        """
         limits = body["limits"]
         values = (
             body["operationId"],

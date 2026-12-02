@@ -25,7 +25,16 @@ def run_checks(
     fake: FakeProvider,
     booking: dict[str, Any],
 ):
-    """Checks the assistant reads LNG certificates at the question's cutoff."""
+    """Checks the assistant reads LNG certificates at the question's cutoff.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Synthetic fixture identifiers for the assistant fixture.
+        fake: Fake model provider that serves scripted replies and records
+            requests.
+        booking: LNG booking request copied onto the selected frame.
+    """
 
     def client(profile: str):
         c = PreviewClient(url)

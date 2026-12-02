@@ -17,7 +17,16 @@ def checks(
     loan,
     at: str,
 ):
-    """Checks a delayed fee read keeps its original grant after a successor starts."""
+    """Checks a delayed fee read keeps its original grant after a successor starts.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        call: Runs SQL in an issued trader runtime context and returns its output.
+        capture: Resolves an operation context and returns its id.
+        manifest: Fixture manifest naming the catalog and identity issuer.
+        loan: Id of the loan whose fee terms are read.
+        at: Trading instant of the read.
+    """
     catalog = manifest["catalogId"]
     context = capture()
     before = _state(query, catalog)

@@ -13,7 +13,17 @@ def run_checks(
     request: dict[str, Any],
     saved: dict[str, Any],
 ):
-    """Run after saving the supplied v2 command in the owned HTTP fixture."""
+    """Run after saving the supplied v2 command in the owned HTTP fixture.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        manifest: Preview manifest naming the catalog, tenant and workspace.
+        request: The saved v2 operating composition command.
+        saved: Receipt of the saved command with its instrument and trade ids.
+
+    Returns:
+        1, the number of checks that passed.
+    """
     catalog, tenant, workspace = (
         str(UUID(manifest[key])) for key in ("catalogId", "tenantId", "workspaceId")
     )

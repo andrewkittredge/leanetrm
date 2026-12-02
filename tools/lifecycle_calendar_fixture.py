@@ -6,7 +6,16 @@ from uuid import uuid4
 
 
 def independent_calendar(query: Callable[..., Any], manifest: dict[str, Any]):
-    """Publishes a calendar in its own source catalog; returns it and its key."""
+    """Publishes a calendar in its own source catalog; returns it and its key.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the reference catalog, tenant and
+            workspace.
+
+    Returns:
+        The source catalog id and the calendar's reference revision and code.
+    """
     reference = manifest["referenceCatalogId"]
     source, definition, revision = (str(uuid4()) for _ in range(3))
     query(f"""BEGIN;
@@ -32,7 +41,14 @@ def check_calendar_authority(
     source,
     statements: list[tuple[str, str]],
 ):
-    """Checks each statement is refused once the calendar source is revoked."""
+    """Checks each statement is refused once the calendar source is revoked.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog, tenant and workspace.
+        source: Id of the calendar's source catalog to revoke.
+        statements: Labelled SQL statements that must be refused.
+    """
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

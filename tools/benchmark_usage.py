@@ -52,7 +52,22 @@ def seed(
     contexts: Contexts,
     stamp: str,
 ):
-    """Users, agents, turns and calls as the workload declares them; returns what the report must count."""
+    """Users, agents, turns and calls as the workload declares them; returns what the report must count.
+
+    Args:
+        client: Administrator's API session that creates the provider, models and
+            agents.
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line that writes the workload in one transaction.
+        psql_env: Environment of that psql process.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        contexts: Request contexts of the preview administrator.
+        stamp: Unique suffix for the synthetic model and agent names.
+
+    Returns:
+        The declared counts of calls, open calls, unknown and unpriced calls and
+        users the report must show.
+    """
     fixture = Fixture(
         client, query, manifest, contexts.administrator, stamp, "usage benchmark"
     )
@@ -177,14 +192,31 @@ COMMIT;""",
 
 
 def sql_seconds(contexts: Contexts, statement: str):
-    """The executor's own time for `statement`, as EXPLAIN ANALYZE reports it, in the administrator's request context."""
+    """The executor's own time for `statement`, as EXPLAIN ANALYZE reports it, in the administrator's request context.
+
+    Args:
+        contexts: Request contexts of the preview administrator.
+        statement: SQL statement to explain and time.
+
+    Returns:
+        The execution time in seconds.
+    """
     output = contexts.runtime("admin", f"EXPLAIN (ANALYZE, TIMING OFF) {statement}")
     line = next(line for line in output.splitlines() if "Execution Time:" in line)
     return float(line.split("Execution Time:")[1].split()[0]) / 1000
 
 
 def verify(label: str, answer: dict[str, Any], declared: dict[str, Any]):
-    """The report holds every declared call on the year's days, grouped by each user with provider tests apart."""
+    """The report holds every declared call on the year's days, grouped by each user with provider tests apart.
+
+    Args:
+        label: Name of the answer in failure messages.
+        answer: Usage report from SQL or HTTP.
+        declared: Counts the seeded workload declares.
+
+    Returns:
+        The number of report rows.
+    """
     require(
         answer["reportFormat"] == "usage_report_v1" and len(answer["days"]) == DAYS,
         f"{label}: {len(answer['days'])} days",
@@ -221,7 +253,20 @@ def run_benchmark(
     dotnet,
     api_pid: int,
 ):
-    """The report of measurements; api_pid is the launcher-owned API process whose memory is sampled."""
+    """The report of measurements; api_pid is the launcher-owned API process whose memory is sampled.
+
+    Args:
+        url: Base URL of the preview API.
+        query: Runs SQL on the preview database and returns its text output.
+        psql: psql command line that seeds the workload.
+        manifest: Preview manifest of the catalog, tenant and workspace.
+        psql_env: Environment of the seeding psql process.
+        dotnet: Path of the .NET SDK executable whose version is reported.
+        api_pid: The launcher-owned API process whose memory is sampled.
+
+    Returns:
+        The environment, workload, timings, stored sizes and API memory samples.
+    """
     contexts = Contexts(query, manifest)
     client = PreviewClient(url)
     timed("start session", client.bootstrap)

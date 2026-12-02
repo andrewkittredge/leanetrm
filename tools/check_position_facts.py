@@ -24,7 +24,22 @@ def run_checks(
     environment: dict[str, str],
     owned_root: Path,
 ):
-    """Checks paged position facts, progressive pricing and their authority."""
+    """Checks paged position facts, progressive pricing and their authority.
+
+    Args:
+        client: Signed-in trader client.
+        context: Trading context of the reads.
+        view: Book and portfolio ids of the position view.
+        expected: Expected position facts.
+        query: Runs SQL on the owned preview database and returns its output.
+        psql: psql command for the sessions that block pricing.
+        environment: Environment for those psql sessions.
+        owned_root: Directory of the owned preview, which must hold a live cluster.
+
+    Raises:
+        AssertionError: When the blocking pricing lock does not reach its required
+            state in time.
+    """
     root = Path(owned_root)
     assert (root / ".openetrm-preview").is_file() and (
         root / "data/postmaster.pid"
@@ -256,7 +271,15 @@ def _ppa_reference_visibility(
     expected,
     query: Callable[[Any], Any],
 ):
-    """A missing exact PPA alias refuses the whole result before dictionary use."""
+    """A missing exact PPA alias refuses the whole result before dictionary use.
+
+    Args:
+        client: Signed-in trader client.
+        context: Trading context of the reads.
+        view: Book and portfolio ids of the position view.
+        expected: Expected position facts, including a PPA.
+        query: Runs SQL on the owned preview database and returns its output.
+    """
     ppa = next(row for row in expected if row["instrumentType"] == "ppa")
     for table, key, value in (
         ("trade_references", "trade_id", ppa["tradeId"]),
@@ -307,7 +330,14 @@ def _directory_authority(
     query: Callable[[Any], Any],
     root: Path,
 ):
-    """Retained metadata never confers current source or trading authority."""
+    """Retained metadata never confers current source or trading authority.
+
+    Args:
+        client: Signed-in trader client.
+        context: Retained trading context of the reads.
+        query: Runs SQL on the owned preview database and returns its output.
+        root: Directory of the owned preview holding its manifest.
+    """
     manifest = json.loads((root / "manifest.json").read_text())
     catalog, tenant, workspace = (
         manifest[k] for k in ("referenceCatalogId", "tenantId", "workspaceId")
@@ -369,7 +399,20 @@ def _publication_authority(
     environment: dict[str, str],
     root: Path,
 ):
-    """Expire authority after valuation commits but before its final gate opens."""
+    """Expire authority after valuation commits but before its final gate opens.
+
+    Args:
+        client: Signed-in trader client.
+        context: Trading context of the reads.
+        view: Book and portfolio ids of the position view.
+        query: Runs SQL on the owned preview database and returns its output.
+        psql: psql command for the sessions that hold table locks.
+        environment: Environment for those psql sessions.
+        root: Directory of the owned preview holding its manifest.
+
+    Raises:
+        AssertionError: When a table lock or awaited state is not reached in time.
+    """
     manifest = json.loads((root / "manifest.json").read_text())
     tenant, workspace = (manifest[k] for k in ("tenantId", "workspaceId"))
     role = query("SELECT id FROM security.roles WHERE code='trader';")
@@ -574,7 +617,13 @@ def _publication_authority(
 def check_exact_position_curves(
     client: PreviewClient, context: dict[str, str], query: Callable[[Any], Any]
 ):
-    """Checks position metadata reads only the exact curves its sides name."""
+    """Checks position metadata reads only the exact curves its sides name.
+
+    Args:
+        client: Signed-in trader client.
+        context: Retained trading context of the reads.
+        query: Runs SQL on the owned preview database and returns its output.
+    """
     request = {
         "context": context,
         "bookIds": [],

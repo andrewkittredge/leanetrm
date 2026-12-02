@@ -6,7 +6,12 @@ from datetime import datetime, timedelta
 
 
 def run_checks(Client: type, check: Callable[..., None]):
-    """Checks schedule knowledge contexts, corrections and their authority."""
+    """Checks schedule knowledge contexts, corrections and their authority.
+
+    Args:
+        Client: Preview client class; each instance is a new session.
+        check: Records a named passing condition or raises `AssertionError`.
+    """
     editor = Client()
     editor.bootstrap()
     editor.call("profile", {"profile": "editor"})
