@@ -8,7 +8,8 @@ existing publication enablement/environment controls.
 
 | PR changed paths | Selected checks in addition to repository |
 | --- | --- |
-| Named root Markdown documents, Markdown under `docs/`, separate `site/`, independent settlement specs, root Python tests | None |
+| Named root Markdown documents, Markdown under `docs/`, separate `site/`, root Python tests | None |
+| `specs/settlement/` | PPA, whose settlement previews import the reference model as their oracle |
 | `web/tests/` | Frontend |
 | Rates/Shared managed test projects | Managed |
 | Explicitly mapped browser scenarios | Every declared consumer, including frontend startup consumers |
@@ -20,9 +21,22 @@ gains another consumer; new scenarios and shared helpers already require the ful
 gate. Managed runtime feature dependencies and runtime coverage-based test
 selection are not implemented. Runtime TypeScript remains presentation only.
 
-The impact job uses full local Git history. PR comparisons run from the common
-ancestor to the checked-out merge result, including target changes since that
-ancestor. Both PR parents must belong to that checkout. Missing revisions, empty
+The impact job uses full local Git history. A PR comparison runs from the first
+parent of the checked-out merge result to that result, which is exactly what the
+pull request changes in the tested merge (D405 as amended on 2026-12-02). The
+event's reported base is not used as the comparison point: it stays at the
+common ancestor once the target moves on. Target changes since that ancestor are
+not selected again. They are subject to their own pull request's selection and
+to the full gate of their master push; a failed or cancelled master gate is not
+detected again by later pull requests. Every selected check still runs against
+the merge result.
+
+The checkout must be a two-parent merge whose second parent is the reported head
+and whose first parent contains the reported base, and the pull request must
+target the default branch. A change of target runs no CI, so a pull request to
+any other branch selects everything. A selection is exact for the merge result
+it tested; whether that result is the one merged depends on the repository's
+up-to-date merge requirement, and the master push runs the full gate either way. Missing revisions, empty
 diffs and unexpected events select everything. NUL-delimited paths preserve
 unusual filenames; disabled rename detection includes old and new paths. Selection
 failure cannot pass the stable required aggregate check.

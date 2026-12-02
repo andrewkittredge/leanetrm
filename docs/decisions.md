@@ -5706,6 +5706,30 @@ resources. The full gate keeps every existing command in order, and its matrix
 requires every behavior command exactly once. The job limit and stable aggregate
 failure rules remain unchanged; hosted qualification covers the new partitioning.
 
+The 2026-12-02 amendment, owner-directed, changes the pull-request comparison
+and supersedes "Compare the PR common ancestor with its tested merge result"
+above. The comparison runs from the first parent of the tested merge result to
+that result, which is exactly what the pull request changes in it. A pull request
+that is behind its target no longer selects the groups of target changes it did
+not make: a documentation change behind a runtime change selected every group.
+The event's reported base is not the comparison point, because it stays at the
+common ancestor once the target moves on. Those target changes remain subject to
+their own pull request's selection and to the full gate of their master push.
+A checkout that is not the two-parent merge of the reported head onto a target
+containing the reported base selects everything, as does a pull request to any
+branch other than the default one, since a change of target runs no CI. The
+settlement reference model under `specs/settlement/` now selects the PPA group,
+whose previews import it. Master pushes, manual runs, publication and the stable
+required check are unchanged.
+
+Rejected in this amendment. Comparing with the event's reported base: it equals
+the common ancestor for a pull request that is behind, so it changed nothing, and
+where it differs from the merge's first parent it can hide a change the merge
+makes. Narrowing a documentation-only master push: the pull operator admits only
+the current head's release, so a head without one would strand the runtime
+change before it. That needs its own decision on publishing a
+documentation-only head from an earlier complete gate.
+
 ## D406 · Bookable Park and Loan with independent native owners
 
 **Status:** implemented with disposable local qualification; aggregate CI and release qualification remain open.
