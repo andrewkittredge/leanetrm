@@ -1,62 +1,227 @@
-import type {SwingRiskSample} from './risk-report-elements.js';
-import type {MonteCarloView} from './monte-carlo-risk.js';
-import type {ProjectionPolicyReceipt} from './projection-policy.js';
-import type {ValuationReason} from './valuation-status.js';
-import type {JointReport} from './joint-risk.js';
-import type {HistoricalView} from './historical-risk.js';
-import type {ParametricView} from './parametric-risk.js';
+import type { SwingRiskSample } from "./risk-report-elements.js";
+import type { MonteCarloView } from "./monte-carlo-risk.js";
+import type { ProjectionPolicyReceipt } from "./projection-policy.js";
+import type { ValuationReason } from "./valuation-status.js";
+import type { JointReport } from "./joint-risk.js";
+import type { HistoricalView } from "./historical-risk.js";
+import type { ParametricView } from "./parametric-risk.js";
 
-export type RiskAmounts={base:string;up:string;down:string;upPnl:string;downPnl:string;delta:string;gamma:string};
-export type RiskValues=RiskAmounts&{display:RiskAmounts;currency:string;currencyReference:import('./desk-model.js').Reference;deltaUnit:string;gammaUnit:string};
-export type RiskTotal={bookId:string;book:string;measure:string;measureLabel:string;values:RiskValues};
+export type RiskAmounts = {
+  base: string;
+  up: string;
+  down: string;
+  upPnl: string;
+  downPnl: string;
+  delta: string;
+  gamma: string;
+};
+export type RiskValues = RiskAmounts & {
+  display: RiskAmounts;
+  currency: string;
+  currencyReference: import("./desk-model.js").Reference;
+  deltaUnit: string;
+  gammaUnit: string;
+};
+export type RiskTotal = {
+  bookId: string;
+  book: string;
+  measure: string;
+  measureLabel: string;
+  values: RiskValues;
+};
 /**
  * A shocked factor as a report states it: the catalog's target, by its id and label, in its own price unit, with the curves it belongs to
  * and, for a contract quote, the delivery period it covers.
  */
-export type RiskFactor={id:string;label:string;coordinate:string;kind:string;unit:string;priceUnit:import('./financial-provenance.js').PriceUnitReference;curves:string[];deliveryFrom:string|null;deliveryTo:string|null};
+export type RiskFactor = {
+  id: string;
+  label: string;
+  coordinate: string;
+  kind: string;
+  unit: string;
+  priceUnit: import("./financial-provenance.js").PriceUnitReference;
+  curves: string[];
+  deliveryFrom: string | null;
+  deliveryTo: string | null;
+};
 /** A position a run leaves out because its base close cannot value it (D220), with the book it is held in. */
-export type ExcludedPosition={tradeId:string;bindingId:string;bookId:string;tradeReference:string;instrumentType:string;reason:ValuationReason};
+export type ExcludedPosition = {
+  tradeId: string;
+  bindingId: string;
+  bookId: string;
+  tradeReference: string;
+  instrumentType: string;
+  reason: ValuationReason;
+};
 /** A holding's results under one factor: a position is named by its trade and binding. */
-export type RiskPosition={tradeId:string;bindingId:string;bookId:string;book:string;tradeReference:string;instrumentReference:string;instrumentType:string;
-  measure:string;measureLabel:string;values:RiskValues;swingRights?:Record<'base'|'up'|'down',SwingRiskSample[]>};
+export type RiskPosition = {
+  tradeId: string;
+  bindingId: string;
+  bookId: string;
+  book: string;
+  tradeReference: string;
+  instrumentReference: string;
+  instrumentType: string;
+  measure: string;
+  measureLabel: string;
+  values: RiskValues;
+  swingRights?: Record<"base" | "up" | "down", SwingRiskSample[]>;
+};
 
 /** The option valuation a run's request selected, as the run states it among its inputs. */
-export type OptionValuationPolicy={observationRole:string;numericalPolicy:string;scenarioPolicy:string;calibrationFallback:string;
+export type OptionValuationPolicy = {
+  observationRole: string;
+  numericalPolicy: string;
+  scenarioPolicy: string;
+  calibrationFallback: string;
   /** The model of European series, where the policy names one; the other model members govern American series. */
-  european?:{numericalPolicy:string;calibrationFallback:string}|null};
-export type PricerCallWork={unitPricerCalls:number;preparationUnitPricerCalls?:number;totalUnitPricerCalls?:number};
-export function validPricerCalls(work:PricerCallWork){
- const count=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
- return !!work&&count(work.unitPricerCalls)&&(
-  !('totalUnitPricerCalls' in work)&&!('preparationUnitPricerCalls' in work)||
-  count(work.totalUnitPricerCalls)&&count(work.preparationUnitPricerCalls));
+  european?: { numericalPolicy: string; calibrationFallback: string } | null;
+};
+export type PricerCallWork = {
+  unitPricerCalls: number;
+  preparationUnitPricerCalls?: number;
+  totalUnitPricerCalls?: number;
+};
+export function validPricerCalls(work: PricerCallWork) {
+  const count = (n: unknown) =>
+    typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+  return (
+    !!work &&
+    count(work.unitPricerCalls) &&
+    ((!("totalUnitPricerCalls" in work) &&
+      !("preparationUnitPricerCalls" in work)) ||
+      (count(work.totalUnitPricerCalls) &&
+        count(work.preparationUnitPricerCalls)))
+  );
 }
-export function requirePricerCalls(work:PricerCallWork){
- if(!validPricerCalls(work))throw Error('The risk work receipt has incomplete pricer call counts.');
+export function requirePricerCalls(work: PricerCallWork) {
+  if (!validPricerCalls(work))
+    throw Error("The risk work receipt has incomplete pricer call counts.");
 }
-export function pricerCallText(work:PricerCallWork,label=''){
- requirePricerCalls(work);
- const calls=work.totalUnitPricerCalls??work.unitPricerCalls;
- return `${calls}${label?' '+label:''}${work.preparationUnitPricerCalls?' ('+work.preparationUnitPricerCalls+' in preparation)':''}`;
+export function pricerCallText(work: PricerCallWork, label = "") {
+  requirePricerCalls(work);
+  const calls = work.totalUnitPricerCalls ?? work.unitPricerCalls;
+  return `${calls}${label ? " " + label : ""}${work.preparationUnitPricerCalls ? " (" + work.preparationUnitPricerCalls + " in preparation)" : ""}`;
 }
-export type RiskWorkReport={heldInstruments:number;work:PricerCallWork&{positionCount:number;uniqueValuations:number;scenarioCount:number;preparationScenarioCount:number;rebuiltCurveNodes:number;reusedCurveNodes:number;repeatedInstrumentReferences:number;quantityApplications:number};connectedScenarios:{definitions:{revisionId:string};work:{evaluatedNodes:number;reusedReads:number;affectedNodes:number;traversedAffectedEdges:number};preparation:{sourceCompilations:number;declaredSourceNodes:number}}[]};
+export type RiskWorkReport = {
+  heldInstruments: number;
+  work: PricerCallWork & {
+    positionCount: number;
+    uniqueValuations: number;
+    scenarioCount: number;
+    preparationScenarioCount: number;
+    rebuiltCurveNodes: number;
+    reusedCurveNodes: number;
+    repeatedInstrumentReferences: number;
+    quantityApplications: number;
+  };
+  connectedScenarios: {
+    definitions: { revisionId: string };
+    work: {
+      evaluatedNodes: number;
+      reusedReads: number;
+      affectedNodes: number;
+      traversedAffectedEdges: number;
+    };
+    preparation: { sourceCompilations: number; declaredSourceNodes: number };
+  }[];
+};
 /**
  * A portfolio risk report: each factor's results by book and by holding, and the positions the run leaves out. An earlier job's
  * result can lack its list of those positions, which is refused when it is shown, never read as leaving out none.
  */
-type ReportBase=RiskWorkReport&{unassessedDays?:number;incomplete?:boolean;projectionPolicies:ProjectionPolicyReceipt[];displayPolicy:unknown;scenario:{depth:number;isBase:boolean};context:{contextId:string};snapshotId:string;tradeIds?:string[]|null;
-  detail?:string;inputs?:{positions:{tradeId:string;bindingId:string;bookId:string;measure:string}[];markets:{definitions:{revisionId:string}}[];pricingPolicy?:{futuresOptions?:Partial<OptionValuationPolicy>|null}};
-  excludedPositions?:ExcludedPosition[];scenarioPolicy?:string|null;optionCalibrations?:unknown[]};
-export type RiskFactorResult={factor:RiskFactor;bump:string;totals:RiskTotal[];positions:RiskPosition[]};
-export type RiskSensitivityReport=ReportBase&{monteCarlo?:undefined;joint?:undefined;parametric?:undefined;historical?:undefined;factors:RiskFactorResult[]};
-export type RiskReport=RiskSensitivityReport|(ReportBase&{monteCarlo?:undefined;joint:JointReport;parametric?:undefined;historical?:undefined;factors?:never})|(ReportBase&{monteCarlo?:undefined;parametric:ParametricView;joint?:undefined;historical?:undefined;factors?:never})|(ReportBase&{monteCarlo?:undefined;historical:HistoricalView;parametric?:undefined;joint?:undefined;factors?:never})|(ReportBase&{monteCarlo:MonteCarloView;historical?:undefined;parametric?:undefined;joint?:undefined;factors?:never});
-export function sensitivityFactors(report:{factors?:RiskFactorResult[];joint?:unknown;parametric?:unknown;historical?:unknown;monteCarlo?:unknown}):RiskFactorResult[]{
- if(report.monteCarlo||report.joint||report.parametric||report.historical||!Array.isArray(report.factors))throw Error('This report is not an independent sensitivity report. Open its complete scenario, Greek or statistical report.');
- return report.factors;
+type ReportBase = RiskWorkReport & {
+  unassessedDays?: number;
+  incomplete?: boolean;
+  projectionPolicies: ProjectionPolicyReceipt[];
+  displayPolicy: unknown;
+  scenario: { depth: number; isBase: boolean };
+  context: { contextId: string };
+  snapshotId: string;
+  tradeIds?: string[] | null;
+  detail?: string;
+  inputs?: {
+    positions: {
+      tradeId: string;
+      bindingId: string;
+      bookId: string;
+      measure: string;
+    }[];
+    markets: { definitions: { revisionId: string } }[];
+    pricingPolicy?: { futuresOptions?: Partial<OptionValuationPolicy> | null };
+  };
+  excludedPositions?: ExcludedPosition[];
+  scenarioPolicy?: string | null;
+  optionCalibrations?: unknown[];
+};
+export type RiskFactorResult = {
+  factor: RiskFactor;
+  bump: string;
+  totals: RiskTotal[];
+  positions: RiskPosition[];
+};
+export type RiskSensitivityReport = ReportBase & {
+  monteCarlo?: undefined;
+  joint?: undefined;
+  parametric?: undefined;
+  historical?: undefined;
+  factors: RiskFactorResult[];
+};
+export type RiskReport =
+  | RiskSensitivityReport
+  | (ReportBase & {
+      monteCarlo?: undefined;
+      joint: JointReport;
+      parametric?: undefined;
+      historical?: undefined;
+      factors?: never;
+    })
+  | (ReportBase & {
+      monteCarlo?: undefined;
+      parametric: ParametricView;
+      joint?: undefined;
+      historical?: undefined;
+      factors?: never;
+    })
+  | (ReportBase & {
+      monteCarlo?: undefined;
+      historical: HistoricalView;
+      parametric?: undefined;
+      joint?: undefined;
+      factors?: never;
+    })
+  | (ReportBase & {
+      monteCarlo: MonteCarloView;
+      historical?: undefined;
+      parametric?: undefined;
+      joint?: undefined;
+      factors?: never;
+    });
+export function sensitivityFactors(report: {
+  factors?: RiskFactorResult[];
+  joint?: unknown;
+  parametric?: unknown;
+  historical?: unknown;
+  monteCarlo?: unknown;
+}): RiskFactorResult[] {
+  if (
+    report.monteCarlo ||
+    report.joint ||
+    report.parametric ||
+    report.historical ||
+    !Array.isArray(report.factors)
+  )
+    throw Error(
+      "This report is not an independent sensitivity report. Open its complete scenario, Greek or statistical report.",
+    );
+  return report.factors;
 }
-export function riskWorkDetails(report:RiskWorkReport){
+export function riskWorkDetails(report: RiskWorkReport) {
   return [
     `Materialization · ${report.work.rebuiltCurveNodes} curve nodes evaluated · ${report.work.reusedCurveNodes} reused.`,
-    ...report.connectedScenarios.map((m,i)=>`Connected market ${i+1} · ${m.work.evaluatedNodes} graph nodes evaluated · ${m.work.reusedReads} reused reads · ${m.work.affectedNodes} affected nodes · ${m.work.traversedAffectedEdges} affected edges traversed · ${m.preparation.sourceCompilations} source compilations · ${m.preparation.declaredSourceNodes} declared source nodes.`),
+    ...report.connectedScenarios.map(
+      (m, i) =>
+        `Connected market ${i + 1} · ${m.work.evaluatedNodes} graph nodes evaluated · ${m.work.reusedReads} reused reads · ${m.work.affectedNodes} affected nodes · ${m.work.traversedAffectedEdges} affected edges traversed · ${m.preparation.sourceCompilations} source compilations · ${m.preparation.declaredSourceNodes} declared source nodes.`,
+    ),
   ];
 }

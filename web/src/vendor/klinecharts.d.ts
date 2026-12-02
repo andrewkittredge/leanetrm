@@ -1,1 +1,1 @@
-export * from 'klinecharts';
+export * from "klinecharts";

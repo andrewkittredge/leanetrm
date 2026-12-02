@@ -1,11 +1,22 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  withBrowserPage,
+  browserTestTimeout,
+} from "./browser-page.mjs";
 
-for(const kind of ['exercise','swing'])for(const code of [kind+'_election_conflict',kind==='swing'?'swing_feasibility':'exercise_election'])
-test(`a lost ${kind} refusal releases its exact retry after ${code}`,{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<main></main>',async evaluate=>{
-  const result=await evaluate(`(async()=>{
+for (const kind of ["exercise", "swing"])
+  for (const code of [
+    kind + "_election_conflict",
+    kind === "swing" ? "swing_feasibility" : "exercise_election",
+  ])
+    test(
+      `a lost ${kind} refusal releases its exact retry after ${code}`,
+      { skip: !browserAvailable, timeout: browserTestTimeout },
+      async () => {
+        await withBrowserPage("<main></main>", async (evaluate) => {
+          const result = await evaluate(`(async()=>{
    const kind=${JSON.stringify(kind)},code=${JSON.stringify(code)},day='2041-02-01',ctx={snapshotId:'frame',knowledgeMode:'current'};
    const {setupExerciseAction}=await import('/ticket-exercise-action.js');
    const base={allowed:true,tradeId:'trade',instrumentId:'binding',expectedRevision:1,readContextId:'held',label:'Record',
@@ -40,15 +51,27 @@ test(`a lost ${kind} refusal releases its exact retry after ${code}`,{skip:!brow
    retry().click();await tick();const pending=editor.pending();host.querySelector('.ticket-refresh-'+kind)?.click();await tick();
    return {deniedPending,pending,reads,writes,available:!host.querySelector('.ticket-record-'+kind).disabled};
   })()`);
-  assert.ok(result.deniedPending);assert.deepEqual(result.writes,[result.writes[0],result.writes[0],result.writes[0]]);
-  assert.deepEqual([result.pending,result.reads,result.available],[false,1,true]);
- });
-});
+          assert.ok(result.deniedPending);
+          assert.deepEqual(result.writes, [
+            result.writes[0],
+            result.writes[0],
+            result.writes[0],
+          ]);
+          assert.deepEqual(
+            [result.pending, result.reads, result.available],
+            [false, 1, true],
+          );
+        });
+      },
+    );
 
-for(const failure of ['write','removal'])test(`election recovery survives a ticket remount after a storage ${failure} failure`,
- {skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<div id="host"></div>',async evaluate=>{
-  await evaluate(`(async()=>{
+for (const failure of ["write", "removal"])
+  test(
+    `election recovery survives a ticket remount after a storage ${failure} failure`,
+    { skip: !browserAvailable, timeout: browserTestTimeout },
+    async () => {
+      await withBrowserPage('<div id="host"></div>', async (evaluate) => {
+        await evaluate(`(async()=>{
    const {setupTicket}=await import('/ticket-controller.js');
    const storage=Storage.prototype,blocked=${JSON.stringify(failure)}==='write'?'setItem':'removeItem',original=storage[blocked];
    window.failures=0;
@@ -106,27 +129,56 @@ for(const failure of ['write','removal'])test(`election recovery survives a tick
    form.requestSubmit();await until(()=>!!find(retry));
    window.reconcile=async()=>{find(retry).click();await until(()=>writes.length===2&&controls().record);};
   })()`);
-  assert.match(await evaluate("document.querySelector('.ticket-exercise-groups')?.textContent??''"),/Gross counted \(EUR\).*2,000/);
-  const ready={record:true,retry:false};
-  for(const scope of [{actor:'actor-b'},{tradeId:'trade-b'},{bindingId:'binding-b'},{revision:2},{snapshotId:'frame-b'}])
-   assert.deepEqual(await evaluate(`mount(${JSON.stringify(scope)})`),ready);
-  assert.deepEqual(await evaluate('mount()'),{record:false,retry:true});
-  await evaluate('reconcile()');
-  assert.deepEqual(await evaluate('writes[1]'),await evaluate('writes[0]'));
-  assert.equal(await evaluate('prepares.length'),1);
-  assert.ok(await evaluate('failures>0'));
-  if(failure==='removal'){
-   const stored=await evaluate("JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(key=>key.startsWith('deal-ticket-exercise:'))))");
-   assert.deepEqual(stored,await evaluate('writes[0]'),'storage still contains the original command when its removal fails');
-  }
-  assert.deepEqual(await evaluate('mount()'),ready);
- });
-});
+        assert.match(
+          await evaluate(
+            "document.querySelector('.ticket-exercise-groups')?.textContent??''",
+          ),
+          /Gross counted \(EUR\).*2,000/,
+        );
+        const ready = { record: true, retry: false };
+        for (const scope of [
+          { actor: "actor-b" },
+          { tradeId: "trade-b" },
+          { bindingId: "binding-b" },
+          { revision: 2 },
+          { snapshotId: "frame-b" },
+        ])
+          assert.deepEqual(
+            await evaluate(`mount(${JSON.stringify(scope)})`),
+            ready,
+          );
+        assert.deepEqual(await evaluate("mount()"), {
+          record: false,
+          retry: true,
+        });
+        await evaluate("reconcile()");
+        assert.deepEqual(
+          await evaluate("writes[1]"),
+          await evaluate("writes[0]"),
+        );
+        assert.equal(await evaluate("prepares.length"), 1);
+        assert.ok(await evaluate("failures>0"));
+        if (failure === "removal") {
+          const stored = await evaluate(
+            "JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(key=>key.startsWith('deal-ticket-exercise:'))))",
+          );
+          assert.deepEqual(
+            stored,
+            await evaluate("writes[0]"),
+            "storage still contains the original command when its removal fails",
+          );
+        }
+        assert.deepEqual(await evaluate("mount()"), ready);
+      });
+    },
+  );
 
-test('an explicit reread clears a stale exercise message and a recorded reread keeps its receipt status',
- {skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<div id="host"></div>',async evaluate=>{
-  const statuses=await evaluate(`(async()=>{
+test(
+  "an explicit reread clears a stale exercise message and a recorded reread keeps its receipt status",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage('<div id="host"></div>', async (evaluate) => {
+      const statuses = await evaluate(`(async()=>{
    const {setupExerciseAction}=await import('/ticket-exercise-action.js');
    const context={snapshotId:'frame',knowledgeMode:'current'},day='2041-02-01';
    const action={allowed:true,label:'Record exercise',preparePath:'/api/gas/exercise/prepare',recordPath:'/api/gas/exercise/record',
@@ -155,18 +207,22 @@ test('an explicit reread clears a stale exercise message and a recorded reread k
    find('.ticket-refresh-exercise').click();await new Promise(resolve=>setTimeout(resolve,0));const refreshed=message();
    await submit();return [conflict,refreshed,message()];
   })()`);
-  assert.match(statuses[0],/Refresh the trade/);
-  assert.doesNotMatch(statuses[1],/Refresh the trade/);
-  assert.equal(statuses[2],'Exercise election recorded.');
- });
-});
+      assert.match(statuses[0], /Refresh the trade/);
+      assert.doesNotMatch(statuses[1], /Refresh the trade/);
+      assert.equal(statuses[2], "Exercise election recorded.");
+    });
+  },
+);
 
-for(const firstRefusal of [true,false])
-test(firstRefusal?'a first swing payload refusal allows editing and recording a smaller range':
- 'a swing election keeps zero explicit and retries the original range after a lost reply and payload refusal',
- {skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<div id="host"></div>',async evaluate=>{
-  const result=await evaluate(`(async()=>{
+for (const firstRefusal of [true, false])
+  test(
+    firstRefusal
+      ? "a first swing payload refusal allows editing and recording a smaller range"
+      : "a swing election keeps zero explicit and retries the original range after a lost reply and payload refusal",
+    { skip: !browserAvailable, timeout: browserTestTimeout },
+    async () => {
+      await withBrowserPage('<div id="host"></div>', async (evaluate) => {
+        const result = await evaluate(`(async()=>{
    const {setupExerciseAction}=await import('/ticket-exercise-action.js');
    const context={snapshotId:'frame',knowledgeMode:'current'};
    const firstRefusal=${firstRefusal};
@@ -214,21 +270,40 @@ test(firstRefusal?'a first swing payload refusal allows editing and recording a 
    await until(()=>!host.querySelector('.ticket-record-swing').disabled);
    return {empty,corrected,prepares,writes};
   })()`);
-  assert.ok(result.empty);assert.ok(result.corrected);
-  assert.equal(result.prepares.length,firstRefusal?2:1);assert.equal(result.prepares[0].quantity,'0');
-  if(firstRefusal){
-   assert.equal(result.prepares[1].lastDay,result.prepares[1].firstDay);
-   assert.deepEqual(result.writes.map(w=>w.elections.length),[2,1]);
-   assert.notEqual(result.writes[0].operationId,result.writes[1].operationId);
-  }
-  else assert.deepEqual(result.writes,[result.writes[0],result.writes[0],result.writes[0]]);
-  assert.equal(result.writes[0].expectedHeads[2].revisionId,'saved-head');
- });
-});
+        assert.ok(result.empty);
+        assert.ok(result.corrected);
+        assert.equal(result.prepares.length, firstRefusal ? 2 : 1);
+        assert.equal(result.prepares[0].quantity, "0");
+        if (firstRefusal) {
+          assert.equal(result.prepares[1].lastDay, result.prepares[1].firstDay);
+          assert.deepEqual(
+            result.writes.map((w) => w.elections.length),
+            [2, 1],
+          );
+          assert.notEqual(
+            result.writes[0].operationId,
+            result.writes[1].operationId,
+          );
+        } else
+          assert.deepEqual(result.writes, [
+            result.writes[0],
+            result.writes[0],
+            result.writes[0],
+          ]);
+        assert.equal(
+          result.writes[0].expectedHeads[2].revisionId,
+          "saved-head",
+        );
+      });
+    },
+  );
 
-test('the election ticket labels one gas day and multiple gas days',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<main></main>',async evaluate=>{
-  const labels=await evaluate(`(async()=>{
+test(
+  "the election ticket labels one gas day and multiple gas days",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage("<main></main>", async (evaluate) => {
+      const labels = await evaluate(`(async()=>{
    const {swingContractDetails}=await import('/ticket-swing.js');
    const first={from:'2041-01-31',through:'2041-01-31',days:1,limitPeriod:'delivery_month',changesUsed:0,changeCount:null,
     appliedLower:null,appliedUpper:null,remainingLower:null,remainingUpper:null,elected:'0',remainingMinimum:'0',remainingMaximum:'100',
@@ -238,6 +313,7 @@ test('the election ticket labels one gas day and multiple gas days',{skip:!brows
    const ticket=swingContractDetails({source:'Gas'},'MMBtu',s=>s,undefined,action);
    return Array.from(ticket.querySelectorAll('[aria-label="Period limits and elections"] tbody tr'),r=>r.cells[0].textContent.split(' · ').at(-1));
   })()`);
-  assert.deepEqual(labels,['1 gas day','2 gas days']);
- });
-});
+      assert.deepEqual(labels, ["1 gas day", "2 gas days"]);
+    });
+  },
+);

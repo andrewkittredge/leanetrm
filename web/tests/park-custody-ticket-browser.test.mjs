@@ -1,9 +1,13 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  withBrowserPage,
+  browserTestTimeout,
+} from "./browser-page.mjs";
 
-const page='<div id="park-loan-page"></div><div id="terms"></div>';
-const fixture=`
+const page = '<div id="park-loan-page"></div><div id="terms"></div>';
+const fixture = `
 const {setupParkLoanTicket,readParkLoanView}=await import('/park-loan-trade-view.js');
 window.calls=[];window.bookings=[];window.saved=[];window.historical=false;window.actor='synthetic-actor';window.wrongContext=false;window.wrongProfile=false;window.wrongTarget=false;window.overviewOverride=null;
 const product='physical_gas_park_loan',nativeProduct='physical_gas_park_custody',profile='physical_gas_park_custody_v1';
@@ -34,60 +38,200 @@ window.holding={tradeId:'synthetic-trade',bindingId:'synthetic-binding',revision
 window.readCustody=context=>readParkLoanView(api,context,holding,{actor:()=>actor});
 `;
 
-test('provider custody selects independent references and explicit no inventory, then recovers its original booking',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
- await evaluate(`(async()=>{${fixture}await editor.begin();await until(()=>document.querySelector('[data-field=profile] select')?.options.length===2);})()`);
- assert.equal(await evaluate("document.querySelector('[data-field=fixed_fee_amount]')===null"),true);
- assert.equal(await evaluate("[...document.querySelectorAll('.ticket-control')].every(input=>input.value==='')"),true);
- await evaluate("(async()=>{setTerm('profile',custodyDraft.trade.profile);await until(()=>!!document.querySelector('[data-field=fixed_fee_amount] input'));setTerm('perspective','provider');await until(()=>!!document.querySelector('[data-field=owned_account] option[value=none]'));for(const[id,value]of Object.entries(custodyDraft.trade))if(id!=='profile')setTerm(id,value);await until(()=>document.querySelector('.ticket-book')?.disabled===false);document.querySelector('.ticket-book').click();await until(()=>bookings.length===1&&editor.pending());editor.reset();await editor.begin();await until(()=>document.querySelectorAll('.ticket-booking button').length===2);})()");
- assert.equal(await evaluate('bookings[0].draft.trade.owned_account'),'none');assert.equal(await evaluate('bookings[0].draft.trade.fixed_fee_amount'),'12.34567890123456789');
- assert.equal(await evaluate("document.querySelector('[data-field=mark_curve]')===null"),true);
- await evaluate("(async()=>{[...document.querySelectorAll('.ticket-booking button')].find(button=>button.textContent==='Check booking status').click();await until(()=>saved.length===1);})()");
- assert.equal(await evaluate("calls.find(call=>call.path==='tickets/status').body.product"),'physical_gas_park_loan');
- assert.equal(await evaluate("calls.find(call=>call.path==='tickets/status').body.profile"),'physical_gas_park_custody_v1');
- assert.deepEqual(await evaluate('saved'),['synthetic-trade']);assert.equal(await evaluate('bookings.length'),1);
-}));
+test(
+  "provider custody selects independent references and explicit no inventory, then recovers its original booking",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  () =>
+    withBrowserPage(page, async (evaluate) => {
+      await evaluate(
+        `(async()=>{${fixture}await editor.begin();await until(()=>document.querySelector('[data-field=profile] select')?.options.length===2);})()`,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=fixed_fee_amount]')===null",
+        ),
+        true,
+      );
+      assert.equal(
+        await evaluate(
+          "[...document.querySelectorAll('.ticket-control')].every(input=>input.value==='')",
+        ),
+        true,
+      );
+      await evaluate(
+        "(async()=>{setTerm('profile',custodyDraft.trade.profile);await until(()=>!!document.querySelector('[data-field=fixed_fee_amount] input'));setTerm('perspective','provider');await until(()=>!!document.querySelector('[data-field=owned_account] option[value=none]'));for(const[id,value]of Object.entries(custodyDraft.trade))if(id!=='profile')setTerm(id,value);await until(()=>document.querySelector('.ticket-book')?.disabled===false);document.querySelector('.ticket-book').click();await until(()=>bookings.length===1&&editor.pending());editor.reset();await editor.begin();await until(()=>document.querySelectorAll('.ticket-booking button').length===2);})()",
+      );
+      assert.equal(
+        await evaluate("bookings[0].draft.trade.owned_account"),
+        "none",
+      );
+      assert.equal(
+        await evaluate("bookings[0].draft.trade.fixed_fee_amount"),
+        "12.34567890123456789",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=mark_curve]')===null",
+        ),
+        true,
+      );
+      await evaluate(
+        "(async()=>{[...document.querySelectorAll('.ticket-booking button')].find(button=>button.textContent==='Check booking status').click();await until(()=>saved.length===1);})()",
+      );
+      assert.equal(
+        await evaluate(
+          "calls.find(call=>call.path==='tickets/status').body.product",
+        ),
+        "physical_gas_park_loan",
+      );
+      assert.equal(
+        await evaluate(
+          "calls.find(call=>call.path==='tickets/status').body.profile",
+        ),
+        "physical_gas_park_custody_v1",
+      );
+      assert.deepEqual(await evaluate("saved"), ["synthetic-trade"]);
+      assert.equal(await evaluate("bookings.length"), 1);
+    }),
+);
 
-test('custody retained inspection renders backend balances without a commodity market read',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
- await evaluate(`(async()=>{${fixture}window.detail=await readParkLoanView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor});detail.view('UTC').termsContent(document.querySelector('#terms'));await until(()=>document.querySelector('#terms [data-field=owned_account] .ticket-value')?.textContent==='Not applicable for provider');})()`);
- assert.match(await evaluate("document.querySelector('#terms').textContent"),/450 Synthetic unit/);
- assert.equal(await evaluate("calls.every(call=>['tickets/trade','tickets/description','tickets/choices'].includes(call.path))"),true);
- assert.deepEqual(await evaluate("calls.filter(call=>call.path==='tickets/trade').map(call=>call.body.product)"),['physical_gas_park_custody','physical_gas_park_custody']);
- assert.equal(await evaluate("document.querySelectorAll('#terms input,#terms select').length"),0);
-}));
+test(
+  "custody retained inspection renders backend balances without a commodity market read",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  () =>
+    withBrowserPage(page, async (evaluate) => {
+      await evaluate(
+        `(async()=>{${fixture}window.detail=await readParkLoanView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor});detail.view('UTC').termsContent(document.querySelector('#terms'));await until(()=>document.querySelector('#terms [data-field=owned_account] .ticket-value')?.textContent==='Not applicable for provider');})()`,
+      );
+      assert.match(
+        await evaluate("document.querySelector('#terms').textContent"),
+        /450 Synthetic unit/,
+      );
+      assert.equal(
+        await evaluate(
+          "calls.every(call=>['tickets/trade','tickets/description','tickets/choices'].includes(call.path))",
+        ),
+        true,
+      );
+      assert.deepEqual(
+        await evaluate(
+          "calls.filter(call=>call.path==='tickets/trade').map(call=>call.body.product)",
+        ),
+        ["physical_gas_park_custody", "physical_gas_park_custody"],
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelectorAll('#terms input,#terms select').length",
+        ),
+        0,
+      );
+    }),
+);
 
-test('custody historical entry and mismatched retained context withhold the ticket',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
- await evaluate(`(async()=>{${fixture}historical=true;window.refusal=await editor.begin().then(()=>'',error=>error.message);})()`);
- assert.match(await evaluate('refusal'),/Return to working data/);assert.deepEqual(await evaluate('calls'),[]);
- const message=await evaluate("(async()=>{wrongContext=true;return readCustody({snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'}).then(()=>'',error=>error.message);})()");
- assert.match(message,/does not match/);
-}));
+test(
+  "custody historical entry and mismatched retained context withhold the ticket",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  () =>
+    withBrowserPage(page, async (evaluate) => {
+      await evaluate(
+        `(async()=>{${fixture}historical=true;window.refusal=await editor.begin().then(()=>'',error=>error.message);})()`,
+      );
+      assert.match(await evaluate("refusal"), /Return to working data/);
+      assert.deepEqual(await evaluate("calls"), []);
+      const message = await evaluate(
+        "(async()=>{wrongContext=true;return readCustody({snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'}).then(()=>'',error=>error.message);})()",
+      );
+      assert.match(message, /does not match/);
+    }),
+);
 
-test('custody inspection refuses a different profile or immutable lifecycle target under the same retained context',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
- await evaluate(`(async()=>{${fixture}})()`);
- for(const flag of ['wrongProfile','wrongTarget']){
-  const message=await evaluate(`(async()=>{wrongProfile=false;wrongTarget=false;window[${JSON.stringify(flag)}]=true;return readCustody({snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'}).then(()=>'',error=>error.message);})()`);
-  assert.match(message,/custody.*profile.*target/i);
- }
-}));
+test(
+  "custody inspection refuses a different profile or immutable lifecycle target under the same retained context",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  () =>
+    withBrowserPage(page, async (evaluate) => {
+      await evaluate(`(async()=>{${fixture}})()`);
+      for (const flag of ["wrongProfile", "wrongTarget"]) {
+        const message = await evaluate(
+          `(async()=>{wrongProfile=false;wrongTarget=false;window[${JSON.stringify(flag)}]=true;return readCustody({snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'}).then(()=>'',error=>error.message);})()`,
+        );
+        assert.match(message, /custody.*profile.*target/i);
+      }
+    }),
+);
 
+test(
+  "retained custody history formats only explicitly marked instants in each user zone and preserves exact titles",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  () =>
+    withBrowserPage(page, async (evaluate) => {
+      const raw = "2041-01-01T00:00:01.1234560+00:00";
+      await evaluate(
+        `(async()=>{${fixture}overviewOverride=[{label:'Recorded custody observations',values:[{label:'Observed time',value:${JSON.stringify(raw)},kind:'instant'},{label:'Evidence',value:${JSON.stringify(raw)}},{label:'Accepted time',value:'Synthetic note: the operator wrote 16:00 local'}]}];window.custodyHistory=await readCustody({snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'});window.dispose=custodyHistory.view('UTC').termsContent(document.querySelector('#terms'));})()`,
+      );
+      const row = (label) =>
+        `document.querySelector('#terms .physical-instrument [data-field="${label}"] dd')`;
+      assert.deepEqual(
+        await evaluate(
+          `({text:${row("Observed time")}.textContent,title:${row("Observed time")}.title})`,
+        ),
+        { text: "2041-01-01 00:00:01.1234560 UTC", title: raw },
+      );
+      assert.deepEqual(
+        await evaluate(
+          `({text:${row("Evidence")}.textContent,title:${row("Evidence")}.title})`,
+        ),
+        { text: raw, title: "" },
+      );
+      assert.equal(
+        await evaluate(`${row("Accepted time")}.textContent`),
+        "Synthetic note: the operator wrote 16:00 local",
+      );
+      await evaluate(
+        "dispose();dispose=custodyHistory.view('America/Chicago').termsContent(document.querySelector('#terms'))",
+      );
+      assert.deepEqual(
+        await evaluate(
+          `({text:${row("Observed time")}.textContent,title:${row("Observed time")}.title})`,
+        ),
+        {
+          text: "2040-12-31 18:00:01.1234560 UTC-06:00 · America/Chicago",
+          title: raw,
+        },
+      );
+      assert.equal(await evaluate(`${row("Evidence")}.textContent`), raw);
+    }),
+);
 
-test('retained custody history formats only explicitly marked instants in each user zone and preserves exact titles', {skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
- const raw='2041-01-01T00:00:01.1234560+00:00';
- await evaluate(`(async()=>{${fixture}overviewOverride=[{label:'Recorded custody observations',values:[{label:'Observed time',value:${JSON.stringify(raw)},kind:'instant'},{label:'Evidence',value:${JSON.stringify(raw)}},{label:'Accepted time',value:'Synthetic note: the operator wrote 16:00 local'}]}];window.custodyHistory=await readCustody({snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'});window.dispose=custodyHistory.view('UTC').termsContent(document.querySelector('#terms'));})()`);
- const row=label=>`document.querySelector('#terms .physical-instrument [data-field="${label}"] dd')`;
- assert.deepEqual(await evaluate(`({text:${row('Observed time')}.textContent,title:${row('Observed time')}.title})`),{text:'2041-01-01 00:00:01.1234560 UTC',title:raw});
- assert.deepEqual(await evaluate(`({text:${row('Evidence')}.textContent,title:${row('Evidence')}.title})`),{text:raw,title:''});
- assert.equal(await evaluate(`${row('Accepted time')}.textContent`),'Synthetic note: the operator wrote 16:00 local');
- await evaluate("dispose();dispose=custodyHistory.view('America/Chicago').termsContent(document.querySelector('#terms'))");
- assert.deepEqual(await evaluate(`({text:${row('Observed time')}.textContent,title:${row('Observed time')}.title})`),{text:'2040-12-31 18:00:01.1234560 UTC-06:00 · America/Chicago',title:raw});
- assert.equal(await evaluate(`${row('Evidence')}.textContent`),raw);
-}));
-
-test('invalid or unsupported overview instant markers withhold retained custody history instead of guessing a value', {skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
- await evaluate(`(async()=>{${fixture}})()`);
- for(const row of [{label:'Observed',value:'2041-01-01T00:00:00Z',kind:'date'},{label:'Observed',value:'2041-01-01T00:00:00Z',kind:null},{label:'Observed',value:'2041-01-01T00:00:00Z',kind:true},{label:'Observed',value:'Synthetic evidence only',kind:'instant'},{label:'Observed',value:'2041-01-01T00:00:00.00000001Z',kind:'instant'}]){
-  const message=await evaluate(`(async()=>{overviewOverride=[{label:'Raw observations',values:[${JSON.stringify(row)}]}];return readCustody({snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'}).then(()=>'',error=>error.message);})()`);
-  assert.match(message,/overview|instant|marker/i,JSON.stringify(row));
- }
- assert.equal(await evaluate("document.querySelector('#terms').childElementCount"),0);
-}));
+test(
+  "invalid or unsupported overview instant markers withhold retained custody history instead of guessing a value",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  () =>
+    withBrowserPage(page, async (evaluate) => {
+      await evaluate(`(async()=>{${fixture}})()`);
+      for (const row of [
+        { label: "Observed", value: "2041-01-01T00:00:00Z", kind: "date" },
+        { label: "Observed", value: "2041-01-01T00:00:00Z", kind: null },
+        { label: "Observed", value: "2041-01-01T00:00:00Z", kind: true },
+        {
+          label: "Observed",
+          value: "Synthetic evidence only",
+          kind: "instant",
+        },
+        {
+          label: "Observed",
+          value: "2041-01-01T00:00:00.00000001Z",
+          kind: "instant",
+        },
+      ]) {
+        const message = await evaluate(
+          `(async()=>{overviewOverride=[{label:'Raw observations',values:[${JSON.stringify(row)}]}];return readCustody({snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'}).then(()=>'',error=>error.message);})()`,
+        );
+        assert.match(message, /overview|instant|marker/i, JSON.stringify(row));
+      }
+      assert.equal(
+        await evaluate("document.querySelector('#terms').childElementCount"),
+        0,
+      );
+    }),
+);

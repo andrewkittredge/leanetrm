@@ -3,4 +3,5 @@ dist/
 # Pages and stylesheets keep their hand layout: the build and several checks match their text.
 src/*.html
 src/*.css
+# Retained test data.
 tests/fixtures/

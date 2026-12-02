@@ -1,9 +1,17 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  browserTestTimeout,
+  withBrowserPage,
+} from "./browser-page.mjs";
 
-test('a late earlier option status settles only its submitting actor and cannot clear another actor request',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
- const result=await evaluate(`(async()=>{
+test(
+  "a late earlier option status settles only its submitting actor and cannot clear another actor request",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  () =>
+    withBrowserPage('<div id="host"></div>', async (evaluate) => {
+      const result = await evaluate(`(async()=>{
   const {readOptionView}=await import('/futures-option-view.js');let actor='synthetic-a';const replies={},callbacks=[];
   for(const person of ['synthetic-a','synthetic-b'])sessionStorage.setItem('option-lifecycle-request:'+person+':synthetic-trade',JSON.stringify({operationId:person+'-operation',path:'options/exercise',body:{tradeId:'synthetic-trade',lots:'1'},uncertain:true}));
   const api=async(path,body)=>path==='options/holding'?{tradeId:'synthetic-trade',lots:'2',openLots:'2',events:[],commissions:[]}:new Promise(resolve=>replies[actor]=resolve);
@@ -16,5 +24,11 @@ test('a late earlier option status settles only its submitting actor and cannot 
   const restored=!document.querySelector('#option-lifecycle-status').hidden,observed=[...callbacks];
   replies['synthetic-b']({operationId:'synthetic-b-operation',tradeId:h.tradeId,kind:'exercise'});await tick();return {retained:before!==null&&before===after,restored,callbacks:observed,settledA:sessionStorage.getItem('option-lifecycle-request:synthetic-a:synthetic-trade')===null};
  })()`);
- assert.deepEqual(result,{retained:true,restored:true,callbacks:[],settledA:true});
-}));
+      assert.deepEqual(result, {
+        retained: true,
+        restored: true,
+        callbacks: [],
+        settledA: true,
+      });
+    }),
+);

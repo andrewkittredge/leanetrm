@@ -1,10 +1,19 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  withBrowserPage,
+  browserTestTimeout,
+} from "./browser-page.mjs";
 
-test('payment-date filters and hover text retain dates across display zones while publication events retain instants',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<link rel="stylesheet" href="/vendor/tabulator.css"><div id="host" style="width:1000px"></div>',async evaluate=>{
-  await evaluate(`(async()=>{
+test(
+  "payment-date filters and hover text retain dates across display zones while publication events retain instants",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(
+      '<link rel="stylesheet" href="/vendor/tabulator.css"><div id="host" style="width:1000px"></div>',
+      async (evaluate) => {
+        await evaluate(`(async()=>{
    const {scheduleGridData}=await import('/schedule-grid.js'),{renderDataGrid}=await import('/data-grid.js');
    const at='2027-02-01T00:00:00.123456+00:00';
    const column=(id,label,measure)=>({id,label,measure,unit:null,input:[]});
@@ -18,23 +27,52 @@ test('payment-date filters and hover text retain dates across display zones whil
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
    };
   })()`);
-  const events=[];
-  for(const zone of ['America/Chicago','Asia/Kathmandu']){
-   await evaluate(`draw(${JSON.stringify(zone)})`);
-   assert.deepEqual(await evaluate("[...document.querySelector('[aria-label=\"Filter Payment date\"]').options].map(o=>o.textContent)"),['All values','Feb 1, 2027']);
-   assert.deepEqual(await evaluate("{const cell=document.querySelector('.tabulator-tableholder [tabulator-field=c1] span');[cell.textContent,cell.title]}"),['Feb 1, 2027','2027-02-01']);
-   assert.equal(await evaluate("document.querySelector('.tabulator-tableholder [tabulator-field=c2] span').title"),'2027-02-01T00:00:00.123456+00:00');
-   events.push(await evaluate("document.querySelector('.tabulator-tableholder [tabulator-field=c2]').textContent"));
-   assert.equal(await evaluate("schedule.rows[0].cells['trade.payment'].value"),'2027-02-01T00:00:00.123456+00:00');
-  }
-  assert.notEqual(events[0],events[1]);
- });
-});
+        const events = [];
+        for (const zone of ["America/Chicago", "Asia/Kathmandu"]) {
+          await evaluate(`draw(${JSON.stringify(zone)})`);
+          assert.deepEqual(
+            await evaluate(
+              "[...document.querySelector('[aria-label=\"Filter Payment date\"]').options].map(o=>o.textContent)",
+            ),
+            ["All values", "Feb 1, 2027"],
+          );
+          assert.deepEqual(
+            await evaluate(
+              "{const cell=document.querySelector('.tabulator-tableholder [tabulator-field=c1] span');[cell.textContent,cell.title]}",
+            ),
+            ["Feb 1, 2027", "2027-02-01"],
+          );
+          assert.equal(
+            await evaluate(
+              "document.querySelector('.tabulator-tableholder [tabulator-field=c2] span').title",
+            ),
+            "2027-02-01T00:00:00.123456+00:00",
+          );
+          events.push(
+            await evaluate(
+              "document.querySelector('.tabulator-tableholder [tabulator-field=c2]').textContent",
+            ),
+          );
+          assert.equal(
+            await evaluate("schedule.rows[0].cells['trade.payment'].value"),
+            "2027-02-01T00:00:00.123456+00:00",
+          );
+        }
+        assert.notEqual(events[0], events[1]);
+      },
+    );
+  },
+);
 
 // A disposable browser and static server draw a synthetic schedule view in the real grid dependency; no application runtime is attached.
-test('a schedule draws as a tree with coloured header groups, decorations and the backend totals',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<link rel="stylesheet" href="/vendor/tabulator.css"><link rel="stylesheet" href="/app.css"><div id="host" style="width:1200px"></div>',async evaluate=>{
-  await evaluate(`(async()=>{
+test(
+  "a schedule draws as a tree with coloured header groups, decorations and the backend totals",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(
+      '<link rel="stylesheet" href="/vendor/tabulator.css"><link rel="stylesheet" href="/app.css"><div id="host" style="width:1200px"></div>',
+      async (evaluate) => {
+        await evaluate(`(async()=>{
    const {scheduleGridData}=await import('/schedule-grid.js'),{renderDataGrid}=await import('/data-grid.js');
    const col=(id,label,unit,measure)=>({id,label,unit,measure,input:[]});
    const d={product:'synthetic_flow',version:1,rowShape:'flow',tradeFields:[],sideLimits:[],levels:['month','day'],modes:['new'],tabs:[],
@@ -51,21 +89,69 @@ test('a schedule draws as a tree with coloured header groups, decorations and th
     tree:{parents:g.parents,open:new Set(['2026-11']),onToggle:(key,open)=>toggles.push([key,open])}}))]);
    await new Promise(r=>setTimeout(r,100));
   })()`);
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.grid-group-title')].map(n=>[n.textContent,n.style.getPropertyValue('--group-colour')])"),[['Leg A','var(--side-gas)'],['Trade','var(--side-neutral)']]);
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.tabulator-tableholder .tabulator-row')].map(r=>r.dataset.rowKey)"),['2026-11','2026-11-01','2026-11-02']);
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.tabulator-tableholder .delivered-row')].map(r=>r.dataset.rowKey)"),['2026-11-01']);
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.tabulator-tableholder .grid-changed')].map(n=>n.closest('.tabulator-row').dataset.rowKey)"),['2026-11-02']);
-  assert.equal(await evaluate("document.querySelectorAll('.tabulator-tableholder .grid-source').length"),3);
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.tabulator-calcs-holder .tabulator-cell')].map(c=>c.textContent)"),['Total','-7','99'],'the backend totals, not the sum of the rows');
-  await evaluate("document.querySelector('.tabulator-data-tree-control').click()");
-  assert.deepEqual(await evaluate('toggles'),[['2026-11',false]]);
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.tabulator-tableholder .tabulator-row')].map(r=>r.dataset.rowKey)"),['2026-11']);
- });
-});
+        assert.deepEqual(
+          await evaluate(
+            "[...document.querySelectorAll('.grid-group-title')].map(n=>[n.textContent,n.style.getPropertyValue('--group-colour')])",
+          ),
+          [
+            ["Leg A", "var(--side-gas)"],
+            ["Trade", "var(--side-neutral)"],
+          ],
+        );
+        assert.deepEqual(
+          await evaluate(
+            "[...document.querySelectorAll('.tabulator-tableholder .tabulator-row')].map(r=>r.dataset.rowKey)",
+          ),
+          ["2026-11", "2026-11-01", "2026-11-02"],
+        );
+        assert.deepEqual(
+          await evaluate(
+            "[...document.querySelectorAll('.tabulator-tableholder .delivered-row')].map(r=>r.dataset.rowKey)",
+          ),
+          ["2026-11-01"],
+        );
+        assert.deepEqual(
+          await evaluate(
+            "[...document.querySelectorAll('.tabulator-tableholder .grid-changed')].map(n=>n.closest('.tabulator-row').dataset.rowKey)",
+          ),
+          ["2026-11-02"],
+        );
+        assert.equal(
+          await evaluate(
+            "document.querySelectorAll('.tabulator-tableholder .grid-source').length",
+          ),
+          3,
+        );
+        assert.deepEqual(
+          await evaluate(
+            "[...document.querySelectorAll('.tabulator-calcs-holder .tabulator-cell')].map(c=>c.textContent)",
+          ),
+          ["Total", "-7", "99"],
+          "the backend totals, not the sum of the rows",
+        );
+        await evaluate(
+          "document.querySelector('.tabulator-data-tree-control').click()",
+        );
+        assert.deepEqual(await evaluate("toggles"), [["2026-11", false]]);
+        assert.deepEqual(
+          await evaluate(
+            "[...document.querySelectorAll('.tabulator-tableholder .tabulator-row')].map(r=>r.dataset.rowKey)",
+          ),
+          ["2026-11"],
+        );
+      },
+    );
+  },
+);
 
-test('unfinished columns take no space or values in the live schedule',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<link rel="stylesheet" href="/vendor/tabulator.css"><link rel="stylesheet" href="/app.css"><div id="host" style="width:900px"></div>',async evaluate=>{
-  await evaluate(`(async()=>{
+test(
+  "unfinished columns take no space or values in the live schedule",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(
+      '<link rel="stylesheet" href="/vendor/tabulator.css"><link rel="stylesheet" href="/app.css"><div id="host" style="width:900px"></div>',
+      async (evaluate) => {
+        await evaluate(`(async()=>{
    const {scheduleGridData}=await import('/schedule-grid.js'),{renderDataGrid}=await import('/data-grid.js');
    const d={product:'synthetic_flow',version:1,rowShape:'flow',tradeFields:[],sideLimits:[],levels:['month'],modes:['new'],tabs:[],tradeColumns:[],
     sides:[{kind:'physical',pill:'Physical',colour:'gas',min:1,initial:1,max:1,fields:[],soon:null,columns:[{id:'quantity',label:'Quantity',unit:'quantity',measure:'quantity',input:[],soon:null},
@@ -77,8 +163,25 @@ test('unfinished columns take no space or values in the live schedule',{skip:!br
     layout:{order:[],widths:{},sort:[]},onLayout:()=>{},onReady:ready,totals:g.totals,decorate:(r,c)=>g.decorations[r][c]}))]);
    await new Promise(r=>setTimeout(r,100));
   })()`);
-  assert.equal(await evaluate("document.querySelectorAll('.tabulator-col.grid-soon').length"),0);
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.tabulator-col-title')].map(n=>n.textContent)"),['Period','Quantity (MMBtu)']);
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.tabulator-tableholder .tabulator-cell')].map(c=>c.textContent)"),['2026-11','-2,000']);
- });
-});
+        assert.equal(
+          await evaluate(
+            "document.querySelectorAll('.tabulator-col.grid-soon').length",
+          ),
+          0,
+        );
+        assert.deepEqual(
+          await evaluate(
+            "[...document.querySelectorAll('.tabulator-col-title')].map(n=>n.textContent)",
+          ),
+          ["Period", "Quantity (MMBtu)"],
+        );
+        assert.deepEqual(
+          await evaluate(
+            "[...document.querySelectorAll('.tabulator-tableholder .tabulator-cell')].map(c=>c.textContent)",
+          ),
+          ["2026-11", "-2,000"],
+        );
+      },
+    );
+  },
+);

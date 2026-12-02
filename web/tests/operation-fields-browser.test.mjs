@@ -1,9 +1,13 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  browserTestTimeout,
+  withBrowserPage,
+} from "./browser-page.mjs";
 
-const browser={skip:!browserAvailable,timeout:browserTestTimeout};
-const setup=`(async()=>{
+const browser = { skip: !browserAvailable, timeout: browserTestTimeout };
+const setup = `(async()=>{
  const {mountOperationFields}=await import('/operation-fields.js');
  window.clock=[];window.pendingClocks=[];window.slow=false;window.current=true;
  const fields=[
@@ -19,19 +23,57 @@ const setup=`(async()=>{
  window.fill=()=>{pick('profile','step-ratchets');pick('port','port-choice');pick('bands','entries');[...document.querySelectorAll('button')].find(button=>button.textContent==='Add entry').click();pick('lower','0');pick('upper','0.333333333333333333');pick('injection','1/3');pick('at','2032-03-14T08:00:00');};
 })()`;
 
-test('shared operation fields keep facility ratchets, policy and exact port references explicit',browser,()=>withBrowserPage('<div id="fields"></div>',async evaluate=>{
- await evaluate(setup);
- assert.deepEqual(await evaluate("['profile','port','bands','at'].map(name=>document.querySelector('[name='+name+']').value)"),['','','','']);
- assert.equal(await evaluate("document.querySelector('[name=bands] option[value=empty]')===null"),true);
- await evaluate('fill()');
- assert.deepEqual(await evaluate('editor.read()'),{profile:'storage_total_physical_step_ratchets_v1',portId:'synthetic-port',referenceCatalogId:'synthetic-catalog',referenceRevisionId:'synthetic-reference',pointCode:'synthetic_point',bands:[{lower:'0',upper:'0.333333333333333333',injection:'1/3'}],at:'2032-03-14T08:00:00Z'});
- assert.equal(await evaluate('editor.dirty()'),true);
- assert.match(await evaluate('JSON.stringify(editor.references())'),/Synthetic pipeline/);
-}));
+test(
+  "shared operation fields keep facility ratchets, policy and exact port references explicit",
+  browser,
+  () =>
+    withBrowserPage('<div id="fields"></div>', async (evaluate) => {
+      await evaluate(setup);
+      assert.deepEqual(
+        await evaluate(
+          "['profile','port','bands','at'].map(name=>document.querySelector('[name='+name+']').value)",
+        ),
+        ["", "", "", ""],
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[name=bands] option[value=empty]')===null",
+        ),
+        true,
+      );
+      await evaluate("fill()");
+      assert.deepEqual(await evaluate("editor.read()"), {
+        profile: "storage_total_physical_step_ratchets_v1",
+        portId: "synthetic-port",
+        referenceCatalogId: "synthetic-catalog",
+        referenceRevisionId: "synthetic-reference",
+        pointCode: "synthetic_point",
+        bands: [
+          { lower: "0", upper: "0.333333333333333333", injection: "1/3" },
+        ],
+        at: "2032-03-14T08:00:00Z",
+      });
+      assert.equal(await evaluate("editor.dirty()"), true);
+      assert.match(
+        await evaluate("JSON.stringify(editor.references())"),
+        /Synthetic pipeline/,
+      );
+    }),
+);
 
-test('editing facility fields during clock resolution cannot produce a mixed operation',browser,()=>withBrowserPage('<div id="fields"></div>',async evaluate=>{
- await evaluate(setup);
- await evaluate("fill();slow=true;window.result=editor.read().then(value=>({value}),error=>({error:error.message}));pick('upper','9');for(const resolve of pendingClocks)resolve()");
- assert.match((await evaluate('result')).error,/changed|current/i);
- assert.equal(await evaluate("document.querySelector('[name=upper]').value"),'9');
-}));
+test(
+  "editing facility fields during clock resolution cannot produce a mixed operation",
+  browser,
+  () =>
+    withBrowserPage('<div id="fields"></div>', async (evaluate) => {
+      await evaluate(setup);
+      await evaluate(
+        "fill();slow=true;window.result=editor.read().then(value=>({value}),error=>({error:error.message}));pick('upper','9');for(const resolve of pendingClocks)resolve()",
+      );
+      assert.match((await evaluate("result")).error, /changed|current/i);
+      assert.equal(
+        await evaluate("document.querySelector('[name=upper]').value"),
+        "9",
+      );
+    }),
+);

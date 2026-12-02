@@ -1,9 +1,13 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  browserTestTimeout,
+  withBrowserPage,
+} from "./browser-page.mjs";
 
-const browser={skip:!browserAvailable,timeout:browserTestTimeout};
-const setup=`(async()=>{
+const browser = { skip: !browserAvailable, timeout: browserTestTimeout };
+const setup = `(async()=>{
  window.calls=[];window.errors=[];window.actor='synthetic-capacity-operator';window.zone='UTC';window.rights=['ReadGasOperations','ConfigureGasServices','RecordGasOperations'];
  window.context={effectiveOn:'2032-03-14',knowledgeMode:'current',retained:null,convention:'facility_business_date_end_utc_v1'};
  const resolved={contextId:'synthetic-capacity-context',effectiveOn:'2032-03-14',knownAt:'2032-03-14T20:00:00Z'};
@@ -28,85 +32,330 @@ const setup=`(async()=>{
  window.plan=()=>{document.querySelector('[data-transport-command=plan]').click();pick('businessKey','synthetic-chosen-plan');pick('previous','@null');pick('claims','empty');pick('evidence','Synthetic complete chosen plan');pick('operationEffectiveAt','2032-03-14T10:00:00');};
 })()`;
 
-test('capacity controls separate configuration and recording rights, with explicit empty-plan release',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
- await evaluate(setup);
- assert.match(await evaluate("document.querySelector('[data-transport-capacity=actions]').textContent"),/Entitlement definitions.*Chosen capacity claims/s);
- assert.equal(await evaluate("document.querySelector('[data-transport-capacity=source-search]')"),null);
- await evaluate("rights=['ReadGasOperations','RecordGasOperations'];capacity.sync()");
- assert.equal(await evaluate("document.querySelector('[data-transport-command=define]').disabled"),true);
- assert.equal(await evaluate("document.querySelector('[data-transport-command=plan]').disabled"),false);
- await evaluate("rights=['ReadGasOperations','ConfigureGasServices'];capacity.sync()");
- assert.equal(await evaluate("document.querySelector('[data-transport-command=define]').disabled"),false);
- assert.equal(await evaluate("document.querySelector('[data-transport-command=plan]').disabled"),true);
- await evaluate("rights=['ReadGasOperations','RecordGasOperations'];capacity.sync()");
- await evaluate("plan()");assert.equal(await evaluate("document.querySelector('[name=claims]').value"),'empty');
- await evaluate("(async()=>{document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-transport-capacity=record]'));document.querySelector('[data-transport-capacity=record]').click();await until(()=>calls.some(call=>call.path.endsWith('/record')));})()");
- const recorded=await evaluate("calls.find(call=>call.path.endsWith('/record')).body");assert.deepEqual(recorded.command.claims,[]);assert.equal(recorded.command.expectedPreviousId,null);assert.equal(recorded.command.versionId,'synthetic-capacity-version');assert.equal(recorded.command.admissionPolicy,'complete_feasible_replacement_v1');
- assert.equal(await evaluate("calls.every(call=>call.path.startsWith('gas/transport/capacity/')||call.path==='time/inspect')"),true);
-}));
+test(
+  "capacity controls separate configuration and recording rights, with explicit empty-plan release",
+  browser,
+  () =>
+    withBrowserPage('<div id="host"></div>', async (evaluate) => {
+      await evaluate(setup);
+      assert.match(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=actions]').textContent",
+        ),
+        /Entitlement definitions.*Chosen capacity claims/s,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=source-search]')",
+        ),
+        null,
+      );
+      await evaluate(
+        "rights=['ReadGasOperations','RecordGasOperations'];capacity.sync()",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-command=define]').disabled",
+        ),
+        true,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-command=plan]').disabled",
+        ),
+        false,
+      );
+      await evaluate(
+        "rights=['ReadGasOperations','ConfigureGasServices'];capacity.sync()",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-command=define]').disabled",
+        ),
+        false,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-command=plan]').disabled",
+        ),
+        true,
+      );
+      await evaluate(
+        "rights=['ReadGasOperations','RecordGasOperations'];capacity.sync()",
+      );
+      await evaluate("plan()");
+      assert.equal(
+        await evaluate("document.querySelector('[name=claims]').value"),
+        "empty",
+      );
+      await evaluate(
+        "(async()=>{document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-transport-capacity=record]'));document.querySelector('[data-transport-capacity=record]').click();await until(()=>calls.some(call=>call.path.endsWith('/record')));})()",
+      );
+      const recorded = await evaluate(
+        "calls.find(call=>call.path.endsWith('/record')).body",
+      );
+      assert.deepEqual(recorded.command.claims, []);
+      assert.equal(recorded.command.expectedPreviousId, null);
+      assert.equal(recorded.command.versionId, "synthetic-capacity-version");
+      assert.equal(
+        recorded.command.admissionPolicy,
+        "complete_feasible_replacement_v1",
+      );
+      assert.equal(
+        await evaluate(
+          "calls.every(call=>call.path.startsWith('gas/transport/capacity/')||call.path==='time/inspect')",
+        ),
+        true,
+      );
+    }),
+);
 
-test('a described explicit release keeps its pinned policy and chosen plan while other backend claims remain breached',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
- await evaluate(setup);
- await evaluate("(async()=>{view.overviewSections=[{label:'Other chosen claims',values:[{label:'Retained breach',value:'Other plan remains 60 against capacity 50'}]}];view.forms.release={label:'Release only the selected plan claims',permission:'RecordGasOperations',base:{kind:'plan',entitlementId:'synthetic-entitlement',expectedStateVersion:9,versionId:'synthetic-capacity-version',admissionPolicy:'explicit_empty_release_v1',claims:[]},fields:[{name:'plan',label:'Current plan to release',kind:'reference',nullable:false,members:['businessKey','expectedPreviousId'],choices:[{id:'plan-a',label:'Synthetic plan A revision3',value:{businessKey:'synthetic-plan-a',expectedPreviousId:'synthetic-plan-a-revision3'}}]},{name:'evidence',label:'Release evidence',kind:'text',nullable:false}]};await capacity.load('synthetic-entitlement');document.querySelector('[data-transport-command=release]').click();})()");
- assert.equal(await evaluate("document.querySelector('[name=plan]').value"),'');
- assert.equal(await evaluate("document.querySelector('[name=claims]')"),null);
- await evaluate("(async()=>{pick('plan','plan-a');pick('evidence','Synthetic explicit release');pick('operationEffectiveAt','2032-03-14T10:00:00');document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-transport-capacity=record]'));})()");
- assert.match(await evaluate("document.querySelector('[data-transport-capacity=review]').textContent"),/Other plan remains 60 against capacity 50/);
- await evaluate("(async()=>{document.querySelector('[data-transport-capacity=record]').click();await until(()=>calls.some(call=>call.path.endsWith('/record')));})()");
- const body=await evaluate("calls.find(call=>call.path.endsWith('/record')).body");
- assert.deepEqual(body.command,{kind:'plan',entitlementId:'synthetic-entitlement',expectedStateVersion:9,versionId:'synthetic-capacity-version',admissionPolicy:'explicit_empty_release_v1',claims:[],businessKey:'synthetic-plan-a',expectedPreviousId:'synthetic-plan-a-revision3',evidence:'Synthetic explicit release'});
-}));
+test(
+  "a described explicit release keeps its pinned policy and chosen plan while other backend claims remain breached",
+  browser,
+  () =>
+    withBrowserPage('<div id="host"></div>', async (evaluate) => {
+      await evaluate(setup);
+      await evaluate(
+        "(async()=>{view.overviewSections=[{label:'Other chosen claims',values:[{label:'Retained breach',value:'Other plan remains 60 against capacity 50'}]}];view.forms.release={label:'Release only the selected plan claims',permission:'RecordGasOperations',base:{kind:'plan',entitlementId:'synthetic-entitlement',expectedStateVersion:9,versionId:'synthetic-capacity-version',admissionPolicy:'explicit_empty_release_v1',claims:[]},fields:[{name:'plan',label:'Current plan to release',kind:'reference',nullable:false,members:['businessKey','expectedPreviousId'],choices:[{id:'plan-a',label:'Synthetic plan A revision3',value:{businessKey:'synthetic-plan-a',expectedPreviousId:'synthetic-plan-a-revision3'}}]},{name:'evidence',label:'Release evidence',kind:'text',nullable:false}]};await capacity.load('synthetic-entitlement');document.querySelector('[data-transport-command=release]').click();})()",
+      );
+      assert.equal(
+        await evaluate("document.querySelector('[name=plan]').value"),
+        "",
+      );
+      assert.equal(
+        await evaluate("document.querySelector('[name=claims]')"),
+        null,
+      );
+      await evaluate(
+        "(async()=>{pick('plan','plan-a');pick('evidence','Synthetic explicit release');pick('operationEffectiveAt','2032-03-14T10:00:00');document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-transport-capacity=record]'));})()",
+      );
+      assert.match(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=review]').textContent",
+        ),
+        /Other plan remains 60 against capacity 50/,
+      );
+      await evaluate(
+        "(async()=>{document.querySelector('[data-transport-capacity=record]').click();await until(()=>calls.some(call=>call.path.endsWith('/record')));})()",
+      );
+      const body = await evaluate(
+        "calls.find(call=>call.path.endsWith('/record')).body",
+      );
+      assert.deepEqual(body.command, {
+        kind: "plan",
+        entitlementId: "synthetic-entitlement",
+        expectedStateVersion: 9,
+        versionId: "synthetic-capacity-version",
+        admissionPolicy: "explicit_empty_release_v1",
+        claims: [],
+        businessKey: "synthetic-plan-a",
+        expectedPreviousId: "synthetic-plan-a-revision3",
+        evidence: "Synthetic explicit release",
+      });
+    }),
+);
 
-test('capacity claims retain distinct gross stage quantities and clocks and submit only the canonical reviewed command',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
- await evaluate(setup);
- await evaluate("(async()=>{plan();pick('claims','entries');[...document.querySelectorAll('#host button')].find(button=>button.textContent==='Add entry').click();for(const[name,value]of Object.entries({path:'path-a',receiptFrom:'2032-03-14T08:00:00',receiptTo:'2032-03-14T09:00:00',receiptQuantity:'100.000000000000000001',deliveryFrom:'2032-03-14T10:00:00',deliveryTo:'2032-03-14T12:00:00',deliveryQuantity:'85'}))pick(name,value);document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-transport-capacity=record]'));document.querySelector('[data-transport-capacity=record]').click();await until(()=>calls.some(call=>call.path.endsWith('/record')));})()");
- const calls=await evaluate('calls'),preview=calls.find(call=>call.path.endsWith('/preview')).body,record=calls.find(call=>call.path.endsWith('/record')).body;
- const expected={pathId:'synthetic-path',receiptFrom:'2032-03-14T08:00:00Z',receiptTo:'2032-03-14T09:00:00Z',receiptQuantity:'100.000000000000000001',deliveryFrom:'2032-03-14T10:00:00Z',deliveryTo:'2032-03-14T12:00:00Z',deliveryQuantity:'85'};
- assert.deepEqual(preview.command.claims,[expected]);
- assert.deepEqual(record.command.claims,[{...expected,claimId:'synthetic-canonical-claim-0'}]);
- assert.equal(record.operationId,preview.operationId);assert.equal(record.command.expectedStateVersion,9);
-}));
+test(
+  "capacity claims retain distinct gross stage quantities and clocks and submit only the canonical reviewed command",
+  browser,
+  () =>
+    withBrowserPage('<div id="host"></div>', async (evaluate) => {
+      await evaluate(setup);
+      await evaluate(
+        "(async()=>{plan();pick('claims','entries');[...document.querySelectorAll('#host button')].find(button=>button.textContent==='Add entry').click();for(const[name,value]of Object.entries({path:'path-a',receiptFrom:'2032-03-14T08:00:00',receiptTo:'2032-03-14T09:00:00',receiptQuantity:'100.000000000000000001',deliveryFrom:'2032-03-14T10:00:00',deliveryTo:'2032-03-14T12:00:00',deliveryQuantity:'85'}))pick(name,value);document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-transport-capacity=record]'));document.querySelector('[data-transport-capacity=record]').click();await until(()=>calls.some(call=>call.path.endsWith('/record')));})()",
+      );
+      const calls = await evaluate("calls"),
+        preview = calls.find((call) => call.path.endsWith("/preview")).body,
+        record = calls.find((call) => call.path.endsWith("/record")).body;
+      const expected = {
+        pathId: "synthetic-path",
+        receiptFrom: "2032-03-14T08:00:00Z",
+        receiptTo: "2032-03-14T09:00:00Z",
+        receiptQuantity: "100.000000000000000001",
+        deliveryFrom: "2032-03-14T10:00:00Z",
+        deliveryTo: "2032-03-14T12:00:00Z",
+        deliveryQuantity: "85",
+      };
+      assert.deepEqual(preview.command.claims, [expected]);
+      assert.deepEqual(record.command.claims, [
+        { ...expected, claimId: "synthetic-canonical-claim-0" },
+      ]);
+      assert.equal(record.operationId, preview.operationId);
+      assert.equal(record.command.expectedStateVersion, 9);
+    }),
+);
 
-test('a lost capacity request recovers its original actor, source and canonical command after source denial',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
- await evaluate(setup);
- await evaluate("(async()=>{lost=true;plan();document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-transport-capacity=record]'));document.querySelector('[data-transport-capacity=record]').click();await until(()=>!!window.original);capacity.reset();denied=true;mount();await capacity.load().catch(error=>errors.push(error.message));capacity.sync();})()");
- assert.equal(await evaluate("document.querySelector('[data-transport-capacity=pending]').hidden"),false);
- assert.equal(await evaluate("document.querySelector('[data-transport-capacity=status]').disabled"),false);
- await evaluate("wrongReceipt=true;document.querySelector('[data-transport-capacity=status]').click();new Promise(resolve=>setTimeout(resolve,30))");
- assert.equal(await evaluate("document.querySelector('[data-transport-capacity=pending]').hidden"),false);
- await evaluate("actor='another-operator';capacity.reset();mount();capacity.sync()");assert.equal(await evaluate("document.querySelector('[data-transport-capacity=pending]').hidden"),true);
- await evaluate("(async()=>{actor='synthetic-capacity-operator';capacity.reset();mount();capacity.sync();wrongReceipt=false;document.querySelector('[data-transport-capacity=status]').click();await until(()=>document.querySelector('[data-transport-capacity=pending]').hidden);})()");
- const calls=await evaluate('calls'),original=calls.find(call=>call.path.endsWith('/record')).body;
- assert.equal(calls.filter(call=>call.path.endsWith('/record')).length,1);
- for(const call of calls.filter(call=>call.path.endsWith('/status')))assert.deepEqual(call.body,{ownerId:original.ownerId,operationId:original.operationId});
- assert.deepEqual(original.context,{effectiveOn:'2032-03-14',knowledgeMode:'current',retained:null,convention:'facility_business_date_end_utc_v1'});
-}));
+test(
+  "a lost capacity request recovers its original actor, source and canonical command after source denial",
+  browser,
+  () =>
+    withBrowserPage('<div id="host"></div>', async (evaluate) => {
+      await evaluate(setup);
+      await evaluate(
+        "(async()=>{lost=true;plan();document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-transport-capacity=record]'));document.querySelector('[data-transport-capacity=record]').click();await until(()=>!!window.original);capacity.reset();denied=true;mount();await capacity.load().catch(error=>errors.push(error.message));capacity.sync();})()",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=pending]').hidden",
+        ),
+        false,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=status]').disabled",
+        ),
+        false,
+      );
+      await evaluate(
+        "wrongReceipt=true;document.querySelector('[data-transport-capacity=status]').click();new Promise(resolve=>setTimeout(resolve,30))",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=pending]').hidden",
+        ),
+        false,
+      );
+      await evaluate(
+        "actor='another-operator';capacity.reset();mount();capacity.sync()",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=pending]').hidden",
+        ),
+        true,
+      );
+      await evaluate(
+        "(async()=>{actor='synthetic-capacity-operator';capacity.reset();mount();capacity.sync();wrongReceipt=false;document.querySelector('[data-transport-capacity=status]').click();await until(()=>document.querySelector('[data-transport-capacity=pending]').hidden);})()",
+      );
+      const calls = await evaluate("calls"),
+        original = calls.find((call) => call.path.endsWith("/record")).body;
+      assert.equal(
+        calls.filter((call) => call.path.endsWith("/record")).length,
+        1,
+      );
+      for (const call of calls.filter((call) => call.path.endsWith("/status")))
+        assert.deepEqual(call.body, {
+          ownerId: original.ownerId,
+          operationId: original.operationId,
+        });
+      assert.deepEqual(original.context, {
+        effectiveOn: "2032-03-14",
+        knowledgeMode: "current",
+        retained: null,
+        convention: "facility_business_date_end_utc_v1",
+      });
+    }),
+);
 
-test('capacity historical reads show exact backend rates and only marked times follow the display zone',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
- await evaluate(setup);await evaluate("zone='America/Chicago';capacity.refresh()");
- const displayed=await evaluate("document.querySelector('[data-transport-capacity=inspection]').textContent");
- assert.match(displayed,/100 \/ 3/);assert.match(displayed,/2032-03-14T08:00:00Z/,'Unmarked source evidence remains literal.');
- assert.doesNotMatch(displayed,/08:00:00 UTC/);
- await evaluate("context={...context,knowledgeMode:'retained',retained:{contextId:'synthetic-capacity-context'}};view.historical=true;capacity.load('synthetic-entitlement')");
- assert.equal(await evaluate("document.querySelector('[data-transport-command=plan]').disabled"),true);
- assert.equal(await evaluate("document.querySelector('[data-transport-command=define]').disabled"),true);
- assert.match(await evaluate("document.querySelector('[data-transport-capacity=context]').textContent"),/Historical, read only/);
-}));
+test(
+  "capacity historical reads show exact backend rates and only marked times follow the display zone",
+  browser,
+  () =>
+    withBrowserPage('<div id="host"></div>', async (evaluate) => {
+      await evaluate(setup);
+      await evaluate("zone='America/Chicago';capacity.refresh()");
+      const displayed = await evaluate(
+        "document.querySelector('[data-transport-capacity=inspection]').textContent",
+      );
+      assert.match(displayed, /100 \/ 3/);
+      assert.match(
+        displayed,
+        /2032-03-14T08:00:00Z/,
+        "Unmarked source evidence remains literal.",
+      );
+      assert.doesNotMatch(displayed, /08:00:00 UTC/);
+      await evaluate(
+        "context={...context,knowledgeMode:'retained',retained:{contextId:'synthetic-capacity-context'}};view.historical=true;capacity.load('synthetic-entitlement')",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-command=plan]').disabled",
+        ),
+        true,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-command=define]').disabled",
+        ),
+        true,
+      );
+      assert.match(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=context]').textContent",
+        ),
+        /Historical, read only/,
+      );
+    }),
+);
 
-test('capacity read and preview cannot replace the explicitly selected entitlement',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
- await evaluate(setup);await evaluate("wrongRead=true;capacity.load('synthetic-entitlement').catch(error=>errors.push(error.message))");
- assert.equal(await evaluate("document.querySelector('[data-transport-capacity=inspection]').textContent"),'');
- await evaluate("(async()=>{wrongRead=false;await capacity.load('synthetic-entitlement');plan();wrongPreview=true;document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>errors.some(error=>error.includes('exact transport capacity request')));})()");
- assert.equal(await evaluate("document.querySelector('[data-transport-capacity=record]')"),null);
- assert.equal(await evaluate("calls.some(call=>call.path.endsWith('/record'))"),false);
-}));
+test(
+  "capacity read and preview cannot replace the explicitly selected entitlement",
+  browser,
+  () =>
+    withBrowserPage('<div id="host"></div>', async (evaluate) => {
+      await evaluate(setup);
+      await evaluate(
+        "wrongRead=true;capacity.load('synthetic-entitlement').catch(error=>errors.push(error.message))",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=inspection]').textContent",
+        ),
+        "",
+      );
+      await evaluate(
+        "(async()=>{wrongRead=false;await capacity.load('synthetic-entitlement');plan();wrongPreview=true;document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>errors.some(error=>error.includes('exact transport capacity request')));})()",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=record]')",
+        ),
+        null,
+      );
+      assert.equal(
+        await evaluate("calls.some(call=>call.path.endsWith('/record'))"),
+        false,
+      );
+    }),
+);
 
-test('future-source admission refusal creates no reviewed claim or write and backend availability controls remain authoritative',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
- await evaluate(setup);
- await evaluate("(async()=>{plan();futureSource=true;document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>errors.some(error=>error.includes('future-effective')));view.canRecord=false;view.canConfigure=false;view.overviewSections=[{label:'Capacity source',values:[{label:'Availability',value:'Latest source is future-effective; choose its operating context before new admission.'}]}];await capacity.load('synthetic-entitlement');})()");
- assert.equal(await evaluate("document.querySelector('[data-transport-capacity=record]')"),null);
- assert.equal(await evaluate("document.querySelector('[data-transport-command=plan]').disabled"),true);
- assert.equal(await evaluate("document.querySelector('[data-transport-command=define]').disabled"),true);
- assert.match(await evaluate("document.querySelector('[data-transport-capacity=inspection]').textContent"),/Latest source is future-effective/);
- assert.equal(await evaluate("calls.some(call=>call.path.endsWith('/record'))"),false);
-}));
+test(
+  "future-source admission refusal creates no reviewed claim or write and backend availability controls remain authoritative",
+  browser,
+  () =>
+    withBrowserPage('<div id="host"></div>', async (evaluate) => {
+      await evaluate(setup);
+      await evaluate(
+        "(async()=>{plan();futureSource=true;document.querySelector('[data-transport-capacity=editor]').requestSubmit();await until(()=>errors.some(error=>error.includes('future-effective')));view.canRecord=false;view.canConfigure=false;view.overviewSections=[{label:'Capacity source',values:[{label:'Availability',value:'Latest source is future-effective; choose its operating context before new admission.'}]}];await capacity.load('synthetic-entitlement');})()",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=record]')",
+        ),
+        null,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-command=plan]').disabled",
+        ),
+        true,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-transport-command=define]').disabled",
+        ),
+        true,
+      );
+      assert.match(
+        await evaluate(
+          "document.querySelector('[data-transport-capacity=inspection]').textContent",
+        ),
+        /Latest source is future-effective/,
+      );
+      assert.equal(
+        await evaluate("calls.some(call=>call.path.endsWith('/record'))"),
+        false,
+      );
+    }),
+);

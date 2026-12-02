@@ -1,18 +1,24 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  browserAvailable,
+  withBrowserPage,
+  browserTestTimeout,
+} from "./browser-page.mjs";
 
 // Draw the real page and presentation modules without attaching an application,
 // account or database. The API double supplies only a synthetic dashboard layout
 // and an empty curve catalog; these checks concern the room left for controls.
-const page=(await readFile(new URL('../src/index.html',import.meta.url),'utf8'))
- .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
- .replace('</body>','<div id="host" hidden></div></body>');
+const page = (
+  await readFile(new URL("../src/index.html", import.meta.url), "utf8")
+)
+  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+  .replace("</body>", '<div id="host" hidden></div></body>');
 
-async function fixture(work){
- await withBrowserPage(page,async(evaluate,command)=>{
-  await evaluate(`(async()=>{
+async function fixture(work) {
+  await withBrowserPage(page, async (evaluate, command) => {
+    await evaluate(`(async()=>{
    await Promise.all([...document.querySelectorAll('link[rel=stylesheet]')].map(link=>link.sheet?Promise.resolve():new Promise((resolve,reject)=>{
     link.addEventListener('load',resolve,{once:true});link.addEventListener('error',()=>reject(Error('Layout stylesheet did not load: '+link.href)),{once:true});
    })));
@@ -69,57 +75,111 @@ async function fixture(work){
    };
    await document.fonts.ready;
   })()`);
-  const size=async(width,assistant=0)=>{
-   await command('Emulation.setDeviceMetricsOverride',{width,height:1100,deviceScaleFactor:1,mobile:false});
-   await evaluate(`document.body.classList.toggle('assistant-open',${assistant>0});document.documentElement.style.setProperty('--assistant-width','${assistant}px');new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
-  };
-  await work({evaluate,command,size});
- });
+    const size = async (width, assistant = 0) => {
+      await command("Emulation.setDeviceMetricsOverride", {
+        width,
+        height: 1100,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await evaluate(
+        `document.body.classList.toggle('assistant-open',${assistant > 0});document.documentElement.style.setProperty('--assistant-width','${assistant}px');new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`,
+      );
+    };
+    await work({ evaluate, command, size });
+  });
 }
 
-test('market controls use the available workspace width beside a wide assistant',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async({evaluate,size})=>{
-  for(const width of [1440,1425]){
-   await size(width,592);
-   await evaluate("showLayoutPage('market-page')");
-   const [workspace,content]=await evaluate("['.market-layout','.market-content'].map(layoutBox)");
-   // Classic scrollbars consume viewport width; the grid must fill the space that remains.
-   const available=await evaluate("(()=>{const main=document.querySelector('main'),style=getComputedStyle(main);return main.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);})()");
-   assert.ok(Math.abs(workspace.width-available)<=1,JSON.stringify({workspace,available}));
-   assert.ok(content.width>=workspace.width-1,JSON.stringify({workspace,content}));
-   assert.deepEqual(await evaluate("layoutOverflow('.market-content')"),[]);
-  }
- });
-});
+test(
+  "market controls use the available workspace width beside a wide assistant",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async ({ evaluate, size }) => {
+      for (const width of [1440, 1425]) {
+        await size(width, 592);
+        await evaluate("showLayoutPage('market-page')");
+        const [workspace, content] = await evaluate(
+          "['.market-layout','.market-content'].map(layoutBox)",
+        );
+        // Classic scrollbars consume viewport width; the grid must fill the space that remains.
+        const available = await evaluate(
+          "(()=>{const main=document.querySelector('main'),style=getComputedStyle(main);return main.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);})()",
+        );
+        assert.ok(
+          Math.abs(workspace.width - available) <= 1,
+          JSON.stringify({ workspace, available }),
+        );
+        assert.ok(
+          content.width >= workspace.width - 1,
+          JSON.stringify({ workspace, content }),
+        );
+        assert.deepEqual(
+          await evaluate("layoutOverflow('.market-content')"),
+          [],
+        );
+      }
+    });
+  },
+);
 
-test('schedule editors fill the available workspace and place the calendar below',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async({evaluate,size})=>{
-  await size(1440,592);
-  await evaluate("showLayoutPage('schedules-page')");
-  const [workspace,editor,calendar]=await evaluate("['.schedule-workspace-content','.schedule-workspace-editor','.schedule-calendar'].map(layoutBox)");
-  assert.ok(editor.width>=workspace.width-1,JSON.stringify({workspace,editor,calendar}));
-  assert.ok(calendar.top>=editor.bottom-1,JSON.stringify({editor,calendar}));
-  assert.deepEqual(await evaluate("layoutOverflow('.schedule-workspace-editor')"),[]);
-  await evaluate("scheduleWorkspace.show('contracts')");
-  assert.deepEqual(await evaluate("layoutOverflow('.schedule-workspace-editor')"),[]);
- });
-});
+test(
+  "schedule editors fill the available workspace and place the calendar below",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async ({ evaluate, size }) => {
+      await size(1440, 592);
+      await evaluate("showLayoutPage('schedules-page')");
+      const [workspace, editor, calendar] = await evaluate(
+        "['.schedule-workspace-content','.schedule-workspace-editor','.schedule-calendar'].map(layoutBox)",
+      );
+      assert.ok(
+        editor.width >= workspace.width - 1,
+        JSON.stringify({ workspace, editor, calendar }),
+      );
+      assert.ok(
+        calendar.top >= editor.bottom - 1,
+        JSON.stringify({ editor, calendar }),
+      );
+      assert.deepEqual(
+        await evaluate("layoutOverflow('.schedule-workspace-editor')"),
+        [],
+      );
+      await evaluate("scheduleWorkspace.show('contracts')");
+      assert.deepEqual(
+        await evaluate("layoutOverflow('.schedule-workspace-editor')"),
+        [],
+      );
+    });
+  },
+);
 
-test('curve-builder libraries leave usable editor widths beside the assistant',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async({evaluate,size})=>{
-  await size(1440,592);
-  await evaluate("showLayoutPage('custom-curves-page')");
-  const [desk,main]=await evaluate("['#custom-curves-page','.custom-curve-main'].map(layoutBox)");
-  assert.ok(main.width>=desk.width-1,JSON.stringify({desk,main}));
-  assert.deepEqual(await evaluate("layoutOverflow('.custom-curve-main')"),[]);
- });
-});
+test(
+  "curve-builder libraries leave usable editor widths beside the assistant",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async ({ evaluate, size }) => {
+      await size(1440, 592);
+      await evaluate("showLayoutPage('custom-curves-page')");
+      const [desk, main] = await evaluate(
+        "['#custom-curves-page','.custom-curve-main'].map(layoutBox)",
+      );
+      assert.ok(main.width >= desk.width - 1, JSON.stringify({ desk, main }));
+      assert.deepEqual(
+        await evaluate("layoutOverflow('.custom-curve-main')"),
+        [],
+      );
+    });
+  },
+);
 
-test('sticky schedule actions stay clear of the shared header date controls',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async({evaluate,size})=>{
-  await size(1440,576); // The widest dock preserves a 640-pixel main area.
-  await evaluate("showLayoutPage('schedules-page')");
-  const overlaps=await evaluate(`(()=>{
+test(
+  "sticky schedule actions stay clear of the shared header date controls",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async ({ evaluate, size }) => {
+      await size(1440, 576); // The widest dock preserves a 640-pixel main area.
+      await evaluate("showLayoutPage('schedules-page')");
+      const overlaps = await evaluate(`(()=>{
    const actions=[...document.querySelectorAll('#dates-form>.schedule-actions button')];
    const dock=[...document.querySelectorAll('#context-toolbar button,#context-toolbar summary')].filter(layoutVisible);
    if(!dock.length)throw Error('The header controls must be visible for the overlap check.');
@@ -128,49 +188,93 @@ test('sticky schedule actions stay clear of the shared header date controls',{sk
     return width>0&&height>0?[{action:action.id||action.textContent,control:control.id||control.tagName,width,height}]:[];
    }));
   })()`);
-  assert.deepEqual(overlaps,[]);
- });
-});
+      assert.deepEqual(overlaps, []);
+    });
+  },
+);
 
-test('job date inputs stay inside a narrow workspace',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async({evaluate,size})=>{
-  await size(1440,720); // The previous maximum-width dock left 432 content pixels.
-  await evaluate("showLayoutPage('jobs-page')");
-  assert.deepEqual(await evaluate("layoutOverflow('#job-create')"),[]);
- });
-});
+test(
+  "job date inputs stay inside a narrow workspace",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async ({ evaluate, size }) => {
+      await size(1440, 720); // The previous maximum-width dock left 432 content pixels.
+      await evaluate("showLayoutPage('jobs-page')");
+      assert.deepEqual(await evaluate("layoutOverflow('#job-create')"), []);
+    });
+  },
+);
 
-test('delivery filters do not create an overflowing implicit second column',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async({evaluate,size})=>{
-  await size(1100,660); // Exercise the one-column filter fallback as well.
-  await evaluate("showLayoutPage('delivery-page')");
-  assert.deepEqual(await evaluate("layoutOverflow('.delivery-filter-fields')"),[]);
-  const filters=await evaluate("layoutBox('.delivery-filter-fields')");
-  assert.ok(filters.scroll<=filters.client+1,JSON.stringify(filters));
- });
-});
+test(
+  "delivery filters do not create an overflowing implicit second column",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async ({ evaluate, size }) => {
+      await size(1100, 660); // Exercise the one-column filter fallback as well.
+      await evaluate("showLayoutPage('delivery-page')");
+      assert.deepEqual(
+        await evaluate("layoutOverflow('.delivery-filter-fields')"),
+        [],
+      );
+      const filters = await evaluate("layoutBox('.delivery-filter-fields')");
+      assert.ok(filters.scroll <= filters.client + 1, JSON.stringify(filters));
+    });
+  },
+);
 
-test('dashboard widgets stack before their controls need horizontal scrolling',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async({evaluate,size})=>{
-  await size(1440,592);
-  await evaluate("showLayoutPage('dashboard-page');for(const details of document.querySelectorAll('.dashboard-arrange'))details.open=true");
-  const board=await evaluate("layoutBox('.dashboard-board')");
-  const cards=await evaluate("[...document.querySelectorAll('.dashboard-widget')].map(card=>{const box=card.getBoundingClientRect();return {width:box.width,top:box.top,bottom:box.bottom,scroll:card.scrollWidth,client:card.clientWidth};})");
-  assert.equal(cards.length,2);
-  for(const card of cards){assert.ok(card.width>=board.width-1,JSON.stringify({board,card}));assert.ok(card.scroll<=card.client+1,JSON.stringify(card));}
-  assert.ok(cards[1].top>=cards[0].bottom-1,JSON.stringify(cards));
-  assert.deepEqual(await evaluate("layoutOverflow('.dashboard-widget')"),[]);
-  const actions=await evaluate("[...document.querySelectorAll('.dashboard-widget-actions')].map(group=>({arrange:group.querySelector('.dashboard-arrange-buttons').getBoundingClientRect().bottom,remove:group.querySelector(':scope>button').getBoundingClientRect().bottom}))");
-  for(const row of actions)assert.ok(Math.abs(row.arrange-row.remove)<=1,JSON.stringify(row));
- });
-});
+test(
+  "dashboard widgets stack before their controls need horizontal scrolling",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async ({ evaluate, size }) => {
+      await size(1440, 592);
+      await evaluate(
+        "showLayoutPage('dashboard-page');for(const details of document.querySelectorAll('.dashboard-arrange'))details.open=true",
+      );
+      const board = await evaluate("layoutBox('.dashboard-board')");
+      const cards = await evaluate(
+        "[...document.querySelectorAll('.dashboard-widget')].map(card=>{const box=card.getBoundingClientRect();return {width:box.width,top:box.top,bottom:box.bottom,scroll:card.scrollWidth,client:card.clientWidth};})",
+      );
+      assert.equal(cards.length, 2);
+      for (const card of cards) {
+        assert.ok(
+          card.width >= board.width - 1,
+          JSON.stringify({ board, card }),
+        );
+        assert.ok(card.scroll <= card.client + 1, JSON.stringify(card));
+      }
+      assert.ok(cards[1].top >= cards[0].bottom - 1, JSON.stringify(cards));
+      assert.deepEqual(
+        await evaluate("layoutOverflow('.dashboard-widget')"),
+        [],
+      );
+      const actions = await evaluate(
+        "[...document.querySelectorAll('.dashboard-widget-actions')].map(group=>({arrange:group.querySelector('.dashboard-arrange-buttons').getBoundingClientRect().bottom,remove:group.querySelector(':scope>button').getBoundingClientRect().bottom}))",
+      );
+      for (const row of actions)
+        assert.ok(Math.abs(row.arrange - row.remove) <= 1, JSON.stringify(row));
+    });
+  },
+);
 
-test('phone schedule, reference and delivery controls fit without the assistant',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async({evaluate,size})=>{
-  await size(375);
-  for(const [page,scope] of [['schedules-page','.schedule-workspace-editor'],['reference-page','#reference-page'],['delivery-page','.delivery-filter-fields']]){
-   await evaluate(`showLayoutPage('${page}')`);
-   assert.deepEqual(await evaluate(`layoutOverflow('${scope}')`),[],page);
-  }
- });
-});
+test(
+  "phone schedule, reference and delivery controls fit without the assistant",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async ({ evaluate, size }) => {
+      await size(375);
+      for (const [page, scope] of [
+        ["schedules-page", ".schedule-workspace-editor"],
+        ["reference-page", "#reference-page"],
+        ["delivery-page", ".delivery-filter-fields"],
+      ]) {
+        await evaluate(`showLayoutPage('${page}')`);
+        assert.deepEqual(
+          await evaluate(`layoutOverflow('${scope}')`),
+          [],
+          page,
+        );
+      }
+    });
+  },
+);

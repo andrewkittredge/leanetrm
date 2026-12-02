@@ -1,12 +1,25 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  browserAvailable,
+  browserTestTimeout,
+  withBrowserPage,
+} from "./browser-page.mjs";
 
-const html=await readFile(new URL('../src/index.html',import.meta.url),'utf8');
-const page=html.match(/<section id="interval-series-page"[\s\S]*?<\/section>/)[0].replace(' hidden','');
-test('interval authoring shows specification and clock names while saving their exact codes',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
- const result=await evaluate(`(async()=>{
+const html = await readFile(
+  new URL("../src/index.html", import.meta.url),
+  "utf8",
+);
+const page = html
+  .match(/<section id="interval-series-page"[\s\S]*?<\/section>/)[0]
+  .replace(" hidden", "");
+test(
+  "interval authoring shows specification and clock names while saving their exact codes",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  () =>
+    withBrowserPage(page, async (evaluate) => {
+      const result = await evaluate(`(async()=>{
   const {setupIntervalSeries}=await import('/interval-series-view.js');
   const catalog={knownAt:'2027-01-01T00:00:00Z',series:[],canDefine:true,canRevise:true,choices:{resolutions:[60],clocks:['eastern_clock'],clockLabels:[{code:'eastern_clock',label:'America/New_York'}],specifications:{capacity_factor_forecast:['capacity_fraction']},specificationLabels:[{kind:'capacity_factor_forecast',code:'capacity_fraction',label:'Factor · 0 to 1',unit:'Unitless'}]}};
   let sent,work;const api=async(path,body)=>{
@@ -26,9 +39,25 @@ test('interval authoring shows specification and clock names while saving their 
   const quoteSummary=field('summary').textContent;
   return {label,clock,quoteSummary,sent:{code:sent.code,name:sent.name,specification:sent.specification,clock:sent.clock,kind:sent.kind},summary,receipt};
  })()`);
- assert.equal(result.label,'Factor · 0 to 1');assert.equal(result.clock,'America/New York');
- assert.deepEqual(result.sent,{code:'synthetic_capacity',name:'Capacity forecast',specification:'capacity_fraction',clock:'eastern_clock',kind:'capacity_factor_forecast'});
- assert.match(result.summary,/Factor · 0 to 1 · America\/New York/);assert.doesNotMatch(result.summary,/capacity_fraction|eastern_clock/);
- assert.match(result.quoteSummary,/Synthetic energy · E_A · Standard Energy/);assert.doesNotMatch(result.quoteSummary,/standard_energy/);
- assert.equal(result.receipt,'Defined Capacity forecast. Import values to give it its first revision.');
-}));
+      assert.equal(result.label, "Factor · 0 to 1");
+      assert.equal(result.clock, "America/New York");
+      assert.deepEqual(result.sent, {
+        code: "synthetic_capacity",
+        name: "Capacity forecast",
+        specification: "capacity_fraction",
+        clock: "eastern_clock",
+        kind: "capacity_factor_forecast",
+      });
+      assert.match(result.summary, /Factor · 0 to 1 · America\/New York/);
+      assert.doesNotMatch(result.summary, /capacity_fraction|eastern_clock/);
+      assert.match(
+        result.quoteSummary,
+        /Synthetic energy · E_A · Standard Energy/,
+      );
+      assert.doesNotMatch(result.quoteSummary, /standard_energy/);
+      assert.equal(
+        result.receipt,
+        "Defined Capacity forecast. Import values to give it its first revision.",
+      );
+    }),
+);

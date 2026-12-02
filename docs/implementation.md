@@ -1994,6 +1994,16 @@ typechecks and emits the build. The name `typescript` resolves to
 binary is not part of any build or check. Remove the second compiler when a
 released parser supports the TypeScript 7 API.
 
+The same command then runs `prettier --check` with the pinned, development-only
+Prettier 3.10.1. The web project's TypeScript, JavaScript and JSON use Prettier's
+default style; `web/.prettierrc.json` sets only `endOfLine: auto`, so a checkout
+with either line ending passes. `npm run format --prefix web` rewrites files to
+that style. `web/.prettierignore` leaves out the build output, the retained test
+data under `web/tests/fixtures`, and the pages and stylesheets under `web/src`,
+whose text the build and several checks match. Checks that extract a function or
+statement from a source file match the formatted text, so a change to the
+formatter's version or options can require updating their patterns.
+
 Startup explicitly requests compact bootstrap metadata and an access projection.
 For a selected, verified identity, the server reads its current permissions in
 the same response; the browser validates the identity and consumes that projection
