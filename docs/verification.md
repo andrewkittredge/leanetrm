@@ -1,5 +1,52 @@
 # Local verification and continuous integration
 
+## A PPA booking gives the page back once saved (D509, local)
+
+Verified on 2 December 2026 on this change and its base `54ed4388`, in a Linux
+x86-64 container limited to four processors and shared with other jobs, with
+.NET SDK 10.0.402, Node 24.22.0, stock PostgreSQL 19.0 and headless Chrome for
+Testing 158. Each run created its own disposable database and synthetic PPA
+fixture, and started only once no other preview or check was running.
+
+The workload books the same synthetic one-day physical PPA six times in one
+browser session from the Blotter's panel, with the browser's own `fetch`, into
+a Blotter of 28 to 33 positions. Five sessions ran on each tree, alternating.
+Times are on the page's clock from the click on Submit: *interactive* is when
+the page stops being busy, *valued* when the Blotter's values are complete and
+the page is not busy.
+
+| Measure | Base | This change |
+| --- | --- | --- |
+| Interactive, first booking after page load | median 6.67 s (5.77 to 9.34) | median 1.99 s (1.93 to 2.15) |
+| Interactive, later bookings (25) | median 4.66 s (4.11 to 6.36) | median 1.47 s (1.30 to 1.63) |
+| Fully valued, all bookings (30) | median 4.76 s (4.11 to 9.34) | median 4.20 s (3.86 to 5.14) |
+| Booking write's reply (`ppa/book`, 24) | median 0.57 s | median 0.55 s |
+| Receipt to interactive (24) | median 4.17 s | median 0.91 s (0.84 to 1.03) |
+| Longest task, first booking | 1.45 to 1.95 s | 0.14 to 0.17 s |
+
+Before, the page stayed busy until the whole valuation completed, so both
+measures were the same. Now the page is given back after the booking's reply,
+the Blotter's directory and booked-facts reads and the opening of the trade's
+terms. The valuation then completes in the background. It is faster too: the
+PPA page no longer reads its catalog and an inspection, and the grid no longer
+moves every column on its first refresh. The valuation's server time is
+unchanged and remains most of the valued time.
+
+| Check | Result |
+| --- | --- |
+| New PPA browser checks on the base, made non-fatal | Every new contract failed. The page stayed busy 60 s while the valued read was held. There was no booked row, and the totals were not labelled with a cutoff. The PPA page read `ppa/catalog` and `ppa/editor` after the write. The first booking moved column headers 181 times, with one 1,837 ms task. The waiting state could not be reached because the page stayed busy |
+| New frontend checks on the base | The grid laid its rows out 11.1 times for one new column order; the PPA hand-off read `ppa/catalog` and `ppa/editor`, and a reply without a revision was taken as a receipt |
+| PPA bookings, HTTP oracles and browser (`--ppa-bookings-check --browser-check`) | 353 passed before review; inside the PPA group below after it, including all 17 new browser checks |
+| `tools/check_all.py --group ppa` | Passed, 1,307 printed checks |
+| `tools/check_all.py --group repository` | Passed |
+| `tools/check_all.py --group frontend` | 2,722 of 2,732 passed. The 10 failures are the deal-ticket day-quantity Enter/Tab checks, which fail identically on master in this container |
+| `tools/check_all.py --group trading` | Stopped after 770 passed checks: the demo-instruments step's server seeding request timed out while another job ran the same check. Not yet rerun |
+
+The timing runs used `c37fca3c`; the later commits add only an attribute
+holding the header's exact cutoff and the checks that read it. The groups ran
+on `03b57743`, before the base branch's later merge of master. The trading and
+standard groups, and the groups after that merge, are still to be run.
+
 ## PPA booking settles without page-wide recalculation (local)
 
 Verified on 2 December 2026 on master `cfd2a0f5` and this change, in a Linux
