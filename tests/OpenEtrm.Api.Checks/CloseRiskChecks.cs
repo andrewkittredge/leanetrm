@@ -16,6 +16,24 @@ internal static class CloseRiskChecks
         if(ppa.GetProperty("ppaPendingActuals").GetString()!="estimate_until_actual_v1")
             throw new Exception("A selected portfolio PPA policy must remain explicit in retained JSON.");
         Console.WriteLine("PASS existing-close policy wire compatibility and explicit portfolio PPA policy retention");
+        // D506: a close sizes each factor by trading ticks or by its curves' default shock, stated with no tick count.
+        var byDefault=PilotCloseJobs.QualifiedPolicy with{BumpBasis=PortfolioValuation.CurveDefaultBasis,BumpTicks=null};
+        PortfolioValuation.ValidatePolicy(byDefault,curveDefaults:true);
+        // Only existing-close risk sizes by curve defaults: a consumer whose bumps a request states, or a generated pilot close, refuses it.
+        try{PortfolioValuation.ValidatePolicy(byDefault);throw new Exception("Only existing-close risk may size bumps by curve defaults.");}
+        catch(MarketDataException error)when(error.Code=="portfolio_policy"){}
+        try{System.Text.Json.JsonSerializer.Deserialize<PortfolioValuationPolicy>("""{"curveNumericalPolicy":"a","riskNumericalPolicy":"b","futuresConvention":"c","swapConvention":"d","rateNumericalPolicy":"e","discountInterpolationPolicy":"f","bumpConvention":"g","bumpBasis":"curve_default"}""",json);
+            throw new Exception("A policy must state its tick count, null for curve defaults, rather than omit it.");}
+        catch(System.Text.Json.JsonException){}
+        var stated=System.Text.Json.JsonSerializer.SerializeToElement(byDefault,json);
+        if(stated.EnumerateObject().Count()!=9||stated.GetProperty("bumpTicks").ValueKind!=System.Text.Json.JsonValueKind.Null)
+            throw new Exception("A curve-default close policy keeps the nine-field wire contract and states no tick count.");
+        foreach(var refused in new[]{byDefault with{BumpTicks=1},PilotCloseJobs.QualifiedPolicy with{BumpTicks=null},PilotCloseJobs.QualifiedPolicy with{BumpBasis="relative"}})
+        {
+            try{PortfolioValuation.ValidatePolicy(refused,curveDefaults:true);throw new Exception("A bump basis must state exactly its own terms.");}
+            catch(MarketDataException error)when(error.Code=="portfolio_policy"){}
+        }
+        Console.WriteLine("PASS D506 existing-close policies size bumps by trading ticks or by curve defaults, each stating only its own terms; other consumers state ticks");
         CloseRiskPreflightChecks.Run();
         var fixture=new PpaAcceptanceFixture();var agreement=fixture.Physical(volume:true);
         var market=fixture.Market(fixture.From.AddDays(-1));var inputs=fixture.Prepare(market,[agreement]);
