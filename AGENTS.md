@@ -174,6 +174,10 @@ choices. Update the decision record when a decision changes.
 - Use isolated disposable resources and synthetic data. Do not operate on
   existing applications or production when testing.
 - Run relevant correctness and integration checks before publishing changes.
+- Before every commit that touches Python, run `uv run ruff check`,
+  `uv run ruff format --check` and `uv run ty check` from the repository root.
+  Commit only when the change adds no new findings; fix them rather than
+  suppressing them.
 - Obtain independent adversarial review for changes involving authorization,
   temporal behavior, async execution, numerical correctness, scenario reuse or
   release/deployment boundaries. Resolve findings before publication.
