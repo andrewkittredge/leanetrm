@@ -66,6 +66,7 @@ import {commodityColors,deskGroups,rowKey,deskSummaryViews,holdingFormats,positi
 import {askInPanel,liveRefreshPlan,modeLabel,riskRefreshPlan,sameMode,type PanelMode,type RiskRefresh} from './side-panel.js';
 import {amendRefusal,setupPositionPanel,type PendingValue,type PositionInput,type PositionRisk} from './position-panel.js';
 import {setupDetailsPane} from './details-pane.js';
+import {showReadContext} from './read-context-label.js';
 import {bookedPosition,followedPosition,positionIndex,requireTradeRows,revisionNote,setupDeskPanel,tradeIndex} from './desk-panel.js';
 import {clearDeskCharts,deskCells,deskColumns,groupHeader,renderBookBars,renderDeskCharts,renderPositionMix,renderRunBar,renderSummaryStrip,riskColumns,riskGroupHeader,type LensRowView} from './desk-view.js';
 
@@ -1180,7 +1181,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     const failed=loading?.state==='failed'?loading.read:undefined;
     if(!booked||!kept?.context)return failed?failedStale[failed]:staleReason;
     const why=failed==='count'?'the positions could not be counted':failed?'the positions could not be valued':loading?.state==='waiting'?'the new values wait':'the positions are being valued';
-    return `Totals at the previous knowledge cutoff, ${displayInstant(kept.context.knownAt,options.zone())} · ${why}.`;
+    return `Totals at the previous knowledge cutoff, ${displayInstant(kept.context.knownAt,options.zone(),true)} · ${why}.`;
   }
   // The grid's own mark is cleared by the grid once its new rows are in (`rows:false`); a pivot's chart's once it is read (`chart:false`).
   // The details keep their mark off while they show the position a booking made, which is read at the new cutoff (`details:false`).
@@ -1208,7 +1209,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     // closes; anything else the details hold closes now.
     const keepDetails=keepGrid&&panel.current()?.kind==='position';
     if(keepGrid){if(!keepDetails)table?.selectRow(null);markStale(staleReason);}else markStale(null);
-    pivotFocus=null;cancelRead();facts=undefined;factsRequest=undefined;booked=undefined;bookedFacts=undefined;arrived=[];showLoad(undefined);get('futures-page').dataset.pricingState='empty';delete get('futures-page').dataset.pricingContext;readInputs=undefined;readPlace=undefined;chartState=undefined;drawn=undefined;lens='values';ladderTable=undefined;ladderShown=undefined;inline=undefined;preparing=undefined;lensFor=undefined;booking.reset();editor.reset();swapEditor.reset();risk.reset();catalog=undefined;holdings=undefined;summaries=undefined;shapes=undefined;drafts.reset();table=undefined;if(!keepDetails)deskPanel.reset();lastReadRequest=undefined;text('header-calculation-time','');
+    pivotFocus=null;cancelRead();facts=undefined;factsRequest=undefined;booked=undefined;bookedFacts=undefined;arrived=[];showLoad(undefined);get('futures-page').dataset.pricingState='empty';delete get('futures-page').dataset.pricingContext;readInputs=undefined;readPlace=undefined;chartState=undefined;drawn=undefined;lens='values';ladderTable=undefined;ladderShown=undefined;inline=undefined;preparing=undefined;lensFor=undefined;booking.reset();editor.reset();swapEditor.reset();risk.reset();catalog=undefined;holdings=undefined;summaries=undefined;shapes=undefined;drafts.reset();table=undefined;if(!keepDetails)deskPanel.reset();lastReadRequest=undefined;showReadContext(get('header-calculation-time'),null);
     // The summary strip kept is drawn stale now: a read for the priced contracts reads no position count, which would draw it.
     if(keepGrid)drawStrip();
     if(!keepGrid){clearDeskCharts(get('blotter-chart'));get('blotter-chart-card').hidden=true;get('blotter-books').replaceChildren();get('blotter-portfolios').replaceChildren();workspace.clear();clearDesk();text('futures-summary','Choose a market date to inspect holdings.');}
