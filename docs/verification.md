@@ -28,8 +28,10 @@ until the page was idle and was not involved.
 
 The custom curve graph tab now carries its mode as an attribute, the page
 heading has a class, and a grid of a fixed height contains its rows' layout in
-its scrolling holder. A schedule row now restyles at most a few dozen elements
-and lays out only within its grid.
+its scrolling holder. In the PPA check a schedule row now restyles at most 62
+elements and every layout starts within the grid. In instrumented runs each full
+redraw of the schedule grid during booking took 0.23 to 0.33 s, and Submit
+settled in 6.4 s, against 7.9 to 9.7 s in five instrumented master runs.
 
 | Check | Result |
 | --- | --- |
@@ -41,6 +43,11 @@ and lays out only within its grid.
 | `tools/check_all.py --group frontend` | 2,708 of 2,718 passed. The 10 failures are the deal-ticket day-quantity Enter/Tab checks, which fail identically on master in this container |
 | Custom curve graphs and editor (`--custom-curves-check --browser-check`) | 334 passed |
 | `tools/check_all.py --group trading` | Passed, 1,953 printed checks |
+
+These runs used master `cfd2a0f5` plus this change. After merging master
+`90ba1f78`, which keeps its 60 s PPA booking budgets beside the new assertions,
+the PPA bookings check (336 passed) and the repository group passed again, and
+the frontend group again failed only the same 10 deal-ticket checks.
 
 The booking step includes the booking, the Blotter's valuation of the new
 position and opening the saved trade. After this change most of it is server
