@@ -532,7 +532,7 @@ master or the hosted release.
   exactly its share by gas days, in base, up and down risk. Turning a shared
   budget into stated shares later is refused for now under the owner's policy.
   See [gas contracts](docs/physical-gas-side.md#running-amendments-d470)
-  and D507 in [decisions](docs/decisions.md).
+  and D508 in [decisions](docs/decisions.md).
 
 ## In progress
 

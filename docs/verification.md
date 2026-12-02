@@ -1,13 +1,13 @@
 # Local verification and continuous integration
 
-## Shared swing budgets across a running amendment (D507)
+## Shared swing budgets across a running amendment (D508)
 
 Run on 1 and 2 December 2026 in a Linux container limited to four processors,
 with .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with
 the swing split (0454, D503), on which this change was built as migration 0455
 and D504. Master then took 0455 to 0458 and D504 to D506 for the access log,
 access reviews, close risk curve defaults and operating facility reverts, and
-this change is now 0459 and D507. All data is synthetic. These are local
+this change is now 0459 and D508. All data is synthetic. These are local
 results, not production activation.
 
 The gas swing check books the coupled January of D503 (1 000 a day, 900 to

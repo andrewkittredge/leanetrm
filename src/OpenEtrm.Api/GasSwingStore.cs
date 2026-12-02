@@ -152,7 +152,7 @@ internal static class GasSwingStore
     }
 
     // A binding's elections, the next known transition, its stated share of each period an amendment cut (D503) and the
-    // periods it shares with other bindings (D507).
+    // periods it shares with other bindings (D508).
     internal static (ImmutableArray<SwingElection> Elections, DateTimeOffset? Next, ImmutableArray<SwingPeriodLimits> Periods,
         ImmutableArray<SharedSwingPeriod> Shared) Facts(GasCompositionExecution held,JsonElement result)
     {

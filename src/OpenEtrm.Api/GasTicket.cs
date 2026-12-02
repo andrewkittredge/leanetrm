@@ -411,7 +411,7 @@ public static class GasTicket
   var draft=Draft(terms);
   var mapped=Request(draft,terms.SnapshotId,terms.KnowledgeMode,terms.OperationId,terms.DefinitionRevisionId,true) with
   {TradeId=terms.TradeId,BindingId=terms.BindingId,ExpectedRevision=terms.ExpectedRevision,Reason=terms.Reason,AmendmentPolicy=terms.AmendmentPolicy,EffectiveDay=terms.EffectiveDay};
-  // The limits an amendment stated for a cut swing period (D503), or its choice of a shared budget (D507), are not reopened:
+  // The limits an amendment stated for a cut swing period (D503), or its choice of a shared budget (D508), are not reopened:
   // a later amendment makes its own.
   var restated=terms with{KeptSwingPeriod=null,SharedSwingPeriod=null,SwingRights=terms.SwingRights is {} rights?[..rights.Select(r=>r with{FirstPeriod=null})]:null};
   return SameTerms(mapped,restated)?draft:throw Bad("The booked terms hold values the deal ticket cannot express, so the trade does not open in it.");

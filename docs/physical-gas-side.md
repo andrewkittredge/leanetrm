@@ -458,7 +458,7 @@ binding is a position, valued over its own days.
 Current refusals include quantities or cash determinations for days on or after
 the effective day, exercise groups the effective day would cut, a cut coupled
 swing period held neither by each binding's stated limits (D503) nor by one
-shared budget (D507), and cuts inside
+shared budget (D508), and cuts inside
 retained charge rows. Payments and operational links are not blanket refusals:
 D475 and D480–D481 below define their paid-period, future-operation, current-plan
 and service-pool constraints.
@@ -540,7 +540,7 @@ later amendment states afresh; its swing action shows each period's applied
 limits.
 
 Instead of statements, the amendment may keep the cut period as one budget
-shared by the bindings (D507): the right's own totals and changed-day count over
+shared by the bindings (D508): the right's own totals and changed-day count over
 every day the bindings govern, with all their elections. It chooses one or the
 other explicitly, `sharedSwingPeriod` naming the period by the cut binding's
 first day of it; neither, or both, refuses with `gas_amendment_swing_budget`.

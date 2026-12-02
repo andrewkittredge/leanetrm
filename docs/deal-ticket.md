@@ -742,7 +742,7 @@ profile's lifecycle and explicit no-discounting policy are unchanged.
   other refusal of the amendment is the preview's to show. The amendment section shows the period, a field
   for each statement and a button that fills the suggested totals.
 - `amend-split` also names the budgets the amendment may choose for the cut
-  period (`budgets`, D507): `stated` and `shared` for a period the binding cut
+  period (`budgets`, D508): `stated` and `shared` for a period the binding cut
   now holds under the right's own limits, `shared` alone for a period already
   shared (`cut.shared`) and `stated` alone for one an earlier amendment divided
   by statements. `budgets` lists what the period's structure allows, not whether

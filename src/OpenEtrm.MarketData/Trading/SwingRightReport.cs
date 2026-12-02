@@ -20,7 +20,7 @@ public sealed record SwingQuantityRightValue(SwingQuantityRight Terms, ExactQuan
 {
     internal int UnassessedDays => Days.Count(d => d.State is RetainedSwingQuantityValuation.Missing or RetainedSwingQuantityValuation.Blocked) +
         Shared.Sum(s => s.UnassessedDays);
-    // Each shared period this binding holds days of, valued once, and the share of it Counted includes (D507).
+    // Each shared period this binding holds days of, valued once, and the share of it Counted includes (D508).
     public ImmutableArray<SharedSwingValue> Shared { get; init; } = [];
     // This binding's days of a shared period another binding's missed deadline leaves unassessed, on its swing source.
     internal ImmutableArray<MissingDayAssessment> SharedMissing => [..Shared.SelectMany(s => s.Unassessed.Select(day =>
@@ -53,7 +53,7 @@ public sealed record SwingDayReport(DateOnly Day,DateTimeOffset ExerciseAt,strin
     string? Forward,string? PhysicalPerUnit,string? FixedPerUnit,string? PlannedQuantity);
 public sealed record SwingOperatingRecord(string Kind,string Status,string Quantity,DeliveryQuantityEvidence Evidence);
 public sealed record SwingPlanReport(string Model,string Scope,int PlannedDays,int UnassessedDays,string Amount);
-// A shared period's whole value and this binding's exact share of it, by the gas days it governs of the period (D507).
+// A shared period's whole value and this binding's exact share of it, by the gas days it governs of the period (D508).
 public sealed record SwingSharedReport(DateOnly From,DateOnly Through,int Days,int PeriodDays,string State,string? Counted,string? Attributed,int UnassessedDays);
 public sealed record SwingRightReport(int Right,int PhysicalSlot,ImmutableArray<int> Slots,string Holder,string QuantityPolicy,
     string ReferenceQuantity,ReferenceKey QuantityUnit,string DailyMinimum,string DailyMaximum,string PlanningStep,

@@ -49,7 +49,7 @@ public sealed class SwingUnitWork
         Branches + PricedChoices + Payoffs + Normalizers + GrowthNodes + FactorSteps + Days;
     public long Moves { get; internal set; }
     public long StateSlots { get; internal set; }
-    // Two separate solves for one binding (D507): counts add and maxima take the larger.
+    // Two separate solves for one binding (D508): counts add and maxima take the larger.
     internal SwingUnitWork Plus(SwingUnitWork other) => new()
     {
         Branches = Branches + other.Branches, PricedChoices = PricedChoices + other.PricedChoices, Payoffs = Payoffs + other.Payoffs,

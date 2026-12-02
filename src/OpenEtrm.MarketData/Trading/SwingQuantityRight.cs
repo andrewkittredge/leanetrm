@@ -40,13 +40,13 @@ public sealed record SwingQuantityRight(
     // period, and a binding's own share of a period an amendment cut. They replace the right's per-period totals and
     // changed-day count for that period only; a per-day total always follows the days a binding holds.
     [IdentityField] public ImmutableArray<SwingPeriodLimits> Stated { get; init; } = [];
-    // A successor's first period held in one budget shared with the bindings before it (D507): it has no limits of its own
+    // A successor's first period held in one budget shared with the bindings before it (D508): it has no limits of its own
     // and is valued only with them.
     [IdentityField] public bool FirstShared { get; init; }
     internal bool StatesPeriods => HasTotal && TotalBasis == PerPeriod || ChangeCount.HasValue;
 
     // The days a binding governs (D500), or none of the right when it holds none of its days. A period its coverage cuts
-    // takes the binding's stated share (D503) or is one budget shared with other bindings (D507); one coupled by a
+    // takes the binding's stated share (D503) or is one budget shared with other bindings (D508); one coupled by a
     // per-period total or a changed-day count refuses without either.
     public SwingQuantityRight? Governed(DeliveryDayCoverage? coverage, ImmutableArray<SwingPeriodLimits> shares = default,
         ImmutableArray<SharedSwingPeriod> shared = default)
@@ -65,7 +65,7 @@ public sealed record SwingQuantityRight(
     }
 }
 
-// A swing period whose right's own limits are one budget across bindings of a trade (D507): its first and last swing days,
+// A swing period whose right's own limits are one budget across bindings of a trade (D508): its first and last swing days,
 // the gas days all those bindings govern of it, and the bindings, this one included.
 public sealed record SharedSwingPeriod(DateOnly From, DateOnly Through, int Days, ImmutableArray<Guid> Bindings)
 {
@@ -129,7 +129,7 @@ public static partial class SwingFeasibility
     public static ImmutableArray<SwingPeriodBudget> Resolve(SwingQuantityRight right, ExactQuantity reference,
         ImmutableArray<SwingElection> elections, DateTimeOffset assessmentAt) => Resolve(right, reference, elections, assessmentAt, structural: false);
 
-    // Structurally, as booking admits a right, a first period held in a shared budget takes no totals of its own (D507);
+    // Structurally, as booking admits a right, a first period held in a shared budget takes no totals of its own (D508);
     // otherwise such a period is resolved only with the bindings that share it.
     internal static ImmutableArray<SwingPeriodBudget> Resolve(SwingQuantityRight right, ExactQuantity reference,
         ImmutableArray<SwingElection> elections, DateTimeOffset assessmentAt, bool structural)
@@ -141,7 +141,7 @@ public static partial class SwingFeasibility
             structural))];
     }
 
-    // The days of a binding's right outside the periods it shares: its own periods (D507). A shared first period leaves them.
+    // The days of a binding's right outside the periods it shares: its own periods (D508). A shared first period leaves them.
     public static SwingQuantityRight Independent(SwingQuantityRight right, ImmutableArray<SharedSwingPeriod> shared)
     {
         ImmutableArray<SwingDay> own = [..right.Days.Where(d => !shared.Any(s => s.Holds(d.Day)))];
@@ -149,7 +149,7 @@ public static partial class SwingFeasibility
     }
 
     // One shared period over every day its bindings govern, as one budget of the right's own limits with all their elections
-    // (D507). Missing or extra days refuse: the bindings must hold the whole period between them.
+    // (D508). Missing or extra days refuse: the bindings must hold the whole period between them.
     public static (SwingQuantityRight Right, SwingPeriodBudget Budget) Joint(SwingQuantityRight right, SharedSwingPeriod period,
         IEnumerable<SwingDay> days, IEnumerable<SwingElection> elections, ExactQuantity reference, DateTimeOffset assessmentAt)
     {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
 
 // The split section draws what the backend's split read says (D503): its refusal, and why it suggests no successor share,
-// and the budgets it offers (D507).
+// and the budgets it offers (D508).
 const browser={skip:!browserAvailable,timeout:browserTestTimeout};
 const cut={periodFrom:'2041-01-01',periodThrough:'2041-01-15',keptDays:15,periodDays:31,periodStart:'2041-01-01',periodEnd:'2041-01-31',
  calendarDays:31,keptCut:true,stated:false,shared:false,limitPeriod:'delivery_month',totalBasis:'per_period_v1',totalMinimum:'29000',totalMaximum:'32000',changeCount:10};
@@ -28,7 +28,7 @@ test('a refused extension of a cut term shows the backend message alone',browser
   {hidden:false,refusal:message,alert:'alert',period:null,successor:null,suggest:null,budgets:[],inputs:0,shared:null});
 }));
 
-// D507: where the backend offers a shared budget the section asks how the cut period is held, with neither way chosen, and
+// D508: where the backend offers a shared budget the section asks how the cut period is held, with neither way chosen, and
 // shows the limits to state only once statements are chosen.
 test('the section offers both budgets unchosen and shows statements or the shared note only once chosen',browser,()=>withBrowserPage(page,async evaluate=>{
  const both=read(['totalMinimum','totalMaximum','changeCount'],null,['stated','shared']);

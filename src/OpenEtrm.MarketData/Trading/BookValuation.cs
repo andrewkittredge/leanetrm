@@ -134,7 +134,7 @@ public sealed class UnitValuationContext
         HeldQuantitySwing = value.QuantitySwing;
         HeldGroupValues = value.Groups;
         ExerciseGroups = value.UnitExerciseGroups;
-        // A shared swing period left unassessed by another binding names this binding's days of it on its swing source (D507).
+        // A shared swing period left unassessed by another binding names this binding's days of it on its swing source (D508).
         var shared=value.QuantitySwing?.SharedMissing??[];
         Entries=[..value.Sides.Select((side,slot)=>new InstrumentEntryValue(slot,side.Contribution)
             {UnassessedDays=(side.Value is RetainedProgramValuation {Lifecycle: {} lifecycle}?lifecycle.UnassessedDays:0)+shared.Count(d=>d.SourceSlot==slot),

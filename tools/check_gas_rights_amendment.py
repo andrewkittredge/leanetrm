@@ -212,7 +212,7 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
     saved = t.book(coupled('2021-01-01', '2021-02-01'))
     elect(ids(saved), 1, ('2021-01-02', '1100'), ('2021-01-03', '1100'))
     request = t.amendment(saved, '2021-01-16', '3.05')
-    # The amendment chooses stated shares or one shared budget for the cut January (D507); it names neither here.
+    # The amendment chooses stated shares or one shared budget for the cut January (D508); it names neither here.
     refused(request, 'gas_amendment_swing_budget', 'swingBudget')
     # The backend describes the cut January and suggests each binding's share of its totals by gas days; it records nothing.
     split = c.call('tickets/amend-split', request)
@@ -283,12 +283,12 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
 
 
 def shared(request, period='2021-01-01', **statements):
-    """The amendment keeps the cut period's own limits as one budget across the bindings (D507)."""
+    """The amendment keeps the cut period's own limits as one budget across the bindings (D508)."""
     return {**request, 'swingSplit': dict(periodFrom=period, shared=True, **statements)}
 
 
 def shared_checks(c, t, base, command, elect, ids, context, run_worker, query):
-    """D507: a January coupled by per-period totals and a changed-day count is cut at 16 January and kept as one budget
+    """D508: a January coupled by per-period totals and a changed-day count is cut at 16 January and kept as one budget
     across both bindings. The shared right is valued once over every January day, as an uncut twin is, and each binding is
     attributed the share of that value its gas days bear to January's 31, in base, up and down risk alike. Elections on
     either binding draw on the one budget."""
@@ -372,14 +372,14 @@ def shared_checks(c, t, base, command, elect, ids, context, run_worker, query):
     assert periods(saved, kept)[0][5] == periods(saved, successor)[0][5] == 10
     blocked_checks(c, t, base, elect, ids, run_worker)
     shared_review_checks(c, t, base, query)
-    print(f'PASS shared swing budget (D507): a cut January refuses without a choice and with both; kept as one budget it is valued '
+    print(f'PASS shared swing budget (D508): a cut January refuses without a choice and with both; kept as one budget it is valued '
           f'once over 31 days as its uncut twin ({whole}), each binding attributed exactly its 15 or 16 of 31 days in base, up and '
           f'down risk; elections on either binding draw on the one count; a read pinned before the amendment has no shared budget',
           flush=True)
 
 
 def volatile_checks(c, t, base, context, run_worker):
-    """D507 with a nonzero January volatility, so the joint lattice prices the optionality of every binding's open days:
+    """D508 with a nonzero January volatility, so the joint lattice prices the optionality of every binding's open days:
     each binding is worth exactly its days' share of an uncut twin, and the two add up to the twin in base, up and down."""
     writer = PreviewClient(c.url); writer.bootstrap(); writer.call('profile', dict(profile='editor'))
     writer.call('volatility-marks/record', dict(context=context, definitionRevisionId=base['definitionRevisionId'],
@@ -410,7 +410,7 @@ def volatile_checks(c, t, base, context, run_worker):
         (joint, whole, dearer['counted'])
     for binding, days in ((priced['instrumentId'], 15), (repriced, 16)):
         assert Fraction(mixed[binding]['counted']) == min(joint) * Fraction(days, 31), (binding, mixed[binding]['counted'])
-    print(f'PASS shared swing budget with January volatility 0.6 (D507): the joint lattice values the January once at {whole}, as an '
+    print(f'PASS shared swing budget with January volatility 0.6 (D508): the joint lattice values the January once at {whole}, as an '
           f'uncut twin, and each binding is exactly its 15 or 16 of 31 days in base, up and down risk; with the successor at 3.05 '
           f'both bindings value it at {min(joint)}, between twins at 3 and 3.05', flush=True)
 
@@ -456,7 +456,7 @@ def blocked_checks(c, t, base, elect, ids, run_worker):
 
 
 def shared_review_checks(c, t, base, query):
-    """D507 edges: a shared January cut again stays shared across three bindings; a period divided by statements is not
+    """D508 edges: a shared January cut again stays shared across three bindings; a period divided by statements is not
     shared later; a successor sharing the budget restates the right over the rest of the period; a new booking and a term
     extension refuse as for a split."""
     def refused(request, code, field=None):
@@ -562,7 +562,7 @@ def native_amendment(booked, saved, effective='2021-01-16'):
 
 
 def restatement_input_checks(t, base, held, query):
-    """D507: the restatement check refuses by the field that differs, and leaves a malformed swing quantity to the
+    """D508: the restatement check refuses by the field that differs, and leaves a malformed swing quantity to the
     right's own refusal, which an amendment gets alike with or without a shared budget."""
     def code(route, body):
         got = t.c.call(route, {**body, 'operationId': str(uuid4())}, expected=422)

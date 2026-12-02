@@ -7,11 +7,11 @@ namespace OpenEtrm.MarketData.Trading;
 
 public sealed record SwingVolatilityValue(CurveKey Curve, DateOnly Month, Guid RevisionId, string Volatility);
 
-// Another binding of the trade that governs days of a shared swing period (D507): its retained instrument and held facts.
+// Another binding of the trade that governs days of a shared swing period (D508): its retained instrument and held facts.
 public sealed record SwingPeer(RetainedGasInstrument Instrument, PhysicalCashState State);
 
 // The whole value of a shared swing period, valued once over every day its bindings govern, and this binding's share of it:
-// the exact fraction its gas days of the period bear to all of them (D507). A period with a missed deadline on any binding is
+// the exact fraction its gas days of the period bear to all of them (D508). A period with a missed deadline on any binding is
 // unassessed on every one: neither amount is known, and this binding's days of it that are not already missing are
 // unassessed too (Unassessed), each named for that reason, so each binding's position is incomplete and no day of one
 // binding is counted twice.
@@ -31,7 +31,7 @@ internal sealed class RetainedSwingQuantityValuation
     private readonly ExactQuantity reference;
     private readonly SignedRatio size;
     private readonly DateTimeOffset at;
-    // The binding's own periods, and the shared periods it holds days of, each with the right over all of its days (D507).
+    // The binding's own periods, and the shared periods it holds days of, each with the right over all of its days (D508).
     private readonly (SwingQuantityRight Right, ImmutableArray<SwingPeriodBudget> Periods) own;
     private readonly ImmutableArray<SharedBudget> shared;
     private readonly ImmutableArray<SwingQuantityDayValue> days;
@@ -50,7 +50,7 @@ internal sealed class RetainedSwingQuantityValuation
 
     // A binding values the days its coverage holds, with their elections and its stated share of a cut period (D503), and holds
     // nothing of a right whose days it does not govern (D500). A period it shares is valued with the days and elections of every
-    // binding that governs it (D507). Its entries still state every other source day's contract quantity, which fixes the
+    // binding that governs it (D508). Its entries still state every other source day's contract quantity, which fixes the
     // share of a payment over days on both sides of the coverage.
     internal static RetainedSwingQuantityValuation? Governing(SwingQuantityRight right, PhysicalCashState held, DateTimeOffset at) =>
         right.Governed(held.Coverage, held.SwingPeriods, held.SharedSwing) is {} governed ? new(governed, held, at) : null;
@@ -198,7 +198,7 @@ internal sealed class RetainedSwingQuantityValuation
                 size, context.UnitEvaluation.CalculationAt, pricing), context.UnitEvaluation.Cancellation);
         // The binding's own periods and each shared period are separate budgets, solved apart. A shared period is valued once
         // over all its days and this binding takes exactly the fraction its gas days bear to them; nothing is rounded, so the
-        // bindings' shares add up to the whole (D507).
+        // bindings' shares add up to the whole (D508).
         var results = new List<(SwingUnitResult Result, SignedRatio Share)>();
         if (!own.Right.Days.IsEmpty) results.Add((Solve(own.Right, own.Periods), new(1, 1)));
         var wholes = shared.Select(s => (Budget: s, Result: Solve(s.Right, [s.Budget]), Share: new SignedRatio(s.Days, s.Period.Days))).ToArray();
@@ -283,7 +283,7 @@ internal sealed class RetainedSwingQuantityValuation
     }
 
     // The counterfactual entries of a peer's open days of a shared period, as its own valuation states them: a reference
-    // parcel on each of them, nothing taken on any other day it governs, and every other source day's contract quantity (D507).
+    // parcel on each of them, nothing taken on any other day it governs, and every other source day's contract quantity (D508).
     internal static ImmutableArray<ImmutableArray<EntryDayQuantity>> Parcels(ImmutableArray<ImmutableArray<EntryDayQuantity>> other,
         SwingQuantityRight right, PhysicalCashState held, ImmutableArray<SwingDay> pending)
     {

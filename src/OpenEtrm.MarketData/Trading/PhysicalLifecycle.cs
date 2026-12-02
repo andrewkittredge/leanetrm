@@ -29,7 +29,7 @@ public sealed class PhysicalCashState:IBindingValuationState
     public DeliveryDayCoverage? Coverage { get; }
     // The binding's stated limits for swing periods its coverage cuts (D503).
     public ImmutableArray<SwingPeriodLimits> SwingPeriods { get; }
-    // The swing periods whose right's own limits this binding shares with other bindings of the trade (D507), and those
+    // The swing periods whose right's own limits this binding shares with other bindings of the trade (D508), and those
     // bindings' retained instruments and held facts, each without peers of its own.
     public ImmutableArray<SharedSwingPeriod> SharedSwing { get; private set; }
     public ImmutableArray<SwingPeer> SwingPeers { get; private set; } = [];
@@ -70,7 +70,7 @@ public sealed class PhysicalCashState:IBindingValuationState
             ? throw new MarketDataException("swing_election", "A shared swing period names its days and every binding that governs them, this one included.")
             : shared;
 
-    // The binding's facts with the other bindings of its shared swing periods (D507). Every one of them is supplied once, of
+    // The binding's facts with the other bindings of its shared swing periods (D508). Every one of them is supplied once, of
     // this trade, with no shared periods' peers of its own.
     public PhysicalCashState WithSwingPeers(ImmutableArray<SwingPeer> peers)
     {
@@ -83,7 +83,7 @@ public sealed class PhysicalCashState:IBindingValuationState
         return copy;
     }
 
-    // The same facts in the shared swing periods a running amendment proposes, as its preview values them (D507).
+    // The same facts in the shared swing periods a running amendment proposes, as its preview values them (D508).
     public PhysicalCashState WithSharedSwing(ImmutableArray<SharedSwingPeriod> shared)
     {
         var copy = (PhysicalCashState)MemberwiseClone();
@@ -179,7 +179,7 @@ public sealed record ExpectedCashFlow(DateTimeOffset DueAt,ExactMoney Amount)
 }
 public sealed record PhysicalLifecycleValue(ExactMoney Unrealized,ExactMoney RealizedUnsettled,ExactMoney Total,ImmutableArray<PhysicalLifecycleRow> Rows)
 {
-    // The binding's days of a shared swing period that another binding's missed deadline leaves unassessed (D507).
+    // The binding's days of a shared swing period that another binding's missed deadline leaves unassessed (D508).
     public int SharedSwingUnassessedDays { get; init; }
     public int UnassessedDays => Unassessed(Rows).Count() + SharedSwingUnassessedDays;
     public bool Incomplete => UnassessedDays != 0;

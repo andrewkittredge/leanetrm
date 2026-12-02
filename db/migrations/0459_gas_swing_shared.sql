@@ -1,4 +1,4 @@
--- D507: a running amendment that cuts a swing period coupled by a total or a changed-day count chooses, explicitly, either
+-- D508: a running amendment that cuts a swing period coupled by a total or a changed-day count chooses, explicitly, either
 -- each binding's stated limits (D503) or one shared budget: the right's own limits for the period, kept across every
 -- binding that governs its days. A shared budget is recorded with the amendment's revision and named by the binding that
 -- first held the period (its root); elections on any of its bindings are proved feasible against it jointly.
@@ -112,7 +112,7 @@ $$;
 
 -- The first of a swing right's quantity terms that its writer does not admit, or null: the planning step and daily limits
 -- always, and the totals when given, each a JSON string of a nonnegative decimal. The writer refuses by this field, and the
--- restatement check below leaves a malformed term to it (D507).
+-- restatement check below leaves a malformed term to it (D508).
 CREATE FUNCTION trading.gas_swing_malformed_quantity(term jsonb) RETURNS text
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT k FROM unnest(ARRAY['planningStep','dailyMinimum','dailyMaximum','totalMinimum','totalMaximum']) WITH ORDINALITY u(k,n)
@@ -121,7 +121,7 @@ LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  ORDER BY n LIMIT 1
 $$;
 
--- Why the successor of an amendment that shares a cut period does not restate the cut right, or null (D507). It is read
+-- Why the successor of an amendment that shares a cut period does not restate the cut right, or null (D508). It is read
 -- from the amendment's own terms, so the preview and the write apply this one check:
 --   swingRights: the right's holder, daily minimum and maximum, planning step, limit period, totals and basis, changed-day
 --     count and rule, quantity policy, planning and deadline rules and lead, and pricing model, day count, numerical policy
@@ -257,7 +257,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
     jsonb_build_array($b$'keptCut',c.cuts,'stated',coalesce(l.stated,false),$b$,
      $a$'keptCut',c.cuts,'stated',coalesce(l.stated,false),'shared',EXISTS(SELECT 1 FROM trading.gas_swing_shared_days(catalog,trade,head) s
    WHERE(s.instrument_id,s.ordinal,s.day)=(r.instrument_id,r.ordinal,c.period_from)),$a$))),
-  -- The amendment chooses the cut period's budget, records a shared one and proves it feasible with the kept share (D507).
+  -- The amendment chooses the cut period's budget, records a shared one and proves it feasible with the kept share (D508).
   ('security.write_gas_composition(uuid,jsonb,timestamp with time zone,boolean)','0870d8f4b4477e05e8c01de2d052a9bfbd573aff8bc4b98f6b9a453c15a5b9b9',jsonb_build_array(
     jsonb_build_array($b$'imbalanceCashouts','swingRights','keptSwingPeriod')) THEN RAISE EXCEPTION 'gas_composition_input';END IF;$b$,
      $a$'imbalanceCashouts','swingRights','keptSwingPeriod','sharedSwingPeriod')) THEN RAISE EXCEPTION 'gas_composition_input';END IF;$a$),
@@ -266,11 +266,11 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
  split=trading.gas_swing_split_refusal(trading.gas_swing_cut(catalog,amend_head.trade_id,amend_head.revision,(body->>'effectiveDay')::date),
   body->'keptSwingPeriod',body->'swingRights'->0,(SELECT p FROM jsonb_array_elements(body->'physicalSides') p WHERE p->>'code'=body->'swingRights'->0->>'side'));$b$,
      $a$ -- A swing period the effective day cuts is divided by the limits each binding states for it (D503) or kept as one shared
- -- budget whose successor restates the cut right (D507), as the amendment chooses; nothing else states either.
+ -- budget whose successor restates the cut right (D508), as the amendment chooses; nothing else states either.
  split=trading.gas_swing_amendment_refusal(catalog,amend_head.trade_id,(body->>'effectiveDay')::date,
   trading.gas_swing_cut(catalog,amend_head.trade_id,amend_head.revision,(body->>'effectiveDay')::date),body);$a$),
     jsonb_build_array($b$ PERFORM trading.save_gas_swing(catalog,instrument,operation,body->'swingRights',valuation);$b$,
-     $a$ -- A successor that joins a shared budget holds its first period in it (D507); only the amendment's choice says so.
+     $a$ -- A successor that joins a shared budget holds its first period in it (D508); only the amendment's choice says so.
  IF body->'swingRights'->0 ? 'firstShared' THEN RAISE EXCEPTION 'gas_composition_input';END IF;
  PERFORM trading.save_gas_swing(catalog,instrument,operation,CASE WHEN nullif(body->'sharedSwingPeriod','null') IS NOT NULL
   AND jsonb_typeof(body->'swingRights'->0)='object' THEN jsonb_set(body->'swingRights','{0,firstShared}','true') ELSE body->'swingRights' END,valuation);$a$),
@@ -278,7 +278,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
      $a$  PERFORM trading.save_gas_swing_shared(catalog,trade,amend_head.revision,(body->>'effectiveDay')::date,body->'sharedSwingPeriod');
   PERFORM trading.save_gas_swing_kept(catalog,trade,amend_head.revision,(body->>'effectiveDay')::date,body->'keptSwingPeriod');$a$))),
   -- Election feasibility proves a shared period over every day its bindings govern, with all their elections, under the
-  -- right's own limits (D507).
+  -- right's own limits (D508).
   ('trading.require_gas_swing_completion(uuid,uuid,trading.gas_swing_rights,numeric)','5a07c23daf3c72877d34226c30aad730c7893f23c45675832bc21f89a1e4a5ce',jsonb_build_array(
     jsonb_build_array($b$  calendar AS (
    SELECT d.day,CASE WHEN r.limit_period='delivery_month' THEN date_trunc('month',d.day::timestamp)::date ELSE date '0001-01-01' END AS period
@@ -311,7 +311,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
    WHERE(e.catalog_id,e.trade_id)=(catalog,trade)
    WINDOW chain AS (PARTITION BY e.instrument_id,e.day ORDER BY e.revision)$a$))),
   -- A successor's first period held in a shared budget takes no standalone totals at admission; its booking work counts the
-  -- right's changed days there and leaves totals to the budget (D507). Its quantity terms are admitted by the one definition
+  -- right's changed days there and leaves totals to the budget (D508). Its quantity terms are admitted by the one definition
   -- the restatement check also asks.
   ('trading.save_gas_swing(uuid,uuid,uuid,jsonb,timestamp with time zone)','624fc0bedab37ce55f171e91a5209d65b91b146ef7fa93abcd193e760a8e9618',jsonb_build_array(
     jsonb_build_array($b$ FOREACH key IN ARRAY ARRAY['planningStep','dailyMinimum','dailyMaximum','totalMinimum','totalMaximum'] LOOP
@@ -334,7 +334,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
      $a$  first_period IS NOT NULL OR first_shared,first_lower,first_upper,CASE WHEN first_shared THEN change_limit ELSE first_change END);$a$),
     jsonb_build_array($b$  trading.gas_swing_ratio_of(first_lower,ref),trading.gas_swing_ratio_of(first_upper,ref),first_change);$b$,
      $a$  trading.gas_swing_ratio_of(first_lower,ref),trading.gas_swing_ratio_of(first_upper,ref),first_change,first_shared);$a$))),
-  -- A binding's read names each shared budget it belongs to: its days and every binding that governs them (D507).
+  -- A binding's read names each shared budget it belongs to: its days and every binding that governs them (D508).
   ('security.read_gas_swing_elections(uuid,uuid,uuid)','19fbeeade74f0cd3fa5d1206f22645d3288494abdaf4e074bb8a587e76f539e7',jsonb_build_array(
     jsonb_build_array($b$    ORDER BY k.ordinal,k.period_from,k.revision DESC)k),'[]')) INTO result;$b$,
      $a$    ORDER BY k.ordinal,k.period_from,k.revision DESC)k),'[]'),
