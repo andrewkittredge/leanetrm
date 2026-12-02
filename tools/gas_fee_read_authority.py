@@ -1,13 +1,22 @@
 """A directly granted fee reader retains authority through its last helper."""
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_margin_adoption import successor_grants
 from tools.gas_fee_adversarial_cases import _refused, _state, _wait
 
 
-def checks(query, call, capture, manifest, loan, at):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[[Any], Any],
+    capture: Callable[[], Any],
+    manifest: dict[str, Any],
+    loan,
+    at: str,
+):
     catalog = manifest["catalogId"]
     context = capture()
     before = _state(query, catalog)

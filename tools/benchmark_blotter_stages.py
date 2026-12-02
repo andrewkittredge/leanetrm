@@ -8,13 +8,17 @@ Stage intervals are client-observed arrival times, including reads, preparation,
 pricing and transport; they are not a CPU profile. No production inputs are used.
 """
 
+from __future__ import annotations
+
 import json
 import shutil
 import statistics
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.benchmark_blotter_stream import SAMPLES, measure, retained, seeded
@@ -24,8 +28,11 @@ from tools.check_blotter_stream import STREAM, grammar, rows
 from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def seed_gas(c, frame):
+
+def seed_gas(c: PreviewClient, frame: dict[str, Any]):
     context = {
         "snapshotId": frame["id"],
         "convention": "physical_gas_fixed_quantity_v4",
@@ -38,7 +45,13 @@ def seed_gas(c, frame):
         if v["code"] == "test_utc_every_day"
     )
 
-    def physical(code, point, direction, quantity, link):
+    def physical(
+        code: str,
+        point: str,
+        direction: str,
+        quantity: str | None,
+        link: dict[str, str] | None,
+    ):
         location = next(v for v in catalog["locations"] if v["deliveryPoint"] == point)
         return {
             "code": code,
@@ -121,7 +134,17 @@ def check_gas_values(rows, expected):
         assert Decimal(row["presentValue"]) == expected[row["tradeId"]]
 
 
-def run_benchmark(url, manifest, query, *, dotnet, api_pid, run_id, owned_root, output):
+def run_benchmark(
+    url: str,
+    manifest: dict[str, Any],
+    query: Callable[[str], Any],
+    *,
+    dotnet,
+    api_pid: int,
+    run_id: str,
+    owned_root: Path,
+    output,
+):
     try:
         return measured(
             url,
@@ -143,7 +166,17 @@ def run_benchmark(url, manifest, query, *, dotnet, api_pid, run_id, owned_root, 
         raise
 
 
-def measured(url, manifest, query, *, dotnet, api_pid, run_id, owned_root, output):
+def measured(
+    url: str,
+    manifest: dict[str, Any],
+    query: Callable[..., Any],
+    *,
+    dotnet,
+    api_pid: int,
+    run_id: str,
+    owned_root: Path,
+    output,
+):
     c = seeded(url, manifest, run_id, owned_root)
     frame = next(
         f

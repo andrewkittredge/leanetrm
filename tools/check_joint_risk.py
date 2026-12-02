@@ -1,11 +1,24 @@
 """Joint repricing through the owned API and retained worker, with an independent legacy PV oracle."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(client, request, whole, run_worker, check):
+
+def run_checks(
+    client: PreviewClient,
+    request: dict[str, Any],
+    whole: dict[str, Any],
+    run_worker: Callable[[], None],
+    check: Callable[..., Any],
+):
     bump = request["bumps"][0]
     up = {
         "factor": bump["factor"],
@@ -192,7 +205,13 @@ def run_checks(client, request, whole, run_worker, check):
     )
 
 
-def run_partition_checks(client, request, primary_revision, run_worker, check):
+def run_partition_checks(
+    client: PreviewClient,
+    request: dict[str, Any],
+    primary_revision,
+    run_worker: Callable[[], None],
+    check: Callable[[Any], None],
+):
     scope = {**request, "bookIds": []}
     catalog = client.call(
         "portfolio/risk/catalog",

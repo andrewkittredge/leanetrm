@@ -8,7 +8,9 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import fixture, trading_fixture
@@ -35,7 +37,7 @@ def main():
     env["PGTZ"] = "UTC"
     started = False
 
-    def run(command, **kwargs):
+    def run(command: list[Path | str], **kwargs):
         result = subprocess.run(
             [str(c) for c in command],
             cwd=ROOT,
@@ -109,7 +111,7 @@ def main():
             "VERBOSITY=verbose",
         ]
 
-        def query(sql):
+        def query(sql: str):
             return run(psql, input=sql)
 
         assert Path(query("SHOW data_directory;")).resolve() == data
@@ -143,7 +145,7 @@ def main():
             "INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN (VALUES('WriteMarketDefinitions'),('ImportObservations')) x(p) WHERE code='trader' ON CONFLICT DO NOTHING;"
         )
 
-        def runtime(sql, login="trader"):
+        def runtime(sql: str, login: str = "trader"):
             token = query(
                 "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                 f"'https://preview.invalid','{login}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);"
@@ -152,10 +154,12 @@ def main():
                 f"BEGIN;SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{sql}COMMIT;"
             )
 
-        def literal(value):
+        def literal(value: dict[str, Any]):
             return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-        def save(body, expected=0, request=None, login="trader"):
+        def save(
+            body: dict[str, Any], expected: int = 0, request=None, login: str = "trader"
+        ):
             request = request or str(uuid4())
             return json.loads(
                 runtime(
@@ -164,7 +168,7 @@ def main():
                 )
             )
 
-        def reject(code, action):
+        def reject(code: str, action: Callable[[], Any]):
             try:
                 action()
             except RuntimeError as error:
@@ -175,7 +179,7 @@ def main():
 
         refs = {"catalogId": rcat, "revisionId": rrev}
 
-        def ref(code):
+        def ref(code: str):
             return {"revision": refs, "code": code}
 
         row = json.loads(

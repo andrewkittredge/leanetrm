@@ -1,8 +1,10 @@
 """Qualify direct Transport capacity plans on isolated stock PostgreSQL."""
 
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -10,7 +12,7 @@ from tools.gas_park_loan_fixture import fixture
 from tools.gas_transport_capacity_fixture import TransportCapacityFixture, literal
 
 
-def rejected(work, code):
+def rejected(work: Callable[[], Any], code: str):
     try:
         work()
     except RuntimeError as error:
@@ -19,7 +21,7 @@ def rejected(work, code):
         raise AssertionError("Expected " + code)
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     f = TransportCapacityFixture(query, manifest)
     independent_tables = [
         "trades",

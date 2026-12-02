@@ -1,11 +1,26 @@
 """Independent billing admission and cash oracles over synthetic retained terms."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def entry_checks(c, query, manifest, terms, after, *, dotnet=None):
+
+def entry_checks(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest,
+    terms,
+    after: dict[str, str],
+    *,
+    dotnet=None,
+):
     body = deepcopy(terms)
     body["operationId"] = str(uuid4())
     body["physicalSides"][0]["quantityPolicy"] = "delivery_schedule_v1"
@@ -41,7 +56,7 @@ def entry_checks(c, query, manifest, terms, after, *, dotnet=None):
     )
     obligation = rows["rows"][0]["obligationId"]
 
-    def quantity(day, value, previous=None):
+    def quantity(day: str, value: str, previous=None):
         return c.call(
             "gas/quantities/record",
             {
@@ -115,7 +130,9 @@ def entry_checks(c, query, manifest, terms, after, *, dotnet=None):
         and not reconciled["automaticOriginalEligible"]
     )
 
-    def determine(p, *, due=None, reason=None):
+    def determine(
+        p: dict[str, Any], *, due: str | None = None, reason: str | None = None
+    ):
         value = c.call("gas/billing/preview", p)
         request = {
             "preview": p,
@@ -305,7 +322,15 @@ def entry_checks(c, query, manifest, terms, after, *, dotnet=None):
     )
 
 
-def lifecycle_checks(c, query, manifest, terms, frame, operating, dotnet):
+def lifecycle_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest,
+    terms: dict[str, Any],
+    frame: dict[str, str],
+    operating: dict[str, str | None],
+    dotnet,
+):
     body = deepcopy(terms)
     body["operationId"] = str(uuid4())
     saved = c.call("gas/composition/book", body)
@@ -320,7 +345,7 @@ def lifecycle_checks(c, query, manifest, terms, frame, operating, dotnet):
     )
     obligation = rows["rows"][0]["obligationId"]
 
-    def quantity(kind, value, previous=None):
+    def quantity(kind: str, value: str, previous=None):
         return c.call(
             "gas/quantities/record",
             {
@@ -365,7 +390,12 @@ def lifecycle_checks(c, query, manifest, terms, frame, operating, dotnet):
     }
     pin = None
 
-    def request(automatic, previous=None, correction_due=None, reason=None):
+    def request(
+        automatic: bool,
+        previous=None,
+        correction_due: str | None = None,
+        reason: str | None = None,
+    ):
         nonlocal pin
         value = c.call(
             "gas/billing/operating-preview",
@@ -413,7 +443,9 @@ def lifecycle_checks(c, query, manifest, terms, frame, operating, dotnet):
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 
-    def native_refusal(body, calculation, code):
+    def native_refusal(
+        body: dict[str, Any], calculation: dict[str, str | None], code: str
+    ):
         wire = json.dumps(body).replace("'", "''")
         calc = json.dumps(calculation).replace("'", "''")
         runtime_query(
@@ -497,7 +529,16 @@ def lifecycle_checks(c, query, manifest, terms, frame, operating, dotnet):
     )
 
 
-def schedule_checks(c, query, manifest, terms, frame, operating, policy, dotnet):
+def schedule_checks(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    terms: dict[str, Any],
+    frame: dict[str, str],
+    operating: dict[str, str | None],
+    policy: str,
+    dotnet,
+):
     import hashlib
     from uuid import UUID
 
@@ -589,7 +630,14 @@ def schedule_checks(c, query, manifest, terms, frame, operating, policy, dotnet)
     )
 
 
-def rights_checks(c, query, manifest, terms, before, after):
+def rights_checks(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest,
+    terms,
+    before: dict[str, str],
+    after: dict[str, str],
+):
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 
@@ -732,7 +780,14 @@ def rights_checks(c, query, manifest, terms, before, after):
     )
 
 
-def swing_checks(c, query, manifest, terms, before, after):
+def swing_checks(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest,
+    terms,
+    before: dict[str, str],
+    after: dict[str, str],
+):
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 

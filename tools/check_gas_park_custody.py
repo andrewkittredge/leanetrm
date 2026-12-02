@@ -2,7 +2,9 @@
 
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
@@ -17,7 +19,7 @@ from tools.gas_park_custody_valuation import (
 from tools.gas_park_loan_fixture import literal, rejected
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     f = CustodyFixture(query, manifest)
     owned, book = f.account("custody_customer")
     title_policy = f.bind(owned, "gas.owned.receive_title")
@@ -760,7 +762,7 @@ def checks(query, manifest):
     early = f.capture()
     fence_sql = f"SELECT security.use_market_context('{f.catalog}','{early}');SELECT security.use_trading_context('{f.catalog}','{f.at}');"
 
-    def fence(horizon, selected):
+    def fence(horizon: str, selected: str | None):
         trades = (
             "ARRAY[]::uuid[]"
             if selected is None

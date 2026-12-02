@@ -1,12 +1,19 @@
 """Exact aliases, temporal cuts, ordinary fact domains and readonly recovery."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.point_trader_mark_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.point_trader_mark_fixture import PointTraderMarkFixture
 
-def raw_observation(f, sample, fields):
+
+def raw_observation(f: PointTraderMarkFixture, sample, fields: dict[str, Any]):
     f.call(
         f"INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,"
         f"to_jsonb(o)||{literal(fields)}||jsonb_build_object('received_at',clock_timestamp()))).* "
@@ -15,7 +22,11 @@ def raw_observation(f, sample, fields):
     )
 
 
-def boundaries(f, first, rejected):
+def boundaries(
+    f: PointTraderMarkFixture,
+    first: dict[str, Any],
+    rejected: Callable[[Any, str], None],
+):
     base = [
         "11111111-1111-1111-1111-111111111111",
         "22222222-2222-2222-2222-222222222222",

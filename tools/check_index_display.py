@@ -1,12 +1,14 @@
 """Index names use the existing authorized, immutable reference display contract."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, source, tenant, workspace = [
         manifest[key]
         for key in (
@@ -37,7 +39,7 @@ def run_checks(query, manifest):
     )
     code = rows[0]["code"]
 
-    def call(profile, sql, context=None):
+    def call(profile: str, sql: str, context=None):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -50,7 +52,7 @@ def run_checks(query, manifest):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{bind}{sql};COMMIT;"
         )
 
-    def refused(work, reason):
+    def refused(work: Callable[..., Any], reason: str):
         try:
             work()
         except RuntimeError as error:
@@ -65,7 +67,12 @@ def run_checks(query, manifest):
     operation, apply_id = str(uuid4()), str(uuid4())
     values = {"name": "Synthetic regional daily assessment"}
 
-    def save(profile="editor", changes=values, request=operation, bound=None):
+    def save(
+        profile: str = "editor",
+        changes: dict[str, Any] = values,
+        request: str = operation,
+        bound=None,
+    ):
         return call(
             profile,
             f"SELECT security.save_reference_display_edit('{catalog}','{source}','{source}','{request}','price_index_definitions','{code}','{json.dumps(changes)}'::jsonb)::text",

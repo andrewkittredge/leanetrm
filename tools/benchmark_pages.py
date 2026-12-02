@@ -12,7 +12,10 @@ import socket
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
+from subprocess import CompletedProcess
+from typing import Any
 from urllib.parse import urlencode
 from urllib.request import urlopen
 from uuid import uuid4
@@ -25,7 +28,7 @@ from tools.preview_fixture import fixture, trading_fixture
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def summary(values):
+def summary(values: list[float]):
     ordered = sorted(values)
     return {
         "samplesMs": values,
@@ -35,7 +38,7 @@ def summary(values):
     }
 
 
-def artifact_hash(directory):
+def artifact_hash(directory: Path):
     digest = hashlib.sha256()
     for path in sorted(directory.rglob("*")):
         if path.is_file():
@@ -44,7 +47,11 @@ def artifact_hash(directory):
     return digest.hexdigest()
 
 
-def seed_dashboard(url, query, run_worker):
+def seed_dashboard(
+    url: str,
+    query: Callable[[str], Any],
+    run_worker: Callable[[], CompletedProcess[bytes]],
+):
     """The risk persona's saved dashboard: one Latest levels widget of up to twelve curves, one Price chart and one Positions widget whose
     definition shocks every held contract, with one completed run at the newest close."""
     risk = PreviewClient(url)
@@ -115,7 +122,7 @@ def seed_dashboard(url, query, run_worker):
         "market/curve-shapes", {"snapshotId": frame["id"], "curves": ["local_power"]}
     )["curves"][0]
 
-    def widget(kind, config, y, h):
+    def widget(kind: str, config: dict[str, Any], y: int, h: int):
         return {
             "id": str(uuid4()),
             "kind": kind,
@@ -225,7 +232,7 @@ def main():
     report = None
     log = None
 
-    def run(command, **kwargs):
+    def run(command: list[Any], **kwargs):
         return subprocess.run(
             [str(v) for v in command],
             cwd=ROOT,
@@ -237,7 +244,7 @@ def main():
             **kwargs,
         )
 
-    def query(sql):
+    def query(sql: str):
         return run(
             [
                 bins["psql"],

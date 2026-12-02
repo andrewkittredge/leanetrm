@@ -4,9 +4,11 @@ import json
 import socket
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from urllib.request import urlopen
 from uuid import uuid4
 
@@ -17,7 +19,12 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_gas_reference_bootstrap(
-    manifest, owned_root, dotnet, dll, environment, browser=None
+    manifest: dict[str, Any],
+    owned_root: Path,
+    dotnet,
+    dll: Path,
+    environment: dict[str, str],
+    browser=None,
 ):
     """An owned auxiliary API has no standalone gas frames; its recorded close retains exact native inputs."""
     root = owned_root / "reference-only-gas"
@@ -196,7 +203,12 @@ def run_gas_reference_bootstrap(
     )
 
 
-def run_resolution_authority_check(query, manifest, psql, environment):
+def run_resolution_authority_check(
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     """A direct runtime resolver cannot publish after natural authority expiry."""
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
@@ -305,7 +317,13 @@ def run_resolution_authority_check(query, manifest, psql, environment):
     )
 
 
-def run_reference_publication_checks(url, query, manifest, psql, environment):
+def run_reference_publication_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     """Raw reference responses recheck independent read expiry after storage waits."""
     c = PreviewClient(url)
     c.bootstrap()
@@ -422,17 +440,17 @@ def run_reference_publication_checks(url, query, manifest, psql, environment):
     )
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog_id, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
 
-    def issue(profile="viewer"):
+    def issue(profile: str = "viewer"):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def runtime(sql, context=None):
+    def runtime(sql: str, context=None):
         bind = (
             f"SELECT security.use_market_context('{catalog_id}','{context}');"
             if context
@@ -970,7 +988,13 @@ def run_checks(url, query, manifest):
     )
 
 
-def run_booking_checks(url, query, manifest, *, run_worker):
+def run_booking_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    *,
+    run_worker: Callable[..., Any],
+):
     from tools.preview_fixture import trade_booking
 
     c = PreviewClient(url)

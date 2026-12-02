@@ -3,9 +3,11 @@
 import argparse
 import json
 import os
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main as native_main
@@ -33,7 +35,7 @@ def main():
     if not args.no_build:
         build_assets(args.dotnet.resolve())
 
-    def checks(query, manifest):
+    def checks(query: Callable[..., Any], manifest: dict[str, Any]):
         state = configure(query, manifest, form_source_counterexamples=False)
         catalog, tenant, workspace = (
             manifest[key] for key in ["catalogId", "tenantId", "workspaceId"]
@@ -51,10 +53,10 @@ def main():
             'payments',(SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM trading.gas_owned_fee_payments p JOIN trading.gas_owned_fees f ON(f.catalog_id,f.id)=(p.catalog_id,p.fee_id) WHERE(f.catalog_id,f.loan_id)=('{catalog}','{loan["id"]}')));"""
         fee_bank_before = query(fee_bank_sql)
 
-        def literal(value):
+        def literal(value: dict[str, str] | list[dict[str, int | str]]):
             return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-        def call(sql):
+        def call(sql: str):
             token = query(
                 "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                 f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -70,7 +72,7 @@ def main():
 
         evidence = {row["id"]: row for row in source["evidence"]}
 
-        def correct_document(evidence_id, quantity):
+        def correct_document(evidence_id, quantity: str):
             head = evidence[evidence_id]
             occurred = (
                 datetime.fromisoformat(head["occurred_at"])

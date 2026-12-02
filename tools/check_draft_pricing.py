@@ -1,7 +1,12 @@
 """Independent cash/exposure oracles for temporary, unit-aware deal valuation."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
+from fractions import Fraction
 from fractions import Fraction as F
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -9,7 +14,12 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, query, manifest, client=None):
+def run_checks(
+    url: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    client: PreviewClient | None = None,
+):
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -43,7 +53,7 @@ def run_checks(url, query, manifest, client=None):
         "SELECT count(*)::text||':'||(SELECT count(*) FROM trading.publications)::text FROM trading.trades;"
     )
 
-    def draft_for(curve, amount="100"):
+    def draft_for(curve: str, amount: str = "100"):
         index = next(i for i in catalog["indices"] if i["curve"] == curve)
         daily = curve.startswith("daily_")
         return {
@@ -83,7 +93,7 @@ def run_checks(url, query, manifest, client=None):
             },
         }
 
-    def run(draft, pv, deltas):
+    def run(draft: dict[str, Any], pv: Fraction, deltas: list[Fraction]):
         priced = c.call("swaps/price", draft)
         assert F(priced["valuation"]["presentValue"]) == pv and priced["unbooked"]
         pinned = {

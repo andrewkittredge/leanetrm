@@ -2,14 +2,18 @@
 deadline and an abort, retries, losing the agent worker, a permission lost mid-test, and egress; owned synthetic
 preview only. Runs first among the provider test checks, while the agent worker the API started still holds the lock."""
 
+from __future__ import annotations
+
 import json
 import os
 import signal
 import stat
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 from uuid import uuid4
@@ -22,6 +26,9 @@ from tools.check_provider_tests import HOLDERS, KEY, RATES, Worker, released
 from tools.fake_model_provider import USAGE, event, recording, status, stream
 from tools.preview_client import PreviewClient
 
+if TYPE_CHECKING:
+    from tools.fake_model_provider import FakeProvider, Trap
+
 TEST = "settings/ai/providers/test"
 CLOSE = "assistant.close_test(uuid,bytea,text,text,text,bigint,text,bigint,text,bigint,text,bigint,text,bigint,text)"
 MODEL = "model-synthetic-http"
@@ -32,13 +39,23 @@ DIMENSIONS = ("uncachedInput", "cacheRead", "cacheWrite", "output", "reasoning")
 
 
 def run_checks(
-    url, query, psql, manifest, environment, log, fake, trap, admin, viewer, again
+    url: str,
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    log: Path,
+    fake: FakeProvider,
+    trap: Trap,
+    admin: PreviewClient,
+    viewer: PreviewClient,
+    again,
 ):
     """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules."""
     passed = 0
     responses = []
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -70,7 +87,7 @@ def run_checks(
     )
     efforts = provider()["mapping"]["efforts"]
 
-    def add_model(identifier, efforts, price=True):
+    def add_model(identifier: str, efforts: list[Any], price: bool = True):
         added = admin.call(
             "settings/ai/models/add",
             {
@@ -101,7 +118,13 @@ def run_checks(
     low_only = add_model("model-synthetic-http-low", ["low"])
     unpriced = add_model("model-synthetic-http-unpriced", ["low"], price=False)
 
-    def test(reasoning="low", operation=None, client=None, expected=200, target=None):
+    def test(
+        reasoning: str | None = "low",
+        operation: str | None = None,
+        client: PreviewClient | None = None,
+        expected: int = 200,
+        target: str | None = None,
+    ):
         body = {
             "operationId": operation or str(uuid4()),
             "modelId": target or model,
@@ -117,7 +140,7 @@ def run_checks(
     def generation():
         return int(query("SELECT generation FROM assistant.worker_generation;"))
 
-    def logged(line, since):
+    def logged(line: str, since: int):
         """Whether the API logs `line` past the first `since` characters of its log, which its logger writes shortly."""
         deadline = time.monotonic() + 5
         while line not in log.read_text(errors="replace")[since:]:
@@ -346,7 +369,7 @@ def run_checks(
         ),
     )
 
-    def unknown(result):
+    def unknown(result: dict[str, Any]):
         return (
             result
             and all(result["usage"][d] == UNKNOWN for d in DIMENSIONS)
@@ -558,7 +581,7 @@ def run_checks(
         and query("SELECT count(*) FROM assistant.model_calls;") == calls,
     )
 
-    def finished(operation, limit=15):
+    def finished(operation: str, limit: int = 15):
         """The outcome a retry returns once the test is closed."""
         deadline = time.monotonic() + limit
         while True:
@@ -878,7 +901,7 @@ def run_checks(
 
     # A release whose adapter sends fewer efforts than the database states for its mapping: the test is refused before
     # anything is recorded or sent. The extra stated effort is the owner's, for this check only, and is removed after.
-    def stated(change):
+    def stated(change: str):
         query(
             "BEGIN;ALTER TABLE assistant.mapping_efforts DISABLE TRIGGER immutable_mapping_efforts;"
             f"UPDATE assistant.mapping_efforts SET efforts={change} WHERE(vendor,mapping)=('anthropic','messages_v1');"

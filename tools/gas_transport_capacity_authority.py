@@ -1,15 +1,22 @@
 """Current and original admission checks for the operational capacity consumer."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
 from tools.gas_transport_capacity_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.gas_transport_capacity_fixture import TransportCapacityFixture
 
-def authority(f, rejected):
+
+def authority(f: TransportCapacityFixture, rejected: Callable[[Any, str], None]):
     q, manifest = f.query, f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")
     actor = q(
@@ -254,7 +261,7 @@ def authority(f, rejected):
     )
 
 
-def scope_entry_waits(f, rejected):
+def scope_entry_waits(f, rejected: Callable[..., None]):
     """Conditional admission precedes a supported initial scope-table wait."""
     q, manifest = f.query, f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")
@@ -398,7 +405,7 @@ def scope_entry_waits(f, rejected):
     )
 
 
-def directory_scope(f, rejected):
+def directory_scope(f: TransportCapacityFixture, rejected: Callable[[Any, str], None]):
     context = f.capture()
     # The producer's ordinary protocol creates every scope; no trigger/role
     # bypass is used just to populate the authorized-directory bound.

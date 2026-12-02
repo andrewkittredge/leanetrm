@@ -2,14 +2,23 @@
 
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.close_session_fixture import sql_session
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest, dotnet, temporary, environment):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    dotnet,
+    temporary: Path,
+    environment: dict[str, str],
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "approver"})
@@ -78,7 +87,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment):
         f"INSERT INTO market_data.observations({','.join(columns)}) SELECT {projection} FROM market_data.observations WHERE(catalog_id,definition_revision_id)=('{catalog}','{base}') AND series_id IN(SELECT id FROM market_data.series WHERE(catalog_id,revision_id)=('{catalog}','{other}'));"
     )
 
-    def runtime(sql):
+    def runtime(sql: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','approver','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',120);"
         )
@@ -86,7 +95,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment):
             f"BEGIN;SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def literal(v):
+    def literal(v: dict[str, Any] | list[Any]):
         return "'" + json.dumps(v).replace("'", "''") + "'::jsonb"
 
     current = json.loads(
@@ -140,7 +149,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment):
             for i, c in enumerate(frame["curveContracts"][code])
         )
 
-    def record(code, rows):
+    def record(code: str, rows: list[dict[str, int | str]]):
         return runtime(
             f"SELECT security.register_market_close('{catalog}','{base}','{uuid4()}','Synthetic power source check','{code}','2020-12-18','{frame['at']}',{literal(pins)},{literal(rows)});"
         )

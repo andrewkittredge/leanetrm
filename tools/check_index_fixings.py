@@ -1,8 +1,13 @@
 """Exact published synthetic fixings: full, partial, missing, wrong and unpublished actual observations."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
+from fractions import Fraction
 from fractions import Fraction as F
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.check_trading_pin_reads import (
@@ -43,7 +48,7 @@ DAILY_DAY_1, DAILY_DAY_2, DAILY_OTHER_FACT = (
 )
 
 
-def prepare(reference, market, manifest):
+def prepare(reference: str, market, manifest: dict[str, Any]):
     """Add frames that differ from fixture frames only in their monthly gas actuals."""
     marker = "UPDATE ref_data.revisions SET"
     assert marker in market
@@ -54,13 +59,13 @@ def prepare(reference, market, manifest):
     now = datetime.now(UTC).isoformat()
 
     def observation(
-        oid,
-        series,
-        value,
-        observed="2020-12-31 12:00:00+00",
-        source="fixture",
-        role="index_fixing",
-        state="final",
+        oid: str,
+        series: str,
+        value: str,
+        observed: str = "2020-12-31 12:00:00+00",
+        source: str = "fixture",
+        role: str = "index_fixing",
+        state: str = "final",
     ):
         return (
             f"INSERT INTO market_data.observations VALUES ('{CAT}','{oid}','{REV}','{series}',{R},'{source}','check_{oid[-7:]}','1',"
@@ -78,7 +83,7 @@ def prepare(reference, market, manifest):
     market = market.rsplit("COMMIT;", 1)[0] + "\n".join(rows) + "\nCOMMIT;\n"
     frames = {f["at"]: f for f in manifest["frames"]}
 
-    def frame(at, base, remove=(), add=()):
+    def frame(at: str, base: str, remove: list | tuple = (), add: list | tuple = ()):
         pins = [o for o in frames[base]["observationIds"] if o not in remove] + list(
             add
         )
@@ -106,13 +111,13 @@ def prepare(reference, market, manifest):
     return reference, prepare_primary(market, manifest), manifest
 
 
-def written(query):
+def written(query: Callable[..., Any]):
     return query(
         "SELECT count(*)::text||':'||(SELECT count(*) FROM trading.publications)::text FROM trading.trades;"
     )
 
 
-def swap_index(c, frame, curve):
+def swap_index(c: PreviewClient, frame: dict[str, Any], curve: str):
     """Catalog choices for one curve, read at a frame that has every swap bundle."""
     catalog = c.call(
         "swaps/catalog",
@@ -127,7 +132,14 @@ def swap_index(c, frame, curve):
     return index, catalog["books"][0]["id"]
 
 
-def draft(frame, index, curve, strike, period=JANUARY, quantity="100"):
+def draft(
+    frame: dict[str, Any],
+    index: dict[str, Any],
+    curve: str,
+    strike: str,
+    period: tuple[str, str] = JANUARY,
+    quantity: str = "100",
+):
     """Receive the index and pay the strike over one month, undiscounted, at one exact frame."""
     daily = curve.startswith("daily_")
     return {
@@ -172,7 +184,7 @@ def draft(frame, index, curve, strike, period=JANUARY, quantity="100"):
     }
 
 
-def booking(terms, book):
+def booking(terms: dict[str, Any], book: str):
     """The same terms as a booking command with a fresh operation identity."""
     return {
         **terms["context"],
@@ -189,26 +201,28 @@ def booking(terms, book):
     }
 
 
-def issue(query, manifest, profile="trader"):
+def issue(
+    query: Callable[[Any], Any], manifest: dict[str, Any], profile: str = "trader"
+):
     return query(
         "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
         f"'https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
     )
 
 
-def runtime(token, sql):
+def runtime(token, sql: str):
     """Run SQL as the runtime role under one current context, then roll it back."""
     return f"BEGIN;SET SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{sql}ROLLBACK;"
 
 
-def reject(sql, message):
+def reject(sql: str, message: str):
     return (
         f"DO $$ BEGIN PERFORM {sql.removeprefix('SELECT ')} RAISE EXCEPTION 'Expected rejection'; "
         f"EXCEPTION WHEN SQLSTATE 'P0001' THEN IF SQLERRM<>'{message}' THEN RAISE; END IF; END $$;"
     )
 
 
-def writer(at, pins, operation):
+def writer(at: str, pins: list, operation: str):
     """The authorized booking function called directly for the January monthly gas swap."""
     fixed = {
         "calendarPolicy": all_dates_policy(observation=False),
@@ -239,7 +253,7 @@ def writer(at, pins, operation):
     )
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     run_rls_checks(query, manifest)
     c = PreviewClient(url)
     c.bootstrap()
@@ -387,7 +401,7 @@ def run_checks(url, query, manifest):
     run_correction_checks(query, manifest, c, frames)
 
 
-def run_oracle_checks(c, frames, gas):
+def run_oracle_checks(c: PreviewClient, frames: dict, gas: dict[str, Any]):
     """10,000 MMBtu receiving a 3.20 published index and paying 3.00 nets 10,000 × 0.20 = 2,000 USD."""
     assert (gas["currency"], gas["unit"]) == ("USD", "MMBtu (IT)")
     terms = draft(
@@ -438,7 +452,14 @@ def run_oracle_checks(c, frames, gas):
     )
 
 
-def run_input_checks(c, query, manifest, frames, gas, book):
+def run_input_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    frames: dict,
+    gas,
+    book,
+):
     """A due monthly actual from another source, role, state or period, or none at all, cannot price or book."""
     before = written(query)
     cases = [
@@ -467,7 +488,7 @@ def run_input_checks(c, query, manifest, frames, gas, book):
     c.call("swaps/book", seed)
     before = written(query)
 
-    def direct(at, pins, expected=None):
+    def direct(at: str, pins: list, expected: str | None = None):
         operation = str(uuid4())
         token = issue(query, manifest)
         selected = writer(at, pins, operation)
@@ -492,7 +513,9 @@ def run_input_checks(c, query, manifest, frames, gas, book):
     )
 
 
-def run_window_checks(c, query, frames, gas, book):
+def run_window_checks(
+    c: PreviewClient, query: Callable[..., Any], frames: dict, gas, book
+):
     """February's base forward needs a live future that expires on January 28; the February index publishes on January 31 at 12:00."""
     before = written(query)
     window = draft(frames["2021-01-31T08:00:00"], gas, "base_forward", "3", FEBRUARY)
@@ -516,14 +539,22 @@ def run_window_checks(c, query, frames, gas, book):
     )
 
 
-def record_correction(query, manifest, identifier, previous, amount):
+def record_correction(
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    identifier: str,
+    previous: str,
+    amount: str,
+):
     """A correction of a daily-bundle actual recorded outside this session's snapshots."""
     query(f"""INSERT INTO market_data.observations(catalog_id,id,definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,source_event_id,source_revision_id,role,publication_state,observed_at,received_at,value,corrects_id)
       SELECT catalog_id,'{identifier}'::uuid,definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,source_event_id,'{identifier}',role,publication_state,observed_at,clock_timestamp(),value+({amount}),'{previous}'::uuid
       FROM market_data.observations WHERE catalog_id='{UUID(manifest["catalogId"])}' AND definition_revision_id='{REVISION}' AND id='{previous}';""")
 
 
-def run_correction_checks(query, manifest, c, frames):
+def run_correction_checks(
+    query: Callable[..., Any], manifest: dict[str, Any], c: PreviewClient, frames: dict
+):
     """D172: every bundle prices its snapshot's exact pins, so a correction reaches pricing only through a new snapshot."""
     seed = frames["2021-01-15T08:00:00"]
     gas, book = swap_index(c, seed, "base_forward")
@@ -532,7 +563,7 @@ def run_correction_checks(query, manifest, c, frames):
         "daily": draft(seed, swap_index(c, seed, "daily_gas")[0], "daily_gas", "3"),
     }
 
-    def priced(frame, **context):
+    def priced(frame: dict[str, Any], **context):
         """PV, the first two reset prices and their lineage for both swaps at one frame and context."""
         result = {}
         for name, body in terms.items():
@@ -556,7 +587,7 @@ def run_correction_checks(query, manifest, c, frames):
             result[name + " context"] = value["context"]
         return result
 
-    def values(result):
+    def values(result: dict[str, set | tuple[Fraction, list]]):
         return {name: result[name] for name in terms}
 
     # The daily bundle's first two gas actuals are 3.01+0.31 and 3.02+0.31; 15 of 31 days are published.
@@ -881,7 +912,7 @@ def run_correction_checks(query, manifest, c, frames):
     )
 
 
-def run_rls_checks(query, manifest):
+def run_rls_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, ref, tenant, workspace = (
         manifest[k]
         for k in ("catalogId", "referenceCatalogId", "tenantId", "workspaceId")

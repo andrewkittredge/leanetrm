@@ -1,7 +1,10 @@
 """Owned read-provider fault for complete related-resource admission."""
 
+from collections.abc import Callable
+from typing import Any
 
-def check(query, catalog, stock, read):
+
+def check(query: Callable[..., Any], catalog: str, stock, read: Callable[[], Any]):
     signature = (
         "security.read_gas_owned_reconciliation(uuid,uuid,jsonb,uuid,timestamptz)"
     )

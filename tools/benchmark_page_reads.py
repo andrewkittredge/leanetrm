@@ -8,11 +8,15 @@ PROBE_DELAY after the slowest ordinary read starts: once from the same session a
 which is the control. A client daemon samples the API's RSS.
 """
 
+from __future__ import annotations
+
 import gzip
 import json
 import statistics
 import threading
 import time
+from collections.abc import Callable
+from typing import Any
 from urllib.request import Request
 from uuid import uuid4
 
@@ -25,7 +29,7 @@ SAMPLES = 7
 PROBE_DELAY = 0.05
 
 
-def summary(milliseconds, wire_bytes):
+def summary(milliseconds: list, wire_bytes):
     return {
         "medianMs": round(statistics.median(milliseconds), 1),
         "maxMs": round(max(milliseconds), 1),
@@ -33,7 +37,7 @@ def summary(milliseconds, wire_bytes):
     }
 
 
-def ordinary(c, path, body):
+def ordinary(c: PreviewClient, path: str, body: dict[str, Any]):
     """One ordinary read: elapsed milliseconds, body bytes as sent, and the parsed value."""
     headers = {
         "Origin": c.url,
@@ -56,7 +60,7 @@ def ordinary(c, path, body):
     return elapsed, len(sent), json.loads(gzip.decompress(sent) if encoded else sent)
 
 
-def channel_read(c, stream, channel, operation, body):
+def channel_read(c: PreviewClient, stream, channel, operation: str, body):
     """One channel read: elapsed milliseconds from submission to its response event, the event's data bytes, and its result."""
     request = {
         "channelId": channel,
@@ -87,7 +91,7 @@ def channel_read(c, stream, channel, operation, body):
     return elapsed, len(fields[b"data"]), reply["result"]
 
 
-def measure(c, client_id, operation, path, body):
+def measure(c: PreviewClient, client_id: str, operation: str, path, body):
     opened = c.call("async-reads/channels", {"clientId": client_id})
     stream = Stream(c, opened["channelId"])
     try:
@@ -113,7 +117,9 @@ def measure(c, client_id, operation, path, body):
     }
 
 
-def wait_behind(holder, path, body, probe):
+def wait_behind(
+    holder: PreviewClient, path: str, body: dict[str, Any], probe: PreviewClient
+):
     """GET access timed PROBE_DELAY after an ordinary read of `holder` starts, with that read's own duration."""
     waits, held = [], []
     for _ in range(SAMPLES):
@@ -140,7 +146,7 @@ def wait_behind(holder, path, body, probe):
     }
 
 
-def same_session(c):
+def same_session(c: PreviewClient):
     """A second connection pool carrying the first client's session."""
     probe = PreviewClient(c.url)
     for cookie in c.jar:
@@ -149,7 +155,14 @@ def same_session(c):
     return probe
 
 
-def run_benchmark(url, query, manifest, *, dotnet, api_pid):
+def run_benchmark(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    *,
+    dotnet,
+    api_pid: int,
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})

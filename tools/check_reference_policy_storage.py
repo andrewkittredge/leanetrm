@@ -1,6 +1,8 @@
 """Reference read authorization checks in the launcher's owned synthetic database."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import UUID, uuid4
 
 TABLES = (
@@ -41,7 +43,7 @@ TABLES = (
 )
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog, reference, revision, tenant, workspace = [
         str(UUID(manifest[key]))
         for key in [
@@ -54,7 +56,7 @@ def run_checks(query, manifest):
     ]
     passed = 0
 
-    def check(name, value):
+    def check(name: str, value: bool):
         nonlocal passed
         assert value, name
         passed += 1
@@ -89,12 +91,12 @@ def run_checks(query, manifest):
         == "t",
     )
 
-    def issue(profile="viewer", seconds=60):
+    def issue(profile: str = "viewer", seconds: int = 60):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',{seconds});"
         )
 
-    def runtime(token, sql, rollback=False):
+    def runtime(token, sql: str, rollback: bool = False):
         return f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql} {'ROLLBACK' if rollback else 'COMMIT'};"
 
     count = f"SELECT count(*) FROM ref_data.units WHERE catalog_id='{reference}' AND revision_id='{revision}';"

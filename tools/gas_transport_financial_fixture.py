@@ -1,6 +1,8 @@
 """Synthetic whole-rights quotes over a separately retained gas entitlement."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_transport_capacity_fixture import TransportCapacityFixture, literal
@@ -15,7 +17,7 @@ EXPIRY_POLICY = "fixed_window_capacity_rights_expire_at_through_v1"
 
 
 class FinancialTransportFixture(TransportCapacityFixture):
-    def __init__(self, query, manifest):
+    def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
         super().__init__(query, manifest)
         self._install_financial_source()
 
@@ -54,7 +56,7 @@ class FinancialTransportFixture(TransportCapacityFixture):
         self.rate_series = [str(uuid4()) for _ in range(3)]
         self._install_package_quote()
 
-    def package_capacity(self, key):
+    def package_capacity(self, key: str):
         definition = self.definition(key)
         definition["through"] = "2020-12-21T00:00:00Z"
         for scope in [
@@ -67,7 +69,9 @@ class FinancialTransportFixture(TransportCapacityFixture):
                 limit["through"] = definition["through"]
         return definition
 
-    def new_capacity(self, key, *, effective=None, name=None):
+    def new_capacity(
+        self, key: str, *, effective: str | None = None, name: str | None = None
+    ):
         original_book, book = self.book, str(uuid4())
         label = "Synthetic independent financial package" if name is None else name
         self.query(
@@ -223,10 +227,10 @@ COMMIT;"""
     def booking(
         self,
         *,
-        key="synthetic_financial_transport",
-        perspective="customer",
-        fee="12.5",
-        direction="pay",
+        key: str = "synthetic_financial_transport",
+        perspective: str = "customer",
+        fee: str = "12.5",
+        direction: str = "pay",
     ):
         return {
             "operationId": str(uuid4()),
@@ -257,7 +261,7 @@ COMMIT;"""
             "evidence": "Synthetic explicit whole Transport agreement",
         }
 
-    def book_financial(self, body):
+    def book_financial(self, body: dict[str, Any]):
         return json.loads(
             self.call(
                 f"SELECT security.book_gas_transport_financial('{self.catalog}',"
@@ -266,7 +270,13 @@ COMMIT;"""
         )
 
     def read_financial(
-        self, trade, *, context=None, at=None, profile="trader", business_date=None
+        self,
+        trade,
+        *,
+        context=None,
+        at: str | None = None,
+        profile: str = "trader",
+        business_date=None,
     ):
         selected, when = context or self.capture(), at or self.valuation_at
         day = when[:10] if business_date is None else business_date
@@ -297,7 +307,13 @@ COMMIT;"""
         }
 
     def record_financial(
-        self, body, *, operation=None, effective=None, context=None, at=None
+        self,
+        body: dict[str, Any],
+        *,
+        operation: str | None = None,
+        effective: str | None = None,
+        context: bool | None = None,
+        at: str | None = None,
     ):
         return json.loads(
             self.call(
@@ -323,7 +339,7 @@ COMMIT;"""
         self.call(f"SELECT lifecycle.save_policy('{self.catalog}',{literal(body)});")
         return policy
 
-    def alternate_mark(self, mark):
+    def alternate_mark(self, mark: dict[str, str | None]):
         """A different genuine definition sharing the same exact reference."""
         definition, observation = str(uuid4()), str(uuid4())
         sql = [

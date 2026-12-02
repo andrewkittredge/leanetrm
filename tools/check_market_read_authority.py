@@ -1,6 +1,8 @@
 """Fresh market-row authority checks in the launcher's owned synthetic database."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import UUID
 
 TABLES = (
@@ -23,20 +25,20 @@ TABLES = (
 )
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, revision, tenant, workspace = [
         str(UUID(manifest[key]))
         for key in ["catalogId", "revisionId", "tenantId", "workspaceId"]
     ]
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS market authority: " + name, flush=True)
 
-    def issue(profile="viewer", seconds=60):
+    def issue(profile: str = "viewer", seconds: int = 60):
         return str(
             UUID(
                 query(
@@ -45,7 +47,13 @@ def run_checks(query, manifest):
             )
         )
 
-    def runtime(statement, selected=None, profile="viewer", seconds=60, prefix=""):
+    def runtime(
+        statement: str,
+        selected: str | None = None,
+        profile: str = "viewer",
+        seconds: int = 60,
+        prefix: str = "",
+    ):
         from tools.native_read_transport import register_captured_input
 
         bind = (

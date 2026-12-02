@@ -1,13 +1,27 @@
 """Independent observation rules on both sides of one financial swap."""
 
+from __future__ import annotations
+
 from collections import Counter
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import date, timedelta
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(client, query, context, draft, weighted, booking):
+
+def run_checks(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    context: dict[str, str],
+    draft: dict[str, Any],
+    weighted: dict[str, dict[str, Any] | str],
+    booking: dict[str, Any],
+):
     first = {**weighted, "spread": "0.1"}
     second = {
         **draft["floating"],
@@ -196,7 +210,14 @@ def run_checks(client, query, context, draft, weighted, booking):
     )
 
 
-def _risk(client, terms, price, expected, previous, days):
+def _risk(
+    client: PreviewClient,
+    terms: dict[str, Any],
+    price: dict[str, Any],
+    expected: Fraction,
+    previous: Counter[int],
+    days: range,
+):
     retained = {
         **terms,
         "context": {

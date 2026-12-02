@@ -1,5 +1,8 @@
 """Original gas commands resolve the same accepted native financial fact."""
 
+from collections.abc import Callable
+from typing import Any
+
 from tools.check_reference_editing import main
 from tools.gas_loan_quantity_fixture import configure, fixture
 from tools.gas_loan_reconciliation_upgrade import checks as upgrade_checks
@@ -7,11 +10,11 @@ from tools.gas_owned_fact_acknowledgements import checks as fact_checks
 from tools.gas_owned_fact_upgrade import checks as fact_upgrade
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     fact_checks(query, manifest, configure(query, manifest))
 
 
-def upgrade(query, migration):
+def upgrade(query: Callable[..., Any], migration):
     upgrade_checks(query, migration)
     fact_upgrade(query, migration)
 

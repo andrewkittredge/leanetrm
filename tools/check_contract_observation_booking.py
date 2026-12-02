@@ -4,12 +4,13 @@ import json
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import CAT, REV, R, identity
 
 
-def prepare(market, manifest):
+def prepare(market, manifest: dict[str, Any]):
     partial = next(
         f for f in manifest["frames"] if f["at"].startswith("2021-01-15T08:00:00")
     )

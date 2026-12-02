@@ -2,17 +2,20 @@
 
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
 
 
-def literal(value):
+def literal(value: dict[str, Any] | list):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest):
     cat = manifest["catalogId"]
 
     def run(statement, **kwargs):
@@ -20,10 +23,10 @@ def run_checks(query, manifest):
             query, manifest, statement, **{"profile": "editor", **kwargs}
         )
 
-    def read(expression, **kwargs):
+    def read(expression: str, **kwargs):
         return json.loads(run(f"SELECT {expression};", **kwargs))
 
-    def refused(expression, message, **kwargs):
+    def refused(expression: str, message: str, **kwargs):
         try:
             run(f"SELECT {expression};", **kwargs)
         except RuntimeError as error:
@@ -48,7 +51,7 @@ def run_checks(query, manifest):
 
     original = capture()
 
-    def scope(context, effective=at):
+    def scope(context, effective: str = at):
         return f"'{cat}','{context}','{effective}',{literal(source)}"
 
     setup = read(f"security.curve_mark_editor_setup({scope(original)},'',0,50)")
@@ -61,13 +64,13 @@ def run_checks(query, manifest):
     assert len(curves) >= 3, curves
     a, b, c = curves[:3]
 
-    def key(first, second=None, month="2021-01"):
+    def key(first: str, second=None, month: str = "2021-01"):
         return {"firstCurve": first, "secondCurve": second, "month": month}
 
-    def change(k, value, revision=0):
+    def change(k: dict[str, str | None], value: str, revision: int = 0):
         return dict(**k, value=value, expectedRevision=revision)
 
-    def batch(kind, changes):
+    def batch(kind: str, changes: list):
         return {
             "policy": "curve_mark_batch_v1",
             "kind": kind,
@@ -79,7 +82,7 @@ def run_checks(query, manifest):
             "changes": changes,
         }
 
-    def record(body, context=original, effective=at):
+    def record(body: dict[str, Any], context: str = original, effective: str = at):
         return f"security.record_curve_mark_batch('{cat}','{context}','{effective}',{literal(body)})"
 
     def counts():
@@ -93,16 +96,16 @@ def run_checks(query, manifest):
     def delta(before):
         return [y - x for x, y in zip(before, counts())]
 
-    def status(body, actor=owner):
+    def status(body: dict[str, Any], actor: str = owner):
         return f"security.curve_mark_editor_status('{cat}','{actor}','{body['operationId']}','{body['kind']}')"
 
-    def states(context, kind, keys, working=True, **kwargs):
+    def states(context, kind: str, keys: list, working: bool = True, **kwargs):
         return read(
             f"security.curve_mark_editor_cells({scope(context)},'{kind}',{literal(keys)},{str(working).lower()})",
             **kwargs,
         )
 
-    def history(context, k, offset=0, limit=50):
+    def history(context, k: dict[str, str | None], offset: int = 0, limit: int = 50):
         return f"security.curve_mark_editor_history({scope(context)},'volatility',{literal(k)},{offset},{limit})"
 
     ks = [key(a), key(b)]
@@ -349,7 +352,9 @@ def run_checks(query, manifest):
     )
 
 
-def check_workspace_reassignment(query, manifest, original_owner, command):
+def check_workspace_reassignment(
+    query, manifest: dict[str, Any], original_owner, command: dict[str, Any]
+):
     """A human's new workspace may read the catalog without owning the old receipt."""
     tenant, workspace, catalog, reference = (
         manifest[k]
@@ -392,14 +397,14 @@ def check_workspace_reassignment(query, manifest, original_owner, command):
     )
 
 
-def check_upgrade_overlap(query, migration):
+def check_upgrade_overlap(query: Callable[[str], Any], migration: Path):
     """Exercise real predecessor admission while the complete migration is waiting."""
     from tools.preview_fixture import fixture
     from tools.seed_fixture_market import load_fixture
 
     name = "synthetic_curve_mark_upgrade"
 
-    def local(sql):
+    def local(sql: str):
         # Roles are cluster-wide. Keep this populated predecessor clone's two
         # synthetic logins separate from the preview client's later setup.
         sql = sql.replace(

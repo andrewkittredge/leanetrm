@@ -4,6 +4,8 @@ tool steps, the source set and its rechecks, earlier turns' inclusion, cancellat
 recovery at a worker start, the owner's reads and the Providers directory's tests; in SQL, playing the asking request
 and the worker; owned synthetic preview only."""
 
+from __future__ import annotations
+
 import base64
 import hashlib
 import json
@@ -13,7 +15,9 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.assistant_context import (
@@ -87,7 +91,7 @@ HELPERS = (
 )
 
 
-def check_upgrade(query, migration):
+def check_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0069 applies: it refuses a changed helper or replaced definition, or one whose privileges differ."""
     check_guard(
         query,
@@ -128,7 +132,7 @@ ASK_HELPERS = (
 )
 
 
-def check_admitted_upgrade(query, migration):
+def check_admitted_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0071 applies: it refuses a changed ask or helper the ask relies on, or one whose privileges differ."""
     check_guard(
         query,
@@ -184,7 +188,7 @@ STEP_HELPERS = (
 )
 
 
-def check_steps_upgrade(query, migration):
+def check_steps_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0072 applies: it refuses a changed helper the tool steps rely on or definition they replace, or one whose
     privileges differ."""
     check_guard(
@@ -225,7 +229,7 @@ STREAM_HELPERS = (
 )
 
 
-def check_stream_upgrade(query, migration):
+def check_stream_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0078 applies: it refuses a changed helper the stream's read relies on or definition it replaces, or one whose
     privileges differ, among them the risk worker's to the market and reference access functions (0073)."""
     check_guard(
@@ -269,7 +273,7 @@ NAVIGATION_HELPERS = (
 )
 
 
-def check_navigation_upgrade(query, migration):
+def check_navigation_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0086 applies: it refuses a changed helper a Navigate step relies on or definition it replaces, or one whose
     privileges differ."""
     check_guard(
@@ -305,7 +309,7 @@ HOSTED_HELPERS = (
 )
 
 
-def check_hosted_upgrade(query, migration):
+def check_hosted_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0087 applies: it refuses a changed helper a hosted turn's session binding relies on or definition it replaces,
     or one whose privileges differ."""
     check_guard(
@@ -327,7 +331,7 @@ def check_hosted_upgrade(query, migration):
     )
 
 
-def check_curve_proposals_upgrade(query, migration):
+def check_curve_proposals_upgrade(query: Callable[[str], Any], migration: str):
     helpers = (
         "assistant.agent_tools()",
         "assistant.is_navigation_target(assistant.turns,jsonb)",
@@ -353,7 +357,7 @@ def check_curve_proposals_upgrade(query, migration):
     )
 
 
-def check_job_reads_upgrade(query, migration):
+def check_job_reads_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0119 applies: it refuses a changed helper the job reads rely on or definition they replace, or one whose privileges differ."""
     helpers = (
         "assistant.agent_tools()",
@@ -385,7 +389,7 @@ def check_job_reads_upgrade(query, migration):
     )
 
 
-def check_curve_drafts_upgrade(query, migration):
+def check_curve_drafts_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0128 applies: it refuses a changed definition or privilege of the helpers it replaces."""
     helpers = (
         "assistant.agent_tools()",
@@ -410,7 +414,14 @@ def check_curve_drafts_upgrade(query, migration):
     )
 
 
-def check_curve_drafts(query, check, manifest, first, follow, other):
+def check_curve_drafts(
+    query: Callable[..., Any],
+    check: Callable[..., None],
+    manifest: dict[str, Any],
+    first,
+    follow,
+    other,
+):
     """The assistant's draft-save scope (D260), playing saved drafts in SQL: `first` and `follow` are turns of one
     conversation, `other` a turn of another conversation that has recorded tool steps under one model call."""
     from tools.typed_recipe_fixture import author_token, draft_recipe, publish_recipe
@@ -418,12 +429,12 @@ def check_curve_drafts(query, check, manifest, first, follow, other):
     catalog = manifest["catalogId"]
     token = author_token(query, manifest)
 
-    def writable(curve, version, turn):
+    def writable(curve, version, turn: Turn):
         return query(
             f"SELECT security.custom_curve_agent_writable('{catalog}',{curve},{version},{turn});"
         )
 
-    def curve(name, *generations, published=False):
+    def curve(name: str, *generations, published: bool = False):
         """A curve with version 1 at the last of `generations`, each a saver: None for none, 'person', or a turn id."""
         identity = uuid4()
         rows = [
@@ -519,7 +530,13 @@ def check_curve_drafts(query, check, manifest, first, follow, other):
         f"FROM assistant.turns WHERE id='{other}';"
     )
 
-    def target(step=90, turn=other, page="custom_curves", kind="draft", **extra):
+    def target(
+        step: int = 90,
+        turn: Turn = other,
+        page: str = "custom_curves",
+        kind: str = "draft",
+        **extra,
+    ):
         selection = json.dumps({"turnId": turn, "step": step, **extra})
         return (
             f"SELECT assistant.is_navigation_target(t,jsonb_build_object('page','{page}','kind','{kind}','selection','{selection}'::jsonb,"
@@ -568,7 +585,16 @@ def check_curve_drafts(query, check, manifest, first, follow, other):
 
 
 def check_agent_curve_writes(
-    query, psql, environment, check, contexts, catalog, turn, token, call, elsewhere
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    check: Callable[..., Any],
+    contexts: Contexts,
+    catalog,
+    turn: Turn,
+    token,
+    call,
+    elsewhere,
 ):
     """D260 in SQL under the agent's own request context: `turn` runs a published version that switches on Save curve draft,
     asked by a market data editor under a covering grant, with fencing `token`; `call` is one of its model calls, and
@@ -590,7 +616,7 @@ def check_agent_curve_writes(
     expire = f"UPDATE security.agent_delegations SET granted_to=clock_timestamp() WHERE id='{delegation}';"
     cancel = f"SELECT assistant.request_cancel('{turn}','session_ended');"
 
-    def step(ordinal, code=None):
+    def step(ordinal: int, code: str | None = None):
         done = (
             "'custom_curves.save_draft_v1','{}',NULL,clock_timestamp(),clock_timestamp()"
             if code is None
@@ -598,7 +624,11 @@ def check_agent_curve_writes(
         )
         return f"INSERT INTO assistant.tool_steps VALUES('{turn}',{ordinal},'{call}','save_custom_curve_draft',{done});"
 
-    def issued(subject=principal, kind="agent_credential", delegated=f"'{delegation}'"):
+    def issued(
+        subject: str = principal,
+        kind: str = "agent_credential",
+        delegated: str = f"'{delegation}'",
+    ):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{ISSUER}','{subject}','{kind}','{contexts.tenant}','{contexts.workspace}',{delegated},'preview_runtime',60);"
@@ -607,10 +637,10 @@ def check_agent_curve_writes(
     def bound(**subject):
         return f"SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{issued(**subject)}');"
 
-    def run(setup, statement, ending="ROLLBACK", **subject):
+    def run(setup: str, statement: str, ending: str = "ROLLBACK", **subject):
         return query(f"BEGIN;{setup}{bound(**subject)}{statement}{ending};")
 
-    def refused_at_commit(setup, statement, code):
+    def refused_at_commit(setup: str, statement: str, code: str):
         try:
             run(setup, statement, "COMMIT")
         except RuntimeError as error:
@@ -618,16 +648,16 @@ def check_agent_curve_writes(
         else:
             raise AssertionError(f"An agent draft committed that {code} should refuse")
 
-    def denied(sql, code="42501"):
+    def denied(sql: str, code: str = "42501"):
         return f"DO $$BEGIN {sql};RAISE EXCEPTION 'Expected a refusal' USING ERRCODE='XX000';EXCEPTION WHEN SQLSTATE '{code}' THEN NULL;END$$;"
 
-    def unavailable(sql):
+    def unavailable(sql: str):
         return (
             f"DO $$BEGIN {sql};RAISE EXCEPTION 'Expected a refusal' USING ERRCODE='XX000';"
             "EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'agent_runtime_unavailable' THEN RAISE;END IF;END$$;"
         )
 
-    def as_owner(sql):
+    def as_owner(sql: str):
         return f"RESET SESSION AUTHORIZATION;{sql}SET LOCAL SESSION AUTHORIZATION preview_runtime;"
 
     def claim(
@@ -635,10 +665,10 @@ def check_agent_curve_writes(
     ):
         return f"PERFORM security.claim_custom_curve_draft('{at}','{curve}',{version},'{with_turn}',{bytea(with_token)},{ordinal})"
 
-    def claimed(curve, **arguments):
+    def claimed(curve: UUID, **arguments):
         return f"DO $$BEGIN {claim(curve, **arguments)};END$$;"
 
-    def draft(curve, code):
+    def draft(curve: UUID, code: str):
         return (
             f"INSERT INTO market_data.custom_curves VALUES('{catalog}','{curve}','{code}');"
             "INSERT INTO market_data.custom_curve_versions(catalog_id,curve_id,version,generation,state,name,output_node,engine_version,layout) "
@@ -646,13 +676,19 @@ def check_agent_curve_writes(
             f"INSERT INTO market_data.custom_curve_nodes VALUES('{catalog}','{curve}',1,'out','output','{{}}');"
         )
 
-    def bump(curve, generation):
+    def bump(curve: UUID, generation: int):
         return (
             f"UPDATE market_data.custom_curve_versions SET generation={generation},name='Synthetic agent draft {generation}' "
             f"WHERE(catalog_id,curve_id,version)=('{catalog}','{curve}',1);"
         )
 
-    def saver(curve, generation, saved_by="assistant", ordinal=72, by_turn=turn):
+    def saver(
+        curve: UUID,
+        generation: int,
+        saved_by: str = "assistant",
+        ordinal: int = 72,
+        by_turn=turn,
+    ):
         actor = "NULL,NULL" if saved_by == "person" else f"'{by_turn}',{ordinal}"
         return f"INSERT INTO market_data.custom_curve_generation_savers VALUES('{catalog}','{curve}',1,{generation},'{saved_by}','{principal}',{actor});"
 
@@ -852,7 +888,7 @@ def check_agent_curve_writes(
         for n, identity in enumerate(uuid4() for _ in range(63 - held))
     )
 
-    def hidden(curves):
+    def hidden(curves: int):
         return (
             f"DO $$BEGIN IF(SELECT count(*) FROM market_data.custom_curve_versions WHERE catalog_id='{catalog}')>={curves}"
             " THEN RAISE EXCEPTION 'The agent sees the people''s drafts';END IF;END$$;"
@@ -904,7 +940,14 @@ def check_agent_curve_writes(
 
 
 def check_assistant_curve_saves(
-    query, check, dotnet, environment, catalog, turn, token, call
+    query: Callable[..., Any],
+    check: Callable[..., Any],
+    dotnet,
+    environment: dict[str, str],
+    catalog: str,
+    turn: Turn,
+    token,
+    call,
 ):
     """D260 through the managed store (CustomCurvesStore.Save) under the agent's own context, as the Save curve draft tool
     will run it: `turn` is a running turn of a drafting agent with fencing `token` and `call` one of its model calls. Each
@@ -1096,17 +1139,17 @@ def check_assistant_curve_saves(
 
 
 def check_curve_draft_tool(
-    query,
-    check,
+    query: Callable[..., Any],
+    check: Callable[..., Any],
     dotnet,
-    environment,
-    catalog,
+    environment: dict[str, str],
+    catalog: str,
     stamp,
-    tool_turn,
+    tool_turn: Callable[..., Any],
     editor,
-    approver,
-    worker,
-    end_turn,
+    approver: PreviewClient,
+    worker: Worker,
+    end_turn: Callable[..., Any],
 ):
     """Save curve draft as the worker runs it (D260): AgentTools.Run, on running turns of a drafting agent a market data editor
     granted, records each successful save step in the save's own transaction and leaves every refused one to the worker's
@@ -1159,7 +1202,7 @@ def check_curve_draft_tool(
         ],
     }
 
-    def run(phase, turn, started, **extra):
+    def run(phase: str, turn: Turn, started: dict[str, Any], **extra):
         """Runs one phase of CustomCurveToolChecks; returns the identities it reports."""
         with tempfile.TemporaryDirectory() as directory:
             fixture = Path(directory) / "curve-tool.json"
@@ -1198,12 +1241,12 @@ def check_curve_draft_tool(
             print(line, flush=True)
         return json.loads(lines[-1])
 
-    def rows(sql):
+    def rows(sql: str):
         return query(
             f"SELECT coalesce(string_agg(x,',' ORDER BY x),'') FROM({sql})r(x);"
         )
 
-    def steps(turn):
+    def steps(turn: Turn):
         return (
             query(
                 f"SELECT string_agg(ordinal||':'||coalesce(operation,'-')||':'||coalesce(code,'-'),',' ORDER BY ordinal) FROM assistant.tool_steps "
@@ -1215,7 +1258,7 @@ def check_curve_draft_tool(
     # A curve a person published and a draft a person saved, which the agent cannot see.
     frame = editor.frame()
 
-    def person_save(code):
+    def person_save(code: str):
         return editor.call(
             "custom-curves/save",
             {
@@ -1377,7 +1420,7 @@ def check_curve_draft_tool(
 PIN = "assistant.pin_turn(uuid,bytea,date,jsonb,integer)"
 
 
-def check_pin_bound_upgrade(query, migration):
+def check_pin_bound_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0122 applies: it refuses a changed pin_turn or one whose privileges differ, and applies over a database whose
     pin_turn already carries 0122's definition, as the hosted pilot's has since its hotfix (D256)."""
     check_guard(
@@ -1421,7 +1464,7 @@ def literal(value):
     return "NULL" if value is None else "'" + str(value).replace("'", "''") + "'"
 
 
-def lapsed_in(failure, function):
+def lapsed_in(failure: str | None, function: str):
     """Whether a verbose error output is a lapsed authority that `function`'s own recheck refused."""
     entry = re.escape(function)
     if function == "pin_turn":
@@ -1447,17 +1490,24 @@ class Turn:
         self.id = None
 
 
-def run_checks(url, query, psql, manifest, environment, dotnet):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    dotnet,
+):
     contexts = Contexts(query, manifest)
     passed = 0
 
-    def check(name, condition=True, observed=None):
+    def check(name: str, condition: bool = True, observed=None):
         nonlocal passed
         assert condition, name if observed is None else f"{name}: observed {observed}"
         passed += 1
         print("PASS " + name, flush=True)
 
-    def client(profile):
+    def client(profile: str):
         session = PreviewClient(url)
         session.bootstrap()
         session.call("profile", {"profile": profile})
@@ -1465,10 +1515,10 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
 
     stamp = uuid4().hex[:8]
 
-    def login(name):
+    def login(name: str):
         return f"synthetic_turn_{name}_{stamp}"
 
-    def principal(subject):
+    def principal(subject: str):
         return query(
             f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{ISSUER}' AND subject='{subject}';"
         )
@@ -1479,14 +1529,14 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     people = client("admin")
 
     class Person:
-        def __init__(self, profile):
+        def __init__(self, profile: str):
             self.profile = profile
 
         def call(self, path, *arguments, **options):
             people.call("profile", {"profile": self.profile})
             return people.call(path, *arguments, **options)
 
-    def persona(name, roles):
+    def persona(name: str, roles: list[str]):
         people.call("profile", {"profile": "admin"})
         people.call(
             "admin/create",
@@ -1516,12 +1566,12 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     fixture.qualify()
     usable = fixture.model(f"model-turn-usable-{stamp}")
 
-    def agent(name, model_id=None, **limits):
+    def agent(name: str, model_id=None, **limits):
         return fixture.publish(
             fixture.save(fixture.create(f"turn {name}"), model_id or usable, **limits)
         )
 
-    def grant(session, agent_state):
+    def grant(session: PreviewClient, agent_state: dict[str, Any]):
         return session.call(
             f"{GRANTS}/grant",
             {"operationId": str(uuid4()), "agentId": agent_state["id"], "version": 1},
@@ -1531,41 +1581,41 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     covering = grant(trader, guide)
     worker = Worker(psql, environment, query)
 
-    def answer(output):
+    def answer(output: str):
         return json.loads([line for line in output.splitlines() if line.strip()][-1])
 
-    def as_person(profile, sql):
+    def as_person(profile: str, sql: str):
         return answer(contexts.runtime(profile, sql))
 
-    def as_worker(sql):
+    def as_worker(sql: str):
         return answer(query(f"SET SESSION AUTHORIZATION preview_runtime;{sql}"))
 
-    def issued(subject):
+    def issued(subject: str):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{ISSUER}','{subject}','human_interactive','{contexts.tenant}','{contexts.workspace}',NULL,'preview_runtime',60);"
         )
 
     def ask_sql(
-        turn,
-        profile="trader",
-        operation=None,
-        scope="api",
+        turn: Turn,
+        profile: str = "trader",
+        operation: str | None = None,
+        scope: str = "api",
         conversation=None,
         agent_id=None,
-        version=1,
-        question="What does this page show?",
+        version: int = 1,
+        question: str = "What does this page show?",
         report=None,
-        mode="current",
+        mode: str = "current",
         context=None,
         frame=None,
         generation=None,
-        limit=4000,
-        workspace=4,
-        deadline=30,
-        session="c" * 64,
-        ends="clock_timestamp()+interval '30 minutes'",
-        runtime="turns_v22",
+        limit: int = 4000,
+        workspace: int = 4,
+        deadline: int = 30,
+        session: str = "c" * 64,
+        ends: str = "clock_timestamp()+interval '30 minutes'",
+        runtime: str = "turns_v22",
     ):
         # The asking process names the catalog, the session binding, the token's digest under its worker generation and
         # the runtime set it applies: its version, the question bound, the workspace's turns and the admission deadline.
@@ -1576,47 +1626,51 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
             f"{worker.generation if generation is None else generation},'{runtime}',{limit},{workspace},{deadline})"
         )
 
-    def ask(turn, profile="trader", **request):
+    def ask(turn: Turn, profile: str = "trader", **request):
         asked = as_person(profile, f"SELECT {ask_sql(turn, profile, **request)}::text;")
         if "turn" in asked:
             turn.id = asked["turn"]["id"]
         return asked
 
-    def refusal(profile, code, **request):
+    def refusal(profile: str, code: str, **request):
         sql = f"PERFORM {ask_sql(Turn(), profile, **request)};"
         contexts.runtime(
             profile, expect(sql, code) if code == "42501" else refused(sql, code)
         )
 
-    def pin_sql(turn, pins=None, token=None):
+    def pin_sql(
+        turn: Turn, pins: dict[str, Any] | None = None, token: bytes | None = None
+    ):
         return (
             f"assistant.pin_turn('{turn.id}',{bytea(token or turn.token)},'{EFFECTIVE}',"
             f"{'NULL' if pins is None else literal(json.dumps(pins)) + '::jsonb'})"
         )
 
-    def pin(turn, profile="trader", **arguments):
+    def pin(turn: Turn, profile: str = "trader", **arguments):
         return as_person(profile, f"SELECT {pin_sql(turn, **arguments)}::text;")
 
-    def worker_sql(operation, turn, *arguments, token=None):
+    def worker_sql(operation: str, turn: Turn, *arguments, token: bytes | None = None):
         return f"assistant.{operation}('{turn.id}',{bytea(token or turn.token)}{''.join(',' + argument for argument in arguments)})"
 
-    def start(turn):
+    def start(turn: Turn):
         return as_worker(f"SELECT {worker_sql('start_turn', turn)}::text;")
 
-    def open_call(turn):
+    def open_call(turn: Turn):
         return as_worker(f"SELECT {worker_sql('open_turn_call', turn)}::text;")
 
-    def append(turn, chunk):
+    def append(turn: Turn, chunk: str):
         return as_worker(
             f"SELECT {worker_sql('append_turn_text', turn, literal(chunk))}::text;"
         )
 
-    def end(turn, ending="completed", code=None):
+    def end(turn: Turn, ending: str = "completed", code: str | None = None):
         return as_worker(
             f"SELECT {worker_sql('end_turn', turn, literal(ending), literal(code))}::text;"
         )
 
-    def write_refused(code, operation, turn, *arguments, token=None):
+    def write_refused(
+        code: str, operation: str, turn: Turn, *arguments, token: bytes | None = None
+    ):
         query(
             "SET SESSION AUTHORIZATION preview_runtime;"
             + refused(
@@ -1624,19 +1678,21 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
             )
         )
 
-    def worker_refuses(operation, turn, *arguments, token=None):
+    def worker_refuses(
+        operation: str, turn: Turn, *arguments, token: bytes | None = None
+    ):
         write_refused(
             "agent_runtime_unavailable", operation, turn, *arguments, token=token
         )
 
     def close_sql(
-        turn,
-        opened,
-        outcome="succeeded",
-        counts=(120, 0, 0, 40, 0),
-        status="recognized",
-        stop=None,
-        requests=None,
+        turn: Turn,
+        opened: dict[str, Any],
+        outcome: str = "succeeded",
+        counts: tuple = (120, 0, 0, 40, 0),
+        status: str = "recognized",
+        stop: str | None = None,
+        requests: int | None = None,
         token=None,
     ):
         # A response that completed names the identifier served and how it stopped.
@@ -1651,14 +1707,14 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         )
 
     def close_call(
-        turn,
+        turn: Turn,
         opened,
-        outcome="succeeded",
-        counts=(120, 0, 0, 40, 0),
-        status="recognized",
+        outcome: str = "succeeded",
+        counts: tuple = (120, 0, 0, 40, 0),
+        status: str = "recognized",
         token=None,
-        stop=None,
-        requests=None,
+        stop: str | None = None,
+        requests: int | None = None,
     ):
         # A call that completed ended its turn, unless it stopped otherwise. Answers whether this close recorded the outcome.
         stop = stop or (
@@ -1672,7 +1728,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         )
 
     def step_sql(
-        turn,
+        turn: Turn,
         tool="read_market_data",
         operation=None,
         arguments="{}",
@@ -1712,24 +1768,24 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         )
 
     def read(
-        turn,
-        tool="read_market_data",
+        turn: Turn,
+        tool: str = "read_market_data",
         access=None,
-        code=None,
-        arguments='{"curve":"test_curve"}',
+        code: str | None = None,
+        arguments: str = '{"curve":"test_curve"}',
     ):
         """The step of a read that ran under `access`, by default the catalog's market data."""
         return as_worker(
             f"SELECT {step_sql(turn, tool, 'market_data.curves_v1', arguments, code, 'clock_timestamp()', access or market)}::text;"
         )
 
-    def declined(turn, code, tool="read_current_page", arguments="{}"):
+    def declined(turn: Turn, code, tool="read_current_page", arguments="{}"):
         """The step of a request refused before any read."""
         return as_worker(
             f"SELECT {step_sql(turn, tool, arguments=arguments, code=code)}::text;"
         )
 
-    def step_refused(refusal, turn, **step):
+    def step_refused(refusal: str, turn: Turn, **step):
         try:
             query(
                 "SET SESSION AUTHORIZATION preview_runtime;"
@@ -1738,17 +1794,17 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         except RuntimeError as error:
             raise AssertionError(f"{step} is not refused {refusal}: {error}") from None
 
-    def stop(turn, profile="trader", scope="api"):
+    def stop(turn: Turn, profile: str = "trader", scope: str = "api"):
         return as_person(
             profile, f"SELECT assistant.stop_turn('{scope}','{turn.id}')::text;"
         )["turn"]
 
-    def state(turn):
+    def state(turn: Turn):
         return query(
             f"SELECT state||':'||coalesce(outcome,'-') FROM assistant.turns WHERE id='{turn.id}';"
         )
 
-    def kinds(turn):
+    def kinds(turn: Turn):
         return query(
             f"SELECT string_agg(kind,',' ORDER BY sequence) FROM assistant.turn_events WHERE turn_id='{turn.id}';"
         )
@@ -1758,14 +1814,14 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
             f"SELECT outcome||':'||usage_status FROM assistant.model_call_outcomes WHERE call_id='{call}';"
         )
 
-    def usage_of(turn):
+    def usage_of(turn: Turn):
         return json.loads(
             query(
                 f"SELECT payload::text FROM assistant.turn_events WHERE turn_id='{turn.id}' AND kind='usage';"
             )
         )
 
-    def dimensions(turn):
+    def dimensions(turn: Turn):
         """Per usage dimension, the count its calls reported and how many calls left it unknown."""
         summary = usage_of(turn)
         return [
@@ -1773,7 +1829,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
             for d in ("uncachedInput", "cacheRead", "cacheWrite", "output", "reasoning")
         ]
 
-    def ran(turn, profile="trader", **request):
+    def ran(turn: Turn, profile: str = "trader", **request):
         """An admitted, pinned and started turn."""
         asked = ask(turn, profile, **request)
         assert "turn" in asked, asked
@@ -1789,7 +1845,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
             )
         )
 
-    def current(agent_state):
+    def current(agent_state: dict[str, Any]):
         return next(
             a for a in admin.call(AGENTS)["agents"] if a["id"] == agent_state["id"]
         )
@@ -1802,10 +1858,10 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
             )
         )
 
-    def opened_after(change, turn):
+    def opened_after(change: str, turn: Turn):
         return after(change, worker_sql("open_turn_call", turn))
 
-    def waits(work, operation):
+    def waits(work: Callable[[], Any], operation: str):
         """Starts `work` in a thread and returns once it waits for a lock in `operation`, with the thread and its answer."""
         answers = {}
         thread = threading.Thread(target=lambda: answers.update(answer=work()))
@@ -2028,7 +2084,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     pin(legacy_plan_turn, profile=login("legacy_plan"))
     start(legacy_plan_turn)
 
-    def stored_plan_write(turn):
+    def stored_plan_write(turn: Turn):
         plan = query(
             f"SELECT jsonb_build_object('pageReport',page_report,'context',jsonb_build_object('mode',knowledge_mode,'contextId',context_id,'frameId',frame_id),"
             f"'steps',jsonb_build_array(jsonb_build_object('kind','say','page',page_report->>'page','text','Synthetic runtime guard')))::text FROM assistant.turns WHERE id='{turn.id}';"
@@ -2211,7 +2267,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     grant(trader, other_guide)
     admission = f"SELECT pg_advisory_xact_lock(730849161,hashtext('{contexts.tenant}{contexts.workspace}'))"
 
-    def unadmitted(profile, code, **request):
+    def unadmitted(profile: str, code: str, **request):
         contexts.runtime(
             profile,
             "SET LOCAL lock_timeout='1s';"
@@ -2433,7 +2489,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     check("a turn without a call never completes")
 
     # What stops a call (§7.1): a changed capability version, a price withdrawn, an unqualified model or provider.
-    def subject(name):
+    def subject(name: str):
         """A model of its own and an agent on it, granted to the trader."""
         model_id = fixture.model(f"model-turn-{name}-{stamp}")
         agent_state = agent(name, model_id)
@@ -2571,7 +2627,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
 
     # The publication recheck (§7.1): an append waits for a revocation in progress and, once it commits, publishes
     # nothing; the worker then closes its call with the usage it has and ends the turn.
-    def muted(name, revocation):
+    def muted(name: str, revocation: Callable[[Any], str]):
         session = persona(name, ["trader"])
         granted = grant(session, guide)
         turn = Turn()
@@ -2751,7 +2807,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     )
     cancels = [stopped.id, early.id, later.id, ending.id]
 
-    def cancelled_by(source, agent_id=None):
+    def cancelled_by(source: Callable[..., Any], agent_id=None):
         """Runs `source` while a trader turn runs: the cancel it requests and how the worker's next call then ends the turn."""
         turn = Turn()
         ran(turn, agent_id=agent_id)
@@ -2834,7 +2890,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     # that session cancels its turns session_ended in the revoking transaction, however it is revoked.
     hosted_issuer = "https://hosted.synthetic.invalid/local"
 
-    def hosted_account(name):
+    def hosted_account(name: str):
         """A hosted account holding the trader role, with a password it can sign in with, that has granted the guide."""
         person = str(uuid4())
         query(
@@ -2854,7 +2910,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         )
         return person
 
-    def signed_in(person):
+    def signed_in(person: str):
         """A new sign-in session of the account, as its digest: the authenticator finishes a verified login, as the API does."""
         digest = secrets.token_hex(32)
         version, password_hash = query(
@@ -2869,7 +2925,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         )
         return digest
 
-    def as_hosted(digest, sql, admission="security.use_context"):
+    def as_hosted(digest: str, sql: str, admission: str = "security.use_context"):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_hosted_context('{digest}','preview_runtime');"
         )
@@ -2877,12 +2933,12 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT {admission}('{token}');SELECT security.require_hosted_session();{sql}COMMIT;"
         )
 
-    def session_end(digest):
+    def session_end(digest: str):
         return query(
             f"SELECT expires_at FROM security.hosted_sessions WHERE token_digest='{digest}';"
         )
 
-    def hosted_ran(turn, person, digest):
+    def hosted_ran(turn: Turn, person: str, digest: str):
         """An admitted, pinned and started turn the account asked in the sign-in session `digest`."""
         asked = answer(
             as_hosted(
@@ -2916,7 +2972,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         "was issued for"
     )
 
-    def hosted_cancel(revoke):
+    def hosted_cancel(revoke: Callable[..., Any]):
         """Runs `revoke` while an account's turn runs in a sign-in session `revoke` names, and another account's turn runs on: the cancel
         it requests, how the worker's next call then ends the turn, and the other turn's state."""
         person, other = (
@@ -3114,7 +3170,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     end(as_of, "failed", "request_cancelled")
 
     # A close pins about a thousand prices (D256): a frame's pins of up to 256 KiB are kept, and larger ones refused.
-    def frame_pins(count):
+    def frame_pins(count: int):
         observations = [str(uuid4()) for _ in range(count)]
         return {
             **pins,
@@ -3255,7 +3311,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     )
 
     # Reads (§8): a person reads and marks only their own conversations, in their scope.
-    def listed(profile, scope="api"):
+    def listed(profile: str, scope: str = "api"):
         return as_person(profile, f"SELECT assistant.conversations('{scope}')::text;")[
             "conversations"
         ]
@@ -3354,20 +3410,25 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     # while they hold UseAgents, with its events after a sequence as the conversation read shows them, at most the replay
     # window's, and refused outside them. It writes nothing.
     def streamed(
-        profile, conversation_id, after, turn_id=None, window=256, scope="api"
+        profile: str,
+        conversation_id,
+        after: int,
+        turn_id=None,
+        window: int = 256,
+        scope: str = "api",
     ):
         return as_person(
             profile,
             f"SELECT assistant.turn_stream('{scope}','{conversation_id}',{literal(turn_id)},{after},{window})::text;",
         )
 
-    def read_back(conversation_id, after=0):
+    def read_back(conversation_id, after: int = 0):
         return as_person(
             "trader",
             f"SELECT assistant.conversation('api','{conversation_id}',{after})::text;",
         )["events"]
 
-    def elapsed_until(turn, seconds):
+    def elapsed_until(turn: Turn, seconds: int):
         return query(
             f"SELECT asked_at+interval '{seconds} seconds' FROM assistant.turns WHERE id='{turn.id}';"
         )
@@ -3509,7 +3570,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         == "truefalse",
     )
 
-    def as_0072(conversation_id, after, setup=""):
+    def as_0072(conversation_id, after: int, setup: str = ""):
         """The conversation read and 0072's, side by side, in a transaction that rolls back."""
         lines = [
             line
@@ -3554,7 +3615,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     # Tool steps (§7.3, §7.5): a call that stops requesting tools is answered by one step per request, in order, before
     # the tool loop's next call opens. A read names its operation, the instant it read and what it ran under; a refusal
     # before any read names neither. Each is published as a step event that carries no business data.
-    def step_events(turn):
+    def step_events(turn: Turn):
         return [
             json.loads(payload)
             for payload in query(
@@ -3563,7 +3624,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
             ).splitlines()
         ]
 
-    def sources_of(turn):
+    def sources_of(turn: Turn):
         return query(
             f"SELECT string_agg(access||' '||permission,',' ORDER BY access) FROM assistant.turn_sources('{turn.id}');"
         )
@@ -3890,7 +3951,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         if line.strip()
     ]
 
-    def payloads(read, kind):
+    def payloads(read: dict[str, Any], kind: str):
         return [e["payload"] for e in read["events"] if e["kind"] == kind]
 
     check(
@@ -4135,7 +4196,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         (unpublished, again, ended),
     )
 
-    def waited(name, write):
+    def waited(name: str, write: Callable[[Any], str]):
         """The answer of the write `write` gives for a running turn of a new person's, sent while a revocation of their role
         holds the epoch row, once that commits."""
         grant(persona(name, ["trader"]), reader)
@@ -4156,7 +4217,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         thread.join(timeout=15)
         return turn, answers["answer"]
 
-    def answered_then_opened(turn):
+    def answered_then_opened(turn: Turn):
         declined(turn, "page_not_supported")
         return worker_sql("open_turn_call", turn)
 
@@ -4354,7 +4415,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
 
     # The window (D249): a turn sends at most its version's last historyTurns earlier turns, in order, and records them; a turn
     # before the window is neither sent nor reported withheld.
-    def conversed(agent_state, questions):
+    def conversed(agent_state: dict[str, Any], questions: tuple):
         turns, conversation = [], None
         for question in questions:
             turn = Turn()
@@ -4680,7 +4741,12 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     ask(requested)
     start(requested)
 
-    def resolve_sql(turn, token=None, pins="NULL", date=EFFECTIVE):
+    def resolve_sql(
+        turn: Turn,
+        token: bytes | None = None,
+        pins: str = "NULL",
+        date: str = EFFECTIVE,
+    ):
         return f"assistant.resolve_turn_context('{turn.id}',{bytea(token or turn.token)},'{date}',{pins})"
 
     unresolved_records, unresolved_count = query(RECORDS), contexts_count()

@@ -2,8 +2,10 @@
 
 import argparse
 import os
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main as native_main
@@ -58,7 +60,7 @@ def main():
     if not args.no_build:
         build_assets(args.dotnet.resolve())
 
-    def checks(query, manifest):
+    def checks(query: Callable[..., Any], manifest: dict[str, Any]):
         print("Custody browser fixture migrations loaded.", flush=True)
         state = CustodyFixture(query, manifest)
         policies = {

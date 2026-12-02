@@ -1,18 +1,30 @@
 """Saved operating-right trades through the owned public application routes."""
 
+from __future__ import annotations
+
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import datetime
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.exact_values import fraction
 from tools.preview_client import initial_frame
 from tools.preview_fixture import futures_brokers, trade_booking
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def original_physical_authority(client, query, manifest, selected):
+
+def original_physical_authority(
+    client: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    selected: dict[str, dict[str, str]],
+):
     """A later grant cannot replace the selected read's original authority."""
     role = query("SELECT id FROM security.roles WHERE code='trader';")
     actor = query(
@@ -157,7 +169,13 @@ def original_physical_authority(client, query, manifest, selected):
 
 
 def run_checks(
-    client, query, manifest, plan, *, operating_predecessors, other_plans=()
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    plan: dict[str, Any],
+    *,
+    operating_predecessors: dict[str, Any] | None,
+    other_plans: list[Any] | tuple = (),
 ):
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-15")["id"]
@@ -561,7 +579,15 @@ def run_checks(
     }
 
 
-def check_composition(client, query, manifest, legacy, route, frame, context):
+def check_composition(
+    client: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    legacy: dict[str, Any],
+    route: str,
+    frame,
+    context: dict[str, str],
+):
     from datetime import date, timedelta
 
     request = deepcopy(legacy)
@@ -575,7 +601,9 @@ def check_composition(client, query, manifest, legacy, route, frame, context):
     plan["grid"]["operatingDate"] = day
     plan["batteryState"]["at"] = day + "T00:00:00Z"
 
-    def side(key, name, source, price, coefficient, days, kind="payment"):
+    def side(
+        key: str, name: str, source, price, coefficient, days, kind: str = "payment"
+    ):
         return {
             "key": key,
             "name": name,

@@ -8,6 +8,7 @@ holidays; their 60/40 blocks and 0.5 forecast admit an independent H + 10P oracl
 
 from copy import deepcopy
 from datetime import UTC, date, datetime
+from typing import Any
 
 from tools.interval_curve_fixture import EDITOR, MARKED, next_month, tou_product
 from tools.preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
@@ -19,7 +20,7 @@ FIRST = date(2031, 11, 1)
 LAST = date(2051, 11, 1)
 
 
-def trading(catalog):
+def trading(catalog: str):
     """Two separately measured books, with the baseline's explicit portfolio."""
     return "\n".join(
         f"INSERT INTO trading.books VALUES('{catalog}','d1000000-0000-0000-0000-{n:012}','d0000000-0000-0000-0000-000000000001','Synthetic PPA benchmark {n}',1,'2020-01-01T00:00:00Z');"
@@ -27,7 +28,7 @@ def trading(catalog):
     )
 
 
-def prepare(reference, market, security, manifest):
+def prepare(reference: str, market, security, manifest: dict[str, Any]):
     manifest = deepcopy(manifest)
     now = datetime.now(UTC).isoformat()
     refs = [
@@ -44,15 +45,15 @@ def prepare(reference, market, security, manifest):
     definitions, observations, contracts, pins = [], [], {}, []
 
     def period(
-        code,
-        profile,
-        quote,
-        target,
-        rows,
-        seed,
-        membership=None,
-        tou="pjm",
-        product=None,
+        code: str,
+        profile: str,
+        quote: str,
+        target: str,
+        rows: list[Any],
+        seed: int,
+        membership: str | None = None,
+        tou: str = "pjm",
+        product: str | None = None,
     ):
         definitions.append(
             f"INSERT INTO market_data.curves VALUES({M},'{code}',{R},'test_power','test_hub_a','{quote}','{profile}','{target}','direct','fixture','trader_mark','Synthetic PPA {code}');"

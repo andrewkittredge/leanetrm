@@ -1,13 +1,23 @@
 """Independent retained LNG/futures portfolio and queued risk oracles."""
 
+from collections.abc import Callable
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 from tools.preview_fixture import futures_brokers, trade_booking
 
 
-def run_checks(url, receipt, *, run_worker, query, manifest, expected_base=49000):
+def run_checks(
+    url: str,
+    receipt: dict[str, Any],
+    *,
+    run_worker: Callable[..., Any],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    expected_base: int = 49000,
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

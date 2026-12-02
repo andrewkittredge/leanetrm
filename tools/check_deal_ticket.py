@@ -3,9 +3,13 @@
 January 2021 is the first synthetic gas forward month after the 2020-12-18 frame: 31 gas days.
 """
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from datetime import datetime
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -22,7 +26,12 @@ from tools.synthetic_side_calendars import side_calendar_policy
 ROLE_KIND = {"physical": "physical", "consideration": "cash", "fee": "fee"}
 
 
-def independent_choice_reads(c, query, context, draft):
+def independent_choice_reads(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    context: dict[str, str],
+    draft: dict[str, Any],
+):
     """Static, draft and party discovery do not acquire unrelated pricing assignments."""
     retained = {
         **context,
@@ -210,7 +219,9 @@ def independent_choice_reads(c, query, context, draft):
     )
 
 
-def assert_declared(view, body, description):
+def assert_declared(
+    view: dict[str, Any], body: dict[str, Any], description: dict[str, Any]
+):
     """Every cell key is a column the served description declares for its side's kind, or a trade column, on every row and the totals;
     a coming-soon column reads nothing."""
     columns = {
@@ -230,7 +241,9 @@ def assert_declared(view, body, description):
         assert set(cells) == expected, sorted(set(cells) ^ expected)
 
 
-def stored_single_point(query, catalog, composed, request):
+def stored_single_point(
+    query: Callable[..., Any], catalog: str, composed, request: dict[str, Any]
+):
     """A stored single-point gas booking, as its retired booking entry wrote one: no route books these any more, so the check writes it.
 
     `composed` is a booked composition of the single-point shape: one physical side, then its payment and its fee, each a whole membership
@@ -269,7 +282,7 @@ COMMIT;""")
     return trade
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -480,7 +493,7 @@ def run_checks(url, query, manifest):
         ],
     }
 
-    def assert_linked(value):
+    def assert_linked(value: dict[str, Any]):
         view = value["schedule"]
         assert value["scheduleRefusal"] is None and view is not None, value[
             "scheduleRefusal"
@@ -530,11 +543,11 @@ def run_checks(url, query, manifest):
 def check_ticket_operations(c, context, cat, description, body, view, query, manifest):
     """The ticket routes run the gas operations from a ticket draft, under the read's context."""
 
-    def refused(path, request, code):
+    def refused(path: str, request: dict[str, Any], code: str):
         error = c.call(path, request, expected=422)
         assert error["code"] == code, (path, error)
 
-    def choices(at, draft, side, field):
+    def choices(at: dict[str, Any], draft: dict[str, Any], side: str | None, field):
         return [
             x["value"]
             for x in c.call(
@@ -543,7 +556,7 @@ def check_ticket_operations(c, context, cat, description, body, view, query, man
             )["choices"]
         ]
 
-    def lookup(at, draft, side, field):
+    def lookup(at: dict[str, str], draft: dict[str, Any], side: str, field: str):
         return c.call(
             "tickets/lookup",
             {"context": at, "draft": draft, "side": side, "field": field},
@@ -588,7 +601,7 @@ def check_ticket_operations(c, context, cat, description, body, view, query, man
         "delivery_point": p["deliveryPoint"],
     }
 
-    def charge(kind, direction, price):
+    def charge(kind: str, direction: str, price: str):
         return {
             f"{kind}_share": "1",
             f"{kind}_part": "whole",
@@ -839,7 +852,7 @@ def check_ticket_operations(c, context, cat, description, body, view, query, man
     )
     shared = {**context, "convention": "trading_workspace_v1"}
 
-    def fact_for(trade_id, offset=0):
+    def fact_for(trade_id: str, offset: int = 0):
         page = c.call(
             "trading/positions",
             {
@@ -1138,7 +1151,7 @@ def check_ticket_operations(c, context, cat, description, body, view, query, man
         "meters": [m for m in original["meters"] if m["point"] != retired],
     }
 
-    def publish(configuration, base):
+    def publish(configuration: dict[str, Any], base):
         saved = other.call(
             "gas-setup/save",
             {
@@ -1206,7 +1219,7 @@ def check_ticket_operations(c, context, cat, description, body, view, query, man
 
     # A draft priced under the superseded setup, or under none, neither previews nor books once the context resolves the later one; the
     # refusal names the trade's setup field. A booking already made still answers its retry with its first outcome.
-    def unpinned(path, body):
+    def unpinned(path: str, body: dict[str, Any]):
         error = c.call(path, body, expected=422)
         assert (error["code"], error["side"], error["field"]) == (
             "ticket_input",

@@ -3,7 +3,9 @@
 import json
 import re
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 REQUIRE = "security.require_gas_owned_read(uuid,uuid,timestamptz,timestamptz)"
@@ -13,7 +15,7 @@ def _literal(value):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def _state(query, catalog):
+def _state(query: Callable[..., Any], catalog: str):
     tables = json.loads(
         query(
             "SELECT jsonb_agg(c.relname ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
@@ -35,7 +37,14 @@ def _state(query, catalog):
     )
 
 
-def checks(query, call, read, manifest, claim, context):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[[str], Any],
+    read: Callable[[Any, Any], Any],
+    manifest: dict[str, Any],
+    claim,
+    context,
+):
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

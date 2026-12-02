@@ -2,11 +2,12 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 
 from tools.preview_fixture import CAT, REV, M, R, identity
 
 
-def add_fixture(reference, market, security, manifest):
+def add_fixture(reference: str, market, security, manifest: dict[str, Any]):
     # Some baseline closes intentionally share their original pin list. New
     # observations belong to their own close, without mutating another frame.
     for frame in manifest["frames"]:
@@ -30,7 +31,7 @@ def add_fixture(reference, market, security, manifest):
     ]
 
     # Upgrade probes load this fixture before physical setup tables exist.
-    def guarded(table, sql):
+    def guarded(table: str, sql: str):
         return f"DO $fixture$ BEGIN IF to_regclass('{table}') IS NOT NULL THEN {sql} END IF;END$fixture$;"
 
     refs[4] = guarded("ref_data.pipeline_delivery_points", refs[4])

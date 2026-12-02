@@ -2,13 +2,15 @@
 
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, source, tenant, workspace = [
         manifest[k]
         for k in [
@@ -22,7 +24,7 @@ def run_checks(query, manifest):
 
     check_unit_symbols(query, manifest)
 
-    def call(profile, sql, bound=None, selected_workspace=workspace):
+    def call(profile: str, sql: str, bound=None, selected_workspace: str = workspace):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{selected_workspace}',NULL,'preview_runtime',60);"
         )
@@ -35,7 +37,7 @@ def run_checks(query, manifest):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{bind}{sql};COMMIT;"
         )
 
-    def rejected(work, code):
+    def rejected(work: Callable[..., Any], code: str):
         try:
             work()
         except RuntimeError as error:
@@ -132,7 +134,12 @@ def run_checks(query, manifest):
     )
     operation = str(uuid4())
 
-    def save(profile="editor", values=None, base=source, operation_id=operation):
+    def save(
+        profile: str = "editor",
+        values: dict[str, str] | None = None,
+        base: str = source,
+        operation_id: str = operation,
+    ):
         payload = json.dumps(values or {"name": "Synthetic revised dollar"})
         return json.loads(
             call(
@@ -440,7 +447,7 @@ def run_checks(query, manifest):
     # against the trusted clock after the lock, even for an exact replay.
     lock_key = f"hashtextextended('{catalog}'||'{source}'||'{tenant}'||'{workspace}',730849147)"
 
-    def after_wait(lock_sql, work, expiring=None):
+    def after_wait(lock_sql: str, work: Callable[[], None], expiring=None):
         # The grants of an `expiring` principal start a two-second term once the lock is held, which is then kept
         # until the work has waited for it within that term. Without one the lock is held for a fixed time.
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -622,7 +629,7 @@ def main(
     )
     safe_to_remove = True
 
-    def run(command, **options):
+    def run(command: list[Any], **options):
         result = subprocess.run(
             [str(v) for v in command],
             cwd=root,
@@ -640,12 +647,12 @@ def main(
     transport = None
     previous_native_inputs = os.environ.get("OPENETRM_NATIVE_CHECK_INPUTS")
 
-    def raw_query(sql):
+    def raw_query(sql: str):
         return run(
             [binaries / "psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1"], input=sql
         )
 
-    def query(sql):
+    def query(sql: str):
         result = raw_query(transport.prepare(sql) if transport is not None else sql)
         return transport.receive(result) if transport is not None else result
 

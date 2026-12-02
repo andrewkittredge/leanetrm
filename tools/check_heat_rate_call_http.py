@@ -1,15 +1,24 @@
 """Heat-rate call option over HTTP: managed booking, shared spread marks and the valued position."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.preview_client import initial_frame
 from tools.preview_fixture import trade_booking
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(client, query, manifest):
+
+def run_checks(
+    client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any]
+):
     client.call("market/current", {})
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-15")["id"]

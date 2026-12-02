@@ -1,6 +1,7 @@
 """Project-authored synthetic fixed-standard-volume crude inputs, owned preview only."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 from tools.preview_fixture import CAT, CURRENCY, RCAT, RREV, R, commodity
 
@@ -10,7 +11,7 @@ SERIES = "90000000-0000-0000-0000-000000000051"
 FORECAST_CONTRACT = "50000000-0000-0000-0000-000000000053"
 
 
-def prepare(reference, market, manifest, *, indexed=False):
+def prepare(reference: str, market, manifest: dict[str, Any], *, indexed: bool = False):
     refs = f"""
 {commodity(R, "synthetic_crude", "Synthetic crude oil", "volume", "drop")}
 INSERT INTO ref_data.commodity_units VALUES ({R},'synthetic_crude','petroleum_barrel','volume');
@@ -107,7 +108,7 @@ UNRELATED_CATALOG = "10000000-0000-0000-0000-000000000173"
 UNRELATED_REVISION = "20000000-0000-0000-0000-000000000173"
 
 
-def prepare_delivery(market, manifest):
+def prepare_delivery(market, manifest: dict[str, Any]):
     """A separately maintained delivery catalog; original pricing data stays intact."""
     sql = f"""
 BEGIN;

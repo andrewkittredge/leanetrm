@@ -4,13 +4,21 @@ import copy
 import hashlib
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_checks(query, manifest, temporary, dotnet, environment):
+def run_checks(
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    temporary: Path,
+    dotnet,
+    environment: dict[str, str],
+):
     catalog = manifest["referenceCatalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]
@@ -64,22 +72,22 @@ UPDATE ref_data.revisions SET state='sealed' WHERE catalog_id='{catalog}' AND id
         )
 
     def issue(
-        subject="importer",
-        issuer="https://reference.synthetic.invalid",
-        kind="service_credential",
-        login="preview_reference_importer",
+        subject: str = "importer",
+        issuer: str = "https://reference.synthetic.invalid",
+        kind: str = "service_credential",
+        login: str = "preview_reference_importer",
     ):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('{issuer}','{subject}','{kind}','{tenant}','{workspace}',NULL,'{login}',60);"
         )
 
-    def runtime(sql, token=None, login="preview_reference_importer"):
+    def runtime(sql: str, token=None, login: str = "preview_reference_importer"):
         return f"SET SESSION AUTHORIZATION {login};BEGIN;SELECT security.use_context('{token or issue(login=login)}');{sql} COMMIT;"
 
-    def call(body=payload, op=operation, cat=catalog):
+    def call(body=payload, op: str = operation, cat: str = catalog):
         return f"SELECT security.import_reference_capture('{cat}','{op}',{literal(body)})::text;"
 
-    def reject(statement, state="P0001"):
+    def reject(statement: str, state: str = "P0001"):
         statement = statement.replace(
             "SELECT security.import_reference_capture",
             "PERFORM security.import_reference_capture",
@@ -91,7 +99,7 @@ UPDATE ref_data.revisions SET state='sealed' WHERE catalog_id='{catalog}' AND id
         )
 
     # Exercise the real private command on synthetic data before direct database checks.
-    def private_file(name, value):
+    def private_file(name: str, value: str):
         path = temporary / name
         path.write_text(value)
         path.chmod(0o600)

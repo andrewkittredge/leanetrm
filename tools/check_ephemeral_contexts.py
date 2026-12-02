@@ -1,7 +1,10 @@
 """The installed application has runtime contexts and no saved-context contract."""
 
+from collections.abc import Callable
+from typing import Any
 
-def check_schema(query):
+
+def check_schema(query: Callable[[str], Any]):
     retired = (
         "market_data.temporal_contexts",
         "market_data.market_contexts",
@@ -72,7 +75,7 @@ def check_schema(query):
     )
 
 
-def check_native_reads(query, manifest):
+def check_native_reads(query, manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
     for role, code in [
         ("openetrm_runtime", "read_source_denied"),
@@ -83,7 +86,7 @@ def check_native_reads(query, manifest):
             RAISE EXCEPTION 'Unbound runtime input selection succeeded';
             EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'{code}' THEN RAISE;END IF;END$$;ROLLBACK;""")
 
-    def runtime(sql, finish=True):
+    def runtime(sql: str, finish=True):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
         )
@@ -103,7 +106,7 @@ def check_native_reads(query, manifest):
     def args(c):
         return f"'{catalog}','{c[0]}','2020-12-18','{c[1]}',{c[2]},'{c[3]}',{c[4]}"
 
-    def refused(sql, state, code):
+    def refused(sql: str, state: str, code: str):
         return f"DO $$BEGIN {sql} RAISE EXCEPTION 'Expected rejection';EXCEPTION WHEN SQLSTATE '{state}' THEN IF SQLERRM<>'{code}' THEN RAISE;END IF;END$$;"
 
     try:
@@ -163,7 +166,13 @@ def check_native_reads(query, manifest):
     )
 
 
-def run_checks(url, query, manifest, browser=None, run_worker=None):
+def run_checks(
+    url: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    browser: Callable[..., Any] | None = None,
+    run_worker: Callable[..., Any] | None = None,
+):
     import json
     from uuid import uuid4
 

@@ -7,13 +7,19 @@ flight, so do Stop, the deadline, the read's bound, the session's end and a lost
 checks, in the administrator and trader sessions they hand over, opening none of its own; owned synthetic preview
 only."""
 
+from __future__ import annotations
+
 import json
 import os
 import re
 import signal
 import threading
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from threading import Event
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from tools.assistant_context import Contexts, holding
@@ -23,6 +29,11 @@ from tools.fake_model_provider import recording, stream, tool_use
 from tools.preview_client import initial_frame
 from tools.preview_fixture import REV, futures_brokers, trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
+
+if TYPE_CHECKING:
+    from tools.fake_model_provider import FakeProvider, Trap
+    from tools.gas_balance_fee_fixture import BalanceFeeService
+    from tools.preview_client import PreviewClient
 
 ASK, STOP, GRANTS = "assistant/turns/ask", "assistant/turns/stop", "assistant/grants"
 INPUTS = "SELECT count(*) FROM assistant.turns WHERE input_known_at IS NOT NULL;"
@@ -101,7 +112,7 @@ KINDS = {
 DEFAULT = {"money": 3, "price": 4, "quantity": 3, "factor": 6}
 
 
-def plain(value):
+def plain(value: dict[str, Any]):
     """A result with each displayed amount replaced by its exact value, as the page's read returns it."""
     if isinstance(value, dict):
         return (
@@ -112,7 +123,7 @@ def plain(value):
     return [plain(v) for v in value] if isinstance(value, list) else value
 
 
-def displayed(value, path=()):
+def displayed(value: dict[str, Any], path: tuple = ()):
     """Each displayed amount of a result, with its path."""
     if isinstance(value, dict) and set(value) == {"value", "display"}:
         yield path, value
@@ -121,15 +132,15 @@ def displayed(value, path=()):
             yield from displayed(item, path + (key,))
 
 
-def without(row, *names):
+def without(row: dict[str, Any], *names):
     return {k: v for k, v in row.items() if k not in names}
 
 
-def at(text):
+def at(text: str):
     return datetime.fromisoformat(text)
 
 
-def page_view(view):
+def page_view(view: dict[str, Any]):
     """A Blotter view as its page sends it, with the convention a pivot names."""
     return without(view, "view", *NO_TRADE) | {
         "pivotConvention": "trading_blotter_totals_v1"
@@ -143,7 +154,7 @@ def untargeted(rows):
     return [without(row, "target") for row in rows]
 
 
-def numbered(results):
+def numbered(results: list):
     """Whether results, in the order their requests came, name their own target and then each curve or trade they list
     by handles numbered on across the turn."""
     number = 1
@@ -162,7 +173,7 @@ def numbered(results):
     return True
 
 
-def latest_trade(trade_id, instrument_type):
+def latest_trade(trade_id, instrument_type: str):
     """Read trades' input for a trade's latest revision."""
     return {
         "view": "trade",
@@ -174,7 +185,17 @@ def latest_trade(trade_id, instrument_type):
 
 
 def run_checks(
-    url, query, psql, manifest, environment, log, fake, trap, admin, trader, api_pid
+    url: str,
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    log: Path,
+    fake: FakeProvider,
+    trap: Trap,
+    admin: PreviewClient,
+    trader: PreviewClient,
+    api_pid: int,
 ):
     assert not fake.script, "An earlier suite left responses scripted."
     contexts = Contexts(query, manifest)
@@ -216,7 +237,11 @@ def run_checks(
     passed = 0
     stalled = []
 
-    def check(name, condition=True, observed=None):
+    def check(
+        name: str,
+        condition=True,
+        observed: dict[str, Any] | list[Any] | tuple | None = None,
+    ):
         nonlocal passed
         # The application log names only error types, which locate a failed read.
         assert condition, (
@@ -235,14 +260,14 @@ def run_checks(
     model_name = f"model-tool-http-{stamp}"
     model = fixture.model(model_name)
 
-    def agent(name, tools=TOOLS, **limits):
+    def agent(name: str, tools: tuple = TOOLS, **limits):
         return fixture.publish(
             fixture.save(
                 fixture.create(f"http tool {name}"), model, tools=tools, **limits
             )
         )
 
-    def grant(session, agent_state):
+    def grant(session: PreviewClient, agent_state: dict[str, Any]):
         return session.call(
             f"{GRANTS}/grant",
             {"operationId": str(uuid4()), "agentId": agent_state["id"], "version": 1},
@@ -256,17 +281,17 @@ def run_checks(
     for granted in (main, narrow, tight, brief):
         grant(trader, granted)
 
-    def frame_of(session):
+    def frame_of(session: PreviewClient):
         return initial_frame(session.call("workspace/navigation"), "2020-12-18")
 
     frame = frame_of(trader)
 
     def ask(
-        session=trader,
-        agent_state=main,
-        report=CURVE,
-        knowledge=None,
-        expected=200,
+        session: PreviewClient = trader,
+        agent_state: dict[str, Any] = main,
+        report: dict[str, Any] = CURVE,
+        knowledge: dict[str, str | None] | None = None,
+        expected: int = 200,
         conversation=None,
     ):
         body = {
@@ -282,7 +307,10 @@ def run_checks(
         return session.call(ASK, body, expected=expected)
 
     def settled(
-        turn, session=trader, timeout=30, until=lambda t, events: t["state"] in ENDED
+        turn: dict[str, Any],
+        session: PreviewClient = trader,
+        timeout: int = 30,
+        until: Callable[[Any, Any], bool] = lambda t, events: t["state"] in ENDED,
     ):
         deadline = time.monotonic() + timeout
         while True:
@@ -296,14 +324,14 @@ def run_checks(
             assert time.monotonic() < deadline, (current, events)
             time.sleep(0.05)
 
-    def rows(sql, order):
+    def rows(sql: str, order: str):
         return json.loads(
             query(
                 f"SELECT coalesce(json_agg(r ORDER BY r.{order}),'[]')::text FROM({sql})r;"
             )
         )
 
-    def steps(turn):
+    def steps(turn: dict[str, Any]):
         """The turn's steps, each with every access its read ran under."""
         return rows(
             "SELECT s.ordinal,s.call_id::text call,s.tool,s.operation,s.input,s.code,s.read_at::text read_at,"
@@ -313,14 +341,14 @@ def run_checks(
             "ordinal",
         )
 
-    def calls(turn):
+    def calls(turn: dict[str, Any]):
         return rows(
             "SELECT c.id::text id,c.attempt,c.started_at::text started,o.closed_at::text closed,o.stop,o.tool_requests "
             f"FROM assistant.model_calls c JOIN assistant.model_call_outcomes o ON o.call_id=c.id WHERE c.turn_id='{turn['id']}'",
             "attempt",
         )
 
-    def delegation(turn):
+    def delegation(turn: dict[str, Any]):
         return query(
             f"SELECT delegation_id FROM assistant.turns WHERE id='{turn['id']}';"
         )
@@ -336,15 +364,15 @@ def run_checks(
             "expires_at",
         )
 
-    def principal(agent_state):
+    def principal(agent_state: dict[str, Any]):
         return query(
             f"SELECT principal_id FROM assistant.agents WHERE id='{agent_state['id']}';"
         )
 
-    def requests(since):
+    def requests(since: int):
         return [json.loads(r["body"]) for r in fake.received[since:]]
 
-    def answers(body):
+    def answers(body: dict[str, Any]):
         """The tool results a request sends, by request id: their content and whether each is an error."""
         return {
             b["tool_use_id"]: (json.loads(b["content"]), b["is_error"])
@@ -354,13 +382,13 @@ def run_checks(
             if b["type"] == "tool_result"
         }
 
-    def held(recorded, release):
+    def held(recorded: str, release: Event):
         """A response that sends `recorded` up to its first content block's end, then the rest once `release` is set."""
         stalled.append(release)
         cut = recorded.index("event: content_block_stop")
         return stream(recorded[:cut], release, recorded[cut:])
 
-    def paired(result, start):
+    def paired(result, start: Callable[..., Any]):
         """Each amount a result displays, its display and the one the page's amounts/display gives it from the tick and the
         deal format `start` names for its path, as the page's own requests carry them."""
         amounts, requests = list(displayed(result)), []
@@ -387,7 +415,7 @@ def run_checks(
             for (path, amount), answer in zip(amounts, answers)
         ]
 
-    def reading(count, within=10):
+    def reading(count: int, within: float = 10):
         """Returns once `count` agent reads wait on a lock, within `within` seconds."""
         deadline = time.monotonic() + within
         while query(
@@ -872,7 +900,7 @@ def run_checks(
     # (futures-view.ts), the viewer's precision for totals and a swap's terms, which a result shows by the default, a
     # futures trade's contract increment and the deal's trade format (trade-editor.ts), and a swap valuation's trade format
     # and each side's own (swap-editor.ts), as trade-formats/read gives them.
-    def saved(trade_id, convention):
+    def saved(trade_id, convention: str):
         return {
             r["role"]: r["format"]
             for r in trader.call(
@@ -961,7 +989,7 @@ def run_checks(
     ]
     chosen = {}
 
-    def navigating(handler):
+    def navigating(handler: BalanceFeeService):
         """The call after the reads, which navigates by the handles its results carry, as a model reads them."""
         results = answers(json.loads(handler.body))
         chosen["trade"] = next(
@@ -1205,7 +1233,7 @@ def run_checks(
     # writes no step, and its agent's time per read fails the turn limit_tool_read with a step naming the check's instant and
     # accesses. The scope is locked only once the call is open, and released before the turn's ending is read, since the
     # step's publication recheck reads it too.
-    def checking(stop, agent_state=main):
+    def checking(stop: Callable[..., Any], agent_state=main):
         """The turn of an ask whose one request navigates to Curves & prices, once `stop` has acted on its check, held at the
         reference catalog's scope, with its steps and the calls it made."""
         release = threading.Event()
@@ -1604,7 +1632,12 @@ def run_checks(
     )
     promptly = timedelta(seconds=2.5)
 
-    def in_flight(stop, agent_state=main, response=None, starting=lambda asked: None):
+    def in_flight(
+        stop: Callable[..., Any],
+        agent_state=main,
+        response: Callable[[Any], Any] | None = None,
+        starting: Callable[..., None] = lambda asked: None,
+    ):
         """The turn of an ask whose one read is held at the counterparties while `stop` acts on it, once it has ended, with its
         steps and the calls it made; `starting` acts on the turn before its read is waited for."""
         fake.respond(response or stream(tool_use(model_name, [parties_read])))
@@ -1632,10 +1665,10 @@ def run_checks(
             len(fake.received) - since,
         )
 
-    def outcome(ended):
+    def outcome(ended: dict[str, Any]):
         return ended["state"], ended["outcome"]
 
-    def cancelled_promptly(ended):
+    def cancelled_promptly(ended: dict[str, Any]):
         return at(ended["endedAt"]) - at(ended["cancelRequestedAt"]) < promptly
 
     halted, halted_steps, halted_calls = in_flight(
@@ -1650,7 +1683,7 @@ def run_checks(
     bound = ("trade_parties.versions_v1", parties, True)
     tool_stop = threading.Event()
 
-    def late_start(asked):
+    def late_start(asked: dict[str, Any]):
         """Lets the call stop for its tool 1.5 seconds before the turn's deadline, so its read is in flight at the deadline."""
         while (
             query(
@@ -1676,7 +1709,7 @@ def run_checks(
         (late, late_steps),
     )
 
-    def warnings(prefix):
+    def warnings(prefix: str):
         return [
             line
             for line in log.read_text(errors="replace").splitlines()
@@ -2200,20 +2233,20 @@ JOB_ACCESS = [
 
 
 def check_curve_drafts(
-    check,
-    query,
-    fake,
-    admin,
-    trader,
-    agent,
-    grant,
-    ask,
-    settled,
-    steps,
-    requests,
-    answers,
-    model_name,
-    definition,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    fake: FakeProvider,
+    admin: PreviewClient,
+    trader: PreviewClient,
+    agent: Callable[..., Any],
+    grant: Callable[[PreviewClient, dict[str, Any]], Any],
+    ask: Callable[..., Any],
+    settled: Callable[..., Any],
+    steps: Callable[[dict[str, Any]], Any],
+    requests: Callable[[int], list[Any]],
+    answers: Callable[[dict[str, Any]], dict],
+    model_name: str,
+    definition: dict[str, Any],
     formula,
 ):
     """Save curve draft through the worker (D260): a market data editor asks from Curve builder; the agent prepares, saves a draft
@@ -2308,26 +2341,26 @@ def history(job_id):
 
 
 def check_job_reads(
-    check,
-    query,
-    fake,
-    trader,
-    admin,
-    agent,
-    grant,
-    ask,
-    settled,
-    steps,
-    requests,
-    answers,
-    model_name,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    fake: FakeProvider,
+    trader: PreviewClient,
+    admin: PreviewClient,
+    agent: Callable[..., Any],
+    grant: Callable[[PreviewClient, dict[str, Any]], Any],
+    ask: Callable[..., Any],
+    settled: Callable[..., Any],
+    steps: Callable[[dict[str, Any]], Any],
+    requests: Callable[[int], list[Any]],
+    answers: Callable[[dict[str, Any]], dict],
+    model_name: str,
 ):
     """Jobs & Infrastructure (docs/devops-assistant.md §2–§3, D239, D241): the agent reads only the jobs its delegator owns, their
     runs, audit actions and command receipts, current-only, under ReadJobs alone; another person's job, a job manager's included,
     reads like an unknown one, and nothing in a result names service, worker, fence or lease internals."""
     now = datetime.now(UTC)
 
-    def job(session, name):
+    def job(session: PreviewClient, name: str):
         return session.call(
             "jobs/create",
             {
@@ -2581,20 +2614,20 @@ def check_job_reads(
 
 
 def check_option_catalog_reads(
-    check,
-    query,
-    fake,
-    trader,
-    agent,
-    grant,
-    ask,
-    settled,
-    steps,
-    requests,
-    answers,
-    model_name,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    fake: FakeProvider,
+    trader: PreviewClient,
+    agent: Callable[..., Any],
+    grant: Callable[[PreviewClient, dict[str, Any]], Any],
+    ask: Callable[..., Any],
+    settled: Callable[..., Any],
+    steps: Callable[[dict[str, Any]], Any],
+    requests: Callable[[int], list[Any]],
+    answers: Callable[[dict[str, Any]], dict],
+    model_name: str,
     frame,
-    trades,
+    trades: list[dict[str, str | None]],
 ):
     """Futures option catalog (R27, R16, R17): the tool reads one required option product and expiry under the Blotter's accesses and
     records nothing; no agent tool books an option. The baseline example lists no option product, so a product code is
@@ -2642,26 +2675,26 @@ def check_option_catalog_reads(
     )
 
 
-def ppa_book(book_ids):
+def ppa_book(book_ids: list[str]):
     """Read trades' input for the PPA trades booked in a book, as PPA bookings reports its listed book (D250)."""
     return {"view": "ppa_book", **NO_BLOTTER, "bookIds": book_ids, **NO_TRADE}
 
 
 def check_ppa_reads(
-    check,
-    query,
-    fake,
-    trader,
-    agent,
-    grant,
-    ask,
-    settled,
-    steps,
-    requests,
-    answers,
-    model_name,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    fake: FakeProvider,
+    trader: PreviewClient,
+    agent: Callable[..., Any],
+    grant: Callable[[PreviewClient, dict[str, Any]], Any],
+    ask: Callable[..., Any],
+    settled: Callable[..., Any],
+    steps: Callable[[dict[str, Any]], Any],
+    requests: Callable[[int], list[Any]],
+    answers: Callable[[dict[str, Any]], dict],
+    model_name: str,
     book,
-    trades,
+    trades: list[dict[str, str | None]],
 ):
     """PPA bookings (D250): Read current page reads the listed book's PPA trades, or the inspected PPA, through Read trades at the
     turn's pin and under the Blotter's accesses, capturing no context; the page and the targets its reads issue are no page

@@ -8,6 +8,7 @@ import json
 import time
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 from tools.exact_values import fraction, instant
@@ -17,7 +18,7 @@ from tools.preview_client import initial_frame
 from tools.price_publication_fixture import index_binding
 
 
-def prepare(market, manifest):
+def prepare(market, manifest: dict[str, Any]):
     frame = deepcopy(manifest["frames"][0])
     frame["at"] = (datetime.now(UTC) + timedelta(minutes=3)).isoformat()
     manifest["powerSettlementAt"] = frame["at"]
@@ -62,7 +63,15 @@ def prepare(market, manifest):
     )
 
 
-def run_checks(client, query, manifest, frame, original, published, binding):
+def run_checks(
+    client,
+    query,
+    manifest: dict[str, Any],
+    frame: dict[str, Any],
+    original: dict[str, Any],
+    published: dict[str, Any],
+    binding,
+):
     client.call("profile", {"profile": "editor"})
     privileges = query(
         "SELECT bool_or(has_function_privilege(role_name,signature,'EXECUTE')) FROM unnest(ARRAY['openetrm_runtime','openetrm_risk_worker']) role_name CROSS JOIN unnest(ARRAY['power_data.read_prices_pre_portfolio_worker(uuid,timestamptz,timestamptz,timestamptz)','power_data.read_prices_pre_portfolio_worker(uuid,timestamptz,timestamptz,timestamptz,timestamptz)']) signature;"
@@ -242,7 +251,7 @@ def run_checks(client, query, manifest, frame, original, published, binding):
     )
     client.call("profile", {"profile": "trader"})
 
-    def physical(known, one_day=False, snapshot=None):
+    def physical(known, one_day: bool = False, snapshot=None):
         return {
             "snapshotId": snapshot or live["id"],
             "definitionRevisionId": manifest["revisionId"],

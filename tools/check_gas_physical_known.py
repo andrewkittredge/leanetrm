@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from tools.check_gas_futures_delivery import checks as performance_checks
 from tools.check_gas_futures_delivery import fixture
@@ -14,7 +16,7 @@ from tools.check_gas_futures_delivery import (
 from tools.check_reference_editing import main
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     performance_upgrade_checks(query, migration)
     if migration.name != "0277_gas_applied_source_reconciliation.sql":
         return
@@ -54,13 +56,13 @@ def upgrade_checks(query, migration):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     performance_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"

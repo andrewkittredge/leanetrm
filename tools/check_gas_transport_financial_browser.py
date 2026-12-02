@@ -5,8 +5,10 @@ import json
 import os
 import shutil
 import tempfile
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main as native_main
@@ -51,7 +53,7 @@ def main():
     if not args.no_build:
         build_assets(args.dotnet.resolve())
 
-    def checks(query, manifest):
+    def checks(query: Callable[..., Any], manifest: dict[str, Any]):
         print("Financial Transport browser fixture migrations loaded.", flush=True)
         state = FinancialTransportFixture(query, manifest)
         previous_catalogue = json.loads(

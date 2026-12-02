@@ -1,9 +1,14 @@
 """Page operations, explicit human approvals and versioned page guidance; newly owned synthetic preview only."""
 
+from __future__ import annotations
+
 import json
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.assistant_context import Contexts, holding, waiting
@@ -12,17 +17,30 @@ from tools.fake_model_provider import recording, stream, tool_use
 from tools.preview_client import PreviewClient, initial_frame
 from tools.preview_fixture import futures_brokers, trade_booking
 
+if TYPE_CHECKING:
+    from tools.fake_issue_tracker import FakeIssueTracker
+    from tools.fake_model_provider import FakeProvider, Trap
 
-def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
+
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    fake: FakeProvider,
+    trap: Trap,
+    psql: list[Path | str],
+    environment: dict[str, str],
+    tracker: FakeIssueTracker,
+):
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS " + name, flush=True)
 
-    def client(profile):
+    def client(profile: str):
         result = PreviewClient(url)
         result.bootstrap()
         result.call("profile", {"profile": profile})
@@ -225,17 +243,17 @@ def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
     )
 
     def ask(
-        requests,
-        page="users_access",
-        session=None,
+        requests: list[Any],
+        page: str = "users_access",
+        session: PreviewClient | None = None,
         state=None,
         frame_id=None,
-        operational=False,
-        report=None,
-        knowledge=None,
+        operational: bool = False,
+        report: dict[str, Any] | None = None,
+        knowledge: dict[str, Any] | None = None,
         question=None,
-        answer="Synthetic reviewed result.",
-        timeout=20,
+        answer: str = "Synthetic reviewed result.",
+        timeout: int = 20,
     ):
         session = session or owner
         state = state or agent

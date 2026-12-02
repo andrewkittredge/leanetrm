@@ -1,13 +1,19 @@
 """Independent behavior oracles for an owned exchange-futures example."""
 
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 from tools.preview_fixture import futures_brokers, futures_brokers_sql
 
 
-def run_checks(url, query=None, manifest=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any] | None = None,
+    manifest: dict[str, Any] | None = None,
+):
     base = PreviewClient(url)
     base.bootstrap()
     base.call("profile", {"profile": "trader"})

@@ -27,7 +27,13 @@ def run_checks(url, query=None, manifest=None, run_worker=None):
         if c["code"] == "test_utc_every_day"
     )
 
-    def physical(code, point, direction, quantity, link):
+    def physical(
+        code: str,
+        point: str,
+        direction: str,
+        quantity: str | None,
+        link: dict[str, str] | None,
+    ):
         p = next(p for p in cat["locations"] if p["deliveryPoint"] == point)
         return {
             "code": code,

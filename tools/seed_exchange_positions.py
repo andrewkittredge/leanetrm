@@ -9,7 +9,7 @@ from tools.preview_client import PreviewClient
 from tools.preview_fixture import futures_brokers
 
 
-def seed_positions(url, run_id, owned_root):
+def seed_positions(url: str, run_id: str, owned_root: Path):
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()

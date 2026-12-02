@@ -1,7 +1,9 @@
 """Qualify additive time-fee installation over immutable fixed-fee service facts."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -13,7 +15,7 @@ def run():
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 
-    def state(query, catalog):
+    def state(query: Callable[..., Any], catalog: str):
         tables = [
             "gas_park_loan_instruments",
             "gas_park_loan_trades",
@@ -53,7 +55,7 @@ def run():
             + ")s;"
         )
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration: Path):
         if migration.name != "0350_gas_park_loan_balance_fee.sql":
             return
         from tools.assistant_context import migration_body
@@ -153,7 +155,13 @@ def run():
                 )
             )
 
-        def command(action, value, *, operation=None, context=None):
+        def command(
+            action: str,
+            value: dict[str, Any],
+            *,
+            operation: str | None = None,
+            context=None,
+        ):
             return json.loads(
                 f.call(
                     f"SELECT security.record_gas_park_loan('{f.catalog}','{operation or uuid4()}',"
@@ -231,7 +239,7 @@ def run():
     def loaded(_):
         return "", "", "", prepared["manifest"]
 
-    def verify(query, _):
+    def verify(query: Callable[..., Any], _):
         f = prepared["f"]
         read = prepared["read"]
         command = prepared["command"]

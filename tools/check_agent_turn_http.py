@@ -5,10 +5,15 @@ generation, and the owner's reads; owned synthetic preview only. Its agents have
 follow give theirs. Runs after the SQL turn checks, which leave the agent-worker lock free for the API to take again,
 and hands its administrator and trader sessions to the tool and stream checks that follow, so they open none."""
 
+from __future__ import annotations
+
 import json
 import subprocess
 import threading
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.assistant_context import Contexts
@@ -17,6 +22,10 @@ from tools.check_provider_tests import HOLDERS, KEY, Worker
 from tools.fake_model_provider import USAGE, event, recording, status, stream
 from tools.preview_client import PreviewClient, initial_frame
 
+if TYPE_CHECKING:
+    from tools.check_agent_turns import Turn
+    from tools.fake_model_provider import FakeProvider, Trap
+
 ASK, STOP, GRANTS = "assistant/turns/ask", "assistant/turns/stop", "assistant/grants"
 REPORT = {"page": "curves", "selection": {"view": "curve", "curve": "future"}}
 QUESTION = "What does this page show?"
@@ -24,7 +33,7 @@ INSTRUCTIONS = "Synthetic agent instructions."
 ENDED = ("completed", "failed", "cancelled", "interrupted")
 
 
-def opening(model, text):
+def opening(model: str, text: str):
     """A Messages stream up to its first text delta, as message_start reports the input."""
     start = {k: v for k, v in USAGE.items() if k != "output_tokens_details"} | {
         "output_tokens": 1,
@@ -60,7 +69,7 @@ def opening(model, text):
     )
 
 
-def delta(text):
+def delta(text: str):
     return event(
         "content_block_delta",
         {
@@ -71,7 +80,7 @@ def delta(text):
     )
 
 
-def closing(stop="end_turn"):
+def closing(stop: str = "end_turn"):
     """The rest of the stream that `opening` began."""
     return (
         event("content_block_stop", {"type": "content_block_stop", "index": 0})
@@ -87,19 +96,30 @@ def closing(stop="end_turn"):
     )
 
 
-def run_checks(url, query, psql, manifest, environment, log, fake, trap):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    log: Path,
+    fake: FakeProvider,
+    trap: Trap,
+):
     assert not fake.script, "An earlier suite left responses scripted."
     contexts = Contexts(query, manifest)
     passed = 0
     stalled = []
 
-    def check(name, condition=True, observed=None):
+    def check(
+        name: str, condition: bool = True, observed: list[Any] | tuple | None = None
+    ):
         nonlocal passed
         assert condition, name if observed is None else f"{name}: observed {observed}"
         passed += 1
         print("PASS " + name, flush=True)
 
-    def client(profile):
+    def client(profile: str):
         session = PreviewClient(url)
         session.bootstrap()
         session.call("profile", {"profile": profile})
@@ -107,10 +127,10 @@ def run_checks(url, query, psql, manifest, environment, log, fake, trap):
 
     stamp = uuid4().hex[:8]
 
-    def login(name):
+    def login(name: str):
         return f"synthetic_http_turn_{name}_{stamp}"
 
-    def persona(name, roles):
+    def persona(name: str, roles: list[str]):
         session = client("admin")
         session.call(
             "admin/create",
@@ -133,12 +153,12 @@ def run_checks(url, query, psql, manifest, environment, log, fake, trap):
     model_name = f"model-turn-http-{stamp}"
     model = fixture.model(model_name)
 
-    def agent(name, **limits):
+    def agent(name: str, **limits):
         return fixture.publish(
             fixture.save(fixture.create(f"http turn {name}"), model, tools=(), **limits)
         )
 
-    def grant(session, agent_state):
+    def grant(session: PreviewClient, agent_state: dict[str, Any]):
         return session.call(
             f"{GRANTS}/grant",
             {"operationId": str(uuid4()), "agentId": agent_state["id"], "version": 1},
@@ -147,19 +167,19 @@ def run_checks(url, query, psql, manifest, environment, log, fake, trap):
     guide = agent("guide")
     grant(trader, guide)
 
-    def frame_of(session):
+    def frame_of(session: PreviewClient):
         return initial_frame(session.call("workspace/navigation"), "2020-12-18")
 
     frame = frame_of(trader)
 
     def ask(
         session=trader,
-        question=QUESTION,
+        question: str = QUESTION,
         agent_state=None,
         knowledge=None,
-        operation=None,
+        operation: str | None = None,
         conversation=None,
-        expected=200,
+        expected: int = 200,
         at=None,
     ):
         body = {
@@ -174,7 +194,7 @@ def run_checks(url, query, psql, manifest, environment, log, fake, trap):
         }
         return session.call(ASK, body, expected=expected)
 
-    def read(turn, session=trader):
+    def read(turn, session: PreviewClient = trader):
         conversation = session.call(
             f"assistant/conversations/{turn['conversationId']}?after=0"
         )
@@ -183,7 +203,10 @@ def run_checks(url, query, psql, manifest, environment, log, fake, trap):
         ]
 
     def settled(
-        turn, session=trader, timeout=15, until=lambda t, events: t["state"] in ENDED
+        turn,
+        session=trader,
+        timeout: int = 15,
+        until: Callable[[Any, Any], bool] = lambda t, events: t["state"] in ENDED,
     ):
         """The turn and its events once `until` holds, by default once the turn has ended."""
         deadline = time.monotonic() + timeout
@@ -194,7 +217,7 @@ def run_checks(url, query, psql, manifest, environment, log, fake, trap):
             assert time.monotonic() < deadline, (current, events)
             time.sleep(0.05)
 
-    def texting(turn, session=trader):
+    def texting(turn: Turn, session: PreviewClient = trader):
         """The turn once its first text was published."""
         return settled(
             turn,
@@ -202,7 +225,7 @@ def run_checks(url, query, psql, manifest, environment, log, fake, trap):
             until=lambda t, events: any(e["kind"] == "text" for e in events),
         )
 
-    def stalling(text="Partial "):
+    def stalling(text: str = "Partial "):
         """A response that streams `text` and then waits; the checks release whatever is left at the end."""
         release = threading.Event()
         stalled.append(release)
@@ -214,7 +237,7 @@ def run_checks(url, query, psql, manifest, environment, log, fake, trap):
     def sent():
         return len(fake.received)
 
-    def pinging(text="Partial "):
+    def pinging(text: str = "Partial "):
         """A response that streams `text`, then keeps its connection busy with comments until the client drops it, which
         `dropped` records; once `more` is set, it sends one more delta first."""
         more, dropped = threading.Event(), threading.Event()
@@ -265,7 +288,7 @@ def run_checks(url, query, psql, manifest, environment, log, fake, trap):
             time.sleep(0.05)
         return holder
 
-    def outcomes(turn):
+    def outcomes(turn: dict[str, Any]):
         """The turn's call outcomes, in attempt order."""
         return query(
             f"SELECT string_agg(o.outcome,' ' ORDER BY c.attempt) FROM assistant.model_calls c JOIN assistant.model_call_outcomes o "

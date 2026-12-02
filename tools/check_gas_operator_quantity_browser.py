@@ -3,8 +3,10 @@
 import argparse
 import json
 import os
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_operator_quantity_reconciliation import checks as native_checks
@@ -20,7 +22,7 @@ from tools.owned_lifecycle_browser import build_assets
 from tools.owned_lifecycle_browser import run as run_browser
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = physical_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
@@ -44,7 +46,16 @@ def main():
     if not args.no_build:
         build_assets(args.dotnet.resolve())
 
-    def browser_checks(query, manifest, call, capture, read, record, amend, packet):
+    def browser_checks(
+        query: Callable[..., Any],
+        manifest: dict[str, Any],
+        call: Callable[..., Any],
+        capture: Callable[..., Any],
+        read: Callable[..., Any],
+        record: Callable[..., Any],
+        amend: Callable[..., Any],
+        packet: dict[str, Any],
+    ):
         managed_checks(query, manifest, call, capture, read, record, amend, packet)
         catalog = manifest["catalogId"]
         account = packet["accountId"]
@@ -145,7 +156,7 @@ def main():
             for index, contract in enumerate(frame["curveContracts"]["future"])
         ]
 
-        def literal(value):
+        def literal(value: list[dict[str, int | str]]):
             return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
         close = call(

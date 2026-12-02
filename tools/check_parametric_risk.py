@@ -1,15 +1,24 @@
 """Delta-normal integration against the owned generated dated-factor history."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
 from math import exp, isclose, pi, sqrt
 from statistics import NormalDist
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, manifest, query, run_worker):
+def run_checks(
+    url: str,
+    manifest: dict[str, Any],
+    query: Callable[[str], Any],
+    run_worker: Callable[[], None],
+):
     c = PreviewClient(url)
     c.opener.addheaders = [("X-OpenETRM-View", str(uuid4()))]
     c.bootstrap()
@@ -347,13 +356,13 @@ def run_checks(url, manifest, query, run_worker):
 ASSISTANT_RESULT_BYTES = 65536
 
 
-def exact_amounts(read):
+def exact_amounts(read: dict[str, Any]):
     """An assistant read with each shown amount ({value, display} at money display precision) replaced by its exact value."""
     import re
 
     shown = []
 
-    def walk(node):
+    def walk(node: dict[str, Any]):
         if isinstance(node, list):
             return [walk(v) for v in node]
         if not isinstance(node, dict):
@@ -371,7 +380,13 @@ def exact_amounts(read):
     return plain
 
 
-def check_compact_reads(c, scope, request, report, history):
+def check_compact_reads(
+    c: PreviewClient,
+    scope: dict[str, Any],
+    request: dict[str, dict[str, Any]],
+    report: dict[str, Any],
+    history: dict[str, Any],
+):
     """The assistant's statistical setup and parametric summary are bounded projections of the same catalog and calculation the Risk page uses."""
     import json
 

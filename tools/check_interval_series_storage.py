@@ -3,7 +3,11 @@
 import hashlib
 import json
 import subprocess
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from subprocess import Popen
+from typing import Any
 from uuid import UUID, uuid4
 
 TABLES = (
@@ -21,7 +25,12 @@ HOURS = [
 ]
 
 
-def run_checks(query, manifest, psql, environment):
+def run_checks(
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     catalog, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (
@@ -34,13 +43,13 @@ def run_checks(query, manifest, psql, environment):
     ]
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS interval series storage: " + name, flush=True)
 
-    def reject(sql, state):
+    def reject(sql: str, state: str):
         try:
             query("\\set VERBOSITY verbose\n" + sql)
         except RuntimeError as error:
@@ -50,21 +59,21 @@ def run_checks(query, manifest, psql, environment):
                 "Storage accepted an invalid interval series operation"
             )
 
-    def issue(profile="viewer"):
+    def issue(profile: str = "viewer"):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def runtime(token, sql):
+    def runtime(token, sql: str):
         return f"SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{sql}"
 
-    def committed(profile, sql):
+    def committed(profile: str, sql: str):
         return "BEGIN;" + runtime(issue(profile), sql) + "COMMIT;"
 
-    def call(profile, sql):
+    def call(profile: str, sql: str):
         return json.loads(query(committed(profile, sql)))
 
-    def digest(text):
+    def digest(text: str):
         return hashlib.sha256(text.encode()).hexdigest()
 
     def now():
@@ -72,7 +81,7 @@ def run_checks(query, manifest, psql, environment):
             "SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"');"
         )
 
-    def array(items, kind):
+    def array(items: list[Any], kind: str):
         return (
             "ARRAY["
             + ",".join("NULL" if item is None else f"'{item}'" for item in items)
@@ -80,27 +89,39 @@ def run_checks(query, manifest, psql, environment):
         )
 
     def define(
-        request, code, kind="capacity_factor_forecast", specification="test_zero_rate"
+        request: str,
+        code: str,
+        kind: str = "capacity_factor_forecast",
+        specification: str = "test_zero_rate",
     ):
         return (
             f"SELECT market_data.define_interval_series('{request}','{digest(request)}','{catalog}','{reference}',"
             f"'{ref_revision}','{code}','Synthetic interval series','{kind}','{specification}','synthetic_eastern',60);"
         )
 
-    def revise(series, request, expected, reason, starts, ends, values, sha=None):
+    def revise(
+        series: str,
+        request: UUID | str,
+        expected: int,
+        reason: str,
+        starts: str,
+        ends: str,
+        values: str,
+        sha=None,
+    ):
         return (
             f"SELECT market_data.append_interval_series_revision('{series}','{request}','{sha or digest(str(request))}',"
             f"{expected},'{reason}',{starts},{ends},{values});"
         )
 
-    def hours(first, last, values):
+    def hours(first: int, last: int, values: list[Any]):
         return (
             array(HOURS[first:last], "timestamptz"),
             array(HOURS[first + 1 : last + 1], "timestamptz"),
             array(values, "text"),
         )
 
-    def bulk(fault=None):
+    def bulk(fault: str | None = None):
         """1,000 hourly intervals valued 0.5; `fault` spoils row 500 alone."""
         shift = "-(i=500)::int" if fault == "duplicate" else ""
         start = f"TIMESTAMPTZ '2028-01-01T00:00:00Z'+make_interval(hours=>i-1{shift})"
@@ -114,19 +135,25 @@ def run_checks(query, manifest, psql, environment):
             f"ARRAY(SELECT {value} {rows})",
         )
 
-    def read(series, first, last, cutoff, operation="read_interval_series"):
+    def read(
+        series: str,
+        first: str,
+        last: str,
+        cutoff: str,
+        operation: str = "read_interval_series",
+    ):
         # Instants render in UTC whatever the caller's session zone.
         return call(
             "viewer",
             f"SET LOCAL TimeZone='America/Chicago';SELECT market_data.{operation}('{series}','{first}','{last}','{cutoff}');",
         )
 
-    def revisions(series):
+    def revisions(series: str):
         return query(
             f"SELECT count(*) FROM market_data.interval_series_revisions WHERE catalog_id='{catalog}' AND series_id='{series}';"
         )
 
-    def utc(at):
+    def utc(at: str):
         return at.replace("Z", "+00:00")
 
     def hold_gate():
@@ -148,11 +175,11 @@ def run_checks(query, manifest, psql, environment):
                 raise AssertionError(holder.stderr.read())
         return holder
 
-    def release(holder):
+    def release(holder: Popen[str]):
         _, error = holder.communicate("COMMIT;\n", timeout=10)
         assert holder.returncode == 0, error
 
-    def without_reference(profile, sql):
+    def without_reference(profile: str, sql: str):
         """`sql` for a caller whose workspace keeps its market catalog but has lost the reference catalog."""
         return (
             f"BEGIN;DELETE FROM security.reference_catalog_scopes WHERE catalog_id='{reference}';"

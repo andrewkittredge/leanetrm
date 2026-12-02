@@ -2,13 +2,23 @@
 
 import json
 import subprocess
+from collections.abc import Callable
 from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.assistant_context import Contexts
 
 
-def capture_fixture_clock(query, manifest, source, as_of, calendar, clock):
+def capture_fixture_clock(
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    source: dict[str, Any],
+    as_of: str,
+    calendar: dict[str, Any],
+    clock: dict[str, Any],
+):
     """Create real clock evidence for an explicitly selected synthetic source.
 
     The disposable database owner acts as the isolated issuer and runtime in
@@ -34,7 +44,7 @@ def capture_fixture_clock(query, manifest, source, as_of, calendar, clock):
 
 
 @contextmanager
-def runtime_session(psql, environment):
+def runtime_session(psql: list[Path | str], environment: dict[str, str]):
     # Keep this exact backend across rollback and retry so a PID-only proof fails the check.
     with subprocess.Popen(
         psql,
@@ -45,7 +55,7 @@ def runtime_session(psql, environment):
         stderr=subprocess.STDOUT,
     ) as process:
 
-        def run(sql):
+        def run(sql: str):
             process.stdin.write(sql + "\n\\echo clock_check_done\n")
             process.stdin.flush()
             lines = []
@@ -64,7 +74,12 @@ def runtime_session(psql, environment):
             process.stdin.close()
 
 
-def run_checks(query, manifest, psql, environment):
+def run_checks(
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     catalog, tenant, workspace = (
         str(UUID(manifest[k])) for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -90,25 +105,25 @@ def run_checks(query, manifest, psql, environment):
         f"'{cut['known_at']}',{int(cut['known_through'])},'{int(cut['system_id'])}',{int(cut['timeline'])});"
     )
 
-    def literal(value):
+    def literal(value: dict[str, str]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def inputs(source, rules):
+    def inputs(source: str, rules: dict[str, str]):
         return f"'{catalog}','{source}',{literal(calendar)},{literal(rules)}"
 
     exact = inputs(identifier, clock)
     changed = inputs(identifier, {**clock, "tzdbVersion": "synthetic_other_version"})
 
-    def capture(attestation):
+    def capture(attestation: str):
         return f"SELECT risk.capture_workspace_clock({exact},'{attestation}');"
 
-    def refuse(arguments, expected, attestation):
+    def refuse(arguments: str, expected: str, attestation: UUID | str):
         return f"""DO $test$ BEGIN PERFORM risk.capture_workspace_clock({arguments},'{attestation}');
             RAISE EXCEPTION 'Expected clock capture refusal';
             EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'{expected}' THEN RAISE; END IF;
             END $test$;"""
 
-    def issue(address, arguments):
+    def issue(address: tuple[int, ...], arguments: str):
         pid, xid = address
         return str(
             UUID(
@@ -117,7 +132,7 @@ def run_checks(query, manifest, psql, environment):
             )
         )
 
-    def pending(address):
+    def pending(address: tuple[int, ...]):
         pid, xid = address
         return int(
             query(f"""SELECT count(*) FROM risk.pending_clock_attestations

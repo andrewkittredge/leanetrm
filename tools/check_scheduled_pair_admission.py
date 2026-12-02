@@ -1,14 +1,18 @@
 """Cross-Side native compatibility is checked independently of each Side's terms."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
 from tools.synthetic_schedule_stage import copy_stage
 
 
-def run_checks(query, manifest, request):
+def run_checks(
+    query: Callable[..., Any], manifest: dict[str, Any], request: dict[str, Any]
+):
     catalog = manifest["catalogId"]
     rc = manifest["referenceCatalogId"]
     rr = manifest["referenceRevisionId"]

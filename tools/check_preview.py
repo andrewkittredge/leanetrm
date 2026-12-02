@@ -1,16 +1,25 @@
 """HTTP checks against a newly owned synthetic preview; invoked by run_preview.py."""
 
+from collections.abc import Callable
+from typing import Any
+
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest, direct_reads, after_browser):
+def run_checks(
+    url: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    direct_reads,
+    after_browser,
+):
     passed = 0
 
     class Client(PreviewClient):
         def __init__(self):
             super().__init__(url)
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         if not condition:
             raise AssertionError(name)

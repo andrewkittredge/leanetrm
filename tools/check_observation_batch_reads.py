@@ -1,6 +1,8 @@
 """Selected observation history for a populated, recorded synthetic close."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -8,7 +10,7 @@ from tools.check_reference_editing import main
 KNOWLEDGE_WORK = "SELECT 'WORK|'||coalesce(sum(seq_tup_read+idx_tup_fetch),0) FROM pg_stat_xact_user_tables WHERE schemaname='market_data' AND relname IN('knowledge_events','market_knowledge_receipts');"
 
 
-def check_small_point_scope(query, manifest):
+def check_small_point_scope(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, revision, tenant, workspace = [
         manifest[k] for k in ("catalogId", "revisionId", "tenantId", "workspaceId")
     ]
@@ -55,7 +57,7 @@ def check_small_point_scope(query, manifest):
         )
 
 
-def check_reference_version_scope(query, manifest):
+def check_reference_version_scope(query: Callable[..., Any], manifest: dict[str, Any]):
     # The tuple bounds below hold for never-analysed tables. Statistics on these few hundred rows make a sequential read
     # the cheaper plan, and automatic analysis would take them at a moment that varies from run to run.
     assert query("SHOW autovacuum;") == "off", (
@@ -82,14 +84,14 @@ def check_reference_version_scope(query, manifest):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{issue()}');SELECT security.resolve_operation_context('{catalog}','2020-12-17',NULL);COMMIT;"
         )
 
-    def seal(revision, reference):
+    def seal(revision: str, reference: str):
         query(
             f"INSERT INTO market_data.revisions VALUES('{catalog}','{revision}','{reference_catalog}','{reference}','draft',0);"
             f"INSERT INTO market_data.revision_periods VALUES('{catalog}','{revision}','2020-12-01','2021-12-01');"
             f"UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{catalog}','{revision}');"
         )
 
-    def using(reference):
+    def using(reference: str):
         return query(
             f"SELECT id FROM market_data.revisions WHERE(catalog_id,reference_catalog_id,reference_revision_id)=('{catalog}','{reference_catalog}','{reference}') ORDER BY id;"
         ).splitlines()
@@ -145,7 +147,7 @@ def check_reference_version_scope(query, manifest):
             )
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     check_reference_version_scope(query, manifest)
     check_small_point_scope(query, manifest)
     (
@@ -238,7 +240,7 @@ def run_checks(query, manifest):
         f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');SELECT security.resolve_operation_context('{catalog}','2020-12-17',NULL);COMMIT;"
     )
 
-    def read(expression, plan, selected_context, deadline="5s"):
+    def read(expression: str, plan: str, selected_context, deadline: str = "5s"):
         token = issue()
         return query(
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SET LOCAL plan_cache_mode={plan};SET LOCAL statement_timeout='{deadline}';SELECT security.use_context('{token}');SELECT security.use_market_context('{catalog}','{selected_context}');SELECT security.use_close_session('{catalog}','scale_close');{expression};DO $mode$BEGIN IF current_setting('plan_cache_mode')<>'{plan}' THEN RAISE EXCEPTION 'Fact read changed caller planning mode';END IF;END$mode$;ROLLBACK;"
@@ -275,7 +277,7 @@ def run_checks(query, manifest):
     selected = "ARRAY[" + ",".join("'" + pin + "'::uuid" for pin in pins[:72]) + "]"
     before = {}
 
-    def measured(plan, selected_context, reader):
+    def measured(plan: str, selected_context, reader: str):
         requested, expected = (
             (one, 2) if reader == "read_observation_facts" else (selected, 72)
         )

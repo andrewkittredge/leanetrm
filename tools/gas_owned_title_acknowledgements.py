@@ -1,14 +1,16 @@
 """Current quantity acknowledgements preserve original title and fixed-fee terms."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_fee_existing_origins import _state as gas_state
 from tools.check_gas_fee_existing_origins import _tables as gas_tables
 
 
-def checks(query, manifest, state):
+def checks(query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -17,10 +19,10 @@ def checks(query, manifest, state):
     at = state["at"]
     failures = []
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -35,7 +37,12 @@ def checks(query, manifest, state):
         )
 
     def record(
-        action, body, policy=None, operation=None, context=None, profile="trader"
+        action: str,
+        body: dict[str, Any],
+        policy: str | None = None,
+        operation: str | None = None,
+        context: str | None = None,
+        profile: str = "trader",
     ):
         return json.loads(
             call(
@@ -46,12 +53,12 @@ def checks(query, manifest, state):
             )
         )
 
-    def saved_policy(action):
+    def saved_policy(action: str):
         return query(
             f"SELECT policy_id FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)=('{catalog}','{account}','{action}') ORDER BY revision DESC LIMIT 1;"
         )
 
-    def bind_policy(action):
+    def bind_policy(action: str):
         policy = str(uuid4())
         call(
             f"SELECT lifecycle.save_policy('{catalog}',{literal({'operationId': str(uuid4()), 'policyId': policy, 'expectedRevision': 0, 'action': action, 'mode': 'manual', 'fromAt': '2020-01-01T00:00:00Z', 'untilAt': '2022-01-01T00:00:00Z', 'implementation': 'explicit_lifecycle_action_policy_v1'})});"
@@ -67,7 +74,7 @@ def checks(query, manifest, state):
         )
         return policy
 
-    def evidence(key, kind, quantity, when, revision=0):
+    def evidence(key: str, kind: str, quantity: str, when: str, revision: int = 0):
         return record(
             "evidence",
             {
@@ -97,15 +104,15 @@ def checks(query, manifest, state):
         )
 
     def acknowledged(
-        action,
-        body,
-        policy,
-        identity,
-        revision,
-        tag,
-        current_revision=None,
-        current_quantity=None,
-        operation=None,
+        action: str,
+        body: dict[str, str],
+        policy: str,
+        identity: str,
+        revision: int,
+        tag: str,
+        current_revision: int | None = None,
+        current_quantity: str | None = None,
+        operation: str | None = None,
         context=None,
     ):
         context = context or capture()
@@ -153,7 +160,7 @@ def checks(query, manifest, state):
         )
         return result
 
-    def refused(action, body, policy, codes):
+    def refused(action: str, body: dict[str, str], policy: str, codes: list[str]):
         context = capture()
         before = financial()
         command_count = commands()
@@ -318,7 +325,7 @@ def checks(query, manifest, state):
     )
     documents = {row["id"]: row for row in source["evidence"]}
 
-    def successor(identity, quantity):
+    def successor(identity: str, quantity: str):
         document = documents[identity]
         return evidence(
             document["source_key"],

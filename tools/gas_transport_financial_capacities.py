@@ -1,10 +1,17 @@
 """Financial authoring retains its exact instant when reading capacity terms."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
 
-def capacity_facts(f, rejected):
+def capacity_facts(f: FinancialTransportFixture, rejected: Callable[[Any, str], None]):
     context = f.capture()
     previous_at = f.at
     try:
@@ -16,7 +23,7 @@ def capacity_facts(f, rejected):
     finally:
         f.at = previous_at
 
-    def read(target=None, *, source=None, at=None):
+    def read(target=None, *, source=None, at: str | None = None):
         selected, instant = source or f.capture(), at or f.valuation_at
         identifier = "NULL" if target is None else "'" + target + "'"
         return json.loads(

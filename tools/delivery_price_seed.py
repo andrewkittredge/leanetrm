@@ -1,6 +1,8 @@
 """Seven synthetic days of hourly and quarter-hour delivery prices for the interactive preview."""
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -30,7 +32,7 @@ SOURCES = {
 }
 
 
-def price(key, day, at, zone):
+def price(key: str, day: date, at: datetime, zone: ZoneInfo):
     """An exact synthetic price in cents: a daily level, a load shape by local hour and quarter-hour noise."""
     hour = at.astimezone(zone).hour
     cents = 3150 + 85 * (day - DAYS[0]).days
@@ -51,7 +53,7 @@ def price(key, day, at, zone):
     return f"{sign}{cents // 100}.{cents % 100:02d}"
 
 
-def seed(query, manifest):
+def seed(query: Callable[..., Any], manifest):
     """Publish each source's operating days through the collection worker's entry points."""
     c, r, rr = (
         manifest["catalogId"],

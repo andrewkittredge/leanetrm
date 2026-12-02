@@ -1,5 +1,7 @@
 """Generated date rules, commodity restrictions and retained schedule identities."""
 
+from __future__ import annotations
+
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -7,7 +9,7 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, client=None):
+def run_checks(url, client: PreviewClient | None = None):
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -95,7 +97,7 @@ def run_checks(url, client=None):
     }
     passed = 0
 
-    def check(name, ok=True):
+    def check(name: str, ok: bool = True):
         nonlocal passed
         assert ok, name
         passed += 1

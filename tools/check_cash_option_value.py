@@ -5,8 +5,10 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_actions import fixture as source_fixture
@@ -20,7 +22,7 @@ history_signature = "lifecycle.require_option_history_read(uuid,uuid,uuid,intege
 history_identity = None
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     global history_identity
     source_upgrades(query, migration)
     if migration.name == "0310_cash_option_read_admission.sql":
@@ -65,7 +67,7 @@ def upgrade_checks(query, migration):
         )
 
 
-def fixture(root, *, solved=False):
+def fixture(root: Path, *, solved: bool = False):
     reference, market, security, manifest = source_fixture(root)
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
     ref_catalog, ref_revision = (
@@ -139,7 +141,13 @@ def fixture(root, *, solved=False):
     )
 
 
-def read_admission(query, manifest, packet, login, foreign):
+def read_admission(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    packet: Path,
+    login: str,
+    foreign: dict[str, Any],
+):
     selected = json.loads(packet.read_text())
     receipts = json.loads(packet.with_suffix(".economic-worker.json").read_text())
     catalog = manifest["catalogId"]
@@ -165,15 +173,15 @@ def read_admission(query, manifest, packet, login, foreign):
     def guard(
         trade=selected["tradeId"],
         binding=selected["bindingId"],
-        revision=1,
-        source="until_at",
-        history="until_at",
-        selected_context=context,
-        selected_at=at,
+        revision: int = 1,
+        source: str = "until_at",
+        history: str = "until_at",
+        selected_context: str = context,
+        selected_at: str = at,
     ):
         return f"lifecycle.require_option_history_read('{catalog}','{trade}','{binding}',{revision},'{selected_context}','{selected_at}','{day}',{source},{history})"
 
-    def denied(expression):
+    def denied(expression: str):
         return f"BEGIN PERFORM {expression};RAISE EXCEPTION 'synthetic_cash_read_escaped';EXCEPTION WHEN insufficient_privilege THEN NULL;END;"
 
     query(
@@ -197,14 +205,14 @@ def read_admission(query, manifest, packet, login, foreign):
 
 
 def checks(
-    query,
-    manifest,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
     *,
-    economic=False,
-    native_child=False,
-    solved=False,
-    margin_v2=False,
-    browser=None,
+    economic: bool = False,
+    native_child: bool = False,
+    solved: bool = False,
+    margin_v2: bool = False,
+    browser: Callable[..., None] | None = None,
 ):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -223,10 +231,10 @@ def checks(
         query, manifest, person(query, issuer, "trader"), "ReadGasOwnedHoldings"
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any] | list[dict[str, Any]]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )

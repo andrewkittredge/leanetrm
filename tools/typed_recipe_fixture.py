@@ -1,12 +1,14 @@
 """A complete, source-pinned synthetic recipe for native storage checks."""
 
 import json
-from uuid import uuid4
+from collections.abc import Callable
+from typing import Any
+from uuid import UUID, uuid4
 
 from tools.seed_exact_rows import literal
 
 
-def author_token(query, manifest):
+def author_token(query: Callable[..., Any], manifest: dict[str, Any]):
     """Own a synthetic author/publisher without changing the permission-separation profiles."""
     principal = str(uuid4())
     subject = "recipe_" + uuid4().hex
@@ -26,7 +28,13 @@ INSERT INTO security.role_grants(id,principal_id,role_id,tenant_id,workspace_id,
 
 
 def draft_recipe(
-    catalog, curve, code, output, source_catalog, source_revision, source_curve
+    catalog: str,
+    curve: UUID | str,
+    code: str,
+    output: str,
+    source_catalog,
+    source_revision,
+    source_curve: str,
 ):
     """Insert under the transaction's already-bound author context, then resume owner-only fixture setup."""
     # Reference parameters are normalized into custom_curve_node_sources, never stored in JSON.
@@ -92,7 +100,7 @@ INSERT INTO market_data.custom_curve_node_sources(catalog_id,curve_id,version,no
 RESET SESSION AUTHORIZATION;"""
 
 
-def publish_recipe(catalog, curve, generation):
+def publish_recipe(catalog: str, curve: UUID | str, generation: int):
     return f"""SET LOCAL SESSION AUTHORIZATION preview_runtime;
 DO $publish_fixture$ BEGIN PERFORM security.publish_custom_curve({literal(catalog)},{literal(curve)},1,{generation});END $publish_fixture$;
 RESET SESSION AUTHORIZATION;"""

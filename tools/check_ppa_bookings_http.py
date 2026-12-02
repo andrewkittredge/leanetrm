@@ -1,14 +1,29 @@
 """Independent HTTP checks for the bounded durable PPA consumer."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
 from tools.preview_client import PreviewClient
 
+if TYPE_CHECKING:
+    from tools.benchmark_ppa_http import HttpFixture
 
-def run_checks(url, query, manifest, benchmark=False, api_pid=None, dotnet=None):
+
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    benchmark: bool = False,
+    api_pid: int | None = None,
+    dotnet=None,
+):
     client = PreviewClient(url)
     client.bootstrap()
     from tools.check_market_navigation import run_checks as navigation_checks
 
-    def navigation_check(name, condition=True):
+    def navigation_check(name: str, condition: bool = True):
         assert condition, name
         print("PASS enlarged PPA navigation: " + name, flush=True)
 
@@ -53,7 +68,13 @@ def run_checks(url, query, manifest, benchmark=False, api_pid=None, dotnet=None)
 from tools.ppa_demo_terms import profile_terms
 
 
-def durable_checks(url, query, manifest, client, frame):
+def durable_checks(
+    url: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    client: PreviewClient,
+    frame,
+):
     from copy import deepcopy
     from fractions import Fraction
     from uuid import uuid4
@@ -63,7 +84,7 @@ def durable_checks(url, query, manifest, client, frame):
 
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -91,7 +112,7 @@ def durable_checks(url, query, manifest, client, frame):
         },
     )
 
-    def validate(t=terms, **changes):
+    def validate(t: dict[str, Any] = terms, **changes):
         body = {
             "snapshotId": frame,
             "terms": t,
@@ -128,12 +149,12 @@ def durable_checks(url, query, manifest, client, frame):
     )
 
     def preview(
-        t=terms,
-        quantity="80",
-        scope="draft",
-        ids=None,
+        t: dict[str, Any] = terms,
+        quantity: str = "80",
+        scope: str = "draft",
+        ids: list[str] | None = None,
         known=None,
-        expected=200,
+        expected: int = 200,
         **changes,
     ):
         body = {
@@ -188,7 +209,7 @@ def durable_checks(url, query, manifest, client, frame):
         "detailMonths": [],
     }
 
-    def check_schedule_pivot(request, original):
+    def check_schedule_pivot(request: dict[str, Any], original: dict[str, Any]):
         pivot = client.call(
             "ppa/schedules/pivot", {"preview": request, "pivot": pivot_spec}
         )["pivot"]
@@ -483,7 +504,9 @@ def durable_checks(url, query, manifest, client, frame):
     return passed
 
 
-def valuation_checks(url, query, manifest, frame):
+def valuation_checks(
+    url: str, query: Callable[..., Any], manifest: dict[str, Any], frame
+):
     """Independent economic oracles through the public authorized operation."""
     import json
     from copy import deepcopy
@@ -514,16 +537,16 @@ def valuation_checks(url, query, manifest, frame):
     passed = 0
     config = manifest["ppaBookings"]["workloads"]["60"]
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS PPA bookings HTTP oracle: " + name, flush=True)
 
-    def value(result):
+    def value(result: dict[str, Any]):
         return fraction(result["valueExcludingOverdue"])
 
-    def rows(result):
+    def rows(result: dict[str, Any]):
         return [
             r
             for b in result["bindings"]
@@ -1162,7 +1185,9 @@ def valuation_checks(url, query, manifest, frame):
     return fixture
 
 
-def composed_checks(fixture, query, manifest):
+def composed_checks(
+    fixture: HttpFixture, query: Callable[..., Any], manifest: dict[str, Any]
+):
     """Independent mixed-side and direct-runtime admission checks; synthetic only."""
     import json
     from copy import deepcopy

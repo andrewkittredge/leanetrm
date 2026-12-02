@@ -4,7 +4,9 @@ import argparse
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from tools.check_gas_operator_quantity_reconciliation import checks as native_checks
 from tools.check_lifecycle_economic_worker import children, worker_checks
@@ -13,7 +15,16 @@ from tools.gas_known_cashout_fixture import configure, fixture
 from tools.gas_operator_source_authority import _state
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call,
+    capture,
+    read,
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet,
+):
     selected = configure(query, manifest, call, capture, read, record, amend, packet)
     selected["cases"] = [
         configure(

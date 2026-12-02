@@ -2,6 +2,8 @@
 
 import json
 import os
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -9,7 +11,7 @@ from tools.gas_park_loan_fixture import fixture
 from tools.point_trader_mark_fixture import PointTraderMarkFixture, literal
 
 
-def rejected(work, code):
+def rejected(work: Callable[[], Any], code: str):
     try:
         work()
     except RuntimeError as error:
@@ -18,7 +20,7 @@ def rejected(work, code):
         raise AssertionError("Expected " + code)
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     f = PointTraderMarkFixture(query, manifest)
     context = f.market_context()
     proof = json.loads(

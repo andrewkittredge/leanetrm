@@ -2,8 +2,10 @@
 September through November 9 2026, priced at the Friday 6 November 21:00 UTC close from daily hub plus basis
 marks through November and one monthly hub plus basis point for December. Conventions are synthetic."""
 
+from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import (
@@ -47,7 +49,7 @@ BOOK_ONLY_ROLE = identity("c", 93)
 DAY_START_MINUTE, OFFSET_SECONDS = 540, -21600
 
 
-def published_at(day):
+def published_at(day: date):
     """The last weekday before the gas day: Friday's publication prices Saturday, Sunday and Monday."""
     before = day - timedelta(days=1)
     while before.weekday() >= 5:
@@ -55,7 +57,7 @@ def published_at(day):
     return f"{before}T18:00:00Z"
 
 
-def fixing(day):
+def fixing(day: date):
     """Synthetic final daily index values that reproduce the demo's cash by month."""
     if day.month == 9:
         return Decimal("2.90")
@@ -75,7 +77,7 @@ def marks():
     shape; an ended gas day is marked at its own fixing and is never demanded by the started lifecycle."""
     basis = Decimal("0.08")
 
-    def hub(day):
+    def hub(day: date):
         if day < date(2026, 11, 6):
             return fixing(day) - basis
         return {
@@ -94,7 +96,7 @@ def marks():
     ]
 
 
-def add_fixture(reference, market, security, manifest):
+def add_fixture(reference: str, market, security, manifest: dict[str, Any]):
     for frame in manifest["frames"]:
         frame["observationIds"] = list(frame["observationIds"])
     refs = [
@@ -105,7 +107,7 @@ def add_fixture(reference, market, security, manifest):
         f"INSERT INTO ref_data.gas_delivery_conventions VALUES({R},'test_pipeline_a','synthetic_gas_zone_a','{POINT}','test_gas','synthetic_fixed_central',{DAY_START_MINUTE});",
     ]
 
-    def curve(code, name):
+    def curve(code: str, name: str):
         target = "synthetic_in_term_target" if code == LOCATION else "test_index_target"
         return f"INSERT INTO market_data.curves VALUES({M},'{code}',{R},'test_gas','test_hub_a','test_gas_outright','test_uniform','{target}','direct','fixture','trader_mark','{name}');"
 
@@ -121,7 +123,7 @@ def add_fixture(reference, market, security, manifest):
     ordinals = {}
 
     # Source contracts stay live through the term, so a mapped past gas day keeps its exact qualified shape.
-    def contract(code, start, end, n):
+    def contract(code: str, start: date, end: date, n: int):
         ordinal = ordinals[code] = ordinals.get(code, -1) + 1
         cid, sid = identity("5", 90000 + n), identity("9", 90000 + n)
         expiry = TERM[1] if code in SOURCES else end
@@ -134,14 +136,14 @@ def add_fixture(reference, market, security, manifest):
         )
         return sid
 
-    def fixing_definition(sid, start, end, at):
+    def fixing_definition(sid: str, start: date, end: date, at: str):
         definitions.append(
             f"INSERT INTO market_data.index_fixing_observations(catalog_id,revision_id,index_code,observation_from,observation_to,reference_catalog_id,reference_revision_id,quote_code,series_id,source_code,fixing_at,implementation) VALUES({M},'synthetic_in_term_index','{start}','{end}',{R},'test_gas_outright','{sid}','fixture','{at}','published_index_observations_v1');"
         )
 
     observations, pins = [], []
 
-    def observe(n, sid, role, at, value):
+    def observe(n: int, sid: str, role: str, at: str, value: Decimal):
         oid = identity("7", 9000000 + n)
         pins.append(oid)
         observations.append(
@@ -244,10 +246,10 @@ INSERT INTO security.role_grants SELECT gen_random_uuid(),'{principal}',id,'{TEN
     return reference, market, security, manifest
 
 
-def custom_curves(publish, sources, catalog):
+def custom_curves(publish: Callable[[Any], Any], sources: dict, catalog: str):
     """Publish the mixed location curve: daily hub plus basis through November, then one monthly December point."""
 
-    def branch(code, name, hub, basis):
+    def branch(code: str, name: str, hub, basis: str):
         return daily_branch(publish, sources, code, name, hub, basis)
 
     daily = branch(
@@ -298,7 +300,16 @@ def custom_curves(publish, sources, catalog):
     )
 
 
-def daily_branch(publish, sources, code, name, hub, basis, basis_weight="1", omit=None):
+def daily_branch(
+    publish: Callable[..., Any],
+    sources: dict,
+    code: str,
+    name: str,
+    hub,
+    basis: str,
+    basis_weight: str = "1",
+    omit=None,
+):
     """A location curve of hub plus basis_weight times basis per source contract pair; omit leaves out the pair starting that day."""
     pairs = [
         pair
@@ -367,7 +378,7 @@ def daily_branch(publish, sources, code, name, hub, basis, basis_weight="1", omi
     )
 
 
-def premium_curve(publish, sources, omit=None):
+def premium_curve(publish: Callable[..., Any], sources: dict, omit: str | None = None):
     """A daily location curve at hub plus 3.25 times basis: the Nov 7-9 weekend strip marks 3.14 + 0.26 = 3.40 against its 3.22 fixing."""
     return daily_branch(
         publish,
@@ -380,7 +391,13 @@ def premium_curve(publish, sources, omit=None):
     )
 
 
-def trade(context, location, books, setup, curve):
+def trade(
+    context: dict[str, str],
+    location: dict[str, Any],
+    books,
+    setup: str,
+    curve: dict[str, Any],
+):
     """Receive 100 MMBtu per gas day, 1 September to 31 December 2026; pay the daily index plus 0.00 on the 10th of the next month."""
     calendar = {
         "revision": {"catalogId": RCAT, "revisionId": RREV},

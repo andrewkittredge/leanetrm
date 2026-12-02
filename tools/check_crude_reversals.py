@@ -1,6 +1,8 @@
 """Independent immutable cash-record correction checks on the owned crude lifecycle."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -8,7 +10,12 @@ from tools.native_read_transport import select_context_inputs
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest, booked):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    booked: dict[str, Any],
+):
     assert (
         query(
             "SELECT bool_and(scale(trading.crude_round_cash(x,2))<=2 AND trading.crude_round_cash(x,2)::ref_data.exact_number=y) FROM(VALUES(0.005::numeric,0::numeric),(-0.005,0),(0.015,0.02),(-0.015,-0.02)) AS cases(x,y);"
@@ -30,10 +37,10 @@ def run_checks(url, query, manifest, booked):
     }
     trade = booked["tradeId"]
 
-    def read(ctx=context):
+    def read(ctx: dict[str, str] = context):
         return c.call("crude/operations/read", {"context": ctx, "tradeId": trade})
 
-    def command(key, **fields):
+    def command(key: str, **fields):
         return dict(
             context=context,
             tradeId=trade,
@@ -47,7 +54,7 @@ def run_checks(url, query, manifest, booked):
             **fields,
         )
 
-    def reversal(kind, key, target):
+    def reversal(kind: str, key: str, target):
         body = command(
             key,
             reversalPolicy="crude_record_correction_v1",
@@ -55,7 +62,7 @@ def run_checks(url, query, manifest, booked):
         )
         return body, c.call("crude/operations/" + kind, body)
 
-    def invoice(receipt, key, amount):
+    def invoice(receipt, key: str, amount: str):
         body = command(
             key,
             receiptId=receipt,
@@ -262,7 +269,7 @@ def run_checks(url, query, manifest, booked):
     c.call("profile", {"profile": "trader"})
     encoded = json.dumps(part).replace("'", "''")
 
-    def match_at(selected):
+    def match_at(selected: dict[str, Any]):
         return (
             select_context_inputs(manifest["catalogId"], selected)
             + f"SELECT security.use_market_context('{manifest['catalogId']}','{selected['contextId']}');"

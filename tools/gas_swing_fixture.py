@@ -1,12 +1,13 @@
 """Synthetic native point curves for the bounded gas swing route checks."""
 
 import itertools
+from typing import Any
 
 from tools.delivery_quantity_fixture import add_fixture as location
 from tools.preview_fixture import M, R, identity
 
 
-def add_fixture(reference, market, security, manifest):
+def add_fixture(reference: str, market, security, manifest: dict[str, Any]):
     monthly = (("2021-01-01", "2021-02-01"), ("2021-02-01", "2021-03-01"))
     daily = (
         ("2021-01-31", "2021-02-01"),
@@ -57,7 +58,7 @@ def add_fixture(reference, market, security, manifest):
     return reference, market, security, manifest
 
 
-def add_workload(reference, market, security, manifest):
+def add_workload(reference: str, market, security, manifest: dict[str, Any]):
     starts = [f"2041-{month:02d}-01" for month in range(1, 13)] + ["2042-01-01"]
     reference, market, security, manifest = location(
         reference,

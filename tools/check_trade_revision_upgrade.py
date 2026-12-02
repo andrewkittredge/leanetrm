@@ -3,16 +3,25 @@
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, psql, environment, root, fixture, manifest):
+def run_checks(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    root: Path,
+    fixture: list,
+    manifest: dict[str, Any],
+):
     name = "leanetrm_upgrade_" + uuid4().hex
     target = list(psql)
     target[target.index("-d") + 1] = name
 
-    def upgraded(sql):
+    def upgraded(sql: str):
         result = subprocess.run(
             [str(p) for p in target],
             input=sql,
@@ -29,7 +38,7 @@ def run_checks(query, psql, environment, root, fixture, manifest):
 
     children = []
 
-    def migrate_with_booking(migration, contract):
+    def migrate_with_booking(migration: Path, contract: str):
         catalog, tenant, workspace = (
             manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
         )
@@ -99,7 +108,7 @@ def run_checks(query, psql, environment, root, fixture, manifest):
             flush=True,
         )
 
-    def without_shared_roles(sql):
+    def without_shared_roles(sql: str):
         # Roles belong to the owned cluster and were installed by the main fixture.
         return "\n".join(
             line for line in sql.splitlines() if not line.startswith("CREATE ROLE ")
@@ -120,7 +129,7 @@ def run_checks(query, psql, environment, root, fixture, manifest):
             manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
         )
 
-        def runtime(sql):
+        def runtime(sql: str):
             token = upgraded(
                 "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
                 f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"

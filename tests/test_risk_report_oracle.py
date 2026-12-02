@@ -2,6 +2,7 @@
 
 import unittest
 from copy import deepcopy
+from typing import Any
 
 from tools.check_risk_report import verify_samples
 
@@ -51,35 +52,35 @@ class RiskReportOracleChecks(unittest.TestCase):
         verify_samples(complete_report(), 2)
 
     def test_incomplete_or_duplicate_evidence_is_refused(self):
-        def excluded(r):
+        def excluded(r: dict[str, Any]):
             r["excludedPositions"].append({"reason": "missing_input"})
 
-        def empty_partitions(r):
+        def empty_partitions(r: dict[str, Any]):
             r["monteCarlo"]["result"]["partitions"].clear()
 
-        def missing_partition(r):
+        def missing_partition(r: dict[str, Any]):
             r["monteCarlo"]["result"]["partitions"].pop()
 
-        def duplicate_partition(r):
+        def duplicate_partition(r: dict[str, Any]):
             r["monteCarlo"]["result"]["partitions"].append(
                 deepcopy(r["monteCarlo"]["result"]["partitions"][0])
             )
 
-        def duplicate_exposure(r):
+        def duplicate_exposure(r: dict[str, Any]):
             r["monteCarlo"]["exposures"].append(
                 deepcopy(r["monteCarlo"]["exposures"][0])
             )
 
-        def missing_column(r):
+        def missing_column(r: dict[str, Any]):
             r["monteCarlo"]["matrix"]["columns"].pop()
             for row in r["monteCarlo"]["matrix"]["rows"]:
                 row["scenarioValues"].pop()
                 row["losses"].pop()
 
-        def duplicate_column(r):
+        def duplicate_column(r: dict[str, Any]):
             r["monteCarlo"]["matrix"]["columns"][1] = "a"
 
-        def extra_row_value(r):
+        def extra_row_value(r: dict[str, Any]):
             r["monteCarlo"]["matrix"]["rows"][0]["scenarioValues"].append("99")
 
         for corrupt in (

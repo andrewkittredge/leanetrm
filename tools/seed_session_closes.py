@@ -7,13 +7,15 @@ contracts stay working snapshots.
 """
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 # The synthetic reference data's UTC calendar with no weekend: built-in frames fall on any calendar day.
 CALENDAR = "test_utc_every_day"
 
 
-def owner_of(query, manifest):
+def owner_of(query: Callable[..., Any], manifest: dict[str, Any]):
     """The synthetic approver, who defines, publishes and records the seeded sessions and closes."""
     return query(
         f"SELECT principal_id FROM security.workspace_memberships WHERE(tenant_id,workspace_id,login_handle)=('{manifest['tenantId']}','{manifest['workspaceId']}','approver');"
@@ -21,7 +23,13 @@ def owner_of(query, manifest):
 
 
 def publish_session(
-    query, manifest, code, name, versions, calendar=CALENDAR, owner=None
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    code: str,
+    name: str,
+    versions: list[Any],
+    calendar: str = CALENDAR,
+    owner=None,
 ):
     """Insert one published session with its versions in order, each {'curves', 'cutoff', 'from', 'to'}."""
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
@@ -43,7 +51,15 @@ def publish_session(
         INSERT INTO market_data.close_session_curves VALUES {rows};""")
 
 
-def record_close(query, manifest, code, version, frame, owner=None, retained=()):
+def record_close(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    code: str,
+    version: int,
+    frame: dict[str, Any],
+    owner=None,
+    retained: list[tuple] | tuple = (),
+):
     """Record a frame as the next close of a session version on its UTC business day; return the close id. A later close of the
     same session and day replaces it."""
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
@@ -96,7 +112,12 @@ def record_close(query, manifest, code, version, frame, owner=None, retained=())
     return close
 
 
-def seed(query, manifest, working=(), input_markets=()):
+def seed(
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    working: tuple = (),
+    input_markets: list | tuple = (),
+):
     """Insert the sessions and closes; return the manifest frames, each seeded one naming its close. Frames at the instant
     prefixes in `working` stay working snapshots, for a check that needs one where a close would otherwise be."""
     owner = owner_of(query, manifest)

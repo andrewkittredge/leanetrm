@@ -211,7 +211,7 @@ def main():
             else:
                 raise RuntimeError("owned database did not start")
 
-            def psql(sql):
+            def psql(sql: str):
                 command = [
                     "docker",
                     "exec",

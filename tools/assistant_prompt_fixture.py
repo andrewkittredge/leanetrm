@@ -1,12 +1,18 @@
 """Explicit synthetic provider-test configuration for disposable verification installations."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 INSTRUCTION = "Synthetic connectivity test instructions."
 PROMPT = "Synthetic connectivity test question."
 
 
-def configure_probe(admin):
+def configure_probe(admin: PreviewClient):
     path = "settings/ai/page-prompts"
     versions = admin.call(path)["configuration"]["prompts"]
     for scope, text in (

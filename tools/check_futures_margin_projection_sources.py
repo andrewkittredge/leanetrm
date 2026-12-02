@@ -1,13 +1,15 @@
 """Official past-margin source closure in an owned PostgreSQL fixture."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_margin_journal import checks as journal_checks
 from tools.check_reference_editing import main
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     journal_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -21,7 +23,7 @@ def checks(query, manifest):
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def call(sql):
+    def call(sql: str):
         return query(
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{issue()}');{sql}COMMIT;"
         )
@@ -38,7 +40,14 @@ def checks(query, manifest):
         )
     )
 
-    def read(context, *, trade=None, binding=None, extra="", until="original_until"):
+    def read(
+        context,
+        *,
+        trade=None,
+        binding=None,
+        extra: str = "",
+        until: str = "original_until",
+    ):
         return call(
             f"SELECT security.use_market_context('{catalog}','{context}');"
             f"SELECT security.use_trading_context('{catalog}','{at}','{day}');"

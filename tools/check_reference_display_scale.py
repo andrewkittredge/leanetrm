@@ -1,12 +1,15 @@
 """A display rename must remain usable with a populated futures reference catalog."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[[str], Any], migration: Path):
     function = "ref_data.require_close_reproduces_milestones()"
     identity = f"'{function}'::regprocedure"
     attributes = f"SELECT (to_jsonb(p)-ARRAY['oid','prosrc'])::text FROM pg_proc p WHERE p.oid={identity};"
@@ -43,13 +46,13 @@ def upgrade_checks(query, migration):
 
 
 def run_checks(
-    query,
-    manifest,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
     *,
-    contracts=2000,
-    products=1,
-    extra_milestones=False,
-    deadline_seconds=5,
+    contracts: int = 2000,
+    products: int = 1,
+    extra_milestones: bool = False,
+    deadline_seconds: int = 5,
 ):
     catalog, original, tenant, workspace = [
         manifest[k]

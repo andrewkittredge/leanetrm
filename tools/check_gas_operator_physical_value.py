@@ -4,8 +4,10 @@ import argparse
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from tools.check_gas_operator_quantity_reconciliation import checks as native_checks
 from tools.check_lifecycle_economic_worker import children, worker_checks
@@ -14,7 +16,9 @@ from tools.gas_operator_physical_value_fixture import configure, fixture
 from tools.gas_operator_source_authority import _state
 
 
-def market_inputs(query, manifest, context, *, loss_units):
+def market_inputs(
+    query: Callable[..., Any], manifest: dict[str, Any], context, *, loss_units: int
+):
     """Exact retained mark/rate pins and independent history endpoints for these consumers."""
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     from tools.native_read_transport import captured_input
@@ -92,7 +96,16 @@ def market_inputs(query, manifest, context, *, loss_units):
     }
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call,
+    capture,
+    read,
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet,
+):
     selected = configure(query, manifest, call, capture, read, record)
     catalog = manifest["catalogId"]
     directory = Path(query("SHOW unix_socket_directories;")).resolve()

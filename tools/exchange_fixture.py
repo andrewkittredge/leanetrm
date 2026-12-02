@@ -7,8 +7,11 @@ as factual inputs with source links. No exchange price/history feed is bundled.
 import importlib.util
 import json
 import re
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
@@ -26,11 +29,11 @@ from tools.rate_curve_fixture import dated_curve, discount_default
 NAMESPACE = UUID("5a935d8a-8e48-43d6-83fd-4b7b7d4f991d")
 
 
-def key(name):
+def key(name: str):
     return str(uuid5(NAMESPACE, name))
 
 
-def remap(text):
+def remap(text: str):
     return re.sub(
         r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
         lambda m: m[0] if m[0].startswith("a0000000-") else key(m[0]),
@@ -587,12 +590,14 @@ AUTOMATIC_EXERCISE = {
 }
 
 
-def source_row(R, code, kind, locator, note, retrieved="2026-11-01"):
+def source_row(
+    R: str, code: str, kind: str, locator: str, note: str, retrieved: str = "2026-11-01"
+):
     review = "redistributable" if kind == "manual_entry" else "not_reviewed"
     return f"INSERT INTO ref_data.sources(catalog_id,revision_id,code,kind,locator,retrieved_at,license_reference,distribution_review) VALUES({R},'{code}','{kind}','{locator}','{retrieved}T00:00:00Z','{note}','{review}');"
 
 
-def close_time(R, milestone, product, setting):
+def close_time(R: str, milestone: str, product: str, setting: tuple[str, str, str]):
     local, clock, source = setting
     column = (
         "futures_product_code" if milestone == "last_trading" else "option_product_code"
@@ -603,7 +608,7 @@ def close_time(R, milestone, product, setting):
     )
 
 
-def local_instant(day, setting):
+def local_instant(day: str, setting: tuple[str, str, str]):
     """The same configured derivation as ref_data.close_instant, for the generated prices' years to expiry only."""
     local, clock, _ = setting
     return datetime.combine(
@@ -611,7 +616,7 @@ def local_instant(day, setting):
     ).astimezone(UTC)
 
 
-def black76(root):
+def black76(root: Path):
     spec = importlib.util.spec_from_file_location(
         "futures_option_oracle", root / "tests/fixtures/futures_option_oracle.py"
     )
@@ -620,7 +625,7 @@ def black76(root):
     return oracle.black76
 
 
-def crude_reference(R):
+def crude_reference(R: str):
     """The crude commodity, its barrel quantity and the Cushing location used by NYMEX CL and LO."""
     return [
         f"INSERT INTO ref_data.dimensions VALUES({R},'certificate',0,0,0,0,0,0,0) ON CONFLICT(catalog_id,revision_id,code) DO NOTHING;",
@@ -635,7 +640,7 @@ def crude_reference(R):
     ]
 
 
-def option_reference(R):
+def option_reference(R: str):
     """Option rules, products and series; each series expires at its product's configured time on its confirmed date."""
     refs = [
         f"INSERT INTO ref_data.futures_option_rules VALUES({R},'{code}','{kind}',1,'{text}','{clock}',NULL,'{src}',{AUTOMATIC_EXERCISE.get(code, 'NULL,NULL,NULL,NULL')});"
@@ -693,7 +698,13 @@ def option_reference(R):
     return refs, series
 
 
-def smile_volatility(smile, futures, strike, years, offset):
+def smile_volatility(
+    smile: tuple[str, str, str, str],
+    futures: Decimal,
+    strike,
+    years: Decimal,
+    offset: Decimal,
+):
     """The synthetic smile's volatility at a strike and time to expiry, plus the series' fixed synthetic offset."""
     base, skew, curve, term = map(Decimal, smile)
     with localcontext() as ctx:
@@ -702,7 +713,15 @@ def smile_volatility(smile, futures, strike, years, offset):
         return base + skew * k + curve * k * k + term * years + offset
 
 
-def option_settlement(price, futures, strike, right, years, volatility, increment):
+def option_settlement(
+    price: Callable[..., Any],
+    futures: Decimal,
+    strike,
+    right,
+    years: Decimal,
+    volatility,
+    increment: str,
+):
     """A synthetic European Black-76 premium at a zero rate, on the clearing increment, above intrinsic plus one increment."""
     with localcontext() as ctx:
         ctx.prec = 60
@@ -724,7 +743,13 @@ def option_settlement(price, futures, strike, right, years, volatility, incremen
     return value
 
 
-def fixture(root, *, rate_inputs=tuple(USD_RATES)):
+def fixture(
+    root: Path,
+    *,
+    rate_inputs: list[tuple[str, Decimal]] | tuple[tuple[str, Decimal], ...] = tuple(
+        USD_RATES
+    ),
+):
     reference, old_market, security, manifest = baseline(root, publish_clocks=False)
     reference = reference.replace(
         "'synthetic', 'Synthetic test catalog'",
@@ -1143,7 +1168,7 @@ def fixture(root, *, rate_inputs=tuple(USD_RATES)):
         pins = []
         settled = {}
 
-        def observe(sid, value, role):
+        def observe(sid: str, value: Decimal, role: str):
             oid = key(f"{sid}:{at}")
             pins.append(oid)
             observations.append(

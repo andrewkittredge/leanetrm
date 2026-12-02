@@ -3,6 +3,8 @@ files, a grant, an ask whose read runs on the hosted agent pools, and the stream
 loopback fake provider; each turn bound to its account's sign-in session, which signing out, a password reset and
 disabling the member revoke. Owned synthetic hosted check only."""
 
+from __future__ import annotations
+
 import hashlib
 import http.client
 import json
@@ -10,6 +12,8 @@ import os
 import secrets
 import threading
 import time
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -18,6 +22,11 @@ from tools.check_agent_turn_http import closing, delta, opening
 from tools.check_turn_stream_http import Stream, events
 from tools.fake_model_provider import recording, stream, tool_use
 from tools.preview_client import initial_frame
+
+if TYPE_CHECKING:
+    from tools.check_agent_turns import Turn
+    from tools.fake_model_provider import FakeProvider, Trap
+    from tools.preview_client import PreviewClient
 
 REPORT = {"page": "curves", "selection": {"view": "curve", "curve": "future"}}
 
@@ -54,27 +63,36 @@ class HostedStream(Stream):
 class Api:
     """A signed-in hosted client as the assistant fixture calls one: paths under /api/, answers only."""
 
-    def __init__(self, client):
+    def __init__(self, client: PreviewClient):
         self.client = client
 
-    def call(self, path, body=None, expected=200):
+    def call(self, path: str, body: dict[str, Any] | None = None, expected: int = 200):
         return self.client.call("/api/" + path, body, expected=expected)[0]
 
 
 def run_checks(
-    Client, provision, query, manifest, fake, trap, origin, tls, keys, password
+    Client: type,
+    provision: Callable[[str, list[str]], str],
+    query,
+    manifest: dict[str, Any],
+    fake: FakeProvider,
+    trap: Trap,
+    origin: str,
+    tls,
+    keys: list[str],
+    password: str,
 ):
     """`Client` signs in over the hosted proxy, `provision` invites and claims an account with `password`, and `keys` names
     the installation's two credential key files."""
     passed = 0
 
-    def check(name, condition=True, observed=None):
+    def check(name: str, condition: bool = True, observed: tuple | None = None):
         nonlocal passed
         assert condition, name if observed is None else f"{name}: observed {observed}"
         passed += 1
         print("PASS " + name, flush=True)
 
-    def admitted(work):
+    def admitted(work: Callable[..., Any]):
         """Runs a sign-in or claim, which share the installation's limit of 12 a minute (HostedAuthentication): one refused
         429 is tried again once that minute has passed."""
         deadline = time.monotonic() + 75
@@ -86,18 +104,18 @@ def run_checks(
                     raise
             time.sleep(5)
 
-    def signed_in(login):
+    def signed_in(login: str):
         client = Client()
         admitted(lambda: client.login(login, password))
         client.bootstrap()
         return client
 
-    def state(turn):
+    def state(turn: Turn):
         return query(
             f"SELECT state||':'||coalesce(outcome,'-') FROM assistant.turns WHERE id='{turn}';"
         )
 
-    def ended(turn, timeout=15):
+    def ended(turn: Turn, timeout: int = 15):
         deadline = time.monotonic() + timeout
         while (current := state(turn)).split(":")[0] not in (
             "completed",
@@ -109,7 +127,7 @@ def run_checks(
             time.sleep(0.05)
         return current
 
-    def received(count, timeout=10):
+    def received(count: int, timeout: int = 10):
         """Returns once the fake provider has received `count` requests."""
         deadline = time.monotonic() + timeout
         while len(fake.received) < count:
@@ -173,13 +191,13 @@ def run_checks(
         )
     )
 
-    def grant(client):
+    def grant(client: PreviewClient):
         client.call(
             "/api/assistant/grants/grant",
             {"operationId": str(uuid4()), "agentId": guide["id"], "version": 1},
         )
 
-    def ask(client, report=REPORT):
+    def ask(client: PreviewClient, report: dict[str, Any] = REPORT):
         frame = initial_frame(client.call("/api/workspace/navigation")[0], "2020-12-18")
         return client.call(
             "/api/assistant/turns/ask",
@@ -198,7 +216,7 @@ def run_checks(
             },
         )[0]["turn"]
 
-    def stalled(client):
+    def stalled(client: PreviewClient):
         """A turn of `client`'s that has streamed some text and waits until its release is set."""
         release = threading.Event()
         reached = len(fake.received)

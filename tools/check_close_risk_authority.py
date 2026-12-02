@@ -2,10 +2,12 @@
 
 import itertools
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import UUID
 
 
-def run_checks(query, claim):
+def run_checks(query: Callable[..., Any], claim: dict[str, Any]):
     run = str(UUID(claim["id"]))
     worker = str(UUID(claim["workerId"]))
     fence = int(claim["fence"])

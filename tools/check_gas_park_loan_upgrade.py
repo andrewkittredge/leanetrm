@@ -1,6 +1,8 @@
 """Rehearse additive Park and Loan installation over retained native gas facts."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -11,7 +13,7 @@ def run():
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 
-    def state(query, catalog):
+    def state(query: Callable[..., Any], catalog: str):
         tables = [
             "gas_owned_accounts",
             "gas_owned_evidence",
@@ -43,7 +45,7 @@ def run():
             + ")s;"
         )
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration: Path):
         if migration.name != "0338_gas_park_loan.sql":
             return
         from tools.assistant_context import migration_body
@@ -223,7 +225,7 @@ def run():
         assert prepared
         return "", "", "", prepared["manifest"]
 
-    def verify(query, _):
+    def verify(query: Callable[..., Any], _):
         f = prepared["f"]
         assert state(query, f.catalog) == prepared["digest"], (
             "Installation changed retained gas facts, bank allocations or first outcomes."

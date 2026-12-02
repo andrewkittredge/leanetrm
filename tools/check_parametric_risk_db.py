@@ -2,11 +2,19 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest, job_id, run_worker, method="parametric"):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    job_id,
+    run_worker: Callable[[], None],
+    method: str = "parametric",
+):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -24,7 +32,7 @@ def run_checks(query, manifest, job_id, run_worker, method="parametric"):
     )
     literal = lambda value: "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def reject(work, expected):
+    def reject(work: Callable[[], Any], expected: str):
         try:
             work()
         except RuntimeError as error:
@@ -32,7 +40,7 @@ def run_checks(query, manifest, job_id, run_worker, method="parametric"):
         else:
             raise AssertionError("Accepted operation expected to refuse: " + expected)
 
-    def user(sql):
+    def user(sql: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','risk','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -40,7 +48,7 @@ def run_checks(query, manifest, job_id, run_worker, method="parametric"):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{row['at']}');{sql};COMMIT;"
         )
 
-    def submit(chosen, payload=None):
+    def submit(chosen, payload: dict[str, Any] | None = None):
         payload = payload or request
         return json.loads(
             user(

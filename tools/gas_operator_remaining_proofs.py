@@ -3,8 +3,10 @@
 import json
 import re
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_operator_seal_cases import PRODUCER, _literal
@@ -18,7 +20,7 @@ class AcceptedDefect(AssertionError):
     pass
 
 
-def _denied(call, sql, code):
+def _denied(call: Callable[..., Any], sql: str, code: str):
     try:
         call(sql)
     except RuntimeError as error:
@@ -29,7 +31,16 @@ def _denied(call, sql, code):
     return False
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[str], Any],
+    capture: Callable[..., Any],
+    read: Callable[[Any, Any], Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     failures = []
     for label, probe in [
         ("read publication", _read_publication),
@@ -45,7 +56,16 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
     assert not failures, "Accepted operator proof defects: " + ", ".join(failures)
 
 
-def _read_publication(query, manifest, call, capture, read, record, amend, packet):
+def _read_publication(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call,
+    capture: Callable[..., Any],
+    read: Callable[..., Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     account = packet["accountId"]
     body = json.loads(json.dumps(packet["body"]))
@@ -106,7 +126,16 @@ def _read_publication(query, manifest, call, capture, read, record, amend, packe
     )
 
 
-def _cash_claim(query, manifest, call, capture, record, packet, minute, quantity="10"):
+def _cash_claim(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call,
+    capture,
+    record: Callable[..., Any],
+    packet: dict[str, Any],
+    minute: str,
+    quantity: str = "10",
+):
     catalog = manifest["catalogId"]
     point = str(uuid4())
     tag = "synthetic_operator_proof_" + uuid4().hex
@@ -118,7 +147,7 @@ def _cash_claim(query, manifest, call, capture, record, packet, minute, quantity
         f"source_code,'{tag}','1',role,'final','{when}',clock_timestamp(),0,NULL FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{packet['originalObservationId']}');"
     )
 
-    def claim(suffix):
+    def claim(suffix: str):
         evidence = record(
             "evidence",
             {
@@ -153,7 +182,16 @@ def _cash_claim(query, manifest, call, capture, record, packet, minute, quantity
     return point, tag, claim
 
 
-def _origin_complete(query, manifest, call, capture, read, record, amend, packet):
+def _origin_complete(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call,
+    capture: Callable[..., Any],
+    read,
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     account = packet["accountId"]
     point, tag, claim = _cash_claim(
@@ -237,7 +275,16 @@ def _origin_complete(query, manifest, call, capture, read, record, amend, packet
     )
 
 
-def _origin_authority(query, manifest, call, capture, read, record, amend, packet):
+def _origin_authority(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    read,
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog, tenant, workspace = (
         manifest[k] for k in ["catalogId", "tenantId", "workspaceId"]
     )
@@ -352,7 +399,16 @@ def _origin_authority(query, manifest, call, capture, read, record, amend, packe
     )
 
 
-def _conflict_receipt(query, manifest, call, capture, read, record, amend, packet):
+def _conflict_receipt(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    read: Callable[..., Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     case = packet["cashoutCases"][0]
     claim = case["claimId"]

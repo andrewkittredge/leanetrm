@@ -1,10 +1,16 @@
 """Required ordinary managed operations over the owned financial fixture."""
 
+from __future__ import annotations
+
 import json
 import os
 import shutil
 import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
 
 def _environment(f):
@@ -26,7 +32,7 @@ def _environment(f):
     return root, directory
 
 
-def _publication_heads(f):
+def _publication_heads(f: FinancialTransportFixture):
     # This is the owner connection, independent of the reader's RLS-bound cut.
     # A query inside its old source could conceal a newly published effect.
     tables = [
@@ -48,18 +54,18 @@ def _publication_heads(f):
 
 def checkpoint(
     f,
-    trade,
-    mode,
+    trade: str | None,
+    mode: str,
     *,
     context=None,
     at=None,
-    business_date=None,
-    status="live",
-    reason=None,
-    operation=None,
-    command=None,
+    business_date: str | None = None,
+    status: str | None = "live",
+    reason: str | None = None,
+    operation: str | None = None,
+    command: dict[str, str | None] | None = None,
     effective=None,
-    changed=True,
+    changed: bool = True,
 ):
     root, directory = _environment(f)
     when = at or f.valuation_at
@@ -118,15 +124,15 @@ def checkpoint(
 
 def value(
     f,
-    trade,
+    trade: str,
     *,
-    rate_ids,
-    expected=None,
-    reason=None,
-    refusal=None,
+    rate_ids: list[str],
+    expected: str | None = None,
+    reason: str | None = None,
+    refusal: str | None = None,
     context=None,
-    at=None,
-    mark=None,
+    at: str | None = None,
+    mark: dict[str, Any] | None = None,
 ):
     root, directory = _environment(f)
     if sum(selected is not None for selected in (expected, reason, refusal)) != 1:
@@ -183,7 +189,7 @@ def value(
     print(result.stdout.strip(), flush=True)
 
 
-def lifecycle_checkpoint(f, trade, state, policy, *, context, at):
+def lifecycle_checkpoint(f, trade, state: str, policy: str, *, context, at: str):
     root, directory = _environment(f)
     from uuid import uuid4
 

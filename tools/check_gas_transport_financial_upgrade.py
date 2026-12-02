@@ -1,7 +1,9 @@
 """Install financial Transport over immutable populated capacity and routes."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_fact_anchor_upgrade import run_checks as guard_checks
@@ -15,7 +17,7 @@ def run():
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration):
         if migration.name != "0354_gas_transport_financial.sql":
             return
         guard_checks(
@@ -72,7 +74,7 @@ def run():
     def loaded(_):
         return "", "", "", prepared["manifest"]
 
-    def verify(query, _):
+    def verify(query: Callable[..., Any], _):
         f = prepared["f"]
         assert prepared["digest"]() == prepared["before"], (
             "Financial installation changed retained operating, title or cash facts."

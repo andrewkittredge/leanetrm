@@ -1,6 +1,9 @@
 """Native operator continuation adopts only its qualified dependencies."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 MIGRATION = "0316_gas_operator_native_continuation.sql"
 SIGNATURES = (
@@ -19,7 +22,7 @@ VIEW = "trading.gas_operator_settlements_current"
 retained = None
 
 
-def _identities(query):
+def _identities(query: Callable[..., Any]):
     selected = ",".join("('" + name + "')" for name in SIGNATURES)
     # Source offsets in stored default parse trees can change during deparsing.
     # Preserve every execution property and compare the default expression.
@@ -32,7 +35,7 @@ def _identities(query):
     )
 
 
-def _view(query):
+def _view(query: Callable[..., Any]):
     return json.loads(
         query(
             "SELECT jsonb_build_object('metadata',to_jsonb(c),'definitionHash',md5(pg_get_viewdef(c.oid,true)),"
@@ -42,7 +45,7 @@ def _view(query):
     )
 
 
-def _changes(signature):
+def _changes(signature: str):
     target = "'" + signature + "'::regprocedure"
     runtime = "REVOKE" if signature == SIGNATURES[0] else "GRANT"
     return [
@@ -133,7 +136,7 @@ def _changes(signature):
     ]
 
 
-def checks(query, migration):
+def checks(query: Callable[..., Any], migration: Path):
     global retained
     if migration.name != MIGRATION:
         return
@@ -143,7 +146,7 @@ def checks(query, migration):
     accepted = []
     count = 0
 
-    def refused(label, change):
+    def refused(label: str, change: str):
         nonlocal count
         try:
             query("BEGIN;" + change + body + "ROLLBACK;")
@@ -210,7 +213,7 @@ def checks(query, migration):
     )
 
 
-def verify(query):
+def verify(query: Callable[..., Any]):
     assert retained is not None, (
         "Capture native operator predecessor identities before its actual migration."
     )

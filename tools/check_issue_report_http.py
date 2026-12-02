@@ -1,32 +1,46 @@
 """Issue reports through authenticated HTTP against a loopback synthetic tracker."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.fake_issue_tracker import TOKEN
 from tools.preview_client import PreviewClient
 
+if TYPE_CHECKING:
+    from tools.fake_issue_tracker import FakeIssueTracker
+
 TITLE = "Synthetic totals differ after an amendment"
 BODY = "Steps: open a synthetic trade, amend it, compare the totals.\nExpected: equal totals."
 
 
-def run_checks(url, query, tracker, log):
+def run_checks(
+    url: str, query: Callable[[str], Any], tracker: FakeIssueTracker, log: Path
+):
     answers = []
 
-    def client(profile):
+    def client(profile: str):
         value = PreviewClient(url)
         value.bootstrap()
         value.call("profile", {"profile": profile})
         return value
 
-    def call(who, path, body=None, expected=200):
+    def call(
+        who: PreviewClient,
+        path: str,
+        body: dict[str, Any] | None = None,
+        expected: int = 200,
+    ):
         answers.append(who.call(path, body, expected=expected))
         return answers[-1]
 
     admin, viewer = client("admin"), client("viewer")
 
-    def submit(who=viewer, op=None, expected=200, **changes):
+    def submit(who=viewer, op: str | None = None, expected: int = 200, **changes):
         return call(
             who,
             "issue-reports",
@@ -40,7 +54,13 @@ def run_checks(url, query, tracker, log):
             expected,
         )
 
-    def resolve(report, attempt, resolution, who=viewer, expected=200):
+    def resolve(
+        report: dict[str, Any],
+        attempt: int,
+        resolution: str,
+        who: PreviewClient = viewer,
+        expected: int = 200,
+    ):
         return call(
             who,
             "issue-reports/resolve",
@@ -48,16 +68,18 @@ def run_checks(url, query, tracker, log):
             expected,
         )
 
-    def reconcile(report, who=viewer, expected=200):
+    def reconcile(
+        report: dict[str, Any], who: PreviewClient = viewer, expected: int = 200
+    ):
         return call(who, "issue-reports/reconcile", {"id": report["id"]}, expected)
 
-    def refused(response, code):
+    def refused(response: dict[str, Any], code: str):
         assert response["code"] == code, response
 
     def created():
         return len(tracker.issues)
 
-    def later(report):
+    def later(report: dict[str, Any]):
         # Stands for the two minutes after which the earlier exchange can no longer be completing.
         query(
             f"UPDATE assistant.issue_reports SET dispatch_admitted_at=dispatch_admitted_at-interval '3 minutes' WHERE id='{report['id']}';"

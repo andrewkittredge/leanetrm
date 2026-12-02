@@ -1,7 +1,9 @@
 """Market checks invoked only inside check_reference_schema's owned cluster."""
 
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CAT = "40000000-0000-0000-0000-000000000001"
@@ -12,15 +14,23 @@ REF = f"'{RCAT}','{RREV}'"
 CTX = f"'{CAT}','{REV}'"
 
 
-def contract(n):
+def contract(n: int):
     return f"50000000-0000-0000-0000-{n:012d}"
 
 
-def observation(n):
+def observation(n: int):
     return f"70000000-0000-0000-0000-{n:012d}"
 
 
-def run_checks(query, reject, connection, wait_for_lock, psql, environment, children):
+def run_checks(
+    query,
+    reject: Callable[..., Any],
+    connection: Callable[..., Any],
+    wait_for_lock: Callable[..., Any],
+    psql,
+    environment: dict[str, Any],
+    children: list[Any],
+):
     query(
         (ROOT / "db/migrations/0002_market_data.sql").read_text(),
         label="market migration applies",
@@ -59,7 +69,11 @@ def run_checks(query, reject, connection, wait_for_lock, psql, environment, chil
         label="gas energy and volume specifications coexist without implicit conversion",
     )
 
-    def clone(revision, changes=None, omit=None):
+    def clone(
+        revision: str,
+        changes: dict[tuple[str, str], str] | None = None,
+        omit: dict[str, str] | None = None,
+    ):
         changes = changes or {}
         omit = omit or {}
         sql = [
@@ -91,7 +105,11 @@ def run_checks(query, reject, connection, wait_for_lock, psql, environment, chil
 
     serial = 100
 
-    def invalid_bundle(label, changes=None, omit=None):
+    def invalid_bundle(
+        label: str,
+        changes: dict[tuple[str, str], str] | None = None,
+        omit: dict[str, str] | None = None,
+    ):
         nonlocal serial
         serial += 1
         revision = f"60000000-0000-0000-0000-{serial:012d}"
@@ -251,12 +269,12 @@ def run_checks(query, reject, connection, wait_for_lock, psql, environment, chil
     )
 
     def obs(
-        n,
-        value="3.05",
-        corrects=1,
-        event="event_1",
-        source_revision="2",
-        contract_number=1,
+        n: int,
+        value: str = "3.05",
+        corrects: int | None = 1,
+        event: str = "event_1",
+        source_revision: str = "2",
+        contract_number: int = 1,
     ):
         previous = "NULL" if corrects is None else f"'{observation(corrects)}'"
         return (

@@ -1,11 +1,23 @@
 """A valid counterpart cannot disguise an unchanged predecessor as a new fact."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.point_trader_mark_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.point_trader_mark_fixture import PointTraderMarkFixture
 
-def same_value_changed(f, sample, target, rejected):
+
+def same_value_changed(
+    f: PointTraderMarkFixture,
+    sample: dict[str, Any],
+    target: dict[str, str | None],
+    rejected: Callable[[Any, str], None],
+):
     f.query("""CREATE FUNCTION market_data.synthetic_equal_point_change(catalog uuid,operation uuid,body jsonb,source uuid,at timestamptz,sample uuid)
  RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
  DECLARE prior market_data.point_trader_mark_commands;observation uuid=gen_random_uuid();event market_data.knowledge_events;

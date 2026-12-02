@@ -7,6 +7,7 @@ import json
 import re
 import tarfile
 from pathlib import Path
+from typing import Any
 
 MAXIMUM_BYTES = 2 * 1024**3
 MAXIMUM_FILES = 512
@@ -23,12 +24,12 @@ class ReleaseError(RuntimeError):
     pass
 
 
-def require(condition, message):
+def require(condition, message: str):
     if not condition:
         raise ReleaseError(message)
 
 
-def sha256(path):
+def sha256(path: Path):
     result = hashlib.sha256()
     with Path(path).open("rb") as source:
         for part in iter(lambda: source.read(1024 * 1024), b""):
@@ -36,7 +37,7 @@ def sha256(path):
     return result.hexdigest()
 
 
-def read_exact(source, count):
+def read_exact(source, count: int):
     parts = []
     while count:
         part = source.read(min(count, 1024 * 1024))
@@ -47,13 +48,13 @@ def read_exact(source, count):
 
 
 def unpack(
-    artifact,
-    destination,
-    repository,
+    artifact: Path,
+    destination: Path,
+    repository: str,
     commit,
-    run_id,
-    run_attempt,
-    maximum_bytes=MAXIMUM_BYTES,
+    run_id: int | None,
+    run_attempt: int | None,
+    maximum_bytes: int = MAXIMUM_BYTES,
 ):
     """Read USTAR headers before bodies; reject metadata extensions and all non-files."""
     destination = Path(destination)
@@ -168,7 +169,9 @@ def unpack(
     return manifest
 
 
-def require_baseline(manifest, baseline, compose_sha256):
+def require_baseline(
+    manifest: dict[str, Any], baseline: list[dict[str, str]], compose_sha256: str
+):
     migrations = {
         name.removeprefix("migrations/"): value
         for name, value in manifest["files"].items()
@@ -184,7 +187,9 @@ def require_baseline(manifest, baseline, compose_sha256):
     )
 
 
-def inspect_image(path, tag, expected_config, repository, commit):
+def inspect_image(
+    path: Path, tag: str, expected_config: str, repository: str, commit: str
+):
     """Inspect a verified Docker save archive without extracting its layer paths."""
     with tarfile.open(path, "r:") as archive:
         names, total, members = set(), 0, {}

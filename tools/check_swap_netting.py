@@ -1,11 +1,24 @@
 """Original synthetic gross/net settlement and replay checks."""
 
+from __future__ import annotations
+
 from copy import deepcopy
 from fractions import Fraction as F
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.lifecycle_swap_client import LifecycleSwapClient
 
-def run(c, workspace, context, legacy, currency, url):
+
+def run(
+    c: LifecycleSwapClient,
+    workspace: dict[str, Any],
+    context: dict[str, str],
+    legacy: dict[str, Any],
+    currency,
+    url: str,
+):
     body = deepcopy(legacy)
     body["operationId"] = str(uuid4())
     body["fixed"]["price"] = "3"
@@ -99,7 +112,7 @@ def run(c, workspace, context, legacy, currency, url):
             "reversesId": reverses,
         }
 
-    def record(req, reference):
+    def record(req: dict[str, Any], reference: str):
         p = c.call("swaps/settlement/net-preview", req)
         command = {
             "preview": req,

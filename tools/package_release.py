@@ -13,7 +13,7 @@ from pathlib import Path
 from tools.release_bundle import COMMIT, REPOSITORY, inspect_image, require, sha256
 
 
-def prepare_context(root, api, worker, web, context):
+def prepare_context(root: Path, api: Path, worker: Path, web: Path, context: Path):
     # Validate both executable outputs before any Docker build or publication.
     for source, assembly in [(api, "OpenEtrm.Api"), (worker, "OpenEtrm.Worker")]:
         require(

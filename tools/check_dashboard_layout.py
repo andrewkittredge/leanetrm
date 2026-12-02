@@ -1,10 +1,17 @@
 """Account-owned dashboard layouts against a disposable synthetic preview."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def widget(kind, config, x, y):
+
+def widget(kind: str, config: dict[str, Any], x: int, y: int):
     return {
         "id": str(uuid4()),
         "kind": kind,
@@ -14,11 +21,11 @@ def widget(kind, config, x, y):
     }
 
 
-def run_checks(url, query, browsers):
+def run_checks(url: str, query: Callable[[str], Any], browsers: list[PreviewClient]):
     """browsers: two sessions of the preview, which these checks switch to their own users."""
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -44,7 +51,13 @@ def run_checks(url, query, browsers):
         ],
     }
 
-    def save(session, body, request_id=None, expected=None, status=200):
+    def save(
+        session: PreviewClient,
+        body: dict[str, Any],
+        request_id: str | None = None,
+        expected: str | None = None,
+        status: int = 200,
+    ):
         return session.call(
             "dashboard/layout",
             {
@@ -55,7 +68,7 @@ def run_checks(url, query, browsers):
             expected=status,
         )
 
-    def refused(body, code="dashboard_layout"):
+    def refused(body: dict[str, Any], code: str = "dashboard_layout"):
         response = trader.call(
             "dashboard/layout",
             {"requestId": str(uuid4()), "layout": body, "expectedVersion": None},

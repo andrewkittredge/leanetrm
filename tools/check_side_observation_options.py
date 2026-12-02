@@ -1,11 +1,19 @@
 """Reference compatibility and structural observation entry under an exact view."""
 
+from __future__ import annotations
+
 from copy import deepcopy
+from typing import Any
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(client, context, catalog, manifest):
+def run_checks(
+    client: PreviewClient,
+    context: dict[str, str],
+    catalog: dict[str, Any],
+    manifest: dict[str, Any],
+):
     endpoint = "swaps/observation-options"
     before = client.call(
         "trading/blotter",

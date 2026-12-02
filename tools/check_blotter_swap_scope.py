@@ -1,9 +1,18 @@
 """Blotter projections consume the selected swap heads, before term hydration."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(client, query, manifest, trade):
+
+def run_checks(
+    client: PreviewClient, query: Callable[[str], Any], manifest: dict[str, Any], trade
+):
     client.call("profile", {"profile": "trader"})
     client.call("market/current", {})
     frame = next(
@@ -56,7 +65,7 @@ def run_checks(client, query, manifest, trade):
 
     historical, before = report(old_book)
 
-    def amend(terms):
+    def amend(terms: dict[str, Any]):
         nonlocal revision
         result = client.call(
             "swaps/amend",

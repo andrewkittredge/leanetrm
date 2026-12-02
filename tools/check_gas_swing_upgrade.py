@@ -1,10 +1,14 @@
 """Inspect the actual native contract between the unpublished swing migrations."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
 WRITER = "security.write_gas_composition(uuid,jsonb,timestamptz,boolean)"
 PUBLISHED = "1918e843d3f761ae794312ab0ce254df33ef0197aedd8004e1893454bc701098"
 
 
-def owner_only_prefix(query, prefix):
+def owner_only_prefix(query: Callable[..., Any], prefix: str):
     assert (
         query("""SELECT to_regclass('security.gas_swing_booking_frames') IS NULL AND
         to_regprocedure('security.attest_gas_swing_booking_frame(uuid,uuid,uuid,jsonb,uuid,timestamptz,timestamptz)') IS NULL""")
@@ -67,7 +71,7 @@ def owner_only_prefix(query, prefix):
     )
 
 
-def resource_cases(query):
+def resource_cases(query: Callable[..., Any]):
     import json
     from pathlib import Path
 
@@ -174,7 +178,7 @@ def resource_cases(query):
     )
 
 
-def install_chain(query, migrations):
+def install_chain(query: Callable[[str], Any], migrations):
     from tools.check_fact_anchor_upgrade import run_checks
     from tools.check_gas_swing import overload_guard, period_predecessor, predecessor
 
@@ -204,7 +208,15 @@ def install_chain(query, migrations):
     return shape
 
 
-def native_prefixes(query, book, manifest, migrations, base, label, retained=None):
+def native_prefixes(
+    query: Callable[..., Any],
+    book: Callable[..., Any],
+    manifest: dict[str, Any],
+    migrations: list[Path],
+    base,
+    label: str,
+    retained: Callable[[], None] | None = None,
+):
     import json
     from copy import deepcopy
     from uuid import uuid4
@@ -218,7 +230,7 @@ def native_prefixes(query, book, manifest, migrations, base, label, retained=Non
     capture_context(query, manifest, "2020-12-18")
     at = "2020-12-18T16:00:00Z"
 
-    def verify(prefix):
+    def verify(prefix: str):
         owner_only_prefix(query, prefix)
         body = deepcopy(base)
         body["operationId"] = str(uuid4())
@@ -276,7 +288,13 @@ def native_prefixes(query, book, manifest, migrations, base, label, retained=Non
         retained()
 
 
-def populated_chain(query, book, manifest, migrations, base):
+def populated_chain(
+    query: Callable[..., Any],
+    book: Callable[..., Any],
+    manifest: dict[str, Any],
+    migrations: list[Path],
+    base,
+):
     """Rehearse the actual chain in a registered, independently seeded 0402 sibling."""
     import json
     from copy import deepcopy
@@ -296,7 +314,7 @@ def populated_chain(query, book, manifest, migrations, base):
     calendar = ordinary["cashSides"][0]["calendarPolicy"]["payment"]["calendar"]
     assert query("SELECT to_regclass('trading.gas_swing_rights') IS NULL") == "t"
 
-    def saved(body):
+    def saved(body: dict[str, Any]):
         receipt = book(body)
         stored = json.loads(
             query(
@@ -380,7 +398,7 @@ def populated_chain(query, book, manifest, migrations, base):
         "allocations": [{"occurrence": 0, "amount": "-1"}],
     }
 
-    def native(function, body):
+    def native(function: str, body: dict[str, Any]):
         wire = json.dumps(body).replace("'", "''")
         return json.loads(
             runtime_query(

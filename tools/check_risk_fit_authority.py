@@ -2,7 +2,10 @@
 
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_actions import fixture
@@ -13,7 +16,7 @@ from tools.preview_fixture import catalogue_fixture
 before = {}
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0295_risk_fit_read_admission.sql":
         return
     signatures = (
@@ -50,7 +53,7 @@ def upgrade_checks(query, migration):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     for signature, oid in before.items():
         assert (
             query(f"SELECT oid FROM pg_proc WHERE oid='{signature}'::regprocedure;")
@@ -83,10 +86,10 @@ def checks(query, manifest):
         == "t"
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def user(sql):
+    def user(sql: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -141,7 +144,7 @@ def checks(query, manifest):
             )
         )
 
-    def worker(sql):
+    def worker(sql: str):
         return query("SET SESSION AUTHORIZATION synthetic_fit_reader;" + sql)
 
     def claim():

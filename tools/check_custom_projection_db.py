@@ -1,13 +1,15 @@
 """Typed projection retention checks for an owned, disposable preview database."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.synthetic_schedule_stage import copy_stage
 from tools.typed_recipe_fixture import author_token, draft_recipe, publish_recipe
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     assert (
         query(
             "SELECT to_regclass('trading.custom_curve_projection_bindings') IS NOT NULL"
@@ -34,12 +36,16 @@ def run_checks(query, manifest):
     """
     )
 
-    def insert(version=1, node="result", selection="single_output_position_v1"):
+    def insert(
+        version: int = 1,
+        node: str = "result",
+        selection: str = "single_output_position_v1",
+    ):
         return f"""INSERT INTO trading.custom_curve_projection_bindings(catalog_id,id,curve_id,version,output_node,position,selection,implementation,publication_order,effective_at)
           VALUES('{catalog}','{binding}','{curve}',{version},'{node}',0,'{selection}','published_custom_curve_projection_v1',
           (SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}'),'2000-01-01');"""
 
-    def reject(sql, expected):
+    def reject(sql: str, expected: str):
         try:
             query(sql)
         except RuntimeError as error:
@@ -77,7 +83,7 @@ def run_checks(query, manifest):
     )
 
 
-def run_booking_checks(query, manifest, trade_id):
+def run_booking_checks(query: Callable[..., Any], manifest: dict[str, Any], trade_id):
     """Exercise the canonical SQL command from a real accepted booking."""
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
@@ -95,7 +101,7 @@ def run_booking_checks(query, manifest, trade_id):
     )
     assert other_revision, "The fixture needs another visible exact market revision"
 
-    def invoke(request, request_id):
+    def invoke(request: dict[str, Any], request_id: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )

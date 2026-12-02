@@ -1,21 +1,23 @@
 """Account-owned table layouts against a disposable synthetic preview."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query):
+def run_checks(url: str, query: Callable[[str], Any]):
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS " + name, flush=True)
 
-    def client(profile):
+    def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()
         c.call("profile", {"profile": profile})
@@ -163,7 +165,7 @@ def run_checks(url, query):
     )
 
     # A layout an earlier release stored cannot be written now, so the owner stores one as version 3 did: without a desk grouping.
-    def store_earlier(name):
+    def store_earlier(name: str):
         stored = json.dumps(
             {
                 **{key: value for key, value in layout.items() if key != "rowGroup"},

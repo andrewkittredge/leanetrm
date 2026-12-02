@@ -11,8 +11,10 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import fixture, trading_fixture
@@ -20,7 +22,13 @@ from tools.preview_fixture import fixture, trading_fixture
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def provision_worker(query, manifest, login="preview_risk_worker", *, without=()):
+def provision_worker(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    login: str = "preview_risk_worker",
+    *,
+    without: tuple = (),
+):
     """`without` names permissions the worker must lack although Risk analyst, the role every worker is given, holds them."""
     if not login.replace("_", "").isalnum():
         raise ValueError("Worker fixture login must be a simple identifier")
@@ -39,7 +47,7 @@ def provision_worker(query, manifest, login="preview_risk_worker", *, without=()
         hold_without(query, manifest, service, *without)
 
 
-def run_checks(query, manifest, psql=None, environment=None):
+def run_checks(query: Callable[[str], Any], manifest, psql=None, environment=None):
     assert query("SELECT to_regclass('risk.jobs') IS NOT NULL;") == "t", (
         "Durable risk storage is missing"
     )
@@ -67,12 +75,12 @@ def run_checks(query, manifest, psql=None, environment=None):
         },
     }
 
-    def token(profile="risk"):
+    def token(profile: str = "risk"):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def user(sql, profile="risk"):
+    def user(sql: str, profile: str = "risk"):
         return query(
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token(profile)}');{sql};COMMIT;"
         )
@@ -153,7 +161,10 @@ def run_checks(query, manifest, psql=None, environment=None):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     def submit_sql(
-        operation=None, payload=None, selected_frame=None, selected_context=None
+        operation=None,
+        payload=None,
+        selected_frame: dict[str, Any] | None = None,
+        selected_context=None,
     ):
         retained = selected_context or context
         return f"SELECT security.use_market_context('{catalog}','{retained}');SELECT security.use_trading_context('{catalog}','{at}');SELECT risk.submit('{catalog}','{operation or uuid4()}','{retained}','{revision}','{at}',{literal(payload or request)},{literal(selected_frame or frame)})"
@@ -165,10 +176,10 @@ def run_checks(query, manifest, psql=None, environment=None):
             user(submit_sql(operation, payload, selected_frame, selected_context))
         )
 
-    def worker(sql, login="synthetic_risk_worker"):
+    def worker(sql: str, login: str = "synthetic_risk_worker"):
         return query(f"SET SESSION AUTHORIZATION {login};{sql};")
 
-    def reject(sql, expected):
+    def reject(sql: Callable[[], Any], expected: str):
         try:
             sql()
             raise AssertionError(
@@ -775,7 +786,13 @@ def run_checks(query, manifest, psql=None, environment=None):
     run_id = str(uuid4())
     scope = {"bookIds": books, "portfolioIds": []}
 
-    def part(number, parts=2, run=None, scope=scope, run_id=run_id):
+    def part(
+        number: int,
+        parts: int = 2,
+        run=None,
+        scope: dict[str, Any] = scope,
+        run_id: str = run_id,
+    ):
         return {
             **frame,
             "scope": scope,
@@ -884,7 +901,7 @@ def run_checks(query, manifest, psql=None, environment=None):
     if psql is not None:
         # Two sessions sending parts of one run at once are admitted one at a time: the second waits until the first commits and then sees
         # its part, so a run never holds parts at two retained contexts, or one part twice.
-        def outcome(work):
+        def outcome(work: Callable[[], Any]):
             try:
                 work()
                 return ""
@@ -902,7 +919,7 @@ def run_checks(query, manifest, psql=None, environment=None):
                 == "1"
             )
 
-        def raced(first_frame, second_sql):
+        def raced(first_frame: dict[str, Any], second_sql: str):
             from tools.native_read_transport import register_captured_input
 
             register = register_captured_input(query, context)
@@ -1575,7 +1592,7 @@ def main():
     startup_attempted = False
     safe_to_remove = True
 
-    def run(command, **kwargs):
+    def run(command: list[Path | str], **kwargs):
         return subprocess.run(
             [str(x) for x in command],
             cwd=ROOT,
@@ -1648,7 +1665,7 @@ def main():
             "ON_ERROR_STOP=1",
         ]
 
-        def query(sql):
+        def query(sql: str):
             result = run(psql, input=sql)
             if result.returncode:
                 raise RuntimeError(result.stderr)

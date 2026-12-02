@@ -2,15 +2,24 @@
 
 import json
 import subprocess
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest, psql, environment):
-    def client(profile):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
+    def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()
         c.call("profile", {"profile": profile})
@@ -407,7 +416,7 @@ def run_checks(url, query, manifest, psql, environment):
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','editor','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
         )
 
-    def raw_admission(contract, ordinal, admission_id):
+    def raw_admission(contract, ordinal: int, admission_id: str):
         return f"INSERT INTO market_data.contract_date_admissions(catalog_id,id,revision_id,contract_id,mapping_id,mapping_version,ordinal,context_id,actor_id) VALUES('{cat}','{admission_id}','{revision}','{contract}','{mapping['id']}',2,{ordinal},'{order_context['contextId']}',security.custom_curve_actor('{cat}','WriteMarketDefinitions'));"
 
     first_token, second_token = token(), token()
@@ -463,7 +472,7 @@ def run_checks(url, query, manifest, psql, environment):
     )
 
     # Direct runtime SQL obeys the same occurrence, actor and publication fences.
-    def raw_reject(statement, state):
+    def raw_reject(statement: str, state: str):
         capability = token()
         query(
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{capability}');DO $$BEGIN BEGIN {statement} RAISE EXCEPTION 'accepted_invalid_admission';EXCEPTION WHEN SQLSTATE '{state}' THEN NULL;END;END$$;ROLLBACK;"

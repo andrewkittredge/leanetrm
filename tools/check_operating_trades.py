@@ -1,17 +1,25 @@
 """Synthetic native operating-right admission in an owned disposable database."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest, psql=None, environment=None):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str] | None = None,
+    environment: dict[str, str] | None = None,
+):
     catalog = manifest["catalogId"]
     from tools.preview_fixture import trade_booking, trading_fixture
 
     query(trading_fixture(catalog))
     passed = 0
 
-    def check(label, condition=True):
+    def check(label: str, condition: bool = True):
         nonlocal passed
         assert condition, label
         passed += 1
@@ -26,7 +34,7 @@ def run_checks(query, manifest, psql=None, environment=None):
         == "2",
     )
 
-    def runtime(sql, actor="trader"):
+    def runtime(sql: str, actor: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{actor}','human_interactive','{manifest['tenantId']}',"
@@ -37,7 +45,7 @@ def run_checks(query, manifest, psql=None, environment=None):
             f"SELECT security.use_context('{token}');" + sql + "COMMIT;"
         )
 
-    def reject(sql, code, auth=False, actor="trader"):
+    def reject(sql: str, code: str, auth: bool = False, actor: str = "trader"):
         try:
             query(runtime(sql, actor) if auth else sql)
         except RuntimeError as error:
@@ -45,7 +53,7 @@ def run_checks(query, manifest, psql=None, environment=None):
         else:
             raise AssertionError("Accepted invalid operating booking: " + code)
 
-    def literal(v):
+    def literal(v: dict[str, Any] | int | str | None):
         return "'" + json.dumps(v).replace("'", "''") + "'::jsonb"
 
     reject(
@@ -136,7 +144,7 @@ def run_checks(query, manifest, psql=None, environment=None):
         "valuation": {"fuelQuantityBasis": "guaranteed"},
     }
 
-    def evaluate(p=plan):
+    def evaluate(p: dict[str, Any] | int | str | None = plan):
         return f"SELECT trading.operating_plan_admission(f,{literal(p)},'2020-12-15T12:00:00Z') FROM physical.power_operating_facility_versions f WHERE(catalog_id,facility_id,version)=('{catalog}','{facility['id']}',1);"
 
     rows = json.loads(query(evaluate()))
@@ -237,7 +245,7 @@ def run_checks(query, manifest, psql=None, environment=None):
         "valuation": {},
     }
 
-    def selected_evaluate(p, selected):
+    def selected_evaluate(p: dict[str, Any], selected):
         return f"SELECT trading.operating_plan_admission(f,{literal(p)},'2020-12-15T12:00:00Z') FROM physical.power_operating_facility_versions f WHERE(catalog_id,facility_id,version)=('{catalog}','{selected}',1);"
 
     br = json.loads(query(selected_evaluate(bp, battery["id"])))
@@ -371,7 +379,7 @@ def run_checks(query, manifest, psql=None, environment=None):
         ],
     }
 
-    def book(body):
+    def book(body: dict[str, Any]):
         return f"SELECT security.book_operating_right('{catalog}',{literal(body)},{literal(prepared)},'2020-12-15T12:00:00Z');"
 
     reject(book(command), "operating_schedule", True)
@@ -449,7 +457,7 @@ def run_checks(query, manifest, psql=None, environment=None):
     composed = deepcopy(command)
     financial = composed["plan"]["valuation"]
 
-    def side(key, source, price, coefficient, days):
+    def side(key: str, source: str, price: dict[str, Any], coefficient: str, days: int):
         return {
             "key": key,
             "name": "Synthetic " + key,
@@ -527,7 +535,7 @@ def run_checks(query, manifest, psql=None, environment=None):
     return passed
 
 
-def before_migration(query, migration):
+def before_migration(query: Callable[..., Any], migration):
     if migration.name == "0389_operating_role_grants.sql":
         # An installation may already have granted the read capability by hand; the migration keeps that grant.
         query(

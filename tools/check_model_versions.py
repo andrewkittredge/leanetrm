@@ -1,7 +1,12 @@
 """Model capability versions and model Enable and Disable; owned synthetic preview only."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.assistant_context import (
@@ -15,6 +20,9 @@ from tools.assistant_context import (
     state,
     waiting,
 )
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 MODELS = "settings/ai/models"
 PROVIDERS = "settings/ai/providers"
@@ -46,7 +54,7 @@ SECOND_MAPPING = (
 )
 
 
-def check_upgrade(query, migration):
+def check_upgrade(query: Callable[[str], Any], migration: str):
     check_guard(
         query,
         migration,
@@ -78,7 +86,7 @@ def check_upgrade(query, migration):
     )
 
 
-def check_directory_upgrade(query, migration):
+def check_directory_upgrade(query: Callable[[str], Any], migration: str):
     check_guard(
         query,
         migration,
@@ -97,7 +105,7 @@ def check_directory_upgrade(query, migration):
     )
 
 
-def check_identifier_policy_upgrade(query, migration):
+def check_identifier_policy_upgrade(query: Callable[[str], Any], migration: str):
     check_guard(
         query,
         migration,
@@ -190,7 +198,7 @@ def check_identifier_policy_upgrade(query, migration):
     )
 
 
-def capabilities(model, expected, **changes):
+def capabilities(model: str, expected: int, **changes):
     """A complete, synthetic capability version; each source is an explicitly invalid domain."""
     facts = {
         "identifierPolicy": "fixed",
@@ -210,11 +218,11 @@ def capabilities(model, expected, **changes):
     }
 
 
-def command(model, expected):
+def command(model: str, expected: int):
     return {"operationId": str(uuid4()), "modelId": model, "expectedVersion": expected}
 
 
-def check_identifier_policy_cutover(query):
+def check_identifier_policy_cutover(query: Callable[..., Any]):
     old = "assistant.edit_model(uuid,uuid,integer,integer,text,date,text[],text,date,text,date,text[],text,date,text,date,text,date)"
     assert query(f"SELECT to_regprocedure('{old}') IS NULL;").strip() == "t", (
         "Retired fixed-only SQL writer remains executable"
@@ -227,32 +235,45 @@ def check_identifier_policy_cutover(query):
     ), "Identifier policy still has an implicit storage default"
 
 
-def run_checks(query, psql, manifest, environment, admin, viewer, again):
+def run_checks(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    admin: PreviewClient,
+    viewer: PreviewClient,
+    again,
+):
     """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules."""
     check_identifier_policy_cutover(query)
     contexts = Contexts(query, manifest)
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS " + name, flush=True)
 
-    def refusal(path, body, status, code):
+    def refusal(path: str, body: dict[str, Any], status: int, code: str):
         return admin.call(f"{MODELS}/{path}", body, expected=status)["code"] == code
 
-    def model(identifier):
+    def model(identifier: str):
         return next(
             m for m in admin.call(MODELS)["models"] if m["identifier"] == identifier
         )
 
-    def provider(vendor):
+    def provider(vendor: str):
         return next(
             p for p in admin.call(PROVIDERS)["providers"] if p["vendor"] == vendor
         )
 
-    def sql_edit(model_id, expected, efforts="ARRAY['low']", served="ARRAY[]::text[]"):
+    def sql_edit(
+        model_id,
+        expected: int,
+        efforts: str = "ARRAY['low']",
+        served: str = "ARRAY[]::text[]",
+    ):
         source, date = "'https://example.invalid/s'", "'2026-10-01'"
         return (
             f"assistant.edit_model(gen_random_uuid(),'{model_id}',{expected},64000,{source},{date},{efforts},{source},{date},"
@@ -856,7 +877,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
         "and a mapping whose efforts are stated"
     )
 
-    def model_audit(action):
+    def model_audit(action: str):
         return (
             "INSERT INTO assistant.administration_audit(tenant_id,workspace_id,operation_id,actor_id,action,provider_id,request,"
             f"after_state,recorded_at,model_id) VALUES('{contexts.tenant}','{contexts.workspace}',gen_random_uuid(),'{contexts.administrator}',"
@@ -885,7 +906,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
     # the second waits for the first and replays its outcome.
     with ThreadPoolExecutor(2) as pool:
 
-        def overlapping(path, body, operation, table):
+        def overlapping(path: str, body: dict[str, Any], operation: str, table: str):
             def overlap():
                 original = pool.submit(admin.call, f"{MODELS}/{path}", body)
                 waiting(query, 1, operation)

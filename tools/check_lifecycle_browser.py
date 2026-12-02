@@ -3,7 +3,9 @@
 import argparse
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_physical_delivery import checks as physical_checks
@@ -12,17 +14,21 @@ from tools.check_reference_editing import main as native_main
 from tools.preview_fixture import futures_brokers_sql
 
 
-def run(query, manifest, dotnet, browser, children):
-    def prepared(query, manifest, setup):
+def run(
+    query: Callable[..., Any], manifest: dict[str, Any], dotnet, browser, children: list
+):
+    def prepared(
+        query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]
+    ):
         saved = configured(query, manifest, setup)
         catalog, tenant, workspace = (
             manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
         )
 
-        def literal(value):
+        def literal(value: dict[str, Any]):
             return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-        def call(sql):
+        def call(sql: str):
             token = query(
                 "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                 f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"

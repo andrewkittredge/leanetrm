@@ -1,14 +1,22 @@
 """Explicit synthetic booking terms for the balance-time fee qualifiers."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.gas_park_loan_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.gas_park_custody_fixture import CustodyFixture
+    from tools.gas_park_loan_fixture import ParkLoanFixture
+
 PROFILE = "physical_gas_park_loan_balance_time_v1"
 
 
-def terms(rate="0.004", tie="to_even", increment="0.01"):
+def terms(rate: str = "0.004", tie: str = "to_even", increment: str = "0.01"):
     return {
         "rateAmount": rate,
         "basis": "accepted_outstanding_principal_v1",
@@ -27,7 +35,14 @@ def terms(rate="0.004", tie="to_even", increment="0.01"):
 
 
 def booking(
-    f, owned, claim, book, *, kind="loan", perspective="customer", rate="0.004"
+    f: ParkLoanFixture,
+    owned,
+    claim,
+    book,
+    *,
+    kind: str = "loan",
+    perspective: str = "customer",
+    rate: str = "0.004",
 ):
     return {
         "operationId": str(uuid4()),
@@ -65,16 +80,16 @@ class BalanceFeeService:
 
     def __init__(
         self,
-        f,
-        label,
+        f: CustodyFixture | ParkLoanFixture,
+        label: str,
         *,
-        kind="loan",
-        perspective="customer",
-        fee_direction="pay",
-        quantity="720",
-        rate="0.004",
-        tie="to_even",
-        increment="0.01",
+        kind: str = "loan",
+        perspective: str = "customer",
+        fee_direction: str = "pay",
+        quantity: str = "720",
+        rate: str = "0.004",
+        tie: str = "to_even",
+        increment: str = "0.01",
     ):
         self.f, self.label, self.quantity = f, label, quantity
         self.direction = (
@@ -148,7 +163,15 @@ class BalanceFeeService:
             )
         )
 
-    def command(self, action, body, *, operation=None, context=None, preview=False):
+    def command(
+        self,
+        action: str,
+        body: dict[str, Any],
+        *,
+        operation: str | None = None,
+        context=None,
+        preview: bool = False,
+    ):
         f = self.f
         return json.loads(
             f.call(
@@ -157,7 +180,7 @@ class BalanceFeeService:
             )
         )
 
-    def advance(self, checkpoint=None):
+    def advance(self, checkpoint: Callable[[Any], None] | None = None):
         f = self.f
         f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
         at = self.body["advanceAt"]
@@ -224,7 +247,7 @@ class BalanceFeeService:
             f.at = "2020-12-20T16:00:00Z"
         return self.accepted
 
-    def returned(self, quantity, at, key):
+    def returned(self, quantity: str, at: str, key: str):
         evidence = self.f.evidence(
             self.owned,
             self.label + "_" + key,
@@ -245,7 +268,7 @@ class BalanceFeeService:
             },
         )
 
-    def selection(self, through, key, *, effective=None):
+    def selection(self, through: str, key: str, *, effective=None):
         state = self.read()
         rows = state["fee"]["determinations"]
         return {

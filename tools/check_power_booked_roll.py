@@ -1,15 +1,28 @@
 """Booked power consumers before qualifying the in-term Friday/Monday bridge."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.check_power_product_resolution import delivery, request
 from tools.exact_values import fraction
 from tools.preview_fixture import trade_booking
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def in_term_booking(client, query, manifest, frame, product):
+
+def in_term_booking(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    frame: dict[str, Any],
+    product,
+):
     client.call("profile", {"profile": "trader"})
     draft = request(
         manifest,
@@ -172,7 +185,9 @@ def in_term_booking(client, query, manifest, frame, product):
     )
 
 
-def booked_forward(client, manifest, frame, product):
+def booked_forward(
+    client: PreviewClient, manifest: dict[str, Any], frame: dict[str, Any], product
+):
     client.call("profile", {"profile": "trader"})
     known = client.call("interval-series")["knownAt"]
     draft = request(
@@ -229,7 +244,9 @@ def booked_forward(client, manifest, frame, product):
     )
 
 
-def shaped_forward(client, manifest, frame, product):
+def shaped_forward(
+    client: PreviewClient, manifest: dict[str, Any], frame: dict[str, Any], product
+):
     client.call("profile", {"profile": "trader"})
     draft = request(
         manifest,
@@ -288,7 +305,13 @@ def shaped_forward(client, manifest, frame, product):
     )
 
 
-def daily_price_shape(client, query, manifest, frame, lookup_body):
+def daily_price_shape(
+    client,
+    query,
+    manifest: dict[str, Any],
+    frame,
+    lookup_body: dict[str, dict[str, Any]],
+):
     """A saved mixed-tenor lookup uses the exact existing additive-series reader."""
     from datetime import datetime, timedelta
     from fractions import Fraction

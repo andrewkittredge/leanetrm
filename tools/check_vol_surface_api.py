@@ -2,12 +2,16 @@
 the owned exchange example. A synthetic role gives the trader PublishMarketData, so the trader may fit; the risk analyst
 reads market data and trades but may not. Fit jobs run in the risk worker exactly as portfolio risk jobs do."""
 
+from __future__ import annotations
+
 import json
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from decimal import Decimal
-from uuid import uuid4
+from typing import Any
+from uuid import UUID, uuid4
 
 from tools.preview_client import PreviewClient
 
@@ -43,7 +47,14 @@ TIMEOUT = 120
 DAY = "2026-10-16"
 
 
-def run_checks(url, query, manifest, *, run_worker, worker_login):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest,
+    *,
+    run_worker: Callable[..., Any],
+    worker_login: str,
+):
     def sign_in():
         base = PreviewClient(url)
         base.bootstrap()
@@ -61,7 +72,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     M = f"'{catalog}','{manifest['revisionId']}'"
     frame = next(f for f in c.call("workspace")["frames"] if f["at"].startswith(DAY))
 
-    def check(name, condition, actual=None):
+    def check(name: str, condition, actual=None):
         assert condition, f"{name}: {actual}"
         print("PASS " + name, flush=True)
 
@@ -97,7 +108,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         and refused["code"] == "vol_axis_inputs_missing",
     )
 
-    def read(product=PRODUCT, snapshot=None, definition=None, **context):
+    def read(product: str = PRODUCT, snapshot=None, definition=None, **context):
         return c.call(
             "vol-surfaces/read",
             {
@@ -126,12 +137,12 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         return {**SENSITIVITIES, "clock": None} if at_close else SENSITIVITIES
 
     def fit(
-        product=PRODUCT,
+        product: str = PRODUCT,
         snapshot=None,
-        request=None,
-        model=MODEL,
-        expected=200,
-        sensitivities=None,
+        request: str | None = None,
+        model: str = MODEL,
+        expected: int = 200,
+        sensitivities: dict[str, dict[str, Any] | str] | None = None,
     ):
         snapshot = snapshot or frame["id"]
         return c.call(
@@ -154,7 +165,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
             )
         )
 
-    def revisions(product):
+    def revisions(product: str):
         return int(
             query(
                 f"SELECT count(*) FROM trading.vol_surface_revisions WHERE catalog_id='{catalog}' AND product_code='{product}' AND effective_on='{DAY}';"
@@ -170,7 +181,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         c = sign_in()
         page = c.call("workspace")
 
-        def inputs(f):
+        def inputs(f: dict[str, Any]):
             return (
                 f["at"],
                 f["businessDate"],
@@ -436,7 +447,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         intrinsic[:1],
     )
 
-    def figure(row, measure):
+    def figure(row: dict[str, Any], measure: str):
         return (
             None
             if row["analytics"][measure]["value"] is None
@@ -661,7 +672,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     }
     by_series = {s["series"]["code"]: s for s in surface["series"]}
 
-    def at_the_money(expiry):
+    def at_the_money(expiry: dict[str, Any]):
         return {
             s["series"]["right"]
             for s in solved
@@ -765,7 +776,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         offered,
     )
 
-    def analyse(legs, expected=200, **changes):
+    def analyse(legs: list[Any], expected: int = 200, **changes):
         return c.call(
             "options/strategy/analyze",
             {
@@ -1172,7 +1183,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         )
     )
 
-    def admission(capture):
+    def admission(capture: str):
         """Captures contexts in one transaction, binds the last one named `bound`, and submits a fit at it."""
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
@@ -1215,7 +1226,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
 
     # A context captured in an earlier transaction stays current only until the next certification: an admitted submit holds the
     # knowledge clock, so a certification waits for it to commit rather than superseding the context it was admitted at.
-    def as_trader(statements):
+    def as_trader(statements: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -1281,7 +1292,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
             read(product=product, snapshot=unpinned["id"])["surface"],
         )
 
-    def shows_smile(completed, example):
+    def shows_smile(completed: dict[str, Any], example: dict[str, Any]):
         if completed["state"] != "completed" or not example:
             return False
         gaps = [
@@ -1437,7 +1448,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         f"SELECT observation_id FROM risk.job_observations WHERE job_id='{fenced['jobId']}' ORDER BY observation_id LIMIT 1;"
     )
 
-    def finish(token):
+    def finish(token: UUID):
         try:
             query(
                 f"SET SESSION AUTHORIZATION {worker_login};SELECT risk.finish_vol_surface_fit('{fenced['jobId']}','{token}','{{{pinned}}}',"
@@ -1518,14 +1529,14 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         for session in ("synthetic_east", "synthetic_west")
     )
 
-    def close_frame(client, close):
+    def close_frame(client: PreviewClient, close: str):
         return next(
             f
             for f in client.call("workspace")["frames"]
             if f.get("originCloseId") == close
         )
 
-    def library(client, snapshot, product=None):
+    def library(client: PreviewClient, snapshot, product: str | None = None):
         return client.call(
             "vol-surfaces/library",
             {
@@ -1703,7 +1714,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     )
 
     # A recording names a close only with inputs the close pins: a working fit cannot be attributed to a close at its instant.
-    def attributed(inputs):
+    def attributed(inputs: list):
         located = json.dumps(
             {
                 "referenceCatalogId": manifest["referenceCatalogId"],
@@ -1866,7 +1877,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         },
     }
 
-    def publish_choices(definition, expected):
+    def publish_choices(definition: dict[str, Any], expected):
         return c.call(
             "catalogue/publish",
             {
@@ -1906,7 +1917,12 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         )
         at_mixed = close_frame(c, mixed)
 
-        def listings(snapshot, product=UNFITTED, underlying=crude, expected=200):
+        def listings(
+            snapshot,
+            product: str = UNFITTED,
+            underlying: str = crude,
+            expected: int = 200,
+        ):
             return c.call(
                 "options/listings",
                 {
@@ -2011,7 +2027,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     )
 
 
-def grant_browser_fitter(query, manifest):
+def grant_browser_fitter(query: Callable[[str], Any], manifest):
     """Gives the trader PublishMarketData again, through the synthetic fitter role run_checks created, for the Vol surfaces
     browser checks, which fit as the trader in a risk worker the preview serves for them."""
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]

@@ -12,7 +12,7 @@ from tools import scheduler_fixture
 class SchedulerStartupTests(unittest.TestCase):
     """`start` runs `[dotnet, worker]`; a Python interpreter and script stand in for the worker host."""
 
-    def worker(self, directory, body):
+    def worker(self, directory: str, body: str):
         script = Path(directory) / "worker.py"
         script.write_text(body)
         return script

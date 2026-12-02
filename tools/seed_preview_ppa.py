@@ -1,11 +1,12 @@
 """Explicit synthetic pricing inputs for the owned interactive PPA fixture."""
 
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def seed_ppa(url, manifest):
+def seed_ppa(url: str, manifest: dict[str, Any]):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

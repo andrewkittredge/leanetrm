@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from tools.preview_fixture import (
     CAT,
@@ -19,7 +20,7 @@ REVISION = "60000000-0000-0000-0000-000000000220"
 SQL = None
 
 
-def prepare(manifest):
+def prepare(manifest: dict[str, Any]):
     global SQL
     base = next(f for f in manifest["frames"] if f["at"].startswith("2020-12-18"))
     for at in ["2021-04-01T02:00:00Z", "2021-04-01T04:00:00Z", "2021-04-05T08:00:00Z"]:

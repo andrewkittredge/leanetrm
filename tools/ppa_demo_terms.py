@@ -1,9 +1,11 @@
 """Explicit synthetic PPA contract terms shared by demo booking and acceptance."""
 
+from typing import Any
+
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def profile_terms(manifest, strike="40"):
+def profile_terms(manifest: dict[str, Any], strike: str = "40"):
     payment = {
         "frequency": "monthly",
         "rule": "day_of_following_month",

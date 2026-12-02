@@ -1,7 +1,11 @@
 """Synthetic checks for independent swap sides, spreads and reviewed par entry."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -9,7 +13,11 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, query=None, manifest=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any] | None = None,
+    manifest: dict[str, Any] | None = None,
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -40,7 +48,7 @@ def run_checks(url, query=None, manifest=None):
     daily = next(i for i in catalog["indices"] if i["curve"] == "daily_gas")
     monthly = daily
 
-    def side(i, spread, frequency):
+    def side(i: dict[str, Any], spread: str, frequency: str):
         return {
             "calendarPolicy": all_dates_policy(observation=True),
             "settlement": {
@@ -254,7 +262,7 @@ def run_checks(url, query=None, manifest=None):
     }
     p = c.call("swaps/price", distinct)
 
-    def point(curve):
+    def point(curve: str):
         return Decimal(
             next(
                 p
@@ -449,7 +457,12 @@ def run_checks(url, query=None, manifest=None):
         check_custom_sides(c, context, query, manifest)
 
 
-def check_custom_sides(c, context, query, manifest):
+def check_custom_sides(
+    c: PreviewClient,
+    context: dict[str, str],
+    query: Callable[[Any], Any] | None,
+    manifest: dict[str, Any],
+):
     """Different computed parents exercise both floating slots and rational reports."""
     from fractions import Fraction
 
@@ -556,7 +569,7 @@ def check_custom_sides(c, context, query, manifest):
         and i["definitionRevisionId"] == manifest["revisionId"]
     )
 
-    def projection(version):
+    def projection(version: dict[str, Any]):
         return next(
             p["reference"]
             for p in index["customProjections"]
@@ -692,7 +705,9 @@ def check_custom_sides(c, context, query, manifest):
         check_composed_sql(query, manifest, booked["tradeId"], versions[0]["curveId"])
 
 
-def check_composed_sql(query, manifest, trade_id, source_parent):
+def check_composed_sql(
+    query: Callable[..., Any], manifest: dict[str, Any], trade_id, source_parent
+):
     """Probe the fenced command directly, independently of managed preparation."""
     import json
 
@@ -708,7 +723,7 @@ def check_composed_sql(query, manifest, trade_id, source_parent):
         f"SELECT operation_id FROM trading.swap_trade_revisions WHERE trade_id='{trade_id}' AND revision=1;"
     )
 
-    def invoke(value, request_id, setup="", runtime_setup=False):
+    def invoke(value, request_id: str, setup: str = "", runtime_setup: bool = False):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -737,7 +752,9 @@ def check_composed_sql(query, manifest, trade_id, source_parent):
 
     assert json.loads(invoke(original, operation))["tradeId"] == trade_id
 
-    def reject(value, request_id, setup, expected, runtime_setup=False):
+    def reject(
+        value, request_id: str, setup: str, expected: str, runtime_setup: bool = False
+    ):
         try:
             invoke(value, request_id, setup, runtime_setup)
         except RuntimeError as error:

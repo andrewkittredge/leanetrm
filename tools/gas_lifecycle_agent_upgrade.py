@@ -1,7 +1,11 @@
 """Guarded extension of the three exact existing agent-role boundaries."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
-def checks(query, migration):
+
+def checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0305_gas_lifecycle_agent_role.sql":
         return
     from tools.assistant_context import migration_body

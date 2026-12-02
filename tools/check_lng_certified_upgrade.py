@@ -1,12 +1,21 @@
 """Preserve a populated legacy LNG cargo while admitting the selected cash profile."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 from tools.check_fact_anchor_upgrade import run_checks as guards
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest, receipt, migrations):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    receipt: dict[str, Any],
+    migrations: list[Path],
+):
     catalog = manifest["catalogId"]
     tables = [
         "lng_instruments",

@@ -5,10 +5,20 @@ import json
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from subprocess import Popen
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest, psql, environment, dotnet, temporary):
+def run_checks(
+    query,
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    dotnet,
+    temporary: Path,
+):
     catalog, definition, tenant, workspace = [
         manifest[k] for k in ("catalogId", "revisionId", "tenantId", "workspaceId")
     ]
@@ -18,19 +28,19 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
     effective = "2020-11-01T06:00:00Z"
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS meter finality: " + name, flush=True)
 
-    def token(profile="editor", ttl=120):
+    def token(profile: str = "editor", ttl: int = 120):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',{ttl});"
         )
 
-    def runtime(sql, profile="editor", issued=None):
+    def runtime(sql: str, profile: str = "editor", issued=None):
         return (
             "BEGIN;SET LOCAL SESSION AUTHORIZATION preview_runtime;"
             f"SELECT security.use_context('{issued or token(profile)}');"
@@ -38,10 +48,10 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
             + "COMMIT;"
         )
 
-    def call(sql, profile="editor"):
+    def call(sql: str, profile: str = "editor"):
         return json.loads(query(runtime(sql, profile)))
 
-    def reject(sql, code, profile="editor"):
+    def reject(sql: str, code: str, profile: str = "editor"):
         try:
             query(runtime(sql, profile))
         except RuntimeError as e:
@@ -49,7 +59,7 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
         else:
             raise AssertionError("Expected refusal: " + code)
 
-    def raw(expected, value, first=start, last=end):
+    def raw(expected: int, value: int | None, first: str = start, last: str = end):
         request = str(uuid4())
         value_sql = "NULL" if value is None else "'" + str(value) + "'"
         return call(
@@ -59,14 +69,14 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
         )
 
     def publish(
-        request=None,
-        predecessor=None,
+        request: str | None = None,
+        predecessor: str | None = None,
         revision=1,
-        state="final",
-        at=effective,
-        first=start,
-        last=end,
-        src=source,
+        state: str = "final",
+        at: str = effective,
+        first: str = start,
+        last: str = end,
+        src: str = source,
     ):
         predecessor_sql = "'" + predecessor + "'::uuid" if predecessor else "NULL::uuid"
         return (
@@ -83,7 +93,7 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
             )
         )
 
-    def read(context, at="2020-11-01T07:00:00Z"):
+    def read(context, at: str = "2020-11-01T07:00:00Z"):
         return (
             f"SELECT security.use_market_context('{catalog}','{context}');"
             f"SELECT settlement_data.read_meter_finality('{catalog}','{definition}','{source}','generated',"
@@ -122,7 +132,9 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
         "volume_sources",
     )
 
-    def clone_definition(old, meter=None, period=None):
+    def clone_definition(
+        old: str, meter: str | None = None, period: tuple[str, str] | None = None
+    ):
         new = str(uuid4())
         sql = (
             f"BEGIN;INSERT INTO market_data.revisions VALUES('{catalog}','{new}',"
@@ -304,11 +316,11 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
                 raise AssertionError(holder.stderr.read())
         return holder
 
-    def release(holder):
+    def release(holder: Popen[str]):
         _, error = holder.communicate("COMMIT;\n", timeout=10)
         assert holder.returncode == 0, error
 
-    def waiting(count):
+    def waiting(count: int):
         deadline = time.monotonic() + 5
         while (
             int(
@@ -324,7 +336,7 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
             time.sleep(0.01)
 
     # Observe all independent runtime backends blocked at the same fence before release.
-    def race(commands):
+    def race(commands: list):
         from tools.native_read_transport import NativeReadTransport
 
         transport = NativeReadTransport()

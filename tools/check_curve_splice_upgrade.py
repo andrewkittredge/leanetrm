@@ -1,9 +1,13 @@
 """Reviewed splice migration predecessors, inside the owned preview only."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
 from tools.assistant_context import check_guard, migration_body
 
 
-def run_checks(query, migration):
+def run_checks(query: Callable[[str], Any], migration: Path):
     signatures = (
         "market_data.guard_panel_weight()",
         "market_data.guard_panel_publication()",

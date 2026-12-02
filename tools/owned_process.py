@@ -4,9 +4,11 @@ import os
 import signal
 import subprocess
 import time
+from subprocess import Popen
+from typing import Any
 
 
-def live_group_members(group):
+def live_group_members(group: int):
     listing = subprocess.run(
         ["ps", "-axo", "pid=,pgid=,stat="],
         text=True,
@@ -23,7 +25,7 @@ def live_group_members(group):
     ]
 
 
-def stop_owned_group(process, grace_seconds=3):
+def stop_owned_group(process: Popen[bytes] | Popen[str], grace_seconds: float = 3):
     # The caller creates a new session whose group ID is this exact child PID.
     # Refuse the caller's process group; never accept an arbitrary PID from a user.
     group = process.pid
@@ -48,7 +50,7 @@ def stop_owned_group(process, grace_seconds=3):
     raise RuntimeError("Owned browser process group did not stop; retain its files")
 
 
-def stop_owned_groups(processes, grace_seconds=3):
+def stop_owned_groups(processes: list[Any], grace_seconds: float = 3):
     failures = []
     for process in reversed(processes[:]):
         try:

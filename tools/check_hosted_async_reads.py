@@ -3,14 +3,26 @@
 import http.client
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 from tools.assistant_context import holding
 
 
-def run_checks(Client, provision, query, origin, tls, password, psql, environment):
+def run_checks(
+    Client: type,
+    provision: Callable[[str, list[str]], str],
+    query: Callable[..., Any],
+    origin: str,
+    tls,
+    password: str,
+    psql: list[Path | str] | None,
+    environment: dict[str, str] | None,
+):
     assert psql and environment, (
         "Hosted async checks require the owned database controller"
     )
@@ -37,7 +49,7 @@ def run_checks(Client, provision, query, origin, tls, password, psql, environmen
             )
             self.response = self.connection.getresponse()
 
-        def event(self, kind):
+        def event(self, kind: str):
             while True:
                 fields = {}
                 while True:
@@ -81,7 +93,7 @@ def run_checks(Client, provision, query, origin, tls, password, psql, environmen
         }
         return client, frame, channel["channelId"], stream
 
-    def request(channel, frame):
+    def request(channel, frame: dict[str, Any]):
         return {
             "channelId": channel,
             "requestId": str(uuid4()),

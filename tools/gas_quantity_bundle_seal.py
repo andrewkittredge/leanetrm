@@ -1,23 +1,26 @@
 """Independent persisted-receipt and original-authority probes for mixed gas."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
 def source_check(
-    query,
-    call,
-    capture,
-    catalog,
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    capture: Callable[[], Any],
+    catalog: str,
     account,
-    ordinary,
-    correction,
-    at,
-    ordinary_policy,
+    ordinary: dict[str, Any],
+    correction: dict[str, Any],
+    at: str,
+    ordinary_policy: str,
     physical_policy,
-    continuation,
-    literal,
+    continuation: dict[str, list | str],
+    literal: Callable[[dict[str, Any]], str],
 ):
     selected = json.loads(
         query(
@@ -87,7 +90,9 @@ def source_check(
     )
 
 
-def checks(query, call, command, catalog):
+def checks(
+    query: Callable[..., Any], call: Callable[..., Any], command: str, catalog: str
+):
     faults = {
         "missing_ordinary": "NEW.request=NEW.request#-ARRAY['body','ordinary'];",
         "wrong_policy": "NEW.request=jsonb_set(NEW.request,ARRAY['physicalPolicyRevision'],'2'::jsonb);",
@@ -159,7 +164,9 @@ def checks(query, call, command, catalog):
     )
 
 
-def acknowledgement_checks(query, call, command, catalog):
+def acknowledgement_checks(
+    query: Callable[..., Any], call: Callable[..., Any], command: str, catalog: str
+):
     before = query(
         f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"
     )
@@ -209,7 +216,7 @@ def acknowledgement_checks(query, call, command, catalog):
     )
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     from tools.check_gas_quantity_reconciliation import upgrade_checks as prior
 
     prior(query, migration)

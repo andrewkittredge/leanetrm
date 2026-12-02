@@ -1,5 +1,6 @@
 """Connected curve scenarios in an owned synthetic preview."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
@@ -7,7 +8,7 @@ from uuid import uuid4
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, run_worker=None):
+def run_checks(url: str, run_worker: Callable[[], None] | None = None):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "risk"})

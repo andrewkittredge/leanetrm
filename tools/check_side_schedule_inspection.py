@@ -1,13 +1,17 @@
 """Exact authorized schedule pages and retained calculation evidence."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def check_ppa(client, frame, trade, binding, native_rows):
+def check_ppa(client: PreviewClient, frame, trade, binding, native_rows: list):
     position = {
         "context": {
             "snapshotId": frame,
@@ -97,7 +101,7 @@ def check_ppa(client, frame, trade, binding, native_rows):
     )
 
 
-def check_pivot(client, position, slot, rows):
+def check_pivot(client: PreviewClient, position: dict[str, Any], slot: int, rows: list):
     spec = {
         "convention": "schedule_row_totals_v1",
         "groupBy": ["side"],
@@ -139,7 +143,7 @@ def check_pivot(client, position, slot, rows):
     )
 
 
-def check_totals(totals, rows):
+def check_totals(totals: dict[str, Any], rows: list):
     """A page's totals are the exact sums of every row of its Side or window, by row kind, and present value over all rows."""
     assert totals["rows"] == len(rows)
     assert (
@@ -163,7 +167,7 @@ def check_totals(totals, rows):
         )
 
 
-def fraction_text(value):
+def fraction_text(value: dict[str, Any]):
     return (
         str(value)
         if isinstance(value, str)
@@ -171,7 +175,12 @@ def fraction_text(value):
     )
 
 
-def check_swap(client, frame, saved, instrument_type="financial_swap"):
+def check_swap(
+    client: PreviewClient,
+    frame: dict[str, Any],
+    saved: dict[str, Any],
+    instrument_type: str = "financial_swap",
+):
     position = {
         "context": {
             "snapshotId": frame["id"],
@@ -252,7 +261,9 @@ def check_swap(client, frame, saved, instrument_type="financial_swap"):
     )
 
 
-def check_swap_head(client, query, manifest, frame, saved, booking):
+def check_swap_head(
+    client, query, manifest: dict[str, Any], frame, saved, booking: dict[str, Any]
+):
     position = {
         "context": {
             "snapshotId": frame["id"],
@@ -309,7 +320,12 @@ def check_swap_head(client, query, manifest, frame, saved, booking):
     )
 
 
-def run_checks(url, query, manifest, saved):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    saved: dict[str, Any],
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -485,7 +501,7 @@ def run_checks(url, query, manifest, saved):
         side for side in ticket["draft"]["sides"] if side["kind"] == "physical"
     )["code"]
 
-    def day_quantity(read):
+    def day_quantity(read: dict[str, Any]):
         return next(
             row for row in read["schedule"]["rows"] if row["key"] == "2021-01-01"
         )["cells"][side + ".quantity"]["value"]
@@ -565,7 +581,9 @@ def run_checks(url, query, manifest, saved):
     check_due_swap(c, frame, later)
 
 
-def check_due_swap(client, before, later):
+def check_due_swap(
+    client: PreviewClient, before: dict[str, Any], later: dict[str, Any]
+):
     from tools.preview_fixture import trade_booking
 
     context = {
@@ -576,7 +594,7 @@ def check_due_swap(client, before, later):
     catalog = client.call("swaps/catalog", context)
     index = next(i for i in catalog["indices"] if i["curve"] == "base_forward")
 
-    def payment(days):
+    def payment(days: int):
         return {
             "frequency": "monthly",
             "rule": "days_after_period_end",
@@ -671,7 +689,14 @@ def check_due_swap(client, before, later):
     )
 
 
-def check_physical(url, query, manifest, saved, instrument_type, expected):
+def check_physical(
+    url: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    saved: dict[str, Any],
+    instrument_type: str,
+    expected: list[int],
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

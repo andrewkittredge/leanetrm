@@ -8,21 +8,23 @@ coordinates under the next request's current authority. No context is saved.
 import json
 import os
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
+from typing import Any
 from uuid import uuid4
 
 
 class NativeReadTransport:
     marker = "OPENETRM_SYNTHETIC_READ_INPUTS:"
 
-    def __init__(self, inputs_file=None):
+    def __init__(self, inputs_file: Path | None = None):
         self.sources = {}
         self.lock = RLock()
         self.inputs_file = Path(inputs_file) if inputs_file else None
 
-    def prepare(self, sql):
+    def prepare(self, sql: str):
         bindings = re.compile(
             r"(SELECT|PERFORM)\s+security\.use_context\([^;]+\);", re.IGNORECASE
         )
@@ -136,7 +138,7 @@ def captured_input(query, identifier):
     return query.read_sources[identifier]
 
 
-def register_captured_input(query, identifier):
+def register_captured_input(query: Callable[..., Any], identifier: str):
     """Supply an observed full input tuple to an interactive native operation."""
     source = captured_input(query, identifier)
     return (
@@ -149,7 +151,7 @@ def native_query(raw_query, inputs_file=None):
     """Wrap one disposable native client's request/response transport."""
     transport = NativeReadTransport(inputs_file)
 
-    def query(sql):
+    def query(sql: str):
         return transport.receive(raw_query(transport.prepare(sql)))
 
     query.raw = raw_query
@@ -157,7 +159,7 @@ def native_query(raw_query, inputs_file=None):
     return query
 
 
-def captured_context(query, identifier):
+def captured_context(query: Callable[..., Any], identifier: str):
     source = captured_input(query, identifier)
     return {
         "contextId": identifier,
@@ -167,7 +169,7 @@ def captured_context(query, identifier):
     }
 
 
-def select_context_inputs(catalog, context):
+def select_context_inputs(catalog: str, context):
     """Explicit native equivalent of the HTTP date/cutoff selection operation."""
     return (
         f"DO $inputs$BEGIN IF NOT EXISTS(SELECT 1 FROM security.resolve_read_cut('{catalog}',"
@@ -177,7 +179,7 @@ def select_context_inputs(catalog, context):
     )
 
 
-def select_owned_inputs(catalog, source):
+def select_owned_inputs(catalog: str, source: dict[str, Any]):
     """Reconstruct a synthetic business owner's exact coordinates and lineage."""
     return (
         f"DO $inputs$DECLARE resolved uuid;BEGIN resolved=security.resolve_operation_context('{catalog}','{source['effective_on']}',"

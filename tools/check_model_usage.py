@@ -4,9 +4,14 @@ provider tests as their own row; and its audited, listed export. Through the API
 turns the check writes as the database owner at chosen past instants, since a call records its own start; owned
 synthetic preview only."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import (
@@ -34,7 +39,7 @@ AUDIT = state("administration_audit")
 MARCH = ("2019-03-09", "2019-03-10", "2019-03-11")
 
 
-def check_upgrade(query, migration):
+def check_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0075 applies: it refuses a changed helper or one whose privileges differ."""
     check_guard(
         query,
@@ -65,7 +70,7 @@ def total(values):
     return sum(present, Decimal(0)) if present else None
 
 
-def ratio(part, whole, places, percent=False):
+def ratio(part, whole: int, places: int, percent: bool = False):
     """A ratio rounded once to `places` with ties to even, written with exactly those places; none without a positive whole."""
     if part is None or whole is None or whole <= 0:
         return None
@@ -84,7 +89,17 @@ class Call:
     it falls on in the March range in New York and, once closed, its outcome, usage status and per dimension a count
     reported, 'nb' not billed or None unknown."""
 
-    def __init__(self, model, currency, rates, turn, day, outcome, status, counts):
+    def __init__(
+        self,
+        model: str,
+        currency: tuple,
+        rates: tuple,
+        turn: str | None,
+        day: str | None,
+        outcome: str,
+        status: str,
+        counts: tuple,
+    ):
         self.model, self.currency, self.rates, self.turn, self.day = (
             model,
             currency,
@@ -125,22 +140,28 @@ class Call:
         return 0 if count == "nb" else count
 
 
-def run_checks(url, query, psql, manifest, environment):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+):
     contexts = Contexts(query, manifest)
     passed = 0
 
-    def check(name, condition=True, observed=None):
+    def check(name: str, condition: bool = True, observed=None):
         nonlocal passed
         assert condition, name if observed is None else f"{name}: observed {observed}"
         passed += 1
         print("PASS " + name, flush=True)
 
-    def principal(subject):
+    def principal(subject: str):
         return query(
             f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{ISSUER}' AND subject='{subject}';"
         )
 
-    def last(output):
+    def last(output: str):
         return [line for line in output.splitlines() if line.strip()][-1]
 
     check(
@@ -157,7 +178,7 @@ def run_checks(url, query, psql, manifest, environment):
     client = PreviewClient(url)
     client.bootstrap()
 
-    def signed_in(profile="admin"):
+    def signed_in(profile: str = "admin"):
         client.call("profile", {"profile": profile})
         return client
 
@@ -167,7 +188,7 @@ def run_checks(url, query, psql, manifest, environment):
         "INSERT INTO security.role_permissions SELECT id,'ReadModelUsage' FROM security.roles WHERE code='synthetic_usage_only';"
     )
 
-    def persona(name, roles):
+    def persona(name: str, roles: list[str]):
         login = f"synthetic_usage_{name}_{stamp}"
         signed_in().call(
             "admin/create",
@@ -189,20 +210,33 @@ def run_checks(url, query, psql, manifest, environment):
     administrator = persona("administrator", ["access_administrator"])
     ana, ben = persona("ana", ["trader"]), persona("ben", ["trader"])
 
-    def request(by="agent", zone=ZONE, start="2019-03-09", end="2019-03-12"):
+    def request(
+        by: str | None = "agent",
+        zone: str | None = ZONE,
+        start: str | None = "2019-03-09",
+        end: str | None = "2019-03-12",
+    ):
         return {"zone": zone, "from": start, "to": end, "by": by}
 
     # Each sends as the preview administrator unless given a session signed in as another persona.
-    def report(session=None, **arguments):
+    def report(session: PreviewClient | None = None, **arguments):
         return (session or signed_in()).call(f"{USAGE}/report", request(**arguments))
 
-    def export(session=None, operation=None, **arguments):
+    def export(
+        session: PreviewClient | None = None, operation: str | None = None, **arguments
+    ):
         return (session or signed_in()).call(
             f"{USAGE}/export",
             {"operationId": operation or str(uuid4()), **request(**arguments)},
         )
 
-    def refusal(path, body, status, code, session=None):
+    def refusal(
+        path: str,
+        body: dict[str, str] | None,
+        status: int,
+        code: str,
+        session: PreviewClient | None = None,
+    ):
         answer = (session or signed_in()).call(path, body, expected=status)
         assert answer["code"] == code, (path, body, answer)
         return answer
@@ -363,7 +397,7 @@ def run_checks(url, query, psql, manifest, environment):
         f"UPDATE ref_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{catalog}','{second[1]}');"
     )
 
-    def priced_model(name, currency, rates):
+    def priced_model(name: str, currency: tuple, rates: tuple):
         added = signed_in().call(
             f"{MODELS}/add",
             {
@@ -408,7 +442,7 @@ def run_checks(url, query, psql, manifest, environment):
     owners = {"ana": principal(ana), "ben": principal(ben)}
     conversations, turns, calls = {}, {}, {}
 
-    def turn(key, owner, agent_state, state, asked):
+    def turn(key: str, owner, agent_state: dict[str, Any], state: str, asked: str):
         """A turn of the owner's conversation with the agent's published version, in `state`, holding a question, page report
         and answer that no report may show. These text-only usage facts perform no financial read."""
         if (owner, agent_state["id"]) not in conversations:
@@ -449,12 +483,12 @@ def run_checks(url, query, psql, manifest, environment):
         key,
         model_id,
         start,
-        day=None,
-        turn_key=None,
-        attempt=1,
+        day: str | None = None,
+        turn_key: str | None = None,
+        attempt: int = 1,
         outcome="succeeded",
         status="recognized",
-        counts=(1, 0, 0, 1, 0),
+        counts: tuple = (1, 0, 0, 1, 0),
     ):
         """A call of a turn, or a provider test, at `start`, which falls on `day` of the March range in New York."""
         identity = str(uuid4())
@@ -620,7 +654,7 @@ def run_checks(url, query, psql, manifest, environment):
     ):
         call(key, one, start)
 
-    def member(view, held):
+    def member(view: str, held: Call):
         if held.turn is None:
             return None
         return {
@@ -629,7 +663,7 @@ def run_checks(url, query, psql, manifest, environment):
             "agent": turns[held.turn][2],
         }[view]
 
-    def figures(group, whole, tests=False):
+    def figures(group: list, whole, tests: bool = False):
         """What a cell holds, from its calls, as the report writes it without the amounts it shows."""
         tokens = {}
         for dimension in DIMENSIONS:
@@ -695,7 +729,7 @@ def run_checks(url, query, psql, manifest, environment):
             }
         return result
 
-    def expected(view):
+    def expected(view: str):
         """Per exact currency reference in the March range: the total, a row per member with provider tests as their own, and
         each day's cost."""
         result = {}
@@ -722,7 +756,7 @@ def run_checks(url, query, psql, manifest, environment):
             }
         return result
 
-    def plain(value):
+    def plain(value: dict[str, Any]):
         """Figures without the amounts shown beside each exact one."""
         if isinstance(value, dict):
             return (
@@ -732,7 +766,7 @@ def run_checks(url, query, psql, manifest, environment):
             )
         return [plain(v) for v in value] if isinstance(value, list) else value
 
-    def sections(answer):
+    def sections(answer: dict[str, Any]):
         """A report's sections by exact currency reference: the total, rows by member and each day's cost."""
         result = {}
         for section in answer["currencies"]:
@@ -927,7 +961,7 @@ def run_checks(url, query, psql, manifest, environment):
         later[first],
     )
 
-    def daily_calls(answer):
+    def daily_calls(answer: dict[str, Any]):
         return {d["date"]: d["calls"] for s in answer["currencies"] for d in s["daily"]}
 
     fall = report(start="2019-11-02", end="2019-11-05")

@@ -3,11 +3,18 @@
 import json
 import subprocess
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 
 def run_checks(
-    query, manifest, dotnet, environment, owned_root, psql, psql_environment
+    query,
+    manifest: dict[str, Any],
+    dotnet,
+    environment: dict[str, str],
+    owned_root: Path,
+    psql: list[Path | str],
+    psql_environment: dict[str, str],
 ):
     root = Path(owned_root).resolve()
     assert (root / ".openetrm-preview").is_file()
@@ -86,7 +93,7 @@ def run_checks(
     fixture = root / "exact-pin-reads.json"
     fixture.write_text(json.dumps(samples))
 
-    def managed(mode="--exact-pin-reads"):
+    def managed(mode: str = "--exact-pin-reads"):
         try:
             query(
                 "CREATE OR REPLACE FUNCTION security.visible_observations() RETURNS TABLE(catalog uuid,revision uuid,observation uuid) LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$BEGIN RAISE EXCEPTION 'synthetic_broad_observation_scan';END$$;"

@@ -1,8 +1,12 @@
 """A repeatable pipeline-gas example, only inside its matching disposable preview."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid5
 
 from tools.preview_client import initial_frame
@@ -11,10 +15,13 @@ from tools.seed_demo_instruments import owned_client
 from tools.seed_preview_positions import BOOKS
 from tools.synthetic_side_calendars import side_calendar_policy
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
+
 NAMESPACE = UUID("1833468b-b5d8-45f0-856b-3c036b69b20c")
 
 
-def history_frames(query, manifest):
+def history_frames(query: Callable[[str], Any], manifest: dict[str, Any]):
     """Expose the generated dated observations through ordinary curve-history reads."""
     from tools.preview_fixture import CAT, REV
 
@@ -38,7 +45,7 @@ def history_frames(query, manifest):
     ] + manifest["frames"]
 
 
-def book(client, body):
+def book(client: PreviewClient, body: dict[str, Any]):
     """Book a demo trade. Where another seed has recorded a second agreement with the counterparty, the booking names the
     demo's framework agreement, as a trader would choose it, rather than leave the choice to the desk."""
     try:
@@ -65,7 +72,7 @@ def book(client, body):
     return client.call("gas/composition/book", body)
 
 
-def seed(url, run_id, owned_root):
+def seed(url: str, run_id: str, owned_root: Path):
     client = owned_client(url, run_id, owned_root)
     workspace = client.call("workspace")
     before = {
@@ -202,7 +209,7 @@ def seed(url, run_id, owned_root):
     directory = client.call("facilities/quantities/directory", {"context": context})
     owner = directory["ownerId"]
 
-    def record(name, command, hour="08"):
+    def record(name: str, command: dict[str, Any], hour: str = "08"):
         request = {
             "context": context,
             "operationId": str(uuid5(NAMESPACE, name)),

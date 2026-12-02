@@ -1,12 +1,20 @@
 """Refuse retained data before the connected cutover in an owned preview only."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, retained, manifest, migration, number):
+def run_checks(
+    query: Callable[[str], Any],
+    retained: list,
+    manifest: dict[str, Any],
+    migration: str,
+    number: str,
+):
     """Run the actual migration body in a subtransaction; roll all fixtures back."""
 
-    def body(sql):
+    def body(sql: str):
         return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")
 
     loaded = "BEGIN;" + "\n".join(body(sql) for sql in retained)

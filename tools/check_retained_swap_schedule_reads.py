@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import migration_body
@@ -18,7 +20,7 @@ PERIODS = (
 )
 
 
-def predecessor_readers(query):
+def predecessor_readers(query: Callable[[str], Any]):
     names = (*PERIODS, "scheduled_swap_terms")
     for name in names:
         arguments = (
@@ -62,7 +64,7 @@ def predecessor_readers(query):
 SIGNATURE = "trading.scheduled_swap_terms(uuid,uuid,integer,uuid)"
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     from tools.check_lifecycle_risk_jobs import before_migration as risk_upgrade_checks
 
     risk_upgrade_checks(query, migration)
@@ -148,7 +150,7 @@ def upgrade_checks(query, migration):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     assert (
         query(
             f"SELECT helper='{SIGNATURE}'::regprocedure::oid AND projection='trading.swap_revision_projection'::regclass::oid FROM public.synthetic_retained_swap_reader_identity;"
@@ -171,7 +173,9 @@ def checks(query, manifest):
     child_visibility_checks(query, manifest, prepared=True)
 
 
-def child_visibility_checks(query, manifest, prepared=False):
+def child_visibility_checks(
+    query: Callable[..., Any], manifest: dict[str, Any], prepared: bool = False
+):
     from tools.check_index_fixings import RULE
     from tools.preview_fixture import catalogue_fixture, trade_booking, trading_fixture
 
@@ -200,7 +204,7 @@ def child_visibility_checks(query, manifest, prepared=False):
         ("2021-02-01", "2021-03-01", "200", "4"),
     ]
 
-    def side(fixed):
+    def side(fixed: bool):
         return {
             "calendarPolicy": all_dates_policy(observation=not fixed),
             "basis": "period_total",
@@ -313,7 +317,9 @@ def child_visibility_checks(query, manifest, prepared=False):
     assert booked["tradeId"] in actual
 
 
-def selected_view_authority(query, read, role):
+def selected_view_authority(
+    query: Callable[..., Any], read: Callable[[], Any], role: str
+):
     view = "trading.scheduled_swap_term_projection"
     columns = ["catalog_id", "trade_id", "revision", "instrument_id", "scheduled_data"]
     baseline = read()
@@ -349,7 +355,7 @@ def selected_view_authority(query, read, role):
     )
 
 
-def selected_term_work(query, manifest, as_of):
+def selected_term_work(query: Callable[..., Any], manifest: dict[str, Any], as_of: str):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -379,7 +385,12 @@ def selected_term_work(query, manifest, as_of):
     )
 
 
-def projection_parity(query, manifest, as_of, require_observations=True):
+def projection_parity(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    as_of: str,
+    require_observations: bool = True,
+):
     selected_term_work(query, manifest, as_of)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -391,7 +402,7 @@ def projection_parity(query, manifest, as_of, require_observations=True):
     )
     policies = {(row["trade"], row["revision"]): row["terms"] for row in authored}
 
-    def runtime(sql):
+    def runtime(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -405,7 +416,7 @@ def projection_parity(query, manifest, as_of, require_observations=True):
     )
     bind = f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{as_of}');"
 
-    def read(view):
+    def read(view: str):
         try:
             rows = json.loads(
                 runtime(
@@ -511,7 +522,13 @@ def projection_parity(query, manifest, as_of, require_observations=True):
     return read(new)[1]
 
 
-def worker_policy_checks(query, manifest, request, frame, submit):
+def worker_policy_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    request,
+    frame,
+    submit: Callable[..., Any],
+):
     from tools.check_risk_jobs_db import provision_worker
 
     catalog, tenant, workspace = (
@@ -520,10 +537,10 @@ def worker_policy_checks(query, manifest, request, frame, submit):
     login = "synthetic_statement_worker"
     provision_worker(query, manifest, login)
 
-    def work(sql):
+    def work(sql: str):
         return query(f"SET SESSION AUTHORIZATION {login};" + sql)
 
-    def start(label):
+    def start(label: str):
         selected = deepcopy(request)
         selected["engineVersion"] = "synthetic_read_policy_" + label
         job = submit(selected)

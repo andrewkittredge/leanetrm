@@ -1,18 +1,26 @@
 """Exact foreign keys, raw admission and current-only Side observation writes."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.synthetic_schedule_stage import copy_stage
 
 
-def run_checks(query, manifest, observed, weighted, paired):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    observed: dict[str, Any],
+    weighted: dict[str, Any],
+    paired: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     reference = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]
 
-    def reject(statement, state, message=None):
+    def reject(statement: str, state: str, message: str | None = None):
         guard = (
             "NULL;"
             if message is None
@@ -20,12 +28,18 @@ def run_checks(query, manifest, observed, weighted, paired):
         )
         return f"DO $$BEGIN {statement} RAISE EXCEPTION 'Expected raw rejection'; EXCEPTION WHEN SQLSTATE '{state}' THEN {guard}END$$;"
 
-    def literal(value):
+    def literal(value: bool | str):
         return "'" + str(value).replace("'", "''") + "'"
 
     stages = []
 
-    def write(body, fixed, first, floating, coefficient):
+    def write(
+        body: dict[str, Any],
+        fixed,
+        first: dict[str, str] | None,
+        floating: dict[str, str],
+        coefficient: str,
+    ):
         parties = {
             key: body[key]
             for key in (
@@ -75,10 +89,10 @@ def run_checks(query, manifest, observed, weighted, paired):
             + ");"
         )
 
-    def command(body):
+    def command(body: dict[str, Any]):
         return write(body, body["fixed"], None, body["floating"], "-1")
 
-    def runtime(statement):
+    def runtime(statement: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
@@ -87,7 +101,7 @@ def run_checks(query, manifest, observed, weighted, paired):
         stages.clear()
         return f"BEGIN;{stage}SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{statement}ROLLBACK;"
 
-    def composed(first, second):
+    def composed(first: dict[str, str], second: dict[str, str]):
         return write(paired, None, first, second, "1")
 
     before = query("SELECT count(*) FROM trading.publications;")
@@ -139,7 +153,7 @@ def run_checks(query, manifest, observed, weighted, paired):
         flush=True,
     )
 
-    def clone(table, overrides, predicate):
+    def clone(table: str, overrides: dict[str, Any], predicate: str):
         replacement = json.dumps(overrides).replace("'", "''")
         return f"INSERT INTO trading.{table} SELECT(jsonb_populate_record(NULL::trading.{table},to_jsonb(s)||'{replacement}'::jsonb)).* FROM trading.{table} s WHERE {predicate} LIMIT 1;"
 
@@ -147,7 +161,7 @@ def run_checks(query, manifest, observed, weighted, paired):
         "SELECT id FROM trading.swap_observation_schedules WHERE averaging='quantity_weighted' LIMIT 1;"
     )
 
-    def header(change):
+    def header(change: dict[str, str]):
         values = {
             "id": str(uuid4()),
             "identity_hash": "\\x" + uuid4().hex + uuid4().hex,

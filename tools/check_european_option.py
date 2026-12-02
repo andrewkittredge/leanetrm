@@ -4,8 +4,10 @@ value beside an American series on the same future, refused early exercise and e
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_cash_option_value import fixture as american_fixture
@@ -20,7 +22,7 @@ STRIKE = "3.10"
 FRAME = "2026-10-16T16:00:00Z"
 
 
-def fixture(root):
+def fixture(root: Path):
     # The cash option fixture supplies a cash-settled future valued at synthetic daily settlements and an American call
     # on it. This adds a European product on the same future, cloned from that product: a call and a put struck at 3.10,
     # each settling 0.2 above its intrinsic value in every frame.
@@ -61,7 +63,7 @@ def fixture(root):
     assert market.count(seal) == 1
     market = market.replace(seal, rows + seal)
 
-    def settlements(code, right):
+    def settlements(code: str, right: str):
         intrinsic = f"o.value-{STRIKE}" if right == "call" else f"{STRIKE}-o.value"
         return (
             f"INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,to_jsonb(o)||jsonb_build_object('id',gen_random_uuid(),'series_id','{contracts[code][1]}',"
@@ -84,7 +86,7 @@ def fixture(root):
     )
 
 
-def checks(query, manifest):
+def checks(query, manifest: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -92,7 +94,7 @@ def checks(query, manifest):
     definition = manifest["revisionId"]
     refs = f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'"
 
-    def check(name, condition, detail=None):
+    def check(name: str, condition: bool, detail=None):
         assert condition, name if detail is None else f"{name}: {detail}"
         print("PASS " + name, flush=True)
 
@@ -121,10 +123,10 @@ def checks(query, manifest):
         == "1"
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -132,12 +134,12 @@ def checks(query, manifest):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def capture(day="2026-10-16"):
+    def capture(day: str = "2026-10-16"):
         return call(
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )
 
-    def refused(action, *codes):
+    def refused(action: Callable[[], Any], *codes):
         try:
             action()
         except RuntimeError as error:
@@ -175,7 +177,7 @@ def checks(query, manifest):
         "counterpartyRevision": 1,
     }
 
-    def book_option(series, lots, profile="trader"):
+    def book_option(series: str, lots: int, profile: str = "trader"):
         return json.loads(
             call(
                 f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{definition}','{series}',{lots},0.1,'2026-10-30',"
@@ -326,13 +328,20 @@ def checks(query, manifest):
             f"SELECT lifecycle.save_policy('{catalog}',{literal({'operationId': str(uuid4()), 'policyId': policies[action], 'expectedRevision': 0, 'action': action, 'mode': mode, 'fromAt': '2026-10-01T00:00:00Z', 'untilAt': '2027-01-01T00:00:00Z', 'implementation': 'explicit_lifecycle_action_policy_v1'})});"
         )
 
-    def configure(trade, action, profile="trader"):
+    def configure(trade: dict[str, Any], action: str, profile: str = "trader"):
         call(
             f"SELECT lifecycle.save_option_profile('{catalog}',{literal({'operationId': str(uuid4()), 'tradeId': trade['tradeId'], 'action': action, 'expectedRevision': 0, 'policyId': policies[action], 'policyRevision': 1, 'marginPolicyId': margin['id'], 'marginPolicyRevision': 1, 'futureMarkCurve': 'ice_cfb', 'expiryCurve': 'ice_cfb' if action == 'option.expiry' else None})});",
             profile,
         )
 
-    def request(trade, action, *, at="2026-10-16T16:30:00Z", lots=None, evidence=None):
+    def request(
+        trade: dict[str, Any],
+        action: str,
+        *,
+        at: str = "2026-10-16T16:30:00Z",
+        lots: str | None = None,
+        evidence=None,
+    ):
         return {
             "operationId": str(uuid4()),
             "context": {
@@ -358,7 +367,7 @@ def checks(query, manifest):
             },
         }
 
-    def propose(body, profile="trader"):
+    def propose(body: dict[str, Any], profile: str = "trader"):
         return json.loads(
             call(
                 f"SELECT lifecycle.option_proposal('{catalog}',{literal(body)})::text;",
@@ -451,7 +460,7 @@ def checks(query, manifest):
     configure(long_call, "option.expiry")
     configure(long_put, "option.expiry", "supervisor")
 
-    def expiry(trade):
+    def expiry(trade: dict[str, Any]):
         return request(trade, "option.expiry", at=at, evidence=trade["tradeId"])
 
     refused(lambda: propose(expiry(long_call)), "option_expiry_settlement_missing")

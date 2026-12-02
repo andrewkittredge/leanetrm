@@ -1,12 +1,18 @@
 """Adversarial proofs for immutable custody/native reservation ownership."""
 
+from __future__ import annotations
+
 import json
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.gas_park_loan_fixture import literal, rejected
 
+if TYPE_CHECKING:
+    from tools.gas_park_custody_fixture import CustodyFixture
 
-def reservation_owner(f, accept_policy, return_policy):
+
+def reservation_owner(f: CustodyFixture, accept_policy: str, return_policy: str):
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
     account, book = f.account("synthetic_custody_exclusive_reservations")
     title_policy = f.bind(account, "gas.owned.receive_title")
@@ -200,7 +206,7 @@ def reservation_owner(f, accept_policy, return_policy):
     )
 
 
-def source_currency(f, accept_policy, return_policy):
+def source_currency(f: CustodyFixture, accept_policy: str, return_policy: str):
     """Keep future stock boundaries and revised quantities in the reviewed cut."""
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
     account, book = f.account("synthetic_custody_stock_source")
@@ -289,7 +295,7 @@ def source_currency(f, accept_policy, return_policy):
     )
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
 
-    def return_body(key, quantity, when):
+    def return_body(key: str, quantity: str, when: str):
         evidence = f.custody_evidence(trade, key, "custody_return", quantity, when)
         state = f.read(trade)
         return {
@@ -334,7 +340,9 @@ def source_currency(f, accept_policy, return_policy):
         flush=True,
     )
 
-    def reconcile(positions, consumptions):
+    def reconcile(
+        positions: list[dict[str, int | str]], consumptions: list[dict[str, Any]]
+    ):
         selection = {
             "positions": positions,
             "consumptions": consumptions,
@@ -419,7 +427,7 @@ def source_currency(f, accept_policy, return_policy):
     )
 
 
-def no_use(f, accept_policy):
+def no_use(f: CustodyFixture, accept_policy: str):
     """Attack every installed stock use with an identified custody reservation."""
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
     account, book = f.account("synthetic_custody_no_use")

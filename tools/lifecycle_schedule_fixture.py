@@ -3,12 +3,14 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def _lit(value):
+def _lit(value: dict[str, Any]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
@@ -47,7 +49,12 @@ def _request(
     }
 
 
-def _prepare(query, manifest, execution_permission, extra_permissions):
+def _prepare(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    execution_permission: str,
+    extra_permissions: list[str],
+):
     # A disposable service has only the named current consumer's permissions.
     # This fixture never changes an installed or pre-existing application role.
     if query("SELECT to_regrole('pilot_fixture_scheduler') IS NULL;") == "t":
@@ -62,7 +69,7 @@ def _prepare(query, manifest, execution_permission, extra_permissions):
     )
 
 
-def _checks(dotnet, flag, path):
+def _checks(dotnet, flag: str, path):
     return subprocess.run(
         [
             str(dotnet or os.environ.get("DOTNET", "dotnet")),
@@ -83,7 +90,7 @@ def _checks(dotnet, flag, path):
     )
 
 
-def _claim(query):
+def _claim(query: Callable[..., Any]):
     return json.loads(
         query(
             f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.claim_lifecycle_next('{uuid4()}',120)::text;"
@@ -91,7 +98,7 @@ def _claim(query):
     )
 
 
-def _cancel(query, call, job):
+def _cancel(query: Callable[..., Any], call: Callable[..., Any], job):
     cancel = {
         "requestId": str(uuid4()),
         "id": job,
@@ -104,13 +111,13 @@ def _cancel(query, call, job):
 
 
 def admit(
-    query,
-    manifest,
-    call,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    call: Callable[[str], Any],
     *,
-    execution_permission,
-    extra_permissions,
-    expected_admission_error=None,
+    execution_permission: str,
+    extra_permissions: list[str],
+    expected_admission_error: str | None = None,
     **definition,
 ):
     """Save one scheduled action without running it: the job, or None when its admission is refused as expected."""
@@ -130,7 +137,7 @@ def admit(
     return None
 
 
-def _run(query, job):
+def _run(query: Callable[..., Any], job):
     """The job's single run, in a claim's shape, with the state and login it finished with; empty when nothing claimed it."""
     return query(
         "SELECT jsonb_build_object('id',r.id,'jobId',r.job_id,'operation',j.operation,'fence',r.fence,'workerId',r.worker_id,"
@@ -140,13 +147,13 @@ def _run(query, job):
 
 
 def process(
-    query,
-    manifest,
-    call,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
     job,
     *,
-    mode="automatic",
-    refusal=None,
+    mode: str = "automatic",
+    refusal: str | None = None,
     dotnet=None,
     scheduler=None,
 ):
@@ -202,7 +209,7 @@ def process(
     return claim
 
 
-def _outcome(query, claim, mode):
+def _outcome(query: Callable[..., Any], claim: dict[str, Any], mode: str):
     assert (
         query(
             f"SELECT mode||'|'||(command_id IS NOT DISTINCT FROM CASE mode WHEN 'automatic' THEN run_id END)::text FROM automation.lifecycle_results WHERE run_id='{claim['id']}';"
@@ -215,14 +222,14 @@ def _outcome(query, claim, mode):
 
 
 def execute(
-    query,
-    manifest,
-    call,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[Any], Any],
     *,
-    execution_permission,
-    extra_permissions,
-    expected_admission_error=None,
-    terminal_boundary=False,
+    execution_permission: str,
+    extra_permissions: list[str],
+    expected_admission_error: str | None = None,
+    terminal_boundary: bool = False,
     dotnet=None,
     scheduler=None,
     **definition,

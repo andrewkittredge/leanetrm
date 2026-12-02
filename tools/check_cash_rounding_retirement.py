@@ -1,8 +1,11 @@
 """Qualify guarded retirement only in the launcher's owned stock database."""
 
+from collections.abc import Callable
+from typing import Any
 
-def run_checks(query, migration):
-    def reject(prefix, code):
+
+def run_checks(query: Callable[[str], Any], migration: str):
+    def reject(prefix: str, code: str):
         try:
             query("\\set VERBOSITY verbose\n" + prefix + migration)
         except RuntimeError as error:

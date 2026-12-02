@@ -1,11 +1,26 @@
 """Independent selected-position pricing in an owned synthetic preview."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(client, context, view, expected, query, earlier, owned_root):
+
+def run_checks(
+    client: PreviewClient,
+    context: dict[str, str],
+    view: dict[str, Any],
+    expected,
+    query: Callable[..., Any],
+    earlier: dict[str, str],
+    owned_root: Path,
+):
     root = Path(owned_root)
     assert (root / ".openetrm-preview").is_file() and (
         root / "data/postmaster.pid"
@@ -26,7 +41,7 @@ def run_checks(client, context, view, expected, query, earlier, owned_root):
         "contextId": facts["context"]["contextId"],
     }
 
-    def request(row):
+    def request(row: dict[str, Any]):
         return {
             "context": selected,
             "tradeId": row["tradeId"],
@@ -91,7 +106,7 @@ def run_checks(client, context, view, expected, query, earlier, owned_root):
       DELETE FROM trading.instrument_side_schedules WHERE instrument_id='{instrument}'::uuid;
       ALTER TABLE trading.instrument_side_schedules ENABLE TRIGGER USER;""")
 
-    def strict(code):
+    def strict(code: str):
         catalog = client.call("ppa/catalog", {"snapshotId": context["snapshotId"]})
         body = {
             "snapshotId": context["snapshotId"],
@@ -128,7 +143,7 @@ def run_checks(client, context, view, expected, query, earlier, owned_root):
             client.call("profile", {"profile": "trader"})
             client.select_inputs(facts["context"])
 
-    def report(code, affected):
+    def report(code: str, affected: set):
         summary = {
             "mode": "pivot",
             "bookIds": view["bookIds"],
@@ -223,7 +238,7 @@ def run_checks(client, context, view, expected, query, earlier, owned_root):
         row["tradeId"] for row in expected if row["contractId"] in affected_instruments
     }
 
-    def change(sql):
+    def change(sql: str):
         query(
             "ALTER TABLE trading.side_schedules DISABLE TRIGGER USER;"
             + sql

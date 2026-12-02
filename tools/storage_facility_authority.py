@@ -1,29 +1,36 @@
 """Independent authority, publication-wait and immutable-witness probes."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
 from tools.check_booked_side_programs import runtime_query
 from tools.storage_facility_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.storage_facility_fixture import StorageFacilityFixture
+
 
 def checks(
-    fixture,
-    facility,
-    plan_operation,
-    plan_body,
-    accepted,
+    fixture: StorageFacilityFixture,
+    facility: str,
+    plan_operation: str,
+    plan_body: dict[str, Any],
+    accepted: dict[str, Any],
     historical,
     before_definition,
-    rejected,
+    rejected: Callable[[Any, str], None],
 ):
     query, manifest, catalog = fixture.query, fixture.manifest, fixture.catalog
     role = query("SELECT id FROM security.roles WHERE code='trader';")
 
-    def native(sql, profile="trader"):
+    def native(sql: str, profile: str = "trader"):
         return runtime_query(query, manifest, sql, profile=profile)
 
     status = f"SELECT security.storage_facility_status('{catalog}','{plan_operation}')::text;"
@@ -60,7 +67,7 @@ def checks(
         )
         assert authority == {"market": True, "facility": True, "reference": False}
 
-        def repeat(operation):
+        def repeat(operation: str):
             return native(
                 f"SELECT security.record_storage_facility('{catalog}','{operation}',{literal(original['request']['body'])},"
                 f"'{original['request']['effectiveAt']}',NULL,NULL);"

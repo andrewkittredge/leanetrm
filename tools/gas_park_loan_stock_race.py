@@ -1,12 +1,18 @@
 """A reviewed return cannot cross a later known stock change."""
 
+from __future__ import annotations
+
 import json
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.gas_park_loan_fixture import literal, rejected
 
+if TYPE_CHECKING:
+    from tools.gas_park_loan_fixture import ParkLoanFixture
 
-def checks(f, template):
+
+def checks(f: ParkLoanFixture, template: dict[str, Any]):
     saved_at, saved_day = f.at, f.day
     owned, book = f.account("park_loan_stock_race")
     policies = {
@@ -65,7 +71,13 @@ def checks(f, template):
     )
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
 
-    def record(action, selection, operation=None, context=None, preview=False):
+    def record(
+        action: str,
+        selection: dict[str, str | None],
+        operation: str | None = None,
+        context=None,
+        preview: bool = False,
+    ):
         return json.loads(
             f.call(
                 f"SELECT security.record_gas_park_loan('{f.catalog}','{operation or uuid4()}','{trade}',"

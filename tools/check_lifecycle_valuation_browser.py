@@ -4,7 +4,9 @@ import argparse
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_physical_option_value import checks, fixture
@@ -16,12 +18,12 @@ from tools.owned_process import stop_owned_groups
 from tools.preview_fixture import futures_brokers_sql
 
 
-def literal(value):
+def literal(value: dict[str, int | str]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def runtime(query, manifest):
-    def call(sql, profile="trader"):
+def runtime(query: Callable[..., Any], manifest: dict[str, Any]):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
@@ -33,7 +35,14 @@ def runtime(query, manifest):
     return call
 
 
-def record_source(query, manifest, saved, call, curves, retained=()):
+def record_source(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    saved: dict[str, Any],
+    call: Callable[..., Any],
+    curves: list[str],
+    retained: list[tuple[Any, str]] | tuple = (),
+):
     catalog = manifest["catalogId"]
     primary = manifest["revisionId"]
     source_session = "synthetic_valuation_source"
@@ -87,7 +96,16 @@ def record_source(query, manifest, saved, call, curves, retained=()):
 
 
 def run_application(
-    query, manifest, packet, frozen, target, login, *, dotnet, browser, children
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    packet: Path,
+    frozen: Path,
+    target: dict[str, Any],
+    login: str,
+    *,
+    dotnet,
+    browser,
+    children: list[Any],
 ):
     counts = "SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM market_data.observations),(SELECT count(*) FROM settlement_data.futures_margin_runs),(SELECT count(*) FROM trading.gas_owned_positions),(SELECT count(*) FROM trading.gas_futures_delivery_performances),(SELECT count(*) FROM trading.gas_futures_delivery_principal_runs))::text;"
     before = query(counts)
@@ -149,7 +167,15 @@ def run_application(
 
 
 def browser_checks(
-    query, manifest, packet, frozen, setup, *, dotnet, browser, children
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    packet: Path,
+    frozen,
+    setup: dict[str, Any],
+    *,
+    dotnet,
+    browser,
+    children,
 ):
     saved = json.loads(packet.read_text())
     catalog = manifest["catalogId"]
@@ -239,7 +265,16 @@ def browser_checks(
     )
 
 
-def cash_browser_checks(query, manifest, packet, frozen, *, dotnet, browser, children):
+def cash_browser_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    packet: Path,
+    frozen,
+    *,
+    dotnet,
+    browser,
+    children,
+):
     saved = json.loads(packet.read_text())
     catalog = manifest["catalogId"]
     call = runtime(query, manifest)

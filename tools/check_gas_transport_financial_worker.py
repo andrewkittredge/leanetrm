@@ -4,7 +4,9 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_park_loan_worker import differences
@@ -17,7 +19,7 @@ from tools.gas_transport_financial_managed import _publication_heads
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     if not os.environ.get("DOTNET"):
         raise RuntimeError(
             "DOTNET must select the installed SDK for required financial Transport worker qualification."
@@ -84,7 +86,7 @@ def checks(query, manifest):
     )
     config.chmod(0o600)
 
-    def managed(path, verify=False):
+    def managed(path: Path, verify: bool = False):
         result = subprocess.run(
             [
                 dotnet,
@@ -105,7 +107,9 @@ def checks(query, manifest):
         print(result.stdout.strip(), flush=True)
         return json.loads(path.with_suffix(".financial-price-worker.json").read_text())
 
-    def submit(booked, book, label, expected):
+    def submit(
+        booked: dict[str, Any], book: str, label: str, expected: tuple[str, str, str]
+    ):
         source = f.read_financial(booked["tradeId"])
         mark = source["mark"]
         packet = {
@@ -148,7 +152,7 @@ def checks(query, manifest):
         )
         return path, saved, packet
 
-    def bound(saved, sql):
+    def bound(saved: dict[str, Any], sql: str):
         query(
             f"SET SESSION AUTHORIZATION {login};BEGIN;DO $probe$ DECLARE j jsonb;BEGIN "
             f"j=risk.claim(30,'{saved['engineVersion']}');IF j IS NULL THEN RAISE EXCEPTION 'missing_financial_job';END IF;"
@@ -156,7 +160,9 @@ def checks(query, manifest):
             f"{sql};END$probe$;ROLLBACK;"
         )
 
-    def scope_and_authority(saved, packet, foreign_trade):
+    def scope_and_authority(
+        saved: dict[str, Any], packet: dict[str, Any], foreign_trade
+    ):
         args = [
             f"'{f.catalog}'",
             f"'{packet['contextId']}'",
@@ -165,7 +171,7 @@ def checks(query, manifest):
             f"ARRAY['{packet['tradeId']}']::uuid[]",
         ]
 
-        def read(values):
+        def read(values: list[str]):
             return f"security.gas_transport_financial_directory({','.join(values)})"
 
         bound(
@@ -220,7 +226,7 @@ def checks(query, manifest):
             flush=True,
         )
 
-    def run(path, saved):
+    def run(path, saved: dict[str, Any]):
         before = _publication_heads(f)
         result = subprocess.run(
             [dotnet, str(frozen / "OpenEtrm.Api.dll"), "--risk-worker", "once"],

@@ -3,15 +3,17 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_owned_holdings import checks as owned_checks
 from tools.check_reference_editing import main
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     # This financial counterfactual starts with clear accepted source facts.
     # The standalone owned-holdings qualifier separately tests form discovery
     # with an unrelated contract and a deliberately nonfinal correction head.
@@ -21,7 +23,7 @@ def checks(query, manifest):
     )
     at = "2020-12-20T16:00:00Z"
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     def instant(value):
@@ -31,7 +33,7 @@ def checks(query, manifest):
             .strftime("%Y-%m-%dT%H:%M:%S.%fZ")
         )
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -40,7 +42,7 @@ def checks(query, manifest):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def capture(day="2020-12-20"):
+    def capture(day: str = "2020-12-20"):
         return call(
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )
@@ -53,7 +55,7 @@ def checks(query, manifest):
     operator = str(uuid4())
     cashout_book = "d1000000-0000-0000-0000-000000000002"
 
-    def command(action, body, policy=None):
+    def command(action: str, body: dict[str, Any], policy: str | None = None):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{operator}',{literal(body)},'{at}','{capture()}',"
@@ -115,7 +117,7 @@ def checks(query, manifest):
             },
         )
 
-    def evidence(kind, when):
+    def evidence(kind: str, when: str):
         return command(
             "evidence",
             {

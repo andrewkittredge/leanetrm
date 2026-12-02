@@ -1,6 +1,9 @@
 """The scoped absence upgrade preserves genuine financial facts and read grants."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_transport_financial_presence import (
@@ -18,7 +21,7 @@ from tools.seed_fixture_market import load_fixture
 def run():
     retained = {}
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration: Path):
         if migration.name != "0357_scoped_transport_financial_presence.sql":
             return
         reference, market, access, manifest = fixture(migration.parents[2])
@@ -86,7 +89,7 @@ def run():
     def loaded(_):
         return "", "", "", retained["manifest"]
 
-    def verify(query, _):
+    def verify(query: Callable[..., Any], _):
         f = retained["f"]
         assert retained["digest"]() == retained["before"], (
             "The presence upgrade changed an existing financial, cash or source fact."

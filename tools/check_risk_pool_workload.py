@@ -4,18 +4,33 @@ The read barrier belongs only to disclosure checks. Measured calculations run
 without barriers, injected delays or a modified database engine.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import platform
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from tools.check_managed_pool import CLUSTER, NODE, SERVICE, TASK, selected_request
 
+if TYPE_CHECKING:
+    from tools.check_managed_pool import ReadBarrier
+    from tools.preview_client import PreviewClient
 
-def run(manifest, query, admin, risk, worker, barrier):
+
+def run(
+    manifest: dict[str, Any],
+    query: Callable[[str], Any],
+    admin: PreviewClient,
+    risk: PreviewClient,
+    worker: Callable[[dict[str, Any]], dict[str, float]],
+    barrier: Callable[[], ReadBarrier],
+):
     paths = 1024
     tasks = [
         {"id": TASK, "node": NODE, "slot": 1, "state": "running"},
@@ -27,7 +42,7 @@ def run(manifest, query, admin, risk, worker, barrier):
         },
     ]
 
-    def capacity(count):
+    def capacity(count: int):
         generation = admin.call("infrastructure/pool")["pool"]["generation"]
         receipt = admin.call(
             "infrastructure/pool/scale",
@@ -41,15 +56,15 @@ def run(manifest, query, admin, risk, worker, barrier):
         observe(count, receipt["generation"])
         return receipt["generation"]
 
-    def observe(count, generation):
+    def observe(count: int, generation):
         query(
             f"SET SESSION AUTHORIZATION jobs_fixture_worker;SELECT automation.inspect_pool('{CLUSTER}','{SERVICE}',{generation},{count},'{json.dumps(tasks if count else [])}',true,'{generation}');"
         )
 
-    def pool(client=risk):
+    def pool(client: PreviewClient = risk):
         return client.call("infrastructure/pool")["pool"]
 
-    def receipt(identifier):
+    def receipt(identifier: str):
         return risk.call("portfolio/risk/jobs/" + str(UUID(identifier)), timeout=300)
 
     _, base = selected_request(risk)
@@ -342,7 +357,7 @@ def run(manifest, query, admin, risk, worker, barrier):
         # Independent fractional-tail oracle, after netting each native partition.
         exposures = {entry["id"]: entry for entry in study["exposures"]}
 
-        def partition_key(entry):
+        def partition_key(entry: dict[str, Any]):
             return entry["measure"], json.dumps(entry["currency"], sort_keys=True)
 
         assert {partition_key(p) for p in study["result"]["partitions"]} == {

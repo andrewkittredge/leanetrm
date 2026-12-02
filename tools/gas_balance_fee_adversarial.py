@@ -1,11 +1,17 @@
 """Independent deferred-seal probes through a deliberately incomplete test-only definer."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.gas_park_loan_fixture import literal, rejected
 
+if TYPE_CHECKING:
+    from tools.gas_park_loan_fixture import ParkLoanFixture
 
-def acknowledgement_checks(f, checkpoint):
+
+def acknowledgement_checks(f: ParkLoanFixture, checkpoint: dict[str, Any]):
     query, catalog = f.query, f.catalog
     # The future producer intentionally omits source/actor admission. Table guards
     # must protect the same financial contract independently of the public producer.
@@ -33,7 +39,7 @@ def acknowledgement_checks(f, checkpoint):
     )
     observed = []
 
-    def attempt(actor, expected):
+    def attempt(actor: str, expected: str):
         try:
             f.call(f"SELECT security.synthetic_balance_fee_ack('{uuid4()}','{actor}');")
         except RuntimeError as error:
@@ -62,7 +68,7 @@ def acknowledgement_checks(f, checkpoint):
     )
 
 
-def uncommitted_source_check(f, trade, selection):
+def uncommitted_source_check(f: ParkLoanFixture, trade, selection: dict[str, str]):
     context = f.capture()
     rejected(
         lambda: f.call(
@@ -77,7 +83,9 @@ def uncommitted_source_check(f, trade, selection):
     )
 
 
-def typed_fact_probe(f, trade, head, through, effective):
+def typed_fact_probe(
+    f: ParkLoanFixture, trade, head: dict[str, Any], through: str, effective: str
+):
     catalog = f.catalog
     name = "synthetic_balance_fee_fact_" + head["id"].replace("-", "")[:12]
     f.query(
@@ -113,7 +121,7 @@ def typed_fact_probe(f, trade, head, through, effective):
         f"GRANT EXECUTE ON FUNCTION security.{name}(uuid,uuid,integer,text) TO preview_runtime;"
     )
 
-    def attempt(context, mode, code=None):
+    def attempt(context, mode: str, code: str | None = None):
         source = f.query(
             f"SELECT greatest((SELECT max(publication_order) FROM trading.gas_park_loan_returns WHERE(catalog_id,trade_id)=('{catalog}','{trade}')),"
             f"(SELECT max(publication_order) FROM trading.gas_park_loan_fee_determinations WHERE(catalog_id,trade_id)=('{catalog}','{trade}')));"
@@ -131,7 +139,7 @@ def typed_fact_probe(f, trade, head, through, effective):
     return attempt
 
 
-def typed_fact_checks(f, trade, head):
+def typed_fact_checks(f: ParkLoanFixture, trade, head):
     attempt = typed_fact_probe(
         f, trade, head, "2020-12-20T13:00:00Z", "2020-12-20T13:10:00Z"
     )

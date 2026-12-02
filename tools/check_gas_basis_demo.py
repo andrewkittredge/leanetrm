@@ -1,14 +1,23 @@
 """Business-scenario checks for the owned gas basis and facility demo."""
 
+from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 from tools.seed_gas_basis_demo import seed
 
 
-def run_checks(url, run_id, root, query, manifest):
+def run_checks(
+    url: str,
+    run_id: str,
+    root: Path,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+):
     demo = seed(url, run_id, root)
     repeated = seed(url, run_id, root)
     assert all(
@@ -180,7 +189,7 @@ def run_checks(url, run_id, root, query, manifest):
         "contextId": before_view["context"]["contextId"],
     }
 
-    def final(n, expected=200, selected_context=None):
+    def final(n: int, expected: int = 200, selected_context=None):
         return c.call(
             "gas/quantities/read",
             {
@@ -191,7 +200,7 @@ def run_checks(url, run_id, root, query, manifest):
             expected=expected,
         )
 
-    def record(body, expected=200):
+    def record(body: dict[str, Any], expected: int = 200):
         return c.call(
             "facilities/quantities/record",
             {
@@ -230,7 +239,7 @@ def run_checks(url, run_id, root, query, manifest):
         expected=409,
     )
 
-    def plan(amounts, previous, source=changed_source):
+    def plan(amounts: list[Any], previous, source=changed_source):
         return record(
             {
                 "kind": "allocate",

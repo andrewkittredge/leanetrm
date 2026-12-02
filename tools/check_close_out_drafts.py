@@ -2,7 +2,9 @@
 
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
@@ -21,7 +23,7 @@ PERIODS = [
 ]
 
 
-def prepare(market, manifest):
+def prepare(market: str, manifest: dict[str, Any]):
     """Publish February's synthetic monthly index fixing and a close that pins it with the January 31 prices."""
     base = next(f for f in manifest["frames"] if f["at"] == "2021-01-31T08:00:00Z")
     # The same series and identities as the fixture's own monthly fixings (preview_fixture.fixture), for the month it leaves out.
@@ -49,7 +51,13 @@ def prepare(market, manifest):
     return market.rsplit("COMMIT;", 1)[0] + "\n" + "\n".join(rows) + "\nCOMMIT;\n"
 
 
-def run_checks(url, query, dotnet, owned_root, environment):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    dotnet,
+    owned_root: Path,
+    environment: dict[str, str],
+):
     """Run the close-out draft checks and return the fixture they booked, which the browser scenario reads."""
     client = PreviewClient(url)
     client.bootstrap()
@@ -65,7 +73,7 @@ def run_checks(url, query, dotnet, owned_root, environment):
     }
     swap_context = {**futures_context, "convention": SWAP_CONVENTION}
 
-    def blotter(frame):
+    def blotter(frame: dict[str, Any]):
         view = {
             "mode": "trades",
             "bookIds": [],
@@ -95,7 +103,7 @@ def run_checks(url, query, dotnet, owned_root, environment):
     )
     book = catalog["books"][0]["id"]
 
-    def book_future(lots):
+    def book_future(lots: str):
         return client.call(
             "futures/book",
             {
@@ -154,7 +162,7 @@ def run_checks(url, query, dotnet, owned_root, environment):
         "implementation": "monthly_payment_date_rules_v1",
     }
 
-    def floating(start, end, *, side=True):
+    def floating(start: str, end: str, *, side: bool = True):
         return {
             **({"calendarPolicy": all_dates_policy(observation=True)} if side else {}),
             "settlement": {
@@ -173,7 +181,7 @@ def run_checks(url, query, dotnet, owned_root, environment):
             "spread": "0",
         }
 
-    def fixed(start, end, *, side=True):
+    def fixed(start: str, end: str, *, side: bool = True):
         return {
             **({"calendarPolicy": all_dates_policy(observation=False)} if side else {}),
             "price": "3",
@@ -246,7 +254,7 @@ def run_checks(url, query, dotnet, owned_root, environment):
     )["tradeId"]
     amounts = ["100", "200", "300", "400"]
 
-    def side(fixed_side, total=None):
+    def side(fixed_side: bool, total: str | None = None):
         return {
             "calendarPolicy": all_dates_policy(observation=not fixed_side),
             "basis": "contract_total" if total else "period_total",
@@ -265,7 +273,7 @@ def run_checks(url, query, dotnet, owned_root, environment):
             ],
         }
 
-    def scheduled_terms(total=None):
+    def scheduled_terms(total: str | None = None):
         return {
             **common,
             "operationId": str(uuid4()),
@@ -299,7 +307,13 @@ def run_checks(url, query, dotnet, owned_root, environment):
         {"context": swap_context, "tradeId": scheduled, "revision": None},
     )["valuation"]["currency"]
 
-    def determine(trade, membership, period, context=settlement_context, revision=1):
+    def determine(
+        trade,
+        membership: int,
+        period: int,
+        context: dict[str, str] = settlement_context,
+        revision: int = 1,
+    ):
         version = client.call(
             "swaps/settlement/inspect",
             {
@@ -362,7 +376,7 @@ def run_checks(url, query, dotnet, owned_root, environment):
         determine(amended_settled, 1, period, revision=2)
 
     # The oracle marks: each period's one projected reset price in the swap editor's own valuation of the unsettled swap.
-    def marks(frame):
+    def marks(frame: dict[str, Any]):
         value = client.call(
             "swaps/editor",
             {
@@ -394,7 +408,7 @@ def run_checks(url, query, dotnet, owned_root, environment):
     future_row = rows[future]
     pins = ",".join(f"'{oid}'" for oid in booking["observationIds"])
 
-    def without(contracts, what):
+    def without(contracts: str, what: str):
         """An explicit working selection without prices of the given contracts."""
         removed = set(
             query(

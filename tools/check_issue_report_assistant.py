@@ -1,15 +1,30 @@
 """The assistant drafts an issue report and the person authorizes it; part of the assistant workspace check."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from tools.fake_issue_tracker import FakeIssueTracker
+    from tools.preview_client import PreviewClient
 
 TITLE = "Synthetic totals differ after an amendment"
 BODY = "Steps: open a synthetic trade, amend it, compare the totals."
 READ, SUBMIT = "issue-reports_v1", "issue-reports_command_v1"
 
 
-def run_checks(ask, check, admin, owner, trader, tracker):
-    def proposal(title=TITLE):
+def run_checks(
+    ask: Callable[..., Any],
+    check: Callable[[str, bool], None],
+    admin: PreviewClient,
+    owner: PreviewClient,
+    trader: PreviewClient,
+    tracker: FakeIssueTracker,
+):
+    def proposal(title: str = TITLE):
         return {
             "operation": SUBMIT,
             "inputJson": json.dumps(
@@ -25,7 +40,7 @@ def run_checks(ask, check, admin, owner, trader, tracker):
             ),
         }
 
-    def policy(expected, mode, limit):
+    def policy(expected: int, mode: str, limit: int | None):
         return admin.call(
             "settings/issue-reports",
             {

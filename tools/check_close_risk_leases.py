@@ -4,11 +4,13 @@ import json
 import signal
 import subprocess
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.benchmark_ppa_http import HttpFixture, expected_value, midnight, terms
@@ -17,7 +19,7 @@ from tools.exact_values import fraction, instant
 from tools.preview_client import PreviewClient
 
 
-def check_work(work, cells, admission):
+def check_work(work: dict[str, Any], cells: int, admission: dict[str, Any]):
     """Independent count for twelve native months, two sides and energy factors."""
     months, factors = 12, 24
     scenarios = 1 + 2 * factors
@@ -54,7 +56,14 @@ def check_work(work, cells, admission):
 
 
 def run_checks(
-    url, query, manifest, dotnet, owned_root, app_environment, psql, environment
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    dotnet,
+    owned_root: Path,
+    app_environment: dict[str, str],
+    psql: list[Path | str],
+    environment: dict[str, str],
 ):
     root = Path(owned_root).resolve()
     repository = Path(__file__).resolve().parents[1]
@@ -211,7 +220,7 @@ def run_checks(
         "calculationTransactionReleaseObserved": False,
     }
 
-    def create(timeout=1800, selected_book=book):
+    def create(timeout: int = 1800, selected_book=book):
         request = deepcopy(body)
         request["schedule"].update(requestId=str(uuid4()), timeoutSeconds=timeout)
         request["definition"]["bookIds"] = [selected_book]
@@ -236,25 +245,25 @@ def run_checks(
         )
         return job
 
-    def state(job):
+    def state(job: dict[str, Any]):
         value = query(
             f"SELECT row_to_json(r)::text FROM automation.runs r WHERE job_id='{job['id']}';"
         )
         return json.loads(value) if value else None
 
-    def report_count(run):
+    def report_count(run: dict[str, Any]):
         return int(
             query(
                 f"SELECT count(*) FROM automation.pilot_reports WHERE run_id='{run['id']}';"
             )
         )
 
-    def pins(job):
+    def pins(job: dict[str, Any]):
         return query(
             f"SELECT to_jsonb(p)::text FROM automation.close_risk_profiles p JOIN automation.jobs j ON j.close_risk_profile_id=p.id WHERE j.id='{job['id']}';"
         )
 
-    def cancel(job):
+    def cancel(job: dict[str, Any]):
         version = int(
             query(f"SELECT version FROM automation.jobs WHERE id='{job['id']}';")
         )
@@ -268,7 +277,7 @@ def run_checks(
             },
         )
 
-    def until(predicate, seconds=30):
+    def until(predicate: Callable[..., Any], seconds: int = 30):
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             result = predicate()
@@ -278,7 +287,7 @@ def run_checks(
         raise AssertionError("Timed out waiting for an observed durable transition")
 
     @contextmanager
-    def running(label):
+    def running(label: str):
         with (root / (label + ".log")).open("w+") as log:
             worker = subprocess.Popen(
                 command, cwd=repository, env=worker_env, stdout=log, stderr=log
@@ -299,7 +308,7 @@ def run_checks(
                         worker.kill()
                         worker.wait(timeout=10)
 
-    def claimed(job, worker, after_fence=0):
+    def claimed(job, worker, after_fence: int = 0):
         def observed():
             assert worker.poll() is None, (
                 "Worker exited before the expected ownership transition"
@@ -333,7 +342,7 @@ def run_checks(
             if worker.poll() is None:
                 worker.send_signal(signal.SIGCONT)
 
-    def phase(run):
+    def phase(run: dict[str, Any]):
         if run["state"] != "running":
             return run["state"]
         committed = (
@@ -361,7 +370,7 @@ def run_checks(
         evidence["calculationTransactionReleaseObserved"] = True
         return "calculation"
 
-    def renewed(job, worker, initial):
+    def renewed(job, worker, initial: dict[str, Any]):
         def observed():
             assert worker.poll() is None, (
                 "The real workload finished before a lease renewal was observed"
@@ -376,7 +385,7 @@ def run_checks(
         current = until(observed)
         return current, phase(current)
 
-    def calculating(job, worker, initial):
+    def calculating(job, worker, initial: dict[str, Any]):
         def prepared():
             assert worker.poll() is None, (
                 "Worker finished before a calculation-phase fault could be observed"
@@ -409,7 +418,7 @@ def run_checks(
         run = state(job)
         assert report_count(run) == 0 and run["state"] != "succeeded", run
 
-    def denied_old(run, token):
+    def denied_old(run: dict[str, Any], token):
         query(
             f"SET SESSION AUTHORIZATION pilot_fixture_runtime;BEGIN;DO $$BEGIN PERFORM security.use_context('{token}');PERFORM automation.check_close_risk_run();RAISE EXCEPTION 'Stale worker admitted';EXCEPTION WHEN SQLSTATE '42501' THEN NULL;END$$;ROLLBACK;"
         )

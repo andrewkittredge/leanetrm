@@ -4,7 +4,9 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_park_loan_worker import differences
@@ -16,7 +18,7 @@ from tools.gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejec
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     f = ParkLoanFixture(query, manifest)
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory.name.startswith("oetrm-ref-")
@@ -82,7 +84,7 @@ def checks(query, manifest):
             )
         )
 
-    def command(action, value):
+    def command(action: str, value: dict[str, Any]):
         return json.loads(
             f.call(
                 f"SELECT security.record_gas_park_loan('{f.catalog}','{uuid4()}','{trade}','{action}',"
@@ -90,7 +92,7 @@ def checks(query, manifest):
             )
         )
 
-    def managed(path, verify=False):
+    def managed(path: Path, verify: bool = False):
         result = subprocess.run(
             [
                 dotnet,
@@ -111,7 +113,14 @@ def checks(query, manifest):
         print(result.stdout.strip(), flush=True)
         return json.loads(path.with_suffix(".price-worker.json").read_text())
 
-    def submit(label, fee, components, *, native=True, selected=False):
+    def submit(
+        label: str,
+        fee: str,
+        components: int,
+        *,
+        native: bool = True,
+        selected: bool = False,
+    ):
         context = f.capture()
         holdings = f.holdings(book, context=context)
         packet = {
@@ -154,7 +163,7 @@ def checks(query, manifest):
         )
         return path, saved
 
-    def run(path, saved):
+    def run(path, saved: dict[str, Any]):
         count_sql = (
             "SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM trading.gas_park_loan_fee_determinations),"
             "(SELECT count(*) FROM trading.gas_owned_fees),(SELECT count(*) FROM trading.gas_owned_fee_payments))::text;"
@@ -187,7 +196,13 @@ def checks(query, manifest):
 
     before = submit("balance_unadvanced", "-8.64", 3, native=False)
 
-    def bound_probe(path, saved, *, context=None, selected_trade=None):
+    def bound_probe(
+        path: Path,
+        saved: dict[str, Any],
+        *,
+        context: str | None = None,
+        selected_trade: str | None = None,
+    ):
         packet = json.loads(path.read_text())
         query(
             f"SET SESSION AUTHORIZATION {worker};BEGIN;DO $scope$ DECLARE j jsonb;source jsonb;BEGIN "
@@ -251,7 +266,7 @@ def checks(query, manifest):
     actual = submit("balance_accepted_advance", "-8.64", 1)
     run(*actual)
 
-    def determine(previous, through, key):
+    def determine(previous, through: str, key: str):
         return command(
             "fee_determine",
             {
@@ -327,7 +342,7 @@ def checks(query, manifest):
     )
     assert all((frozen / name).read_bytes() == data for name, data in stamps.items())
 
-    def projection_fence(selected, selected_book=book):
+    def projection_fence(selected: str, selected_book=book):
         context = f.capture()
         return (
             f.call(

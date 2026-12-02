@@ -1,9 +1,12 @@
 """Contracts for immutable Side schedule content and atomic publication."""
 
+from collections.abc import Callable
+from typing import Any
+
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(query):
+def run_checks(query: Callable[[str], Any]):
     for part in ("grids", "rows", "edges", "bindings", "roots", "ports"):
         assert (
             query(
@@ -106,11 +109,11 @@ def run_checks(query):
 
 
 def run_stage_checks(
-    query,
-    manifest,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
     *,
-    generator_version="whole_term_side_blocks_v3",
-    program_version="booked_side_program_v2",
+    generator_version: str = "whole_term_side_blocks_v3",
+    program_version: str = "booked_side_program_v2",
 ):
     """Literal arithmetic provides an independent small complete pricing graph."""
     import json
@@ -123,7 +126,7 @@ def run_stage_checks(
 
     policy, requested_calendar = calendar_terms(reference, revision)
 
-    def identity(name, family="fixed", **terms):
+    def identity(name: str, family: str = "fixed", **terms):
         selected = (
             dict(policy, Observation=policy["Delivery"])
             if family == "floating"
@@ -141,7 +144,7 @@ def run_stage_checks(
             )
         )
 
-    def command(name, family="fixed"):
+    def command(name: str, family: str = "fixed"):
         selected = (
             dict(requested_calendar, observation=requested_calendar["delivery"])
             if family == "floating"
@@ -178,7 +181,7 @@ def run_stage_checks(
     def literal(value):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def runtime(statement, actor="trader"):
+    def runtime(statement: str, actor: str = "trader"):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{actor}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
         )
@@ -221,7 +224,9 @@ def run_stage_checks(
         "The same request must retain its original stage identity"
     )
 
-    def row(ordinal, operation, kind, role="intermediate", parameters=None):
+    def row(
+        ordinal, operation: str, kind: str, role: str = "intermediate", parameters=None
+    ):
         return {
             "ordinal": ordinal,
             "key": f"logical/{ordinal}",
@@ -283,13 +288,13 @@ def run_stage_checks(
         rows[5], occurrenceKey="synthetic_scalar_payment_v2", termsDigest="b" * 64
     )
 
-    def append_rows(values):
+    def append_rows(values: list[Any]):
         return f"SELECT security.append_side_schedule_rows('{catalog}','{request}','{schedule}',{literal(values)});"
 
-    def reject(statement, code):
+    def reject(statement: str, code: str):
         return f"DO $$BEGIN BEGIN {statement.replace('SELECT ', 'PERFORM ', 1)} RAISE EXCEPTION 'expected rejection';EXCEPTION WHEN OTHERS THEN IF position('{code}' in SQLERRM)=0 THEN RAISE;END IF;END;END$$;"
 
-    def denied(statement):
+    def denied(statement: str):
         return f"DO $$BEGIN BEGIN {statement.replace('SELECT ', 'PERFORM ', 1)} RAISE EXCEPTION 'expected authorization rejection';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END$$;"
 
     # Deny before looking up an identifier: neither missing instruments nor
@@ -465,7 +470,7 @@ def run_stage_checks(
         )
     )
 
-    def stage_graph(name, **changes):
+    def stage_graph(name: str, **changes):
         family = changes.get("family", "fixed")
         invalid_request = str(uuid4())
         invalid_header = dict(
@@ -480,14 +485,14 @@ def run_stage_checks(
             )
         )
 
-        def scoped(statement):
+        def scoped(statement: str):
             return statement.replace(request, invalid_request).replace(
                 schedule, invalid_schedule
             )
 
         return scoped, invalid_schedule
 
-    def complete_program_fixture(name, values, named, geometries=()):
+    def complete_program_fixture(name, values, named: list[Any], geometries=()):
         scoped, identifier = stage_graph(
             name, rowCount=len(values), rootCount=len(named), gridCount=len(geometries)
         )
@@ -514,7 +519,11 @@ def run_stage_checks(
         return operation, identifier
 
     def unreadable_program(
-        name, values, named, geometries=(), code="side_schedule_program"
+        name,
+        values: list[dict[str, Any]],
+        named,
+        geometries=(),
+        code: str = "side_schedule_program",
     ):
         operation, identifier = complete_program_fixture(
             name, values, named, geometries
@@ -708,7 +717,7 @@ def run_stage_checks(
         first_payload = json.dumps(exact, separators=(",", ":"))
         other_payload = json.dumps(exact, indent=1) if conflicting else first_payload
 
-        def attempt(payload):
+        def attempt(payload: dict[str, Any]):
             try:
                 runtime(append_program(catalog, operation, identifier, payload))
                 return "sealed"
@@ -883,7 +892,9 @@ def run_stage_checks(
     )
     runtime(reject(mismatch(seal), "side_schedule_grid"))
 
-    def reject_graph(name, values, connections, code):
+    def reject_graph(
+        name: str, values: list[Any], connections: list[dict[str, int | str]], code: str
+    ):
         scoped, _ = stage_graph(name)
         runtime(scoped(append_rows(values)))
         runtime(
@@ -966,7 +977,7 @@ def run_stage_checks(
         "sequence_ordinal": 0,
     }
 
-    def append_binding(value):
+    def append_binding(value: dict[str, int | str]):
         return extra(
             f"SELECT security.append_side_schedule_aux('{catalog}','{request}','{schedule}','bindings',{literal([value])});"
         )
@@ -1218,7 +1229,7 @@ def run_stage_checks(
                 f"SELECT security.begin_side_schedule('{catalog}','{operation}',{slot},{literal(command(name))},'BookTrade',NULL,NULL,{literal(proposed)});"
             )
 
-            def write(function, *args):
+            def write(function: str, *args):
                 arguments = ",".join(
                     "'" + arg.replace("'", "''") + "'"
                     if isinstance(arg, str)
@@ -1313,7 +1324,12 @@ def run_stage_checks(
                 == "1"
             ), "Retry must retain one exact mapping"
 
-    def compose_blocks(name, source_grids, target_grids, refused=False):
+    def compose_blocks(
+        name: str,
+        source_grids: list[dict[str, Any]],
+        target_grids: list[dict[str, Any]],
+        refused: bool = False,
+    ):
         """Different storage partitions must describe the same exact logical cells."""
         operation = str(uuid4())
         port = "synthetic_energy/0"
@@ -1333,7 +1349,7 @@ def run_stage_checks(
                 f"SELECT security.begin_side_schedule('{catalog}','{operation}',{slot},{literal(command(name))},'BookTrade',NULL,NULL,{literal(proposed)});"
             )
 
-            def write(function, *args):
+            def write(function: str, *args):
                 arguments = ",".join(
                     "'" + arg.replace("'", "''") + "'"
                     if isinstance(arg, str)
@@ -1515,7 +1531,9 @@ def run_stage_checks(
     )
 
 
-def run_temporal_checks(url, query, manifest):
+def run_temporal_checks(
+    url: str, query: Callable[[str], Any], manifest: dict[str, Any]
+):
     """A shared fixed Side does not inherit an unrelated curve's validity start."""
     from uuid import uuid4
 
@@ -1532,7 +1550,7 @@ def run_temporal_checks(url, query, manifest):
 
     before_programs = capture_context(query, manifest, "2020-12-18")
 
-    def context(frame):
+    def context(frame: dict[str, Any]):
         return {
             "snapshotId": frame["id"],
             "knowledgeMode": "current",
@@ -1564,7 +1582,7 @@ def run_temporal_checks(url, query, manifest):
         "implementation": "monthly_payment_date_rules_v1",
     }
 
-    def checked_booking(body):
+    def checked_booking(body: dict[str, Any]):
         signature = "security.read_swap_publication(uuid,uuid,uuid)"
         original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
         fragment = "'economicIdentity',s.economic_identity,"
@@ -1596,7 +1614,7 @@ def run_temporal_checks(url, query, manifest):
 
     booking_inputs = {}
 
-    def book(frame, index, daily):
+    def book(frame, index: dict[str, Any], daily: bool):
         floating = {
             "calendarPolicy": all_dates_policy(observation=True),
             "settlement": {
@@ -1687,7 +1705,7 @@ def run_temporal_checks(url, query, manifest):
             }
         )
 
-    def schedule_side(periods):
+    def schedule_side(periods: list[dict[str, Any]]):
         return {
             "calendarPolicy": all_dates_policy(
                 observation=periods[0]["floating"] is not None
@@ -1730,7 +1748,7 @@ def run_temporal_checks(url, query, manifest):
         and i["definitionRevisionId"] == primary["definitionRevisionId"]
     )
 
-    def factor_side(index, amount, basis):
+    def factor_side(index: dict[str, Any], amount: str | None, basis: str):
         return {
             "calendarPolicy": all_dates_policy(observation=True),
             "basis": basis,
@@ -1774,7 +1792,7 @@ def run_temporal_checks(url, query, manifest):
     # 0.075 therm/kWh equals 7.5 MMBtu/MWh: both selected factor units differ from native units.
     factor_reference = factor_first["quantity"]["revision"]
 
-    def factor_quantity(native, unit):
+    def factor_quantity(native: dict[str, Any], unit: str):
         code = query(
             f"SELECT q.code FROM ref_data.quantity_specifications q JOIN ref_data.quantity_specifications n ON(n.catalog_id,n.revision_id,n.commodity_code,n.basis_code)=(q.catalog_id,q.revision_id,q.commodity_code,q.basis_code) WHERE(q.catalog_id,q.revision_id,n.code,q.unit_code)=('{factor_reference['catalogId']}','{factor_reference['revisionId']}','{native['code']}','{unit}');"
         )

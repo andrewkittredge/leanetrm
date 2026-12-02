@@ -1,9 +1,14 @@
 """Native physical operations through an explicitly delegated assistant, owned synthetic fixture only."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import date, timedelta
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.assistant_context import Contexts
@@ -13,9 +18,22 @@ from tools.preview_client import PreviewClient, initial_frame
 from tools.preview_fixture import RCAT, RREV
 from tools.synthetic_side_calendars import side_calendar_policy
 
+if TYPE_CHECKING:
+    from tools.fake_model_provider import FakeProvider
+    from tools.gas_balance_fee_fixture import BalanceFeeService
 
-def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root):
-    def client(profile):
+
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    fake: FakeProvider,
+    demo: dict[str, Any],
+    dotnet,
+    environment: dict[str, str],
+    owned_root: Path,
+):
+    def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()
         c.call("profile", {"profile": profile})
@@ -71,19 +89,19 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
     current = {"mode": "current", "contextId": None, "frameId": None}
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS " + name, flush=True)
 
-    def operation(code, body=None, parameters=None):
+    def operation(code: str, body: dict[str, Any] | None = None, parameters=None):
         return {
             "operation": code,
             "inputJson": json.dumps({"body": body, "parameters": parameters or {}}),
         }
 
-    def last_results(handler):
+    def last_results(handler: BalanceFeeService):
         return [
             json.loads(p["content"])
             for p in json.loads(handler.body)["messages"][-1]["content"]
@@ -91,12 +109,16 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
         ]
 
     def ask(
-        steps, report=facility_report, knowledge=current, before_read=None, refused=None
+        steps: list[Any],
+        report: dict[str, Any] = facility_report,
+        knowledge: dict[str, str | None] = current,
+        before_read: Callable[[], None] | None = None,
+        refused: str | None = None,
     ):
         start = len(fake.received)
         for n, step in enumerate(steps):
 
-            def reply(handler, n=n, step=step):
+            def reply(handler, n: int = n, step: Callable[..., Any] = step):
                 if n == 0 and before_read:
                     before_read()
                 tool, data = step(last_results(handler)) if callable(step) else step
@@ -142,7 +164,7 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
         ]
         return turn, results, body
 
-    def facility_source(amount, previous):
+    def facility_source(amount: str, previous):
         directory = writer.call(
             "facilities/quantities/directory", {"context": demo["context"]}
         )
@@ -1016,7 +1038,7 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
         and trade_read[0]["result"]["head"]["trade_id"] == demo["trades"][0],
     )
 
-    def agent_records(kind, details):
+    def agent_records(kind: str, details: dict[str, str | None]):
         preview = {
             "context": daily_current,
             "tradeId": demo["trades"][0],

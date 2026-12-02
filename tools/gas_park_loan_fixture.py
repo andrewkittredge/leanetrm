@@ -1,6 +1,9 @@
 """Synthetic, disposable native inputs for the booked Park and Loan consumer."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import catalogue_fixture, trading_fixture
@@ -8,7 +11,7 @@ from tools.preview_fixture import fixture as preview_fixture
 from tools.role_fixture import hold_without, person
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = preview_fixture(root)
     return (
         reference,
@@ -25,7 +28,14 @@ def literal(value):
 class ParkLoanFixture:
     """Own the accounts and explicit native evidence used by one qualification."""
 
-    def __init__(self, query, manifest, *, prepared=False, actor="trader"):
+    def __init__(
+        self,
+        query: Callable[..., Any],
+        manifest: dict[str, Any],
+        *,
+        prepared: bool = False,
+        actor: str = "trader",
+    ):
         """`prepared` takes a database that already holds what the constructor writes (the trading fixture, a discount
         default, the operating policies and the published catalogue): it then writes nothing, permissions included.
         `actor` signs in where a call names nobody."""
@@ -92,7 +102,7 @@ class ParkLoanFixture:
         self.party = "d5000000-0000-0000-0000-000000000001"
         self.other_party = "d5000000-0000-0000-0000-000000000002"
 
-    def call(self, sql, *, profile=None, rollback=False):
+    def call(self, sql: str, *, profile: str | None = None, rollback: bool = False):
         manifest = self.manifest
         token = self.query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
@@ -105,7 +115,13 @@ class ParkLoanFixture:
             + ("ROLLBACK;" if rollback else "COMMIT;")
         )
 
-    def capture(self, *, day=None, cutoff=None, profile=None):
+    def capture(
+        self,
+        *,
+        day: str | None = None,
+        cutoff: str | None = None,
+        profile: str | None = None,
+    ):
         selected = "NULL" if cutoff is None else "'" + cutoff + "'"
         return self.call(
             f"SELECT {self.context_operation}('{self.catalog}','{day or self.day}',{selected});",
@@ -114,15 +130,15 @@ class ParkLoanFixture:
 
     def native(
         self,
-        account,
-        action,
-        body,
+        account: str | None,
+        action: str,
+        body: dict[str, Any],
         *,
-        policy=None,
-        operation=None,
+        policy: str | None = None,
+        operation: str | None = None,
         context=None,
-        profile=None,
-        rollback=False,
+        profile: str | None = None,
+        rollback: bool = False,
     ):
         selected = f"'{policy}',1" if policy else "NULL,NULL"
         return json.loads(
@@ -134,7 +150,9 @@ class ParkLoanFixture:
             )
         )
 
-    def account(self, label, *, kind="owned_inventory", book=None):
+    def account(
+        self, label: str, *, kind: str = "owned_inventory", book: str | None = None
+    ):
         if book is None:
             book = str(uuid4())
             self.query(
@@ -167,7 +185,7 @@ class ParkLoanFixture:
         )
         return account, book
 
-    def bind(self, account, action):
+    def bind(self, account, action: str):
         policy = str(uuid4())
         body = {
             "operationId": str(uuid4()),
@@ -192,7 +210,16 @@ class ParkLoanFixture:
         )
         return policy
 
-    def evidence(self, account, key, kind, quantity, when, *, revision=0):
+    def evidence(
+        self,
+        account,
+        key: str,
+        kind: str,
+        quantity: str,
+        when: str,
+        *,
+        revision: int = 0,
+    ):
         return self.native(
             account,
             "evidence",
@@ -206,7 +233,7 @@ class ParkLoanFixture:
             },
         )["id"]
 
-    def holdings(self, book, *, context=None, at=None):
+    def holdings(self, book: str | None, *, context=None, at: str | None = None):
         selected = context or self.capture()
         when = at or self.at
         return json.loads(
@@ -289,7 +316,7 @@ class ParkLoanFixture:
         return self._valuation_inputs
 
 
-def rejected(work, code):
+def rejected(work: Callable[..., Any], code: str):
     try:
         work()
     except RuntimeError as error:

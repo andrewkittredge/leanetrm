@@ -1,10 +1,12 @@
 """Currency relationships qualified in an owned, synthetic regional database."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query):
-    def rejects(change):
+def run_checks(query: Callable[..., Any]):
+    def rejects(change: str):
         # Each attempt is rolled back, including an unexpectedly accepted insert.
         query(
             """BEGIN;DO $check$ BEGIN

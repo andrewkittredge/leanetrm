@@ -2,11 +2,20 @@
 
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 
-def check(query, manifest, nomination, application, calculation, context):
+def check(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    nomination: dict[str, Any],
+    application: dict[str, str],
+    calculation: dict[str, str | None],
+    context,
+):
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]

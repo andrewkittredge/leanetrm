@@ -1,7 +1,9 @@
 """Named schedule/shortcut checks inside the newly owned preview HTTP suite."""
 
+from collections.abc import Callable
 
-def run_checks(Client, check):
+
+def run_checks(Client: type, check: Callable[..., None]):
     c = Client()
     c.bootstrap()
     c.call("schedules", expected=403)

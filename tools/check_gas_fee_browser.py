@@ -3,8 +3,10 @@
 import argparse
 import json
 import os
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_fee_terms import checks, fixture
@@ -32,7 +34,9 @@ def main():
     if not args.no_build:
         build_assets(args.dotnet.resolve())
 
-    def browser_checks(query, manifest, packet):
+    def browser_checks(
+        query: Callable[..., Any], manifest: dict[str, Any], packet: dict[str, Any]
+    ):
         catalog, tenant, workspace = (
             manifest[k] for k in ["catalogId", "tenantId", "workspaceId"]
         )
@@ -69,7 +73,7 @@ def main():
             for i, contract in enumerate(frame["curveContracts"]["future"])
         ]
 
-        def literal(value):
+        def literal(value: list[dict[str, int | str]]):
             return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
         token = query(

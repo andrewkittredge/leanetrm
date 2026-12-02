@@ -11,7 +11,9 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +24,7 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def validate_file_record(record, suffix):
+def validate_file_record(record: dict[str, Any], suffix: str):
     if (
         not re.fullmatch(
             r"[A-Za-z0-9][A-Za-z0-9_.+~-]*" + re.escape(suffix), record["file"]
@@ -34,7 +36,7 @@ def validate_file_record(record, suffix):
         raise ValueError("Invalid dependency file pin")
 
 
-def validate_url(url):
+def validate_url(url: str):
     parsed = urlsplit(url)
     if (
         parsed.scheme not in ("https", "http")
@@ -49,7 +51,7 @@ def validate_url(url):
         )
 
 
-def validate_lock(lock):
+def validate_lock(lock: dict[str, Any]):
     if (
         lock["format"] != 1
         or lock["platform"] != "ubuntu-24.04-amd64"
@@ -73,7 +75,7 @@ def validate_lock(lock):
         names.add(package["file"])
 
 
-def verify(path, record):
+def verify(path, record: dict[str, Any]):
     if (
         path.is_symlink()
         or not path.is_file()
@@ -83,7 +85,7 @@ def verify(path, record):
         raise ValueError(f"Dependency integrity check failed: {record['file']}")
 
 
-def download(url, path):
+def download(url: str, path):
     # These are public dependency bytes. No credentials, cookies or private configuration.
     validate_url(url)
     subprocess.run(
@@ -111,7 +113,13 @@ def download(url, path):
     )
 
 
-def prepare_packages(lock, cache, bundle_url, *, download=download):
+def prepare_packages(
+    lock: dict[str, Any],
+    cache: Path,
+    bundle_url: str | None,
+    *,
+    download: Callable[..., Any] = download,
+):
     """Validate every restored byte; commit only a completely verified acquisition."""
     validate_lock(lock)
     if bundle_url:
@@ -172,7 +180,12 @@ def prepare_packages(lock, cache, bundle_url, *, download=download):
     return [cache / p["file"] for p in lock["packages"]]
 
 
-def select_installation(lock, packages, *, run=subprocess.run):
+def select_installation(
+    lock: dict[str, Any],
+    packages: list[Path],
+    *,
+    run: Callable[..., Any] = subprocess.run,
+):
     """Request only the pinned server/client; let apt select necessary dependencies."""
     selected = []
     for record, path in zip(lock["packages"], packages, strict=True):
@@ -208,7 +221,7 @@ def select_installation(lock, packages, *, run=subprocess.run):
     return selected
 
 
-def install_packages(lock, packages):
+def install_packages(lock: dict[str, Any], packages: list):
     release = dict(
         line.split("=", 1)
         for line in Path("/etc/os-release").read_text().splitlines()

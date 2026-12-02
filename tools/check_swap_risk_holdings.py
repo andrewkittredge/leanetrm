@@ -3,8 +3,10 @@
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -12,7 +14,15 @@ from tools.preview_fixture import futures_brokers, trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest,
+    dotnet,
+    owned_root: Path,
+    environment: dict[str, str],
+    psql: list[Path | str],
+):
     frozen_id = str(uuid4())
     query(f"""INSERT INTO market_data.observations
      SELECT (jsonb_populate_record(NULL::market_data.observations,to_jsonb(o)||jsonb_build_object(
@@ -92,7 +102,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
         },
     }
 
-    def book_swap(terms):
+    def book_swap(terms: dict[str, Any]):
         return client.call("swaps/book", {**terms, "operationId": str(uuid4())})
 
     first = book_swap(body)
@@ -192,7 +202,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
 
     # The managed fixture deliberately assembles its own pin selections.
     # Only the HTTP frames above identify the recorded closes.
-    def working_frame(frame):
+    def working_frame(frame: dict[str, Any]):
         return {
             key: value
             for key, value in frame.items()
@@ -279,7 +289,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
             query, manifest, select_context_inputs(manifest["catalogId"], inputs)
         )
 
-    def managed(mode):
+    def managed(mode: str):
         subprocess.run(
             [
                 str(dotnet),
@@ -315,7 +325,12 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
         )
 
 
-def _reuse_reference_revocation(query, manifest, managed, fixture):
+def _reuse_reference_revocation(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    managed: Callable[[str], None],
+    fixture: Path,
+):
     from concurrent.futures import ThreadPoolExecutor
 
     ready, release = (
@@ -357,7 +372,15 @@ def _reuse_reference_revocation(query, manifest, managed, fixture):
             release.unlink(missing_ok=True)
 
 
-def _read_trades_expiry(query, manifest, psql, environment, managed, frame, context):
+def _read_trades_expiry(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    managed: Callable[[str], None],
+    frame: dict[str, Any],
+    context: dict[str, Any],
+):
     role = query("SELECT id FROM security.roles WHERE code='risk_analyst';")
     principal = query(
         "SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='risk';"

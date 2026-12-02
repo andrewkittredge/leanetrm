@@ -1,7 +1,9 @@
 """Explicit multi-source weights through saved graph, booking and the retained worker."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -9,7 +11,12 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, manifest, query, run_worker):
+def run_checks(
+    url: str,
+    manifest: dict[str, Any],
+    query: Callable[..., Any],
+    run_worker: Callable[[], None],
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

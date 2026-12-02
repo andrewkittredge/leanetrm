@@ -1,15 +1,28 @@
 """Route read/write admissions retain current scope and original deadlines."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
 from tools.gas_transport_capacity_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.gas_transport_route_fixture import RouteFixture
 
-def authority(f, refuses, route, operation, body):
+
+def authority(
+    f: RouteFixture,
+    refuses: Callable[[Any, str], None],
+    route,
+    operation: str,
+    body: dict[str, Any],
+):
     q = f.query
     manifest = f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")

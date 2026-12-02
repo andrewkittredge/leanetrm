@@ -1,13 +1,15 @@
 """Negative migration/admission checks in a harness-owned stock database."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.native_read_transport import select_owned_inputs
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[[str], Any], migration: str):
     guard = migration[
         : migration.index("CREATE OR REPLACE FUNCTION risk.axis_commands")
     ]
@@ -40,7 +42,7 @@ def upgrade_checks(query, migration):
     )
 
 
-def admission_checks(query, manifest, job_id):
+def admission_checks(query: Callable[..., Any], manifest: dict[str, Any], job_id):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

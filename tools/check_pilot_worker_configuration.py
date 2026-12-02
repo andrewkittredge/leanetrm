@@ -2,12 +2,20 @@
 
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
 def run_checks(
-    query, manifest, claim, worker_command, worker_environment, owned_root, repository
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    claim: dict[str, Any],
+    worker_command: list[str],
+    worker_environment: dict,
+    owned_root: Path,
+    repository: Path,
 ):
     root = Path(owned_root)
     other = str(uuid4())

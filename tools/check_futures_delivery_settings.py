@@ -2,6 +2,9 @@
 
 import json
 import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_physical_delivery import checks as physical_checks
@@ -11,10 +14,12 @@ from tools.check_reference_editing import main
 SIGNATURE = "settlement_data.read_futures_delivery_settings(uuid,uuid,timestamptz)"
 
 
-def configured(query, manifest, setup):
+def configured(
+    query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]
+):
     catalog = manifest["catalogId"]
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{manifest['tenantId']}',"
@@ -99,7 +104,7 @@ def configured(query, manifest, setup):
     source = captured_input(query, current)
     context = {"prefix": source["trading_prefix"], "cut": source["known_at"]}
 
-    def work(node):
+    def work(node: dict[str, Any]):
         visited = (
             node["Actual Rows"]
             + node.get("Rows Removed by Filter", 0)
@@ -192,11 +197,11 @@ def configured(query, manifest, setup):
     print("PASS delivery settings refuse revoked reference authority", flush=True)
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     physical_checks(query, manifest, configuration_checks=configured)
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     if migration.name == "0313_futures_delivery_settings_probes.sql":
         from tools.assistant_context import check_guard
         from tools.check_fact_anchor_upgrade import run_checks

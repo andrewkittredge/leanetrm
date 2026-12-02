@@ -1,11 +1,13 @@
 """Independent fee owners, bank histories and company-signed provider sources."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_transport_financial_fixture import literal
 
 
-def provider_and_cash(f, customer, rejected):
+def provider_and_cash(f, customer, rejected: Callable[[Any, str], None]):
     from tools.gas_transport_financial_managed import value
 
     original_book, original_entitlement, original_version, original_at = (
@@ -123,7 +125,7 @@ def provider_and_cash(f, customer, rejected):
         "amount": "-5",
     }
 
-    def record(body, when=at):
+    def record(body: dict[str, int | str], when: str = at):
         return f.call(
             f"SELECT security.record_cash_payment('{f.catalog}',{literal(body)},'{when}');"
         )

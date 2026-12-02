@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_quantity_reconciliation import checks as quantity_checks
@@ -14,17 +16,22 @@ from tools.gas_quantity_bundle_seal import upgrade_checks
 from tools.gas_quantity_fixture import principal_plan
 
 
-def checks(query, manifest, *, run_correction=None):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    *,
+    run_correction: Callable[..., Any] | None = None,
+):
     quantity_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     at = "2026-11-06T16:00:00Z"
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, rollback=False):
+    def call(sql: str, rollback: bool = False):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -49,7 +56,7 @@ def checks(query, manifest, *, run_correction=None):
     )
     account, position = physical["accountId"], physical["position_id"]
 
-    def gas(action, body, policy=None):
+    def gas(action: str, body: dict[str, Any], policy: str | None = None):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},"
@@ -59,7 +66,7 @@ def checks(query, manifest, *, run_correction=None):
             )
         )
 
-    def bind(action):
+    def bind(action: str):
         policy = str(uuid4())
         call(
             f"SELECT lifecycle.save_policy('{catalog}',{
@@ -91,7 +98,13 @@ def checks(query, manifest, *, run_correction=None):
     receive = bind("gas.owned.receive_title")
     ordinary_policy = bind("gas.owned.reconcile_quantity")
 
-    def evidence(key, quantity, when, kind="title_receipt", revision=0):
+    def evidence(
+        key: str,
+        quantity: str,
+        when: str,
+        kind: str = "title_receipt",
+        revision: int = 0,
+    ):
         return gas(
             "evidence",
             {
@@ -104,7 +117,7 @@ def checks(query, manifest, *, run_correction=None):
             },
         )["id"]
 
-    def stock(quantity, when):
+    def stock(quantity: str, when: str):
         key = str(uuid4())
         source = evidence(key, quantity, when)
         accepted = gas(

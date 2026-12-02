@@ -2,17 +2,25 @@
 
 import json
 import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import fixture, trade_booking, trading_fixture
 
 
-def run_checks(query, psql, environment, root):
+def run_checks(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    root: Path,
+):
     name = "openetrm_factor_upgrade_" + uuid4().hex
     target = list(psql)
     target[target.index("-d") + 1] = name
 
-    def sql(statement):
+    def sql(statement: str):
         result = subprocess.run(
             [str(p) for p in target],
             input=statement,
@@ -27,7 +35,7 @@ def run_checks(query, psql, environment, root):
             raise AssertionError(result.stderr)
         return result.stdout.strip()
 
-    def without_roles(statement):
+    def without_roles(statement: str):
         return "\n".join(
             line
             for line in statement.splitlines()
@@ -52,7 +60,7 @@ def run_checks(query, psql, environment, root):
             manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
         )
 
-        def runtime(statement):
+        def runtime(statement: str):
             token = sql(
                 f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
             )
@@ -100,7 +108,10 @@ def run_checks(query, psql, environment, root):
             "spread": "0",
         }
 
-        def side(fixed_terms, float_terms):
+        def side(
+            fixed_terms: dict[str, dict[str, Any] | str] | None,
+            float_terms: dict[str, dict[str, Any] | str] | None,
+        ):
             return {
                 "basis": "period_total",
                 "quantity": ref,
@@ -152,7 +163,7 @@ def run_checks(query, psql, environment, root):
             }
         ] * 2
 
-        def literal(value):
+        def literal(value: dict[str, Any] | list[dict[str, Any]]):
             return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
         call = f"SELECT security.save_scheduled_swap('{catalog}',{literal(body)},{literal(compiled)},100,'2020-12-18T16:00:00Z',{literal(trade_booking())},'{{}}'::uuid[]);"

@@ -1,8 +1,10 @@
 """Exact native source revisions for physical and zero operator form consumers."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
 from tools.gas_operator_physical_value_fixture import configure
 
@@ -10,7 +12,15 @@ PRESERVE = "preserve_unallocated_source_quantity_v1"
 WITHDRAW = "withdraw_all_source_allocations_v1"
 
 
-def seed(query, manifest, call, capture, record, *, zero):
+def seed(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture,
+    record: Callable[..., Any],
+    *,
+    zero: bool,
+):
     catalog = manifest["catalogId"]
 
     def read(claim, context):
@@ -33,7 +43,16 @@ def seed(query, manifest, call, capture, record, *, zero):
     )
 
 
-def prepare(query, manifest, call, capture, record, state, *, zero):
+def prepare(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    record: Callable[..., Any],
+    state: dict[str, Any],
+    *,
+    zero: bool,
+):
     catalog = manifest["catalogId"]
     at = "2020-12-23T16:00:00Z"
 
@@ -64,7 +83,7 @@ def prepare(query, manifest, call, capture, record, state, *, zero):
         is False
     )
 
-    def document(envelope, identity, quantity):
+    def document(envelope: dict[str, Any], identity: str, quantity: str):
         previous = next(row for row in envelope["evidence"] if row["id"] == identity)
         occurred = (
             datetime.fromisoformat(previous["occurred_at"])
@@ -92,7 +111,13 @@ def prepare(query, manifest, call, capture, record, state, *, zero):
     title_evidence = document(positive, step["evidenceId"], quantity)
     loss_evidence = document(positive, loss["evidenceId"], used)
 
-    def member(envelope, quantity, evidence, step_quantity, step_evidence):
+    def member(
+        envelope: dict[str, Any],
+        quantity: str,
+        evidence,
+        step_quantity: str,
+        step_evidence,
+    ):
         row = envelope["settlements"][0]
         return {
             "claimId": envelope["claimId"],
@@ -158,7 +183,13 @@ def prepare(query, manifest, call, capture, record, state, *, zero):
     return state
 
 
-def verify(query, manifest, call, capture, state):
+def verify(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    state: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     at = "2020-12-23T16:00:00Z"
     context = capture("2020-12-23")

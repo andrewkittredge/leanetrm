@@ -4,7 +4,9 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_physical_delivery import fixture as physical_fixture
@@ -16,7 +18,7 @@ from tools.preview_fixture import catalogue_fixture, futures_brokers_sql
 from tools.rate_curve_fixture import discount_default
 
 
-def fixture(root):
+def fixture(root: Path):
     return inventory_fixture(physical_fixture(root))
 
 
@@ -72,7 +74,14 @@ def inventory_fixture(source):
     )
 
 
-def checks(query, manifest, *, configuration_checks=None, option_value=None):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    *,
+    configuration_checks: Callable[[Any, dict[str, Any], dict[str, Any]], Any]
+    | None = None,
+    option_value: Callable[..., Any] | None = None,
+):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -90,10 +99,10 @@ def checks(query, manifest, *, configuration_checks=None, option_value=None):
         "INSERT INTO security.role_permissions SELECT role_id,'RunScenario' FROM security.role_permissions WHERE permission='AmendTrade' ON CONFLICT DO NOTHING;"
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -308,7 +317,7 @@ def checks(query, manifest, *, configuration_checks=None, option_value=None):
     stamps = {p.name: p.read_bytes() for p in frozen.glob("OpenEtrm.*.dll")}
     dotnet = os.environ.get("DOTNET", "dotnet")
 
-    def managed(mode):
+    def managed(mode: str):
         result = subprocess.run(
             [dotnet, str(frozen / "OpenEtrm.Api.Checks.dll"), mode, str(packet)],
             cwd=root,

@@ -1,11 +1,13 @@
 """Original-command acknowledgements resolve accepted quantity snapshots, never duplicate effects."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 
-def checks(query, manifest, state):
+def checks(query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -15,10 +17,10 @@ def checks(query, manifest, state):
     loan = state["loan"]
     failures = []
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -42,7 +44,12 @@ def checks(query, manifest, state):
         )
 
     def record(
-        action, body, policy=None, operation=None, profile="trader", context=None
+        action: str,
+        body: dict[str, Any],
+        policy: str | None = None,
+        operation: str | None = None,
+        profile: str = "trader",
+        context=None,
     ):
         return json.loads(
             call(
@@ -53,7 +60,7 @@ def checks(query, manifest, state):
             )
         )
 
-    def evidence(key, kind, quantity, when, revision):
+    def evidence(key: str, kind: str, quantity: str, when: str, revision: int):
         return record(
             "evidence",
             {
@@ -66,7 +73,7 @@ def checks(query, manifest, state):
             },
         )["id"]
 
-    def revise_uses(changes):
+    def revise_uses(changes: list[tuple]):
         current = source()
         uses = {row["id"]: row for row in current["consumptions"]}
         body = {
@@ -112,10 +119,10 @@ def checks(query, manifest, state):
             if row["id"] in quantities
         }
 
-    def revise(identity, quantity, selected_evidence):
+    def revise(identity: str, quantity: str, selected_evidence):
         return revise_uses([(identity, quantity, selected_evidence)])[identity]
 
-    def original(action, use, loan_id=None):
+    def original(action: str, use: dict[str, Any], loan_id=None):
         value = {
             "lotId": use["lot_id"],
             "evidenceId": use["evidence_id"],
@@ -134,15 +141,15 @@ def checks(query, manifest, state):
         )
 
     def acknowledged(
-        action,
-        body,
-        policy,
+        action: str,
+        body: dict[str, Any],
+        policy: str,
         expected_id,
-        revision,
-        current_revision,
-        current_quantity,
-        tag,
-        operation=None,
+        revision: int,
+        current_revision: int,
+        current_quantity: str,
+        tag: str,
+        operation: str | None = None,
         context=None,
     ):
         before = counts()

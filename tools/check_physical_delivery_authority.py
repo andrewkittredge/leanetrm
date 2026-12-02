@@ -1,15 +1,22 @@
 """Exact delivery-source authority must survive the later unit-label read."""
 
+from __future__ import annotations
+
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 # An authorized request locks the security epoch, then the tables it reads. A change that alters both takes them in
 # that order too; taking units first deadlocks with any request in progress, such as an open page's.
 EPOCH_FIRST = "BEGIN;SELECT 1 FROM security.epoch WHERE id=true FOR UPDATE;"
 
 
-def change_beside_reader(query, change):
+def change_beside_reader(query: Callable[..., Any], change: str):
     """Commits `change`, which alters reads of ref_data.units, while a reader is mid-request. Like every authorized
     request, the reader holds the security epoch; it reads units only once the change waits for it. The change must let
     that reader finish rather than deadlock with it."""
@@ -41,7 +48,13 @@ def change_beside_reader(query, change):
         reader.result(timeout=15)
 
 
-def check(client, path, body, query, manifest):
+def check(
+    client: PreviewClient,
+    path: str,
+    body: dict[str, Any],
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+):
     principal = query(
         "SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';"
     )

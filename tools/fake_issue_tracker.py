@@ -7,6 +7,7 @@ import json
 import threading
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 TOKEN = "synthetic-installation-token"
@@ -15,7 +16,7 @@ TOKEN = "synthetic-installation-token"
 class FakeIssueTracker:
     """behaviour: create | refuse (422) | unavailable (503, nothing created) | lose (created, connection closed unanswered)."""
 
-    def __init__(self, repository):
+    def __init__(self, repository: str):
         (
             self.repository,
             self.behaviour,
@@ -29,7 +30,7 @@ class FakeIssueTracker:
             def log_message(self, *args):
                 pass
 
-            def answer(self, status, value):
+            def answer(self, status: int, value: dict[str, Any] | list):
                 payload = json.dumps(value).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")

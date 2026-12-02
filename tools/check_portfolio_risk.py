@@ -1,14 +1,21 @@
 """Mixed portfolio risk checks in the caller's disposable synthetic preview."""
 
+from __future__ import annotations
+
 import json
 import re
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.preview_client import initial_frame
 from tools.synthetic_side_calendars import all_dates_policy
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 AMOUNTS = ("base", "up", "down", "upPnl", "downPnl", "delta", "gamma")
 VIEW = {
@@ -27,14 +34,14 @@ UI_CAPABILITIES = {
 }
 
 
-def financial(report):
+def financial(report: dict[str, Any]):
     result = deepcopy(
         {key: value for key, value in report.items() if key not in UI_CAPABILITIES}
     )
 
     # Numerical memoization changes physical work across process/cache histories.
     # Keep financial evidence, topology, scenarios and unit-pricer counts exact.
-    def physical(work, fields):
+    def physical(work, fields: tuple[str, str, str, str]):
         for field in fields:
             value = work.pop(field)
             assert type(value) is int and value >= 0, (field, value)
@@ -61,11 +68,11 @@ def financial(report):
     return result
 
 
-def identity(row):
+def identity(row: dict[str, Any]):
     return row["tradeId"], row["bindingId"]
 
 
-def partition(row):
+def partition(row: dict[str, Any]):
     values = row["values"]
     return (
         row["measure"],
@@ -76,7 +83,7 @@ def partition(row):
     )
 
 
-def rounded(value, places):
+def rounded(value: Fraction, places: int):
     """Independent exact nearest-even display oracle; no floating point."""
     scale = 10**places
     whole, remainder = divmod(abs(value.numerator) * scale, value.denominator)
@@ -89,7 +96,12 @@ def rounded(value, places):
     return Fraction(-whole if value < 0 else whole, scale)
 
 
-def reconcile(report, holdings, check, label):
+def reconcile(
+    report: dict[str, Any],
+    holdings: dict[str, Any],
+    check: Callable[..., None],
+    label: str,
+):
     rows = {identity(row): row for row in holdings["holdings"]}
     check(
         label + " retains every selected binding and the shared financial context",
@@ -462,7 +474,9 @@ def run_checks(Client, check, run_worker, query=None):
     )
 
 
-def book_supplemental_swap(client, frame, book_id, manifest):
+def book_supplemental_swap(
+    client: PreviewClient, frame: dict[str, Any], book_id: str, manifest: dict[str, Any]
+):
     from tools.preview_fixture import trade_booking
 
     swap_context = {
@@ -524,7 +538,13 @@ def book_supplemental_swap(client, frame, book_id, manifest):
     return index, booked
 
 
-def run_supplemental_scope(Client, check, query, manifest, run_worker):
+def run_supplemental_scope(
+    Client: type,
+    check: Callable[..., None],
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    run_worker: Callable[[], None],
+):
     """One held supplemental partition must not require an unheld primary graph."""
 
     book_id = str(uuid4())

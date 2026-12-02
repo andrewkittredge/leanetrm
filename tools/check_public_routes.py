@@ -15,6 +15,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote, urlsplit
 
 from tools.owned_process import stop_owned_group
@@ -237,7 +238,12 @@ def run_checks(nginx):
             raise RuntimeError("Owned nginx did not become ready.")
 
         def request(
-            path, method="GET", body=None, headers=None, secure=True, timeout=5
+            path: str,
+            method: str = "GET",
+            body=None,
+            headers=None,
+            secure: bool = True,
+            timeout: int = 5,
         ):
             connection = (
                 http.client.HTTPSConnection(
@@ -264,7 +270,13 @@ def run_checks(nginx):
         checked = 0
 
         def expect(
-            label, path, status, content=None, location=None, answer=None, **kwargs
+            label: str,
+            path: str,
+            status: int,
+            content: bytes | None = None,
+            location: str | None = None,
+            answer: bytes | None = None,
+            **kwargs,
         ):
             nonlocal checked
             actual, headers, body = request(path, **kwargs)
@@ -335,7 +347,7 @@ def run_checks(nginx):
             stylesheet.write_bytes(content)
         kinds = {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg"}
 
-        def public_headers(label, headers):
+        def public_headers(label: str, headers: dict[str, Any]):
             assert "default-src 'none'" in headers.get("Content-Security-Policy", ""), (
                 label + ": public policy missing"
             )
@@ -470,7 +482,7 @@ def run_checks(nginx):
             "Forwarded": "host=untrusted.example.test",
         }
 
-        def forwarded_as(label, target):
+        def forwarded_as(label: str, target: str):
             path, forwarded = upstream.requests[-1][1], upstream.requests[-1][2]
             assert path == target, label + ": unexpected upstream URI"
             assert forwarded.get("Host") == "public.example.test", (

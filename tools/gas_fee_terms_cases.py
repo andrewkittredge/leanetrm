@@ -3,12 +3,24 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def amendments(query, call, capture, record, read, manifest, fee, zero, at):
+def amendments(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    capture: Callable[[], Any],
+    record: Callable[..., Any],
+    read: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    fee: dict[str, Any],
+    zero,
+    at: str,
+):
     catalog = manifest["catalogId"]
     account = fee["accountId"]
     loan = fee["loan_id"]
@@ -20,7 +32,7 @@ def amendments(query, call, capture, record, read, manifest, fee, zero, at):
         == "1"
     ), "The explicit manual loan-fee amendment is not registered."
 
-    def literal(body):
+    def literal(body: dict[str, Any]):
         return "'" + json.dumps(body).replace("'", "''") + "'::jsonb"
 
     policy = str(uuid4())
@@ -48,7 +60,9 @@ def amendments(query, call, capture, record, read, manifest, fee, zero, at):
         "evidence": "Synthetic revised fixed borrower fee",
     }
 
-    def command(selection, identity=operation, selected_context=context):
+    def command(
+        selection: dict[str, Any], identity: str = operation, selected_context=context
+    ):
         return f"SELECT security.amend_gas_loan_fee_terms('{catalog}','{identity}','{account}',{literal(selection)},'{at}','{selected_context}','{policy}',1,false)::text;"
 
     original = query(

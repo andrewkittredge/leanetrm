@@ -1,13 +1,20 @@
 """Exact empirical/full-PV oracles in run_preview's owned synthetic database."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, manifest, query, run_worker):
+def run_checks(
+    url: str,
+    manifest: dict[str, Any],
+    query: Callable[[str], Any],
+    run_worker: Callable[[], None],
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})
@@ -426,7 +433,14 @@ ASSISTANT_RESULT_BYTES = 65536
 
 
 def check_assistant_reads(
-    c, scope, request, direct, compared, paired, history, insufficient
+    c,
+    scope: dict[str, Any],
+    request: dict[str, Any],
+    direct: dict[str, Any],
+    compared,
+    paired: dict[str, Any],
+    history: dict[str, Any],
+    insufficient,
 ):
     """The assistant's historical summary and one-scenario drill-down are bounded projections of the Risk page's own report."""
     import json

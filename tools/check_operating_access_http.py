@@ -1,5 +1,7 @@
 """Which installed roles reach operating facilities and operating rights through the public routes."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.exact_values import fraction
@@ -43,17 +45,23 @@ ACCESS = {
 PREVIEW_SCENARIO_ROLES = {"trader", "market_data_editor"}
 
 
-def run_checks(url, query, facility_command, plan, operating):
+def run_checks(
+    url: str,
+    query: Callable[..., Any],
+    facility_command: dict[str, Any],
+    plan: dict[str, Any],
+    operating: dict[str, dict[str, Any]],
+):
     """`facility_command` saved the battery, `plan` is its supplied plan and `operating` names the booked right."""
     client = PreviewClient(url)
     client.bootstrap()
 
-    def check(label, condition=True):
+    def check(label: str, condition: bool = True):
         assert condition, label
 
     created = set()
 
-    def become(role):
+    def become(role: str):
         if role not in BUILT_IN and role not in created:
             client.call("profile", {"profile": "admin"})
             client.call(
@@ -72,7 +80,7 @@ def run_checks(url, query, facility_command, plan, operating):
         )
         return initial_frame(client.call("workspace"), "2020-12-15")["id"]
 
-    def refused(path, body):
+    def refused(path: str, body: dict[str, Any]):
         return client.call(path, body, expected=403)["code"] == "access_denied"
 
     facility, trade, book = (
@@ -84,7 +92,7 @@ def run_checks(url, query, facility_command, plan, operating):
     booking = {}  # the booking command a booker prepares from the choices they are offered
     hedge = {}  # the hedge report request a scenario reader prepares
 
-    def facilities(role, frame, may):
+    def facilities(role: str, frame, may):
         directory = {"snapshotId": frame, "selectionPolicy": "all_known_versions_v1"}
         exact = {
             "snapshotId": frame,
@@ -116,7 +124,7 @@ def run_checks(url, query, facility_command, plan, operating):
                 and refused(FACILITIES + "get", exact),
             )
 
-    def setup(role, frame, may):
+    def setup(role: str, frame, may):
         command = dict(
             facility_command,
             snapshotId=frame,
@@ -140,7 +148,7 @@ def run_checks(url, query, facility_command, plan, operating):
                 and refused(FACILITIES + "status", status),
             )
 
-    def scenarios(role, frame, may):
+    def scenarios(role: str, frame, may):
         preview = dict(plan, snapshotId=frame)
         context = {
             "snapshotId": frame,
@@ -204,7 +212,7 @@ def run_checks(url, query, facility_command, plan, operating):
                 and refused(TRADES + "hedges", hedge),
             )
 
-    def rights(role, frame, may):
+    def rights(role: str, frame, may):
         selected = {"snapshotId": frame, "tradeId": trade}
         directory = {"snapshotId": frame, "bookIds": [book], "offset": 0, "limit": 50}
         positions = {
@@ -272,7 +280,7 @@ def run_checks(url, query, facility_command, plan, operating):
                 and refused(TRADES + "valuation", selected),
             )
 
-    def bookings(role, frame, may):
+    def bookings(role: str, frame, may):
         command = dict(booking, plan=dict(booking["plan"], snapshotId=frame))
         status = {"operationId": command["operationId"]}
         if "booking" in may:

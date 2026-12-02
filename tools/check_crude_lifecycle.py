@@ -1,7 +1,9 @@
 """Independent physical/cash lifecycle qualification in an owned disposable database."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -9,7 +11,12 @@ from tools.native_read_transport import select_context_inputs
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest, booked):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    booked: dict[str, Any],
+):
     ties = query(
         "SELECT trim_scale(trading.crude_round_cash(value,2)) FROM (VALUES(1,0.005::numeric),(2,0.015),(3,1.005),(4,1.015),(5,-0.005),(6,-0.015),(7,-1.005),(8,-1.015)) AS oracle(ordinal,value) ORDER BY ordinal;"
     )
@@ -54,10 +61,10 @@ def run_checks(url, query, manifest, booked):
 
     companion = c.call("crude/book", {**terms, "operationId": str(uuid4())})
 
-    def read(ctx=context, selected=trade):
+    def read(ctx: dict[str, str] = context, selected=trade):
         return c.call("crude/operations/read", {"context": ctx, "tradeId": selected})
 
-    def command(key, at="2021-01-05T12:00:00Z", **extra):
+    def command(key: str, at: str = "2021-01-05T12:00:00Z", **extra):
         return dict(
             context=context,
             tradeId=trade,
@@ -71,7 +78,7 @@ def run_checks(url, query, manifest, booked):
             **extra,
         )
 
-    def record(kind, key, **extra):
+    def record(kind: str, key: str, **extra):
         return c.call("crude/operations/" + kind, command(key, **extra))
 
     empty = read()
@@ -236,7 +243,7 @@ def run_checks(url, query, manifest, booked):
         expected=422,
     )
 
-    def invoice(receipt, component, expected_amount, key):
+    def invoice(receipt, component: str, expected_amount: str, key: str):
         body = command(
             key,
             receiptId=receipt,
@@ -442,7 +449,7 @@ def run_checks(url, query, manifest, booked):
         "quantity": "400",
     }
 
-    def native_statement(payload):
+    def native_statement(payload: dict[str, Any]):
         encoded = json.dumps(payload).replace("'", "''")
         return f"security.record_crude_lifecycle('{manifest['catalogId']}','receipt','{encoded}'::jsonb,'2021-01-15T16:00:00Z','{final['context']['contextId']}')"
 

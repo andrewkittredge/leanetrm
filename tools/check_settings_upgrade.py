@@ -1,12 +1,15 @@
 """Settings upgrades preserve prior facts and refuse unreviewed helper drift."""
 
 import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import check_guard, migration_body
 
 
-def run_checks(query, migration):
+def run_checks(query: Callable[[str], Any], migration: Path):
     signatures = re.findall(
         r"\('((?:assistant|security)\.[^']+)','[0-9a-f]{64}',ARRAY",
         migration.read_text(),
@@ -138,7 +141,7 @@ INSERT INTO security.hosted_sessions VALUES('{session}','{human}',1,'2020-01-01'
     )
 
 
-def before_migration(query, migration):
+def before_migration(query: Callable[..., Any], migration):
     if migration.name.endswith(
         ("_operating_policies.sql", "_access_policy_consumers.sql")
     ):

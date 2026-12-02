@@ -1,7 +1,9 @@
 """Guard and install route admission over populated retained capacity sources."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_fact_anchor_upgrade import run_checks as guard_checks
@@ -14,14 +16,14 @@ def run():
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 
-    def wrapper_contract(query):
+    def wrapper_contract(query: Callable[..., Any]):
         return query(
             "SELECT jsonb_build_object('owner',proowner,'definer',prosecdef,'volatile',provolatile,'parallel',proparallel,'strict',proisstrict,'leakproof',proleakproof,"
             "'kind',prokind,'language',prolang,'arguments',proargnames,'return',prorettype,'settings',proconfig,'acl',proacl,'variadic',provariadic,'modes',proargmodes) "
             "FROM pg_proc WHERE oid='trading.verify_gas_transport_capacity_plan(uuid,uuid)'::regprocedure;"
         )
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration):
         if migration.name != "0353_gas_transport_route.sql":
             return
         guard_checks(
@@ -72,7 +74,7 @@ def run():
     def loaded(_):
         return "", "", "", prepared["manifest"]
 
-    def verify(query, _):
+    def verify(query: Callable[..., Any], _):
         f = prepared["f"]
         assert prepared["digest"]() == prepared["before"], (
             "Route installation changed retained capacity, title, custody, cash or physical facts."

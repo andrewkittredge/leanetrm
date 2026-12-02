@@ -2,16 +2,21 @@
 
 import json
 import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import literal_program
 
 
-def run_checks(query, root, manifest, retained):
-    def body(sql):
+def run_checks(
+    query: Callable[[str], Any], root: Path, manifest: dict[str, Any], retained: list
+):
+    def body(sql: str):
         return re.sub(r"(?m)^(BEGIN|COMMIT);\s*$", "", sql)
 
-    def literal(value):
+    def literal(value: dict[str, int | str] | list[Any]):
         return (
             "'"
             + json.dumps(value, separators=(",", ":")).replace("'", "''")

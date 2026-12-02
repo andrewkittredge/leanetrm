@@ -10,7 +10,9 @@ Importers call black76 inside a 60-digit decimal context of their own.
 import functools
 import json
 import pathlib
+from collections.abc import Callable
 from decimal import ROUND_HALF_EVEN, Decimal, getcontext, localcontext
+from typing import Any
 
 QUANTUM = Decimal(1).scaleb(-30)
 
@@ -65,11 +67,11 @@ NEGATIVE = [
 ]
 
 
-def q(value):
+def q(value: Decimal):
     return format(value.quantize(QUANTUM, rounding=ROUND_HALF_EVEN), "f")
 
 
-def rows(inputs, fn):
+def rows(inputs: list[str], fn: Callable[[Any], Any]):
     return [{"x": x, "y": q(fn(Decimal(x)))} for x in inputs]
 
 
@@ -136,7 +138,7 @@ BLACK76_GREEKS = [
 ]
 
 
-def peizer_pratt(deviations, steps):
+def peizer_pratt(deviations: Decimal, steps):
     """The Peizer-Pratt method 2 inversion: the probability whose binomial
     distribution over an odd number of steps has, above its middle, the
     normal distribution's mass below the given number of deviations."""
@@ -161,7 +163,7 @@ def leisen_reimer(right, futures, strike, volatility, years, discount, steps):
     ups, downs = [up**n for n in range(steps + 1)], [down**n for n in range(steps + 1)]
     step_discount = (df.ln() / steps).exp()
 
-    def intrinsic(step, node):
+    def intrinsic(step: int, node: int):
         price = f * ups[step - node] * downs[node]
         return max(price - k if right == "call" else k - price, Decimal(0))
 
@@ -202,8 +204,8 @@ def pi():
 
 
 @functools.cache
-def machin_pi(precision):
-    def atan_inverse(n):
+def machin_pi(precision: int):
+    def atan_inverse(n: int):
         total, power, k, sign = Decimal(0), Decimal(1) / n, 1, 1
         while power:
             total += sign * power / k
@@ -219,7 +221,7 @@ def machin_pi(precision):
         return +value
 
 
-def erf(x):
+def erf(x: Decimal):
     """erf by its Taylor series, 2/sqrt(pi) * sum (-1)^k x^(2k+1) / (k! (2k+1)).
 
     The terms grow to about exp(x^2) before they shrink, so the series runs at
@@ -243,11 +245,17 @@ def erf(x):
     return +value
 
 
-def ncdf(x):
+def ncdf(x: Decimal):
     return (1 + erf(x / Decimal(2).sqrt())) / 2
 
 
-def black76(futures, strike, volatility, years, discount):
+def black76(
+    futures: Decimal | str,
+    strike: Decimal | str,
+    volatility: Decimal | str,
+    years: Decimal | str,
+    discount: str,
+):
     f, k, s, t, df = (
         Decimal(v) for v in (futures, strike, volatility, years, discount)
     )
@@ -275,7 +283,7 @@ def black76_row(futures, strike, volatility, years, discount):
     }
 
 
-def black76_greeks_row(futures, strike, price, seconds):
+def black76_greeks_row(futures, strike, price, seconds: int):
     """The volatility a call price implies at a unit discount, by bisection,
     and the sensitivities there: delta per unit of futures price, gamma per
     unit squared and vega per 1.00 of volatility."""

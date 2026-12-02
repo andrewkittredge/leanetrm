@@ -1,32 +1,36 @@
 """D334 regional closes over HTTP: recording for a session business day, the close in force and replaced history."""
 
+from __future__ import annotations
+
 import json
 import threading
+from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 from uuid import uuid4
 
 from tools.close_session_fixture import draft, grant, publish
 from tools.preview_client import PreviewClient
 
 
-def instant(value):
+def instant(value: str):
     return datetime.fromisoformat(value).isoformat()
 
 
-def snapshot(who, at):
+def snapshot(who: PreviewClient, at: str):
     """A snapshot the session offers at an instant: a recorded close in force or a working snapshot."""
     workspace = who.call("workspace")
     return next(f for f in workspace["frames"] if instant(f["at"]) == instant(at))
 
 
-def client(url, profile):
+def client(url: str, profile: str):
     value = PreviewClient(url)
     value.bootstrap()
     value.call("profile", {"profile": profile})
     return value
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     viewer, editor, approver, admin = (
         client(url, p) for p in ("viewer", "editor", "approver", "admin")
@@ -41,11 +45,11 @@ def run_checks(url, query, manifest):
     )
 
     def record(
-        who,
-        session,
-        day,
-        name="Synthetic regional close",
-        expected=200,
+        who: PreviewClient,
+        session: str,
+        day: str,
+        name: str = "Synthetic regional close",
+        expected: int = 200,
         snapshot=frame["id"],
     ):
         return who.call(
@@ -140,7 +144,9 @@ def run_checks(url, query, manifest):
         )
     )
 
-    def register_sql(members, session="test_utc_close"):
+    def register_sql(
+        members: list[dict[str, int | str]], session: str = "test_utc_close"
+    ):
         pins = [
             {
                 "definitionRevisionId": revision,
@@ -190,7 +196,7 @@ def run_checks(url, query, manifest):
     # Concurrent commands recording the same fact share one publication and both succeed.
     racers, results = [client(url, "approver") for _ in range(2)], []
 
-    def race(who):
+    def race(who: PreviewClient):
         try:
             own = snapshot(who, "2020-12-18T16:00:00Z")
             results.append(
@@ -347,7 +353,7 @@ def run_checks(url, query, manifest):
 
     historical_context = historical.call("workspace")["context"]
 
-    def released(session):
+    def released(session: str):
         bind = f"SELECT security.use_close_session('{catalog}','{session}');"
         return query(f"""SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{issue()}');{select_context_inputs(catalog, historical_context)}SELECT security.use_market_context('{catalog}','{historical_context["contextId"]}');{bind}
           SELECT EXISTS(SELECT 1 FROM security.visible_observations() v WHERE v.observation='{corrected["observationId"]}')::text||'|'||security.market_fact_visible('{catalog}','{revision}','{corrected["observationId"]}')::text;COMMIT;""").splitlines()[
@@ -486,7 +492,7 @@ def run_checks(url, query, manifest):
     }
     outcomes = []
 
-    def capture_once(who):
+    def capture_once(who: PreviewClient):
         try:
             outcomes.append(who.call("market/closes/capture-live", concurrent))
         except BaseException as error:  # noqa: BLE001 - the harness records any failure and reports it

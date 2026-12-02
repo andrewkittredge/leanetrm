@@ -5,6 +5,8 @@ import json
 import queue
 import socket
 import threading
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlsplit
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -61,7 +63,7 @@ class Events:
         except (OSError, ValueError):
             pass
 
-    def next(self, timeout=5):
+    def next(self, timeout: float = 5):
         return self.events.get(timeout=timeout)
 
     def quiet(self):
@@ -84,7 +86,7 @@ class Events:
         self.thread.join(timeout=2)
 
 
-def run_checks(url, manifest, query):
+def run_checks(url: str, manifest: dict[str, Any], query: Callable[[str], Any]):
     live = PreviewClient(url)
     live.bootstrap()
     live.call("profile", {"profile": "viewer"})
@@ -164,7 +166,7 @@ def run_checks(url, manifest, query):
         assert changed["points"][0]["value"] == "29.8", changed["points"][0]
         assert changed["points"][1:] == original["points"][1:]
 
-        def sample(update):
+        def sample(update: dict[str, Any]):
             history = live.call(
                 "history",
                 {
@@ -245,7 +247,7 @@ def run_checks(url, manifest, query):
             "pivotConvention": None,
         }
 
-        def context(update, convention="trading_workspace_v1"):
+        def context(update: dict[str, Any], convention: str = "trading_workspace_v1"):
             return {
                 "snapshotId": update["frame"]["id"],
                 "knowledgeMode": "retained",

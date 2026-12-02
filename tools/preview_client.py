@@ -5,13 +5,13 @@ import collections
 import hashlib
 import http.cookiejar
 import json
-from typing import ClassVar
+from typing import Any, ClassVar
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 
-def initial_frame(workspace, effective_on):
+def initial_frame(workspace: dict[str, Any], effective_on):
     """Select one exact original fixture frame, a built-in close or working frame, excluding saved variants."""
     initial_ids = set(workspace["initialFrameIds"])
     frames = [
@@ -35,7 +35,7 @@ class PreviewClient:
         "exchange": "openetrm_exchange_preview",
     }
 
-    def __init__(self, url, example="baseline"):
+    def __init__(self, url: str, example: str = "baseline"):
         address = urlsplit(url)
         if (
             address.scheme != "http"
@@ -76,10 +76,10 @@ class PreviewClient:
             for child in value:
                 self.remember_inputs(child)
 
-    def reference_headers(self, body, path=""):
+    def reference_headers(self, body: dict[str, Any] | None, path: str = ""):
         selected = {}
 
-        def visit(value):
+        def visit(value: dict[str, Any] | None):
             if isinstance(value, str) and value in self.read_references:
                 selected[value] = self.read_references[value]
             elif isinstance(value, dict):
@@ -100,7 +100,14 @@ class PreviewClient:
                 selected[identifier] = proof
         return {"X-OpenETRM-Read-References": json.dumps(selected)} if selected else {}
 
-    def call(self, path, body=None, expected=200, headers=None, timeout=20):
+    def call(
+        self,
+        path,
+        body=None,
+        expected: int | tuple = 200,
+        headers: dict[str, Any] | None = None,
+        timeout: int = 20,
+    ):
         """POST a body, serialized unless it is already bytes, or GET without one."""
         request_headers = {
             "Origin": self.url,
@@ -186,7 +193,7 @@ class PreviewClient:
         self.remember_inputs(parsed)
         return parsed
 
-    def stream(self, path, body, timeout=20):
+    def stream(self, path: str, body: dict[str, Any], timeout: int = 20):
         """POST and yield each NDJSON frame as parsed; closing the generator closes the response (a client abort)."""
         headers = {
             "Origin": self.url,

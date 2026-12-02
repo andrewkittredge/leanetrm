@@ -1,11 +1,18 @@
 """Unpriced pure-market setup preserves exact source and point coordinates."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from tools.point_trader_mark_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.point_trader_mark_fixture import PointTraderMarkFixture
 
-def setup(f, rejected):
+
+def setup(f: PointTraderMarkFixture, rejected: Callable[[Any, str], None]):
     at = "2020-12-19T16:00:00.000001Z"
     context = f.market_context()
     filters = {
@@ -18,7 +25,9 @@ def setup(f, rejected):
         "eligibility": None,
     }
 
-    def read(selected=filters, *, profile="editor", when=at):
+    def read(
+        selected: dict[str, Any] = filters, *, profile: str = "editor", when: str = at
+    ):
         return json.loads(
             f.call(
                 f"SELECT security.point_trader_mark_setup('{f.catalog}','{context}','{when}',"

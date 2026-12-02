@@ -1,7 +1,11 @@
 """Rollback-only fault probes for the ordinary correction's native boundary."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
-def upgrade_checks(query, migration):
+
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0301_gas_owned_quantity_reconciliation.sql":
         return
     from tools.assistant_context import migration_body
@@ -38,7 +42,9 @@ def upgrade_checks(query, migration):
     )
 
 
-def checks(query, call, command, catalog):
+def checks(
+    query: Callable[..., Any], call: Callable[..., Any], command: str, catalog: str
+):
     # The accepted financial rows remain untouched. These test-only command
     # faults occur after the producer derived its result and before the
     # independent deferred seal reads the stored first-outcome receipt.

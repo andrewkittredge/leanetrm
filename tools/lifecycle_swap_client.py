@@ -5,9 +5,15 @@ use saved review policies and the shared action API; the retired routes remain
 separately tested as unavailable to new commands.
 """
 
+from __future__ import annotations
+
 import json
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 SYNTHETIC_SWAP_REVIEW = {
     "from_at": "2020-01-01T00:00:00Z",
@@ -22,7 +28,7 @@ SYNTHETIC_SWAP_REVIEW = {
 class LifecycleSwapClient:
     def __init__(
         self,
-        client,
+        client: PreviewClient,
         *,
         from_at,
         until_at,
@@ -42,10 +48,10 @@ class LifecycleSwapClient:
         self.retired_checked = set()
         self.rounding_policy = rounding_policy
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str):
         return getattr(self.client, name)
 
-    def with_client(self, client):
+    def with_client(self, client: PreviewClient):
         return LifecycleSwapClient(
             client,
             from_at=self.window[0],
@@ -66,12 +72,12 @@ class LifecycleSwapClient:
             )
         )
 
-    def view(self, context):
+    def view(self, context: dict[str, Any]):
         return self.client.call(
             "lifecycle/view", {**context, "convention": "trading_workspace_v1"}
         )
 
-    def policy(self, action):
+    def policy(self, action: str):
         policy_id = self.key(action, *self.window)
         self.client.call(
             "lifecycle/policies/save",
@@ -88,7 +94,7 @@ class LifecycleSwapClient:
         )
         return policy_id
 
-    def configure(self, preview, action, determination=None):
+    def configure(self, preview: dict[str, Any], action, determination=None):
         data = self.view(preview["context"])
         trade = preview["tradeId"]
         rows = [p for p in data["swapOccurrences"] if p["trade_id"] == trade]
@@ -186,7 +192,7 @@ class LifecycleSwapClient:
         )
         return profile_id
 
-    def configure_net(self, preview):
+    def configure_net(self, preview: dict[str, Any]):
         data = self.view(preview["context"])
         trade = preview["tradeId"]
         retained = [
@@ -234,7 +240,7 @@ class LifecycleSwapClient:
         )
         return profile_id
 
-    def selection(self, action, body, profile_id):
+    def selection(self, action: str, body: dict[str, Any], profile_id):
         preview = body["preview"] if action != "swap.payment" else body
         data = self.view(preview["context"])
         handler = "financial_swap_net" if action == "swap.net" else "financial_swap"
@@ -261,7 +267,7 @@ class LifecycleSwapClient:
         return self.fill(request, action, body)
 
     @staticmethod
-    def fill(request, action, body):
+    def fill(request: dict[str, Any], action, body: dict[str, Any]):
         value = deepcopy(request)
         if action == "swap.determine":
             value["selection"]["determination"] = {
@@ -283,7 +289,13 @@ class LifecycleSwapClient:
             }
         return value
 
-    def call(self, path, body=None, expected=200, **options):
+    def call(
+        self,
+        path: str,
+        body: dict[str, Any] | None = None,
+        expected: int = 200,
+        **options,
+    ):
         try:
             return self.run(path, body, expected, **options)
         except AssertionError as error:
@@ -294,7 +306,13 @@ class LifecycleSwapClient:
                 return json.loads(str(error).split(marker, 1)[1])
             raise
 
-    def run(self, path, body=None, expected=200, **options):
+    def run(
+        self,
+        path: str,
+        body: dict[str, Any] | None = None,
+        expected: int = 200,
+        **options,
+    ):
         if path not in (
             "swaps/settlement/preview",
             "swaps/settlement/net-preview",

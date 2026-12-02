@@ -3,6 +3,8 @@
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 
 from tools.preview_fixture import (
     TENANT,
@@ -25,7 +27,7 @@ CURVE_NAMES = {
 }
 
 
-def fixture(export_path):
+def fixture(export_path: Path):
     data = json.loads(export_path.read_text())
     cat, rev, rcat, rrev = (
         data[k]
@@ -44,7 +46,7 @@ def fixture(export_path):
             return "true" if v else "false"
         return "'" + str(v).replace("'", "''") + "'"
 
-    def insert(table, rows, columns=None):
+    def insert(table: str, rows: list[Any], columns: str | None = None):
         return (
             f"INSERT INTO {table}"
             + (f" ({columns})" if columns else "")
@@ -56,12 +58,12 @@ def fixture(export_path):
     ref = []
     market = []
 
-    def r(table, *rows, columns=None):
+    def r(table: str, *rows, columns: str | None = None):
         ref.append(
             insert("ref_data." + table, [(rcat, rrev, *row) for row in rows], columns)
         )
 
-    def m(table, *rows):
+    def m(table: str, *rows):
         market.append(
             insert("market_data." + table, [(cat, rev, *row) for row in rows])
         )

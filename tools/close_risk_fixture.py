@@ -3,13 +3,14 @@
 import re
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from tools.interval_curve_fixture import next_month
 from tools.preview_fixture import CAT, REV, M, R, identity
 
 
-def prepare(reference, market, security, manifest):
+def prepare(reference: str, market, security, manifest: dict[str, Any]):
     manifest = deepcopy(manifest)
     config = manifest["ppaBookings"]["workloads"]["60"]
     now = datetime.now(UTC)

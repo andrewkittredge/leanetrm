@@ -6,16 +6,20 @@ is a reported qualification miss, never a successful timing or an invitation to
 change financial input policy.
 """
 
+from __future__ import annotations
+
 import hashlib
 import json
 import shlex
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -31,7 +35,7 @@ class ProcessRssSampler:
     belongs to the Python client and never changes the API process or its GC.
     """
 
-    def __init__(self, pid, interval_seconds=0.1, read=None):
+    def __init__(self, pid: int | None, interval_seconds: float = 0.1, read=None):
         from tools.benchmark_interval_series import api_resident_bytes
 
         self.pid, self.interval = pid, interval_seconds
@@ -88,7 +92,7 @@ class ProcessRssSampler:
         }
 
 
-def api_artifacts(pid):
+def api_artifacts(pid: int | None):
     """Hash the private DLLs named by the owned API command, not mutable build output."""
     command = subprocess.run(
         ["ps", "-ww", "-o", "command=", "-p", str(pid)],
@@ -124,15 +128,22 @@ def api_artifacts(pid):
     return result
 
 
-def instant(value):
+def instant(value: datetime):
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
-def midnight(day, zone):
+def midnight(day: str, zone: str):
     return datetime.fromisoformat(day).replace(tzinfo=ZoneInfo(zone)).astimezone(UTC)
 
 
-def expected_value(first, last, zone, minutes=60, peak_start=7, contract_mw=80):
+def expected_value(
+    first: str,
+    last: str,
+    zone: str,
+    minutes: int = 60,
+    peak_start: int = 7,
+    contract_mw: int = 80,
+):
     """Integrate independent weekday civil-time membership; no HTTP output inputs."""
     start, end = midnight(first, zone), midnight(last, zone)
     at = start
@@ -149,7 +160,13 @@ def expected_value(first, last, zone, minutes=60, peak_start=7, contract_mw=80):
     return contract_mw * (hours + 10 * peak_hours), cells, hours, peak_hours
 
 
-def terms(manifest, minutes=60, first="2031-11-01", last="2031-12-01", five=True):
+def terms(
+    manifest: dict[str, Any],
+    minutes: int = 60,
+    first: str = "2031-11-01",
+    last: str = "2031-12-01",
+    five: bool = True,
+):
     from tools.check_ppa_bookings_http import profile_terms
 
     result = profile_terms(manifest)
@@ -201,7 +218,7 @@ def terms(manifest, minutes=60, first="2031-11-01", last="2031-12-01", five=True
 
 
 class HttpFixture:
-    def __init__(self, url, manifest, frame):
+    def __init__(self, url: str, manifest: dict[str, Any], frame):
         self.manifest, self.frame, self.heads = manifest, frame, {}
         self.client = PreviewClient(url)
         self.client.bootstrap()
@@ -218,7 +235,7 @@ class HttpFixture:
     def cutoff(self):
         return self.client.call("interval-series")["knownAt"]
 
-    def revise(self, series, first, values):
+    def revise(self, series, first: str, values: list[Any]):
         body = {
             "requestId": str(uuid4()),
             "seriesId": series,
@@ -234,7 +251,7 @@ class HttpFixture:
         self.heads[series] = result["revision"]
         return result
 
-    def load(self, minutes, first, last):
+    def load(self, minutes: int, first: str, last: str):
         fixture = self.manifest["ppaBookings"]["workloads"][str(minutes)]
         start, end = midnight(first, fixture["zone"]), midnight(last, fixture["zone"])
         step = timedelta(minutes=minutes)
@@ -250,16 +267,16 @@ class HttpFixture:
 
     def preview(
         self,
-        selected_terms,
-        first=None,
-        last=None,
-        quantity="80",
-        scope="draft",
-        ids=None,
+        selected_terms: dict[str, Any],
+        first: str | None = None,
+        last: str | None = None,
+        quantity: str = "80",
+        scope: str = "draft",
+        ids: list[str] | None = None,
         known=None,
         frame=None,
-        detail=None,
-        expected=200,
+        detail: list[str] | None = None,
+        expected: int = 200,
         **changes,
     ):
         body = {
@@ -281,7 +298,14 @@ class HttpFixture:
         body.update(changes)
         return self.client.call("ppa/preview", body, expected=expected)
 
-    def booking_request(self, selected_terms, first, last, book=None, quantity="80"):
+    def booking_request(
+        self,
+        selected_terms: dict[str, Any],
+        first: str,
+        last: str,
+        book: str | None = None,
+        quantity: str = "80",
+    ):
         if book is None:
             book = "d1000000-0000-0000-0000-000000000002"
         body = {
@@ -301,11 +325,25 @@ class HttpFixture:
         }
         return body
 
-    def book(self, selected_terms, first, last, book=None, quantity="80"):
+    def book(
+        self,
+        selected_terms: dict[str, Any],
+        first: str,
+        last: str,
+        book: str | None = None,
+        quantity: str = "80",
+    ):
         body = self.booking_request(selected_terms, first, last, book, quantity)
         return self.client.call("ppa/book", body), body
 
-    def book_resuming(self, selected_terms, first, last, book=None, quantity="80"):
+    def book_resuming(
+        self,
+        selected_terms: dict[str, Any],
+        first: str,
+        last: str,
+        book: str | None = None,
+        quantity: str = "80",
+    ):
         """Integration recovery check, distinct from the single-request benchmark.
 
         Each client attempt cancels before the server's unchanged20s deadline.
@@ -325,7 +363,7 @@ class HttpFixture:
                 )
 
 
-def check_http_reuse(fixture):
+def check_http_reuse(fixture: HttpFixture):
     """Two durable trade bindings share one covered unit calculation in one request."""
     report = {
         "instruments": 1,
@@ -384,7 +422,7 @@ def check_http_reuse(fixture):
     return report
 
 
-def retained_storage(query):
+def retained_storage(query: Callable[[Any], Any]):
     """Application-visible content counts and allocated bytes, including TOAST/indexes."""
     tables = (
         "side_schedules",
@@ -409,14 +447,16 @@ def retained_storage(query):
     return result
 
 
-def storage_delta(before, after):
+def storage_delta(before: dict[str, dict[str, int]], after: dict[str, dict[str, int]]):
     return {
         table: {metric: values[metric] - before[table][metric] for metric in values}
         for table, values in after.items()
     }
 
 
-def run_benchmark(fixture, query, api_pid, dotnet):
+def run_benchmark(
+    fixture: HttpFixture, query: Callable[..., Any], api_pid: int | None, dotnet
+):
     from tools.benchmark_interval_series import environment
 
     metadata = environment(query, dotnet)

@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_actions import fixture as action_fixture
@@ -13,7 +15,7 @@ from tools.check_reference_editing import main
 from tools.preview_fixture import catalogue_fixture, futures_brokers_sql
 
 
-def fixture(root):
+def fixture(root: Path):
     # This consumer values after the front future's final. It selects a dated
     # rate profile whose first pillar remains future then, rather than rolling
     # the expired option-premium pillar silently.
@@ -23,7 +25,13 @@ def fixture(root):
     )
 
 
-def checks(query, manifest, *, configuration_checks=None, carrying="currency_curve_v1"):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    *,
+    configuration_checks: Callable[..., Any] | None = None,
+    carrying: str = "currency_curve_v1",
+):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -41,10 +49,10 @@ def checks(query, manifest, *, configuration_checks=None, carrying="currency_cur
         "('ReadTrades','ReadGasOwnedHoldings') ON CONFLICT DO NOTHING;"
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any] | list[Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -58,7 +66,7 @@ def checks(query, manifest, *, configuration_checks=None, carrying="currency_cur
             f"SELECT security.resolve_operation_context('{catalog}','2026-10-16',NULL);"
         )
 
-    def refuse(sql, code, profile="trader"):
+    def refuse(sql: str, code: str, profile: str = "trader"):
         try:
             call(sql, profile)
         except RuntimeError as error:
@@ -338,7 +346,7 @@ def checks(query, manifest, *, configuration_checks=None, carrying="currency_cur
         f"WHERE(o.catalog_id,o.definition_revision_id,s.contract_id)=('{catalog}','{manifest['revisionId']}','{source['contract']}') ORDER BY o.observed_at,o.id LIMIT 1;"
     )
 
-    def add_final(identity, price, previous=None):
+    def add_final(identity: str, price: str, previous: str | None = None):
         query(
             f"INSERT INTO market_data.observations SELECT catalog_id,'{identity}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,"
             f"source_code,'synthetic_physical_final','{2 if previous else 1}','final_contract_settlement','final','{expiry}',clock_timestamp(),{price},"
@@ -388,7 +396,7 @@ def checks(query, manifest, *, configuration_checks=None, carrying="currency_cur
         "previewHash": "0" * 64,
     }
 
-    def determine(body, terms, position_id=None):
+    def determine(body: dict[str, Any], terms: list[dict[str, Any]], position_id=None):
         # No title has occurred in this fixture. Review the exact empty
         # principal prefix as well as variation margin, including zero cash.
         continuation = {

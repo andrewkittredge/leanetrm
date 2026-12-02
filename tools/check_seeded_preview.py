@@ -1,16 +1,19 @@
 """Independently check weekday demo holdings in the owner's synthetic preview."""
 
+from __future__ import annotations
+
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 
 from tools.preview_client import PreviewClient, initial_frame
 from tools.seed_preview_positions import BOOKS, seed_positions
 
 
-def run_checks(url, run_id, owned_root):
+def run_checks(url: str, run_id: str, owned_root: Path):
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -100,7 +103,7 @@ def run_checks(url, run_id, owned_root):
     print(f"{passed} seeded preview checks passed.", flush=True)
 
 
-def run_swap_book_checks(client, seeded):
+def run_swap_book_checks(client: PreviewClient, seeded: list):
     """Verify the fixture's mixed Book B and separate futures-only Book A scopes."""
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-18")
@@ -118,7 +121,7 @@ def run_swap_book_checks(client, seeded):
         "pivotConvention": None,
     }
 
-    def trades(book):
+    def trades(book: str):
         return {
             r["tradeId"]
             for r in client.call(

@@ -1,18 +1,30 @@
 """Current close choices can retire without changing retained financial facts."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.close_session_fixture import sql_session
 
 
 def check_listings(
-    query, runtime, reject, literal, manifest, close, close_request, pins, members
+    query: Callable[[str], Any],
+    runtime: Callable[..., Any],
+    reject: Callable[[str, Any], None],
+    literal: Callable[[Any], str],
+    manifest: dict[str, Any],
+    close,
+    close_request: str,
+    pins,
+    members: list[dict[str, int | str]],
 ):
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     code = "test_source_inputs"
 
-    def listing(request, expected, name, listed, login="trader"):
+    def listing(
+        request: str, expected: int, name: str, listed: bool, login: str = "trader"
+    ):
         return json.loads(
             runtime(
                 f"SELECT security.publish_close_session_listing('{catalog}','{request}','{code}',1,{expected},'{name}',{str(listed).lower()})::text;",
@@ -28,7 +40,7 @@ def check_listings(
     capture_request = str(uuid4())
     snapshot_id = str(uuid4())
 
-    def capture(request, name):
+    def capture(request: str, name: str):
         return json.loads(
             runtime(
                 f"SELECT security.capture_market_close('{catalog}','{revision}','{request}','{snapshot_id}','{name}','{code}','2020-12-18','exact_selected_inputs_v1','{frame['at']}',{literal(pins)},{literal(members)})::text;"
@@ -53,7 +65,7 @@ def check_listings(
     }
     save_request = str(uuid4())
 
-    def save(request):
+    def save(request: str):
         return json.loads(
             runtime(
                 f"SELECT security.save_close_session('{catalog}','{revision}','{request}',{literal(draft)})::text;"
@@ -101,7 +113,7 @@ def check_listings(
     )
     assert retained[0]["close_id"] == close
 
-    def record(request, name):
+    def record(request: str, name: str):
         return runtime(
             f"SELECT security.register_market_close('{catalog}','{revision}','{request}','{name}','{code}','2020-12-18','{frame['at']}',{literal(pins)},{literal(members)});"
         )

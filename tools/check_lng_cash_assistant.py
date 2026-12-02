@@ -1,7 +1,11 @@
 """LNG certificates use the ordinary reviewed operation at the question's cutoff."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.assistant_context import Contexts
@@ -9,9 +13,19 @@ from tools.assistant_fixture import Fixture
 from tools.fake_model_provider import recording, stream, tool_use
 from tools.preview_client import PreviewClient, initial_frame
 
+if TYPE_CHECKING:
+    from tools.fake_model_provider import FakeProvider
+    from tools.gas_balance_fee_fixture import BalanceFeeService
 
-def run_checks(url, query, manifest, fake, booking):
-    def client(profile):
+
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    fake: FakeProvider,
+    booking: dict[str, Any],
+):
+    def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()
         c.call("profile", {"profile": profile})
@@ -61,17 +75,19 @@ def run_checks(url, query, manifest, fake, booking):
         "retained": None,
     }
 
-    def op(name, body):
+    def op(name: str, body: dict[str, Any]):
         return {
             "operation": "lng.cash." + name + "_v1",
             "inputJson": json.dumps({"body": body, "parameters": {}}),
         }
 
-    def ask(steps, knowledge=None):
+    def ask(steps: list[Any], knowledge: dict[str, str | None] | None = None):
         start = len(fake.received)
         for n, step in enumerate(steps):
 
-            def reply(handler, n=n, step=step):
+            def reply(
+                handler: BalanceFeeService, n: int = n, step: Callable[..., Any] = step
+            ):
                 rows = (
                     []
                     if n == 0

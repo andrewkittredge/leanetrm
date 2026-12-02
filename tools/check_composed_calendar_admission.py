@@ -1,13 +1,20 @@
 """A composition cannot silently acquire scheduled-power generation terms."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
 from tools.synthetic_schedule_stage import copy_stage
 
 
-def run_checks(query, manifest, request, donor):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    request: dict[str, Any],
+    donor: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     source = request["operationId"]
     original = json.loads(
@@ -18,7 +25,7 @@ def run_checks(query, manifest, request, donor):
     original.pop("sideFixings", None)
     literal = lambda value: "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def side(operation, slot):
+    def side(operation: str, slot: int):
         return f"(SELECT h.side_id FROM trading.side_schedule_request_items i JOIN trading.side_schedules h ON(h.catalog_id,h.id)=(i.catalog_id,i.schedule_id) WHERE(i.catalog_id,i.request_id,i.slot)=('{catalog}','{operation}',{slot}))"
 
     accepted = []

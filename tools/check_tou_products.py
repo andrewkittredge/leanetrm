@@ -1,18 +1,20 @@
 """Authored TOU product checks; only invoked against the runner's newly owned fixture."""
 
+from collections.abc import Callable
+
 SEEDED = {"pjm", "nyiso", "isone", "miso", "spp", "ercot", "caiso"}
 
 
-def run_checks(Client, check):
+def run_checks(Client: type, check: Callable[..., None]):
     # One preview session switches demo users; the preview caps concurrent sessions.
     session = Client()
     session.bootstrap()
 
     class As:
-        def __init__(self, profile):
+        def __init__(self, profile: str):
             self.profile = profile
 
-        def call(self, path, body=None, expected=200):
+        def call(self, path, body=None, expected: int = 200):
             session.call("profile", {"profile": self.profile})
             return session.call(path, body, expected=expected)
 

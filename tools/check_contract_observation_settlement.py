@@ -1,19 +1,26 @@
 """Financial cash for retained dated observations; not futures margining."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
 from tools.preview_fixture import CAT, identity
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run(c, context, body, query):
+
+def run(c, context: dict[str, str], body: dict[str, Any], query: Callable[..., Any]):
     if not isinstance(c, LifecycleSwapClient):
         c = LifecycleSwapClient(c, **SYNTHETIC_SWAP_REVIEW)
     frames = c.call("workspace")["frames"]
 
-    def at(prefix):
+    def at(prefix: str):
         return {
             **context,
             "snapshotId": next(f["id"] for f in frames if f["at"].startswith(prefix)),
@@ -28,7 +35,7 @@ def run(c, context, body, query):
         "swaps/editor", {"context": close, "tradeId": trade, "revision": None}
     )["valuation"]["currency"]
 
-    def preview(selected, slot=1):
+    def preview(selected: dict[str, Any], slot: int = 1):
         return {
             "context": selected,
             "tradeId": trade,
@@ -40,7 +47,12 @@ def run(c, context, body, query):
             "roundingPolicy": "currency_minor_units_to_even_v1",
         }
 
-    def command(p, value, version, due=None):
+    def command(
+        p: dict[str, int | str],
+        value: dict[str, Any],
+        version: int,
+        due: str | None = None,
+    ):
         return {
             "preview": p,
             "operationId": str(uuid4()),
@@ -52,7 +64,7 @@ def run(c, context, body, query):
             "correctionDueAt": due,
         }
 
-    def inspect(selected):
+    def inspect(selected: dict[str, Any]):
         return c.call(
             "swaps/settlement/inspect",
             {
@@ -195,7 +207,7 @@ def run(c, context, body, query):
     }
 
 
-def check_unavailable_redetermination(c, settlement):
+def check_unavailable_redetermination(c: PreviewClient, settlement: dict[str, Any]):
     """Posted cash survives missing revised prices; a new determination does not."""
     c.call("profile", {"profile": "trader"})
     try:

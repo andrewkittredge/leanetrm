@@ -1,13 +1,24 @@
 """Native flat-contract operating risk with an independent quantity oracle."""
 
+from __future__ import annotations
+
 from copy import deepcopy
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.exact_values import fraction
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(client, original, hedge_trade_id, context):
+
+def run_checks(
+    client: PreviewClient,
+    original: dict[str, Any],
+    hedge_trade_id,
+    context: dict[str, str],
+):
     frame = context["snapshotId"]
     route = "physical/power-trades/"
     client.call("profile", {"profile": "editor"})

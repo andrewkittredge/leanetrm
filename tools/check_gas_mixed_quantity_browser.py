@@ -3,7 +3,9 @@
 import argparse
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_mixed_quantity_reconciliation import checks
@@ -14,7 +16,7 @@ from tools.owned_lifecycle_browser import build_assets
 from tools.owned_lifecycle_browser import run as run_browser
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = native_fixture(root)
     marker = "UPDATE ref_data.revisions SET state='sealed'"
     assert market.count(marker) == 1
@@ -42,7 +44,13 @@ def main():
     if not args.no_build:
         build_assets(args.dotnet.resolve())
 
-    def correct(query, manifest, packet, *, call):
+    def correct(
+        query: Callable[..., Any],
+        manifest: dict[str, Any],
+        packet: dict[str, Any],
+        *,
+        call: Callable[..., Any],
+    ):
         catalog, tenant, workspace = (
             manifest[k] for k in ["catalogId", "tenantId", "workspaceId"]
         )
@@ -84,7 +92,7 @@ def main():
             }
         ]
 
-        def literal(value):
+        def literal(value: list[dict[str, int | str]]):
             return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
         token = query(

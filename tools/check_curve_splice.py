@@ -1,10 +1,20 @@
 """Native persistence consumers and publication guards for a delivery splice."""
 
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 
 
 def run_checks(
-    query, manifest, contracts, parent, lookup, save, publish, preview, exact
+    query,
+    manifest,
+    contracts,
+    parent,
+    lookup,
+    save: Callable[..., Any],
+    publish: Callable[..., Any],
+    preview,
+    exact,
 ):
     branches = []
     for name, chosen in [("before", contracts[:3]), ("after", contracts[3:])]:
@@ -102,7 +112,7 @@ def run_checks(
         f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','approver','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',120);"
     )
 
-    def refuse(change, code):
+    def refuse(change: str, code: str):
         try:
             query(f"""BEGIN;{change}
               SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');

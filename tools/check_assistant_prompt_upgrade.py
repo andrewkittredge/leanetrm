@@ -1,13 +1,16 @@
 """Prompt/context migrations refuse drift in every helper they rely on."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import migration_body
 from tools.check_fact_anchor_upgrade import run_checks as check_helpers
 
 
-def run_checks(query, migration):
+def run_checks(query: Callable[[str], Any], migration: Path):
     number = migration.name[:4]
     installation = migration.name.endswith("_assistant_installation_prompts.sql")
     contracts = json.loads(migration.read_text().split("$assistant_helpers$")[1])

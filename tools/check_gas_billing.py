@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from typing import Any
+
 from tools.check_physical_operations import january_delivery_frame
 
 """Synthetic native-day cash determinations, immutable corrections and recovery."""
@@ -9,7 +12,13 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(
-    url, query=None, manifest=None, *, dotnet=None, benchmark=False, api_pid=None
+    url,
+    query: Callable[[str], Any] | None = None,
+    manifest=None,
+    *,
+    dotnet=None,
+    benchmark: bool = False,
+    api_pid=None,
 ):
     c = PreviewClient(url)
     c.bootstrap()
@@ -103,7 +112,7 @@ def run_checks(
     )
     obligation = view["rows"][0]["obligationId"]
 
-    def quantity(amount, previous=None):
+    def quantity(amount: str, previous=None):
         return c.call(
             "gas/quantities/record",
             {

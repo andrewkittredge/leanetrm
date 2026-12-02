@@ -1,24 +1,31 @@
 """Independent source, authority and unsupported-correction counterexamples."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
 
 from tools.authority_wait import lock_holder
 from tools.gas_park_loan_fixture import rejected
 
+if TYPE_CHECKING:
+    from tools.gas_park_loan_fixture import ParkLoanFixture
+
 
 def checks(
-    f,
-    booking,
-    booked,
-    accepted,
-    operation,
+    f: ParkLoanFixture,
+    booking: dict[str, Any],
+    booked: dict[str, Any],
+    accepted: dict[str, Any],
+    operation: str,
     original_context,
-    advance,
-    read,
-    command,
-    partial_return,
+    advance: dict[str, str | None],
+    read: Callable[..., Any],
+    command: Callable[..., Any],
+    partial_return: dict[str, str | None],
 ):
     catalog, trade = f.catalog, booked["tradeId"]
     original_at, original_day = f.at, f.day

@@ -1,8 +1,11 @@
 """Additional explicitly synthetic instruments, booked through ordinary operations."""
 
+from __future__ import annotations
+
 import json
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid5
 
 from tools.ppa_demo_terms import profile_terms
@@ -14,7 +17,7 @@ from tools.synthetic_side_calendars import all_dates_policy
 NAMESPACE = UUID("e1000000-0000-0000-0000-000000000003")
 
 
-def owned_client(url, run_id, owned_root):
+def owned_client(url: str, run_id: str, owned_root: Path):
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()
@@ -37,7 +40,7 @@ def owned_client(url, run_id, owned_root):
     return c
 
 
-def seed_heat_rates(c):
+def seed_heat_rates(c: PreviewClient):
     frames = sorted(execution_frames(c.call("workspace")), key=lambda f: f["at"])
     commands = []
     payment = {
@@ -73,7 +76,7 @@ def seed_heat_rates(c):
             ("pay_power", "250", "8", "-1"),
         ]:
 
-            def side(index, quantity):
+            def side(index: dict[str, Any], quantity: str | None):
                 return {
                     "calendarPolicy": all_dates_policy(observation=True),
                     "basis": "period_total",
@@ -159,7 +162,7 @@ def seed_heat_rates(c):
     return [c.call("swaps/book", body) for body in commands]
 
 
-def seed_ppas(c, manifest):
+def seed_ppas(c: PreviewClient, manifest: dict[str, Any]):
     frame = min(execution_frames(c.call("workspace")), key=lambda f: f["at"])
     physical = profile_terms(manifest)
     virtual = deepcopy(physical)

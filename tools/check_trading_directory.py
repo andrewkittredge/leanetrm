@@ -1,10 +1,25 @@
 """Deferred booking prices preserve the exact authorized trading report."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 
 def check_unusable_marks(
-    c, check, query, manifest, workspace, frame, context, view, holdings
+    c: PreviewClient,
+    check: Callable[..., Any],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    workspace: dict[str, Any],
+    frame: dict[str, Any],
+    context: dict[str, Any],
+    view,
+    holdings,
 ):
     """Append valid source revisions, without bypassing any immutable-data guard."""
     held = {row["contractId"] for row in holdings}
@@ -23,7 +38,7 @@ def check_unusable_marks(
     by_id = {row["id"]: row for row in workspace["observations"]}
     catalog = str(UUID(manifest["catalogId"]))
 
-    def append(predecessor, state):
+    def append(predecessor: str, state: str):
         identifier = str(uuid4())
         result = query(f"""INSERT INTO market_data.observations
           (catalog_id,id,definition_revision_id,series_id,reference_catalog_id,reference_revision_id,
@@ -99,7 +114,12 @@ def check_unusable_marks(
             append(preliminary, "final")
 
 
-def run_checks(c, check, query, manifest):
+def run_checks(
+    c: PreviewClient,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+):
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
     workspace = c.call("workspace")

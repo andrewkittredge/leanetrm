@@ -1,6 +1,8 @@
 """Additive location checks inside check_reference_schema's owned cluster only."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CAT = "10000000-0000-0000-0000-000000000001"
@@ -8,7 +10,7 @@ REV = "d0000000-0000-0000-0000-000000000001"
 KEY = f"'{CAT}','{REV}'"
 
 
-def run_checks(query, reject):
+def run_checks(query: Callable[..., Any], reject: Callable[..., None]):
     query(
         (ROOT / "db/migrations/0004_location_coordinates.sql").read_text(),
         label="location coordinate migration applies to existing retained reference data",
@@ -40,7 +42,7 @@ def run_checks(query, reject):
         )
     columns = "(catalog_id,revision_id,code,name,type_code,latitude,longitude)"
 
-    def insert(code, kind, lat, lon):
+    def insert(code: str, kind: str, lat: str, lon: str):
         return f"INSERT INTO ref_data.locations {columns} VALUES ({KEY},'{code}','Synthetic location','test_{kind}',{lat},{lon});"
 
     query(

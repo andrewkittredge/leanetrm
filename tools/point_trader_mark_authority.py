@@ -2,21 +2,23 @@
 
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
 from tools.point_trader_mark_fixture import literal
 
 
-def authority(f, rejected):
+def authority(f, rejected: Callable[[Any, str], None]):
     q, manifest = f.query, f.manifest
     role = q("SELECT id FROM security.roles WHERE code='market_data_editor';")
     actor = q(
         "SELECT principal_id FROM security.identity_bindings WHERE subject='editor';"
     )
 
-    def install(permission, missing, ids):
+    def install(permission: str, missing: bool, ids: list[str]):
         temporary, first, successor = ids
         initial = (
             ""
@@ -32,7 +34,7 @@ def authority(f, rejected):
         )
         return temporary, first, successor
 
-    def restore(permission, ids):
+    def restore(permission: str, ids: list[str]):
         temporary, first, successor = ids
         q(
             f"BEGIN;DELETE FROM security.role_grants WHERE id IN('{first}','{successor}');DELETE FROM security.role_permissions WHERE role_id='{temporary}';"

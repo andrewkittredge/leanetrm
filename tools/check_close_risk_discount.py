@@ -1,8 +1,12 @@
 """Independent enabled-discount receipt control for the existing-close worker."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, date
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.check_ppa_bookings_http import profile_terms
@@ -10,8 +14,12 @@ from tools.close_session_fixture import record
 from tools.exact_values import fraction, instant, rounded
 from tools.synthetic_side_calendars import all_dates_policy
 
+if TYPE_CHECKING:
+    from tools.benchmark_ppa_http import HttpFixture
+    from tools.preview_client import PreviewClient
 
-def prepare_discount(reference, market, security, manifest):
+
+def prepare_discount(reference: str, market: str, security, manifest: dict[str, Any]):
     """One exact native hour supports the historical discount control."""
     from datetime import datetime
 
@@ -66,7 +74,15 @@ def prepare_discount(reference, market, security, manifest):
     return reference, market, security, manifest
 
 
-def run_checks(owner, fixture, query, manifest, request, due, work):
+def run_checks(
+    owner: PreviewClient,
+    fixture: HttpFixture,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    request: dict[str, dict[str, Any]],
+    due: Callable[[dict[str, Any]], None],
+    work: Callable[..., Any],
+):
     frames = owner.call("workspace")["frames"]
     frame = next(
         f
@@ -164,7 +180,15 @@ def run_checks(owner, fixture, query, manifest, request, due, work):
     check_floating_pair(owner, fixture.client, query, manifest, request, due, work)
 
 
-def check_floating_pair(owner, trader, query, manifest, request, due, work):
+def check_floating_pair(
+    owner: PreviewClient,
+    trader: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    request: dict[str, dict[str, Any]],
+    due: Callable[..., None],
+    work: Callable[[Any], Any],
+):
     """Existing-close scope and receipts retain both independent floating sides."""
     import json
 

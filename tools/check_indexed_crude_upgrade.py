@@ -1,7 +1,12 @@
 """Populate the predecessor through admitted booking/receipt operations, then upgrade."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import capture_context, runtime_query
@@ -10,7 +15,7 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def check_lifecycle_guard(query, migration):
+def check_lifecycle_guard(query: Callable[..., Any], migration: Path):
     signature = "security.require_crude_lifecycle(uuid,uuid,boolean)"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure)")
     guard = (
@@ -41,7 +46,12 @@ def check_lifecycle_guard(query, migration):
     )
 
 
-def run_checks(url, query, manifest, migrations):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    migrations: list[Path],
+):
     assert (
         migrations
         and query("SELECT to_regclass('trading.crude_assessment_sides') IS NULL") == "t"
@@ -99,7 +109,7 @@ def run_checks(url, query, manifest, migrations):
     trade, cat = booked["tradeId"], manifest["catalogId"]
     requests = []
 
-    def record(kind, **fields):
+    def record(kind: str, **fields):
         request = dict(
             context=context,
             tradeId=trade,
@@ -257,11 +267,17 @@ def run_checks(url, query, manifest, migrations):
     )
 
 
-def indexed_predecessor(c, query, manifest, context, fixed):
+def indexed_predecessor(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context: dict[str, str],
+    fixed: dict[str, Any],
+):
     """Retain a pre-allocation payment with the original accepted raw wire form."""
     catalog = c.call("crude/catalog", context)
 
-    def source(name):
+    def source(name: str):
         row = next(s for s in catalog["assessment"]["sources"] if s["curve"] == name)
         return {k: row[k] for k in ("curve", "contractId", "seriesId")}
 
@@ -301,7 +317,7 @@ def indexed_predecessor(c, query, manifest, context, fixed):
     cat = manifest["catalogId"]
     version = 0
 
-    def record(kind, **fields):
+    def record(kind: str, **fields):
         nonlocal version
         request = dict(
             context={

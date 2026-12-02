@@ -1,19 +1,22 @@
 """The bounded fact-anchor upgrade refuses changed definer boundaries."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(
-    query,
-    migration,
+    query: Callable[..., Any],
+    migration: Path,
     *,
-    number="0223",
-    guard="fact_anchor_upgrade",
-    signatures=None,
-    preserve_identity=False,
-    private_copies=None,
+    number: str = "0223",
+    guard: str = "fact_anchor_upgrade",
+    signatures: list[str] | tuple | None = None,
+    preserve_identity: bool = False,
+    private_copies: dict[str, str] | None = None,
 ):
     changes = []
     signatures = signatures or (

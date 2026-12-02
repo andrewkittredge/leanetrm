@@ -2,11 +2,16 @@
 recovery; owned synthetic preview only. The checks take the agent-worker lock over from whichever session holds it,
 as another preview process would, and give it up at the end."""
 
+from __future__ import annotations
+
 import hashlib
 import json
 import secrets
 import subprocess
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.assistant_context import (
@@ -25,6 +30,9 @@ from tools.check_model_qualification import command as provider_command
 from tools.check_model_qualification import terms
 from tools.check_model_versions import capabilities
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
+
 MODELS, PROVIDERS = "settings/ai/models", "settings/ai/providers"
 EMPTY = "00000000-0000-0000-0000-000000000000"
 KEY = "sk-synthetic-provider-test-key-Zq7v"
@@ -35,7 +43,7 @@ HOLDERS = f"SELECT pid FROM pg_locks WHERE locktype='advisory' AND classid=0 AND
 RECORDS = state("model_calls", "model_call_outcomes")
 
 
-def released(query):
+def released(query: Callable[..., Any]):
     """Returns once no session holds the agent-worker lock; a backend lets go of it after its client has gone."""
     deadline = time.monotonic() + 5
     while query(f"SELECT count(*) FROM({HOLDERS})h;") != "0":
@@ -43,7 +51,7 @@ def released(query):
         time.sleep(0.05)
 
 
-def check_upgrade(query, migration):
+def check_upgrade(query: Callable[[str], Any], migration: str):
     check_guard(
         query,
         migration,
@@ -62,7 +70,7 @@ def check_upgrade(query, migration):
     )
 
 
-def check_start_upgrade(query, migration):
+def check_start_upgrade(query: Callable[[str], Any], migration: str):
     check_guard(
         query,
         migration,
@@ -81,7 +89,7 @@ def check_start_upgrade(query, migration):
     )
 
 
-def check_directory_upgrade(query, migration):
+def check_directory_upgrade(query: Callable[[str], Any], migration: str):
     check_guard(
         query,
         migration,
@@ -112,7 +120,13 @@ class Worker:
     """A session holding the agent-worker lock, as another preview process would: it ends the current holder's
     connection, takes the lock and, unless told not to, starts the next generation."""
 
-    def __init__(self, psql, environment, query, start=True):
+    def __init__(
+        self,
+        psql: list[Path | str],
+        environment: dict[str, str],
+        query: Callable[..., Any],
+        start: bool = True,
+    ):
         self.query = query
         query(f"SELECT pg_terminate_backend(pid) FROM({HOLDERS})h;")
         released(query)
@@ -133,11 +147,11 @@ class Worker:
             int(self.run("SELECT assistant.start_worker();")) if start else None
         )
 
-    def run(self, sql):
+    def run(self, sql: str):
         self.send(sql)
         return self.receive()
 
-    def send(self, sql):
+    def send(self, sql: str):
         self.process.stdin.write(f"{sql}\n\\echo WORKER_DONE\n")
         self.process.stdin.flush()
 
@@ -155,7 +169,7 @@ class Worker:
         released(self.query)
 
 
-def bytea(value):
+def bytea(value: bytes):
     """`value` as SQL that reads the same whatever the session's standard_conforming_strings."""
     return f"decode('{value.hex()}','hex')"
 
@@ -172,13 +186,19 @@ def usage(*dimensions):
     )
 
 
-def run_checks(query, psql, manifest, environment, admin):
+def run_checks(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    admin: PreviewClient,
+):
     """`admin` is a session of the preview administrator, shared with the other modules."""
     contexts = Contexts(query, manifest)
     configure_probe(admin)
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -201,7 +221,7 @@ def run_checks(query, psql, manifest, environment, admin):
 
     # token_cost_v1 over revisions built for the check, never stored: exact rates per million tokens, and an
     # optional tier that prices every dimension once uncached input, cache read and cache write exceed it.
-    def cost(rates, counts, tier="NULL,NULL,NULL,NULL,NULL"):
+    def cost(rates: str, counts: str, tier: str = "NULL,NULL,NULL,NULL,NULL"):
         revision = (
             f"ROW(gen_random_uuid(),1,'rates',gen_random_uuid(),gen_random_uuid(),'usd',{rates},{tier},now(),NULL,"
             "gen_random_uuid(),now())::assistant.price_revisions"
@@ -313,7 +333,7 @@ def run_checks(query, psql, manifest, environment, admin):
     )
     attested = requalify()
 
-    def add_model(identifier, **facts):
+    def add_model(identifier: str, **facts):
         added = admin.call(
             f"{MODELS}/add",
             {
@@ -332,12 +352,12 @@ def run_checks(query, psql, manifest, environment, admin):
     )
 
     def price(
-        model,
-        sequence,
-        rates=RATES,
-        tier="NULL,NULL,NULL,NULL,NULL",
-        starts="2020-01-01",
-        ends="NULL",
+        model: str,
+        sequence: int,
+        rates: str = RATES,
+        tier: str = "NULL,NULL,NULL,NULL,NULL",
+        starts: str = "2020-01-01",
+        ends: str = "NULL",
     ):
         currency = usd if rates != "withdrawal" else "NULL,NULL,NULL"
         kind, rates = (
@@ -387,10 +407,10 @@ def run_checks(query, psql, manifest, environment, admin):
     digest = hashlib.sha256(token).hexdigest()
 
     def open_sql(
-        model,
-        operation=None,
-        reasoning="'low'",
-        limit="256",
+        model: str,
+        operation: str | None = None,
+        reasoning: str = "'low'",
+        limit: str = "256",
         key_digest=None,
         generation=None,
     ):
@@ -399,14 +419,14 @@ def run_checks(query, psql, manifest, environment, admin):
             f"{key_digest or repr(digest)},{worker.generation if generation is None else generation})"
         )
 
-    def opened(model, profile="admin", **arguments):
+    def opened(model: str, profile: str = "admin", **arguments):
         return json.loads(
             contexts.runtime(
                 profile, f"SELECT {open_sql(model, **arguments)}::text;"
             ).splitlines()[-1]
         )
 
-    def refusal(model, code, profile="admin", **arguments):
+    def refusal(model: str, code: str, profile: str = "admin", **arguments):
         contexts.runtime(
             profile, refused(f"PERFORM {open_sql(model, **arguments)};", code)
         )
@@ -416,11 +436,11 @@ def run_checks(query, psql, manifest, environment, admin):
 
     def close(
         call,
-        outcome="'succeeded'",
-        served="'model-synthetic-tested'",
-        status="'recognized'",
-        counts=recognized_usage,
-        with_token=None,
+        outcome: str = "'succeeded'",
+        served: str = "'model-synthetic-tested'",
+        status: str = "'recognized'",
+        counts: str = recognized_usage,
+        with_token: bytes | None = None,
     ):
         presented = "NULL" if with_token == "NULL" else bytea(with_token or token)
         return query(
@@ -703,7 +723,7 @@ def run_checks(query, psql, manifest, environment, admin):
         == "1",
     )
 
-    def outcome(model, served="'model-synthetic-tested'", **closing):
+    def outcome(model: str, served: str = "'model-synthetic-tested'", **closing):
         test = opened(model)["opened"]["call"]
         close(test, served=served, **closing)
         return record(test)
@@ -992,7 +1012,7 @@ def run_checks(query, psql, manifest, environment, admin):
         opened(tested, operation=repr(abandoned_operation)) == {"test": interrupted},
     )
 
-    def background(statement):
+    def background(statement: str):
         """Runs `statement` in the preview administrator's context in a session of its own, returning that session."""
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("

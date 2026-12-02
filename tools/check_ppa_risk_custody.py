@@ -1,14 +1,27 @@
 """PPA workers reconstruct their own inputs and reject unadmitted descendants."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import date, timedelta
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.native_read_transport import select_owned_inputs
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(c, query, manifest, request, ppa_trade):
+
+def run_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    request: dict[str, Any],
+    ppa_trade,
+):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -47,7 +60,7 @@ def run_checks(c, query, manifest, request, ppa_trade):
         )
     )
 
-    def worker(sql):
+    def worker(sql: str):
         return query("SET SESSION AUTHORIZATION preview_risk_worker;" + sql)
 
     claims = [

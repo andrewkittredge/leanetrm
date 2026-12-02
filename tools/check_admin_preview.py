@@ -1,9 +1,10 @@
 """Workspace administration behavior; only run in the owned preview check suite."""
 
+from collections.abc import Callable
 from uuid import uuid4
 
 
-def run_checks(Client, check):
+def run_checks(Client: type, check: Callable[..., None]):
     viewer = Client()
     viewer.bootstrap()
     viewer.call("profile", {"profile": "viewer"})

@@ -1,10 +1,14 @@
 """Exercise-term booking, independent native admission and retained group times."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_pricing import request, staged_booking
@@ -31,12 +35,12 @@ def run_checks(url, query, manifest, run_worker, browse=None):
         "leadHours": 6,
     }
 
-    def book(body):
+    def book(body: dict[str, Any]):
         saved = c.call("gas/composition/book", body)
         assert c.call("gas/composition/book", body) == saved
         return saved
 
-    def rows(saved, table, fields, order):
+    def rows(saved: dict[str, Any], table: str, fields: str, order: str):
         result = query(
             f"SELECT coalesce(jsonb_agg(jsonb_build_array({fields}) ORDER BY {order}),'[]') FROM trading.gas_exercise_{table} WHERE instrument_id='{saved['instrumentId']}';"
         )
@@ -152,7 +156,7 @@ def run_checks(url, query, manifest, run_worker, browse=None):
     )
     assert deny == "[]", deny
 
-    def reject(original, rights):
+    def reject(original: dict[str, Any], rights: list[dict[str, Any]]):
         invalid = {**original, "operationId": str(uuid4()), "exerciseRights": rights}
         assert (
             c.call("gas/composition/book", invalid, expected=422)["code"]
@@ -265,7 +269,13 @@ def run_checks(url, query, manifest, run_worker, browse=None):
     )
 
 
-def publish_editor_volatility(writer, manifest, curve, expected_revision, value):
+def publish_editor_volatility(
+    writer: PreviewClient,
+    manifest: dict[str, Any],
+    curve: str,
+    expected_revision: int,
+    value: str,
+):
     day = "2020-12-18"
     source = {
         "definitionRevisionId": manifest["revisionId"],
@@ -359,7 +369,7 @@ def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, bro
     )
     saved = c.call("gas/composition/book", call)
 
-    def editor(ctx, expected=200):
+    def editor(ctx: dict[str, str], expected: int = 200):
         return c.call(
             "gas/composition/editor",
             {"context": ctx, "tradeId": saved["tradeId"]},
@@ -369,7 +379,7 @@ def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, bro
     assert editor(context, 422)["code"] == "exercise_marks"
     shared = {**context, "convention": "trading_workspace_v1"}
 
-    def holding(trade):
+    def holding(trade: dict[str, Any]):
         return c.call(
             "trading/position",
             {
@@ -502,7 +512,7 @@ def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, bro
     )
 
     # A zero projected payment still selects its curve. Only PV knows it needs no volatility or correlation.
-    def spread(spread_amount):
+    def spread(spread_amount: str):
         spread = deepcopy(base)
         spread["physicalSides"][0].update(
             {key: path[key] for key in ("pipeline", "zone", "deliveryPoint", "product")}
@@ -691,7 +701,7 @@ def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, bro
     worked["physicalSides"][0]["deliveryPoint"] = "synthetic_worked_point"
     worked_saved = c.call("gas/composition/book", worked)
 
-    def worked_editor(ctx, expected=200):
+    def worked_editor(ctx: dict[str, str], expected: int = 200):
         return c.call(
             "gas/composition/editor",
             {"context": ctx, "tradeId": worked_saved["tradeId"]},
@@ -742,7 +752,9 @@ def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, bro
     )
 
 
-def check_unpriced_ticket(c, context, call):
+def check_unpriced_ticket(
+    c: PreviewClient, context: dict[str, Any], call: dict[str, Any]
+):
     unpriced = deepcopy(call)
     unpriced.update(operationId=str(uuid4()))
     path = next(
@@ -759,7 +771,7 @@ def check_unpriced_ticket(c, context, call):
     )
     structurally_booked = c.call("gas/composition/book", unpriced)
 
-    def read(saved):
+    def read(saved: dict[str, Any]):
         return c.call(
             "tickets/trade",
             {
@@ -876,7 +888,16 @@ def check_unpriced_ticket(c, context, call):
     )
 
 
-def election_checks(c, query, manifest, context, fixed, cash, plain, run_worker):
+def election_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    fixed,
+    cash: dict[str, Any],
+    plain,
+    run_worker: Callable[..., Any],
+):
     from tools.check_booked_side_programs import runtime_query
 
     cat = manifest["catalogId"]
@@ -915,10 +936,12 @@ def election_checks(c, query, manifest, context, fixed, cash, plain, run_worker)
     )["context"]
     prior = {**context, "knowledgeMode": "retained", "contextId": pin["contextId"]}
 
-    def read(ctx=context, **kwargs):
+    def read(ctx: dict[str, str] = context, **kwargs):
         return c.call("gas/exercise/read", dict(context=ctx, **selected), **kwargs)
 
-    def row(day, outcome, previous=None, effective=at):
+    def row(
+        day: str, outcome: str | None, previous: str | None = None, effective: str = at
+    ):
         return {
             "right": 0,
             "fromDate": day,
@@ -940,7 +963,7 @@ def election_checks(c, query, manifest, context, fixed, cash, plain, run_worker)
             elections=entries,
         )
 
-    def record(body, **options):
+    def record(body: dict[str, Any], **options):
         return c.call("gas/exercise/record", body, **options)
 
     assert read()["elections"] == []
@@ -948,7 +971,7 @@ def election_checks(c, query, manifest, context, fixed, cash, plain, run_worker)
     recorded = record(batch)
     d1, d2 = [r["revisionId"] for r in recorded["elections"]]
 
-    def ticket(ctx):
+    def ticket(ctx: dict[str, str]):
         return c.call(
             "tickets/trade",
             {
@@ -1000,7 +1023,7 @@ def election_checks(c, query, manifest, context, fixed, cash, plain, run_worker)
         effectiveAt=at,
     )
 
-    def prepare(selection, **options):
+    def prepare(selection: dict[str, Any], **options):
         return c.call("gas/exercise/prepare", selection, **options)
 
     stale = prepare(selection)["command"]
@@ -1032,7 +1055,7 @@ def election_checks(c, query, manifest, context, fixed, cash, plain, run_worker)
     assert [r["outcome"] for r in read()["elections"]] == ["exercised", "abandoned"]
     assert read(prior)["elections"] == []
 
-    def editor(ctx=context, expected=200):
+    def editor(ctx: dict[str, str] = context, expected: int = 200):
         return c.call(
             "gas/composition/editor",
             {"context": ctx, "tradeId": saved["tradeId"]},
@@ -1208,13 +1231,13 @@ def election_checks(c, query, manifest, context, fixed, cash, plain, run_worker)
         "portfolio/risk/jobs", {"requestId": str(uuid4()), "request": request}
     )
 
-    def worker(sql):
+    def worker(sql: str):
         return query("SET SESSION AUTHORIZATION preview_risk_worker;" + sql)
 
-    def native(trade):
+    def native(trade: dict[str, Any]):
         return f"security.read_gas_exercise_elections('{cat}','{trade['tradeId']}','{trade['instrumentId']}')"
 
-    def denied(sql):
+    def denied(sql: str):
         worker(
             f"DO $probe$ BEGIN BEGIN PERFORM {sql};RAISE EXCEPTION 'Election scope bypassed';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END$probe$;"
         )
@@ -1387,7 +1410,15 @@ def election_checks(c, query, manifest, context, fixed, cash, plain, run_worker)
 
 
 def check_contract_delivery_conflict(
-    c, risk, context, shared, call, batch, plain, second_day, present
+    c: PreviewClient,
+    risk: PreviewClient,
+    context: dict[str, Any],
+    shared: dict[str, str],
+    call: dict[str, Any],
+    batch: dict[str, Any],
+    plain: dict[str, Any],
+    second_day: str,
+    present: Fraction,
 ):
     saved = c.call("gas/composition/book", {**call, "operationId": str(uuid4())})
     c.call(
@@ -1400,7 +1431,7 @@ def check_contract_delivery_conflict(
         },
     )
 
-    def editor(ctx=context):
+    def editor(ctx: dict[str, str] = context):
         return c.call(
             "gas/composition/editor", {"context": ctx, "tradeId": saved["tradeId"]}
         )
@@ -1516,7 +1547,14 @@ def check_contract_delivery_conflict(
     )
 
 
-def ticket_authority_expiry(risk, query, manifest, context, saved, pending_head):
+def ticket_authority_expiry(
+    risk: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    saved: dict[str, Any],
+    pending_head,
+):
     request = {
         "context": context,
         "tradeId": saved["tradeId"],
@@ -1590,7 +1628,14 @@ def ticket_authority_expiry(risk, query, manifest, context, saved, pending_head)
 
 
 def amend_rights(
-    query, manifest, saved, rights, at, *, swing_rights=None, before_commit=""
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    saved: dict[str, Any],
+    rights: list[Any],
+    at: str,
+    *,
+    swing_rights: list[Any] | None = None,
+    before_commit: str = "",
 ):
     """Stage the unchanged retained Sides through the native API and amend just the right terms."""
     cat = manifest["catalogId"]
@@ -1619,16 +1664,16 @@ def amend_rights(
 
 
 def stage_gas_composition(
-    query,
-    manifest,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
     inst,
-    body,
-    at,
+    body: dict[str, Any],
+    at: str,
     *,
-    refusal=None,
-    attest=None,
-    before_commit="",
-    commit=True,
+    refusal: str | None = None,
+    attest: Callable[..., Any] | None = None,
+    before_commit: str = "",
+    commit: bool = True,
 ):
     """Stage and publish, returning the receipt or the final JSON fixture observation."""
     from tools.check_booked_side_programs import runtime_query
@@ -1652,7 +1697,7 @@ def stage_gas_composition(
       JOIN trading.sides s ON(s.catalog_id,s.id)=(m.catalog_id,m.side_id) WHERE(m.catalog_id,m.instrument_id)=('{cat}','{inst}');""")
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     command = literal(body)
@@ -1689,7 +1734,7 @@ def stage_gas_composition(
     return json.loads(result.splitlines()[-1])
 
 
-def publish_daily_point(c, context, source):
+def publish_daily_point(c: PreviewClient, context: dict[str, Any], source: str):
     c.call("profile", {"profile": "editor"})
     inputs = next(s for s in c.call("custom-curves")["sources"] if s["code"] == source)
     contracts = [
@@ -1773,7 +1818,16 @@ def publish_daily_point(c, context, source):
     return published
 
 
-def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
+def worked_routes(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    call: dict[str, Any],
+    base: dict[str, Any],
+    run_worker: Callable[..., Any],
+    browse,
+):
     from tools.check_booked_side_programs import runtime_query
     from tools.preview_client import initial_frame
 
@@ -1798,7 +1852,7 @@ def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
         "implementation": "published_custom_curve_projection_v1",
     }
 
-    def book_trade(terms):
+    def book_trade(terms: dict[str, Any]):
         return c.call("gas/composition/book", terms)
 
     held = book_trade(body)
@@ -1816,7 +1870,7 @@ def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
     )["context"]
     prior = {**context, "knowledgeMode": "retained", "contextId": pin["contextId"]}
 
-    def elect(trade, day, outcome, at, previous=None):
+    def elect(trade: dict[str, Any], day: str, outcome: str, at: str, previous=None):
         return c.call(
             "gas/exercise/record",
             {
@@ -1848,10 +1902,10 @@ def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
     # Known at the opening close, effective at the next one.
     elect(held, "2021-01-16", "abandoned", "2021-01-01T08:00:00Z", first)
 
-    def shared(ctx):
+    def shared(ctx: dict[str, Any]):
         return {**ctx, "convention": "trading_workspace_v1"}
 
-    def blotter(ctx):
+    def blotter(ctx: dict[str, str]):
         view = {
             "mode": "trades",
             "bookIds": [book],
@@ -1867,7 +1921,7 @@ def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
             ]
         }
 
-    def projections(terms, trade, ctx):
+    def projections(terms: dict[str, Any], trade: dict[str, Any], ctx: dict[str, Any]):
         preview = c.call(
             "gas/composition/preview",
             {
@@ -1890,7 +1944,7 @@ def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
         )
         return editor
 
-    def at(day):
+    def at(day: str):
         return {**context, "snapshotId": initial_frame(c.call("workspace"), day)["id"]}
 
     def finite(value):
@@ -1946,7 +2000,9 @@ def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})
 
-    def request_for(trade, ctx, extra=()):
+    def request_for(
+        trade: dict[str, Any], ctx: dict[str, str], extra: list | tuple = ()
+    ):
         scope = {
             "context": shared(ctx),
             "bookIds": [],
@@ -1969,7 +2025,13 @@ def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
             "stress": [],
         }
 
-    def factor_result(trade, ctx, expected, custom=False, extra=()):
+    def factor_result(
+        trade: dict[str, Any],
+        ctx: dict[str, str],
+        expected: dict[str, Any],
+        custom: bool = False,
+        extra: list | tuple = (),
+    ):
         cat, req = request_for(trade, ctx, extra)
         factor = next(
             f
@@ -2224,7 +2286,12 @@ def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
     )
 
 
-def check_worked_schedule(c, position_context, held, value):
+def check_worked_schedule(
+    c: PreviewClient,
+    position_context: dict[str, str],
+    held: dict[str, Any],
+    value: dict[str, Any],
+):
     groups = value["groups"]
     days = {r["key"]: r for r in value["schedule"]["rows"] if r["level"] == "day"}
     for g in groups:
@@ -2285,7 +2352,7 @@ def check_volatility_scenarios(risk, query, cat, req, value):
         for code, size in [("raised", "0.01"), ("lowered", "-0.01")]
     ]
 
-    def joint(samples):
+    def joint(samples: list[dict[str, Any]]):
         return {
             **req,
             "bumps": [],
@@ -2343,7 +2410,7 @@ def check_volatility_scenarios(risk, query, cat, req, value):
         "portfolio/risk/jobs", {"requestId": str(uuid4()), "request": joint_request}
     )
 
-    def native_sample(sample, allowed):
+    def native_sample(sample: dict[str, Any], allowed: bool):
         command = json.dumps(joint([sample])).replace("'", "''")
         try:
             query(f"SELECT risk.axis_commands('{command}'::jsonb);")

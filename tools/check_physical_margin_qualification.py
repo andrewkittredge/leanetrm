@@ -1,8 +1,10 @@
 """Physical futures require an explicit continuation for every new enrollment."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_physical_delivery import checks as physical_checks
@@ -12,7 +14,7 @@ from tools.preview_fixture import catalogue_fixture
 from tools.seed_fixture_market import load_fixture
 
 
-def helpers(query, manifest):
+def helpers(query: Callable[[Any], Any], manifest: dict[str, Any]):
     _catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -20,7 +22,7 @@ def helpers(query, manifest):
     def lit(value):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -29,7 +31,7 @@ def helpers(query, manifest):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def refused(sql, profile="trader"):
+    def refused(sql: str, profile: str = "trader"):
         try:
             call(sql, profile)
         except RuntimeError as error:
@@ -42,8 +44,10 @@ def helpers(query, manifest):
     return lit, call, refused
 
 
-def checks(query, manifest):
-    def configured(query, manifest, setup):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    def configured(
+        query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]
+    ):
         lit, _call, refused = helpers(query, manifest)
         catalog = manifest["catalogId"]
         old = deepcopy(setup["marginRequest"])
@@ -78,7 +82,7 @@ def checks(query, manifest):
     physical_checks(query, manifest, configuration_checks=configured)
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0285_qualified_physical_margin.sql":
         return
     # Rehearse the actual old schema and accepted facts in a separate native

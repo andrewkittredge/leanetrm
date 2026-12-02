@@ -1,14 +1,25 @@
 """Independent operator title and debt counterpart corrections."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 PRESERVE = "preserve_unallocated_source_quantity_v1"
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[str], Any],
+    capture: Callable[..., Any],
+    read: Callable[[Any, Any], Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     results = []
     for case in packet["counterpartCases"]:
@@ -239,7 +250,7 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
         )
         book_sql = "ARRAY[" + ",".join(repr(value) for value in books) + "]::uuid[]"
 
-        def native_views(day):
+        def native_views(day: str):
             selected_context = capture(day)
             when = day + "T16:00:00Z"
             prefix = f"SELECT security.use_market_context('{catalog}','{selected_context}');SELECT security.use_trading_context('{catalog}','{when}','{day}'::date);"

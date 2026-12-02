@@ -4,6 +4,8 @@ Every name, date and price is synthetic. Five monthly futures E to J expire at 1
 is sampled at 12:00 UTC. Four closes hold the context marks, and a fifth omits one for a refusal; the other settlements
 are history read at their own day's 12:00. The 2027-01-19 settlement of G is recorded by the check, after its first knowledge view."""
 
+from typing import Any
+
 from tools.preview_fixture import CAT, REV, M, R, commodity
 
 CURVE, DIFFERENTIAL, CALENDAR = (
@@ -54,7 +56,7 @@ HISTORY = {
 LATE_SETTLEMENT = ("2027-01-19", "G", "69.50")
 
 
-def key(kind, n):
+def key(kind: str, n: int):
     return f"c7c7{kind}000-0000-0000-0000-{n:012d}"
 
 
@@ -62,7 +64,9 @@ CONTRACT = {code: key("1", n) for n, code in enumerate([f[0] for f in FUTURES] +
 SERIES = {code: key("2", n) for n, code in enumerate([f[0] for f in FUTURES] + ["D"])}
 
 
-def observation(oid, contract, day, value, role="daily_settlement"):
+def observation(
+    oid: str, contract: str, day: str, value: str, role: str = "daily_settlement"
+):
     """Receipt time, audit metadata only, is the observed instant: the observations table requires observed_at <= received_at,
     and these instants need not precede the current time. Knowledge comes from the committing transaction, never from this column."""
     return (
@@ -71,7 +75,7 @@ def observation(oid, contract, day, value, role="daily_settlement"):
     )
 
 
-def prepare(market, manifest):
+def prepare(market, manifest: dict[str, Any]):
     """Add the synthetic crude definitions to the primary bundle, extend its effective period through these contexts and
     add one 12:00 close per context date."""
     refs = [

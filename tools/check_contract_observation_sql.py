@@ -1,16 +1,23 @@
 """Synthetic parity check for prompt-prefix admission at the SQL write boundary."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import date, timedelta
+from typing import TYPE_CHECKING, Any
 
 from tools.preview_fixture import CAT, RCAT, REV, RREV, TENANT, WORKSPACE, R, identity
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 PREFIX_CONTRACT = identity("5", 879001)
 PREFIX_SERIES = identity("9", 879001)
 
 
-def prepare(market, manifest):
+def prepare(market, manifest: dict[str, Any]):
     manifest["schedules"].append(
         dict(
             curve="future_prefix",
@@ -59,7 +66,12 @@ INSERT INTO market_data.curve_members VALUES
     )
 
 
-def run(c, context, template, query):
+def run(
+    c: PreviewClient,
+    context: dict[str, str],
+    template: dict[str, Any],
+    query: Callable[..., Any],
+):
     body = deepcopy(template)
     floating = body["scheduled"]["second"]["periods"][0]["floating"]
     floating["curve"] = "future_prefix"
@@ -93,7 +105,7 @@ def run(c, context, template, query):
             }
         )
 
-    def sql_json(value):
+    def sql_json(value: list[dict[str, int | str]]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     # The exception subtransaction also rolls back any payment-rule interning
@@ -121,7 +133,7 @@ END $check$;""",
     )
 
 
-def reject_stale_actual_pin(template, query):
+def reject_stale_actual_pin(template: dict[str, Any], query: Callable[..., Any]):
     """Current write admission must not retain a superseded historical fixing."""
     floating = deepcopy(template["scheduled"]["second"]["periods"][0]["floating"])
     floating["calendarPolicy"] = template["scheduled"]["second"]["calendarPolicy"]
@@ -150,7 +162,7 @@ def reject_stale_actual_pin(template, query):
             }
         )
 
-    def sql_json(value):
+    def sql_json(value: list[dict[str, int | str]]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     pins = ",".join(repr(row["observationId"]) for row in compiled)

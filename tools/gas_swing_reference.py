@@ -2,15 +2,17 @@
 
 import itertools
 import math
+from decimal import Decimal
 from decimal import Decimal as D
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 TOLERANCE = D("0.00000001")
 
 
-def distribution(durations, spacing):
+def distribution(durations: list[int], spacing: int):
     """Distribution of the factor displacement from the beginning of this block."""
     weights = [D(1)]
     for elapsed in durations:
@@ -23,7 +25,7 @@ def distribution(durations, spacing):
     return list(zip(range(-(len(weights) // 2), len(weights) // 2 + 1), weights))
 
 
-def reference(case, spacing):
+def reference(case: dict[str, Any], spacing):
     days = case["Days"]
     ends = [d["Seconds"] for d in days]
     ticks = sorted({0, *ends, *range(ends[0] % spacing, ends[-1] + 1, spacing)})
@@ -48,7 +50,7 @@ def reference(case, spacing):
         previous = stop
 
     @cache
-    def decision(d, node, used):
+    def decision(d: int, node: int, used):
         values = []
         for k in range(case["Low"], case["High"] + 1):
             total = used + k
@@ -69,7 +71,7 @@ def reference(case, spacing):
     return sum(p * decision(0, node, case["Committed"]) for node, p in blocks[0])
 
 
-def day(amount, fixed, vol, seconds):
+def day(amount: int | str, fixed: int, vol: str, seconds: int):
     return {
         "Uncertain": str(amount),
         "Certain": str(fixed),
@@ -78,7 +80,14 @@ def day(amount, fixed, vol, seconds):
     }
 
 
-def fixture(days, low=0, high=1, minimum=0, maximum=1, committed=0):
+def fixture(
+    days: list,
+    low: int = 0,
+    high: int = 1,
+    minimum: int = 0,
+    maximum: int = 1,
+    committed: int = 0,
+):
     return {
         "Days": days,
         "Low": low,
@@ -89,24 +98,24 @@ def fixture(days, low=0, high=1, minimum=0, maximum=1, committed=0):
     }
 
 
-def analytic(forward, strike):
+def analytic(forward: float, strike: float):
     vol_time = 0.5 * math.sqrt(30 / 365)
     d1 = math.log(forward / strike) / vol_time + vol_time / 2
 
-    def normal(x):
+    def normal(x: float):
         return math.erfc(-x / math.sqrt(2)) / 2
 
     return D(str(10000 * (forward * normal(d1) - strike * normal(d1 - vol_time))))
 
 
 def marked_period(
-    first_day,
-    length,
+    first_day: int,
+    length: int,
     *,
     election=None,
     forward_shift=None,
     vol_shift=None,
-    clock_offset=0,
+    clock_offset: int = 0,
 ):
     """Independent two-change stopping problem on the specified UTC fixture, per held reference unit.
 
@@ -156,7 +165,7 @@ def marked_period(
             assert sum(weights) == denominator
             return tuple(D(w) / denominator for w in weights)
 
-        def expectation(values, gap):
+        def expectation(values: list[Decimal], gap: int):
             weights = kernel(gap)
             return [
                 sum((w * values[i + k] for k, w in enumerate(weights)), D(0))
@@ -214,7 +223,9 @@ def marked_period(
 
 
 @cache
-def long_period(first, length, election, price, volatility, clock_offset):
+def long_period(
+    first: int, length: int, election, price, volatility, clock_offset: int
+):
     return marked_period(
         first,
         length,
@@ -225,7 +236,9 @@ def long_period(first, length, election, price, volatility, clock_offset):
     )
 
 
-def long_reference(length, *, price=None, volatility=None, election=None, missed=False):
+def long_reference(
+    length: int, *, price=None, volatility=None, election=None, missed: bool = False
+):
     from calendar import monthrange
     from decimal import localcontext
 
@@ -256,7 +269,7 @@ def long_reference(length, *, price=None, volatility=None, election=None, missed
         return sum(parts), tuple(parts)
 
 
-def check_long_value(length, actual, **changes):
+def check_long_value(length: int, actual: str, **changes):
     from decimal import localcontext
 
     with localcontext() as ctx:

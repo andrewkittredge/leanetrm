@@ -10,6 +10,7 @@ pillars for a dated curve, nothing for a curve that only exists as a definition.
 """
 
 import json
+from typing import Any
 from uuid import UUID, uuid5
 
 NAMESPACE = UUID("e1000000-0000-0000-0000-000000000359")
@@ -20,12 +21,12 @@ def _id(*parts):
     return str(uuid5(NAMESPACE, ":".join(parts)))
 
 
-def tenor_series(cat, code, label, unit):
+def tenor_series(cat: str, code: str, label: str, unit: str):
     """The tenor's series identity, as RateCurveAdmission.TenorSeries derives it: one per catalog, curve code, label and mark unit."""
     return str(uuid5(UUID(cat), f"rate_tenor:{code}:{label}:{unit}"))
 
 
-def by_schema(admitted, earlier=""):
+def by_schema(admitted: str, earlier: str = ""):
     """SQL for the current schema, or for a schema before admitted rate curves."""
     return (
         f"DO $rate_curve$ BEGIN IF to_regclass('market_data.rate_curve_tenors') IS NOT NULL THEN\n{admitted}\n"
@@ -34,24 +35,24 @@ def by_schema(admitted, earlier=""):
 
 
 def admitted_curve(
-    cat,
-    rev,
-    ref,
-    code,
-    name,
-    tenors,
+    cat: str,
+    rev: str,
+    ref: str,
+    code: str,
+    name: str,
+    tenors: list[Any],
     *,
-    currency,
-    unit,
-    specification,
-    source,
-    day_count,
-    compounding,
-    interpolation,
-    extrapolation,
-    series=None,
-    first="2020-01-01",
-    last="2022-12-31",
+    currency: str,
+    unit: str,
+    specification: str,
+    source: str,
+    day_count: str,
+    compounding: str,
+    interpolation: str,
+    extrapolation: str,
+    series: list[str] | None = None,
+    first: str = "2020-01-01",
+    last: str = "2022-12-31",
 ):
     """tenors: [(label, literal 'YYYY-MM-DD' date or calendar-day index)]. series: the tenors' existing series ids, which the
     caller inserts; without them each tenor gets its admission identity and a series row here. Returns the current-schema
@@ -62,7 +63,7 @@ def admitted_curve(
         str(uuid5(UUID(cat), "rate-fixture-context")),
     )
 
-    def order(table):
+    def order(table: str):
         return f"(SELECT coalesce(max(publication_order),0)+1 FROM market_data.{table} WHERE catalog_id='{cat}')"
 
     rows = [f"-- fixture-validation: {cat} {first} {context}"]
@@ -150,19 +151,19 @@ def admitted_curve(
 
 
 def dated_curve(
-    cat,
-    rev,
-    ref,
-    code,
-    name,
-    pillars,
-    series,
+    cat: str,
+    rev: str,
+    ref: str,
+    code: str,
+    name: str,
+    pillars: list[str],
+    series: list[str],
     *,
-    currency,
-    source,
-    interest_rate,
-    specification="test_zero_rate",
-    named=True,
+    currency: str,
+    source: str,
+    interest_rate: str,
+    specification: str = "test_zero_rate",
+    named: bool = True,
 ):
     """A curve whose tenors are fixed dated pillars marked as decimal annual simple ACT/365 Fixed zero rates, interpolated
     log-linearly in discount factor and not extrapolated: the convention dated rate curves were recorded under before D359.
@@ -201,7 +202,16 @@ def dated_curve(
     return by_schema(admitted, earlier)
 
 
-def discount_default(cat, id, rev, ref, currency, curve, order, effective_at):
+def discount_default(
+    cat: str,
+    id: str,
+    rev: str,
+    ref: str,
+    currency: str,
+    curve: str,
+    order: int | str,
+    effective_at: str,
+):
     """A currency's default discount curve; before D359 it also named the interpolation policy, which the curve now owns."""
     return by_schema(
         f"INSERT INTO trading.currency_discount_defaults(catalog_id,id,definition_revision_id,reference_catalog_id,reference_revision_id,"
@@ -213,22 +223,22 @@ def discount_default(cat, id, rev, ref, currency, curve, order, effective_at):
 
 
 def rolling_curve(
-    cat,
-    rev,
-    ref,
-    code,
-    name,
-    tenors,
-    marks,
+    cat: str,
+    rev: str,
+    ref: str,
+    code: str,
+    name: str,
+    tenors: list[tuple[str, int]],
+    marks: dict[str, list[str]],
     *,
-    currency="usd",
-    unit="percent_per_year",
-    specification="test_zero_rate_percent",
-    source="fixture",
-    day_count="actual_365_fixed",
-    compounding="continuous",
-    interpolation="log_linear_discount",
-    extrapolation="flat_forward",
+    currency: str = "usd",
+    unit: str = "percent_per_year",
+    specification: str = "test_zero_rate_percent",
+    source: str = "fixture",
+    day_count: str = "actual_365_fixed",
+    compounding: str = "continuous",
+    interpolation: str = "log_linear_discount",
+    extrapolation: str = "flat_forward",
 ):
     """tenors: [(label, calendar-day index)]; marks: {close instant: [mark per tenor]}. Returns (definition SQL, observation SQL,
     {close instant: [observation ids]}); earlier schemas get neither."""

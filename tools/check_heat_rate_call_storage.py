@@ -2,7 +2,9 @@
 """Independent native heat-rate call option booking, replay and position-read checks."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -14,7 +16,7 @@ BOOKED_AT = "2020-12-15T16:00:00Z"
 POWER, FUEL = identity("5", 10), identity("5", 8)
 
 
-def exercise(day, exercised, energy="24"):
+def exercise(day: str, exercised: str, energy: str = "24"):
     return {
         "deliveryDay": day,
         "exerciseAt": exercised,
@@ -25,10 +27,10 @@ def exercise(day, exercised, energy="24"):
     }
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest):
     catalog = manifest["catalogId"]
 
-    def runtime(sql, actor="trader"):
+    def runtime(sql: str, actor: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{actor}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',120);"
@@ -40,7 +42,7 @@ def run_checks(query, manifest):
             + "COMMIT;"
         )
 
-    def reject(sql, code, actor="trader"):
+    def reject(sql: str, code: str, actor: str = "trader"):
         try:
             runtime(sql, actor)
         except RuntimeError as error:
@@ -52,7 +54,7 @@ def run_checks(query, manifest):
 
     literal = lambda value: json.dumps(value).replace("'", "''")
 
-    def book(body, prepared):
+    def book(body: dict[str, dict[str, Any] | str], prepared: dict[str, list | str]):
         return f"SELECT security.book_heat_rate_call('{catalog}','{literal(body)}'::jsonb,'{literal(prepared)}'::jsonb,'{BOOKED_AT}');"
 
     counts = lambda: query(
@@ -145,7 +147,7 @@ def run_checks(query, manifest):
     }
     before = counts()
 
-    def refuse(code, change, target="body"):
+    def refuse(code: str, change: Callable[[Any], Any], target: str = "body"):
         changed_body, changed_prepared = deepcopy(body), deepcopy(prepared)
         change(changed_body if target == "body" else changed_prepared)
         reject(book(changed_body, changed_prepared), code)

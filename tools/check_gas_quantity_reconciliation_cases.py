@@ -1,14 +1,17 @@
 """Additional native allocation boundaries; imported by the owned gas fixture."""
 
 import json
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_quantity_fixture import principal_plan
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0290_gas_quantity_reconciliation.sql":
         return
     from tools.assistant_context import check_guard
@@ -60,16 +63,16 @@ def upgrade_checks(query, migration):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     at = "2026-11-06T16:00:00Z"
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -83,7 +86,7 @@ def checks(query, manifest):
             f"SELECT security.resolve_operation_context('{catalog}','2026-11-06',NULL);"
         )
 
-    def refuse(sql, code):
+    def refuse(sql: str, code: str):
         try:
             call(sql)
         except RuntimeError as error:
@@ -111,12 +114,12 @@ def checks(query, manifest):
     )
 
     def evidence(
-        kind,
-        amount,
-        when,
-        key=None,
-        revision=0,
-        description="Synthetic bounded source document",
+        kind: str,
+        amount: str,
+        when: str,
+        key: str | None = None,
+        revision: int = 0,
+        description: str = "Synthetic bounded source document",
     ):
         return json.loads(
             call(
@@ -125,10 +128,14 @@ def checks(query, manifest):
             )
         )["id"]
 
-    def plan(holding, updates=None, added=None):
+    def plan(
+        holding: int | str,
+        updates: dict | None = None,
+        added: dict[str, str] | None = None,
+    ):
         return principal_plan(query, catalog, holding, updates, added)
 
-    def physical(reference, when, doc):
+    def physical(reference: str, when: str, doc):
         identity = str(uuid4())
         proposal = plan(
             long["id"],
@@ -157,7 +164,7 @@ def checks(query, manifest):
         )
         return identity, accepted
 
-    def amendment(performance, doc, allocation):
+    def amendment(performance, doc, allocation: str):
         proposal = plan(long["id"], updates={performance: "0"})
         body = {
             "positionId": long["id"],
@@ -346,7 +353,7 @@ def checks(query, manifest):
         "evidence": "Synthetic reviewed exact stock replacement",
     }
 
-    def reconcile(body):
+    def reconcile(body: dict[str, Any]):
         return f"SELECT security.reconcile_gas_futures_delivery('{catalog}','{uuid4()}','{short['id']}',{literal(body)},'{at}','{capture()}','{short_policy}',1,false,{literal(principal)})::text;"
 
     financial = query(
@@ -396,7 +403,7 @@ def checks(query, manifest):
         == "1"
     )
 
-    def read_source(context, identity=performance["id"]):
+    def read_source(context, identity: str = performance["id"]):
         return json.loads(
             call(
                 f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{at}');"

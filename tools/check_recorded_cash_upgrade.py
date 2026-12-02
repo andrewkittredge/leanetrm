@@ -1,6 +1,9 @@
 """Recorded-cash migration over existing native option bookings in an owned PG18 cluster."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -11,7 +14,7 @@ from tools.preview_fixture import catalogue_fixture, trade_booking
 def qualification():
     retained = {}
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration: Path):
         if migration.name == "0250_recorded_cash_payments.sql":
             reference, market, security, trading, manifest = fixture(
                 migration.parents[2]
@@ -81,7 +84,7 @@ def qualification():
                 flush=True,
             )
 
-    def after(query, _):
+    def after(query: Callable[..., Any], _):
         assert retained.get("verified") is True, (
             "The populated upgrade check did not run."
         )

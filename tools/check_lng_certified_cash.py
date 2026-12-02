@@ -1,14 +1,24 @@
 """Certified cargo booking and cash in the runner's owned synthetic database."""
 
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest, legacy, *, run_worker=None, run_assistant=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    legacy: dict[str, Any],
+    *,
+    run_worker: Callable[[], None] | None = None,
+    run_assistant: Callable[[Any], Any] | None = None,
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -121,7 +131,7 @@ def run_checks(url, query, manifest, legacy, *, run_worker=None, run_assistant=N
         "convention": "facility_business_date_end_utc_v1",
     }
 
-    def read(day="2021-01-16", trade=None):
+    def read(day: str = "2021-01-16", trade=None):
         return c.call(
             "lng/cash/read",
             {
@@ -130,7 +140,7 @@ def run_checks(url, query, manifest, legacy, *, run_worker=None, run_assistant=N
             },
         )
 
-    def request(kind, day, key, trade=None, **fields):
+    def request(kind: str, day: str, key: str, trade=None, **fields):
         state = read(day, trade)["state"]
         return dict(
             context={**operating, "effectiveOn": day},
@@ -145,7 +155,7 @@ def run_checks(url, query, manifest, legacy, *, run_worker=None, run_assistant=N
             **fields,
         )
 
-    def record(kind, day, key, trade=None, **fields):
+    def record(kind: str, day: str, key: str, trade=None, **fields):
         data = request(kind, day, key, trade, **fields)
         preview = c.call("lng/cash/" + kind + "/preview", data)
         accepted = {**data, "previewHash": preview["previewHash"]}
@@ -153,7 +163,9 @@ def run_checks(url, query, manifest, legacy, *, run_worker=None, run_assistant=N
         assert c.call("lng/cash/" + kind, accepted) == result
         return result, accepted
 
-    def certificate(stage, quantity, previous=None, quality="conforming"):
+    def certificate(
+        stage: str, quantity: str, previous=None, quality: str = "conforming"
+    ):
         return {
             "stage": stage,
             "quantity": quantity,

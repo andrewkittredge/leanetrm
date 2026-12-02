@@ -1,14 +1,28 @@
 """Native billing metadata work and pinned-result checks in an owned preview."""
 
+from __future__ import annotations
+
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 
 def run_checks(
-    query, manifest, owner, profile, request, dotnet, environment, owned_root
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    owner: PreviewClient,
+    profile: str,
+    request: dict[str, dict[str, Any]],
+    dotnet,
+    environment: dict[str, str],
+    owned_root: Path,
 ):
     root = Path(owned_root).resolve()
     assert (root / ".openetrm-preview").is_file()
@@ -57,7 +71,7 @@ def run_checks(
           WHERE c.relkind='r' AND n.nspname IN('security','trading','market_data','ref_data')
           AND c.oid<>'market_data.curves'::regclass)t;""")
 
-    def measure(mode, baseline=None):
+    def measure(mode: str, baseline: dict[str, Any] | None = None):
         body = {
             "profile": profile,
             "frame": frame,

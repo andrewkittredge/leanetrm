@@ -1,15 +1,27 @@
 """Display references survive an archive/rebook without reusing retired numbers."""
 
+from __future__ import annotations
+
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from tools.preview_fixture import futures_brokers
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(query, manifest, psql, environment):
+
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, Any],
+):
     run_upgrade_checks(query, psql, environment)
     catalog = str(UUID(manifest["catalogId"]))
     publication = query(
@@ -17,13 +29,13 @@ def run_checks(query, manifest, psql, environment):
     )
     assert publication and publication != "0"
 
-    def instrument(entity):
+    def instrument(entity: str):
         return (
             "INSERT INTO trading.instruments VALUES"
             f"('{catalog}','{entity}',{publication},'2020-12-18T16:00:00Z');"
         )
 
-    def number(kind, entity):
+    def number(kind: str, entity: str):
         return query(
             f"SELECT reference_number FROM trading.{kind}_references "
             f"WHERE catalog_id='{catalog}' AND {kind}_id='{entity}';"
@@ -141,7 +153,7 @@ def run_checks(query, manifest, psql, environment):
         flush=True,
     )
 
-    def refused(statement, state):
+    def refused(statement: str, state: str):
         return (
             f"DO $$BEGIN {statement};RAISE EXCEPTION 'Expected refusal';"
             f"EXCEPTION WHEN SQLSTATE '{state}' THEN NULL;END$$;"
@@ -182,7 +194,7 @@ def run_checks(query, manifest, psql, environment):
 
     children = []
 
-    def start(body, label, ready=False):
+    def start(body: str, label: str, ready: bool = False):
         child = subprocess.Popen(
             [str(v) for v in psql],
             env={**environment, "PGAPPNAME": label},
@@ -247,7 +259,9 @@ def run_checks(query, manifest, psql, environment):
             child.communicate(timeout=10)
 
 
-def run_upgrade_checks(query, psql, environment):
+def run_upgrade_checks(
+    query: Callable[..., Any], psql: list[Path | str], environment: dict[str, str]
+):
     """Apply the full additive migration to populated, separately owned storage."""
     from tools.preview_fixture import fixture, trading_fixture
 
@@ -256,7 +270,7 @@ def run_upgrade_checks(query, psql, environment):
     target = [str(v) for v in psql]
     target[target.index("-d") + 1] = name
 
-    def upgraded(sql):
+    def upgraded(sql: str):
         result = subprocess.run(
             target,
             input=sql,
@@ -270,7 +284,7 @@ def run_upgrade_checks(query, psql, environment):
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
 
-    def existing_roles(sql):
+    def existing_roles(sql: str):
         return "\n".join(
             line for line in sql.splitlines() if not line.startswith("CREATE ROLE ")
         )
@@ -294,7 +308,7 @@ def run_upgrade_checks(query, psql, environment):
             upgraded(existing_roles(data))
         catalog = str(UUID(manifest["catalogId"]))
 
-        def anchors(instruments, trades):
+        def anchors(instruments: int, trades: int):
             return (
                 f"INSERT INTO trading.instruments SELECT '{catalog}',gen_random_uuid(),1,'2020-12-18T16:00:00Z' FROM generate_series(1,{instruments});"
                 f"INSERT INTO trading.trades SELECT '{catalog}',gen_random_uuid(),'d1000000-0000-0000-0000-000000000001',gen_random_uuid(),m.principal_id,'{{}}'::jsonb,1,'2020-12-18T16:00:00Z' "
@@ -331,7 +345,9 @@ def run_upgrade_checks(query, psql, environment):
         query(f"DROP DATABASE {name};")
 
 
-def run_http_checks(url, query, client=None):
+def run_http_checks(
+    url: str, query: Callable[..., Any], client: PreviewClient | None = None
+):
     from tools.preview_client import PreviewClient
     from tools.preview_fixture import trade_booking
 

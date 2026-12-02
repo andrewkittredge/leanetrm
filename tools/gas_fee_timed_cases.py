@@ -1,13 +1,25 @@
 """Independent zero-origin, overdue and due-only fixed-fee examples."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_fee_adversarial_cases import _literal, _refused, _state
 
 
-def checks(query, call, capture, record, read, manifest, fee, policy, at):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    record: Callable[..., Any],
+    read,
+    manifest: dict[str, Any],
+    fee: dict[str, Any],
+    policy,
+    at,
+):
     catalog = manifest["catalogId"]
     account = fee["accountId"]
     title_at = "2020-12-20T15:00:00Z"
@@ -55,7 +67,7 @@ def checks(query, call, capture, record, read, manifest, fee, policy, at):
     )["id"]
     assert read(loan)["rootFee"] is None
 
-    def command(body, context):
+    def command(body: dict[str, Any], context):
         return f"SELECT security.amend_gas_loan_fee_terms('{catalog}','{uuid4()}','{account}',{_literal(body)},'{at}','{context}','{policy}',1,false)::text;"
 
     body = {

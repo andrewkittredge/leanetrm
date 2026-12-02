@@ -1,7 +1,15 @@
 """Bounded page-read checks for an owned synthetic preview."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
 from tools.check_direct_reads import PROFILE, page_view, trade_view
 from tools.preview_client import initial_frame
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 HISTORICAL = {
     "effectiveOn": "2020-12-17",
@@ -10,7 +18,9 @@ HISTORICAL = {
 }
 
 
-def run_checks(c, check, direct_reads):
+def run_checks(
+    c: PreviewClient, check: Callable[..., None], direct_reads: Callable[..., Any]
+):
     c.call("profile", {"profile": PROFILE})
     views = [
         page_view(c, "working"),

@@ -1,12 +1,16 @@
 """The rolling rate curve cutover refuses retained dated rate curves (D359) in an owned preview only."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
 from tools.assistant_context import migration_body
 
 
-def run_checks(query, fixtures, migration):
+def run_checks(query: Callable[[str], Any], fixtures: list, migration: Path):
     """Load the dated fixtures into the schema before the cutover, run its body in one transaction, and roll everything back."""
 
-    def body(sql):
+    def body(sql: str):
         return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")
 
     loaded = "BEGIN;" + "\n".join(body(sql) for sql in fixtures)

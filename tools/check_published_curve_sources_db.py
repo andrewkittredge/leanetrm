@@ -1,19 +1,21 @@
 """Relational and current-authority checks in an owned synthetic database."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest, child, parent):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any], child, parent):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
 
-    def token(profile="editor"):
+    def token(profile: str = "editor"):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def reject(sql, message):
+    def reject(sql: str, message: str):
         try:
             query(sql)
         except RuntimeError as error:
@@ -31,12 +33,16 @@ def run_checks(query, manifest, child, parent):
       INSERT INTO market_data.custom_curve_edges SELECT catalog_id,'{fork}',version,node_id,port,source_node
        FROM market_data.custom_curve_edges WHERE(catalog_id,curve_id,version)=('{catalog}','{child}',1);"""
 
-    def source(version="source_version", output="source_output_node", node="node_id"):
+    def source(
+        version: str = "source_version",
+        output: str = "source_output_node",
+        node: str = "node_id",
+    ):
         return f"""INSERT INTO market_data.custom_curve_node_published_sources
           SELECT catalog_id,'{fork}',version,{node},source_catalog_id,source_curve_id,{version},{output}
           FROM market_data.custom_curve_node_published_sources WHERE(catalog_id,curve_id,version)=('{catalog}','{child}',1);"""
 
-    def draft(sql):
+    def draft(sql: str):
         return (
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token()}');"
             + setup

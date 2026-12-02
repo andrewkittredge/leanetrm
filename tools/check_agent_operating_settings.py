@@ -4,7 +4,9 @@ import argparse
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.agent_operating_role_upgrade import checks as upgrade_checks
@@ -15,7 +17,9 @@ from tools.owned_lifecycle_browser import build_assets
 from tools.owned_lifecycle_browser import run as browser_run
 
 
-def checks(query, manifest, dotnet, browser, children):
+def checks(
+    query: Callable[..., Any], manifest: dict[str, Any], dotnet, browser, children: list
+):
     source = source_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
@@ -104,10 +108,10 @@ def checks(query, manifest, dotnet, browser, children):
         f"INSERT INTO security.delegation_permissions VALUES('{foreign}','RecordGasOwnedHoldings');"
     )
 
-    def literal(value):
+    def literal(value: dict[str, int | str]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -182,7 +186,7 @@ def checks(query, manifest, dotnet, browser, children):
     from tools.configured_gas_loan_agent_cases import checks as loan_cases
     from tools.configured_gas_loan_agent_cases import financial_state
 
-    def invoke(name, body):
+    def invoke(name: str, body):
         path = host / ("configured-gas-" + name + "-agent.json")
         path.write_text(json.dumps(body))
         path.chmod(0o600)
@@ -202,7 +206,7 @@ def checks(query, manifest, dotnet, browser, children):
     )
     financial = financial_state(query, catalog)
 
-    def denied(reason):
+    def denied(reason: str):
         for path in packets:
             retained = json.loads(path.read_text())
             retained["deniedReplay"] = reason

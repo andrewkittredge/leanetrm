@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from subprocess import CompletedProcess
 from uuid import uuid4
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -49,7 +50,7 @@ psql = [
 transport = None
 
 
-def query(sql, checked=True):
+def query(sql: str, checked: bool = True):
     r = subprocess.run(
         psql,
         input=transport.prepare(sql) if transport else sql,
@@ -67,7 +68,7 @@ def query(sql, checked=True):
     return r.stdout.strip() if checked else r
 
 
-def literal(value):
+def literal(value: CompletedProcess[str] | str):
     return "'" + str(value).replace("'", "''") + "'"
 
 
@@ -157,7 +158,7 @@ try:
         f"SELECT id FROM market_data.observations WHERE(catalog_id,definition_revision_id,observed_at)=('{catalog}','{manifest['revisionId']}','{frame_at}') ORDER BY id LIMIT 1;"
     )
 
-    def token(ttl=60):
+    def token(ttl: int = 60):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',{ttl});"
@@ -199,10 +200,10 @@ try:
         },
     }
 
-    def submit(operation):
+    def submit(operation: str):
         return f"risk.submit_vol_surface_fit('{catalog}','{operation}','{context}','{manifest['revisionId']}','{frame_at}',{literal(json.dumps(request))}::jsonb,{literal(json.dumps(frame))}::jsonb)"
 
-    def bind(issued, application):
+    def bind(issued: CompletedProcess[str] | str, application: str):
         return (
             f"SET application_name='{application}';SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{issued}');"
             f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{frame_at}');"
@@ -215,7 +216,7 @@ try:
     assert "queued" in initial
     original_job = json.loads(initial.splitlines()[-1])["jobId"]
 
-    def run_case(mode):
+    def run_case(mode: str):
         operation = first if mode == "replay" else str(uuid4())
         if mode == "replay":
             text = tenant + workspace + actor + operation

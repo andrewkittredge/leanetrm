@@ -1,7 +1,9 @@
 """Install Transport capacity over retained title, custody, fee and storage facts."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_fact_anchor_upgrade import run_checks as guard_checks
@@ -16,7 +18,7 @@ def run():
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration):
         if migration.name != "0352_gas_transport_capacity.sql":
             return
         guard_checks(
@@ -149,7 +151,12 @@ def run():
         )
         facility, port = str(uuid4()), str(uuid4())
 
-        def storage_record(body, witness=None, effective=None, operation=None):
+        def storage_record(
+            body: dict[str, Any],
+            witness: dict[str, Any] | None = None,
+            effective: str | None = None,
+            operation: str | None = None,
+        ):
             return json.loads(
                 f.call(
                     f"SELECT security.record_storage_facility('{f.catalog}','{operation or uuid4()}',{literal(body)},'{effective or f.at}',{literal(witness)},'{f.capture()}')::text;"
@@ -311,7 +318,7 @@ def run():
     def loaded(_):
         return "", "", "", prepared["manifest"]
 
-    def verify(query, _):
+    def verify(query: Callable[..., Any], _):
         f = prepared["f"]
         timed = prepared["timed"]
         assert prepared["digest"]() == prepared["before"], (

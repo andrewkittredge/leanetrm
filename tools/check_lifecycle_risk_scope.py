@@ -1,6 +1,9 @@
 """Native risk reader scope over actual synthetic physical and option holdings."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_physical_delivery import checks as physical_checks
@@ -14,7 +17,7 @@ from tools.role_fixture import hold_without, person
 original_needs_gas = None
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     global original_needs_gas
     action_upgrade_checks(query, migration)
     if migration.name == "0291_risk_gas_consumers.sql":
@@ -56,7 +59,7 @@ def upgrade_checks(query, migration):
         )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     # Reuse the separately qualified native booking/adoption/final/correction
     # producers. These are real synthetic rows, not invented accepted facts.
     physical_checks(query, manifest)
@@ -69,10 +72,10 @@ def checks(query, manifest):
     # Risk analyst reads owned gas as installed (D460); this check is about a reader and workers who do not.
     hold_without(query, manifest, person(query, issuer, "risk"), "ReadGasOwnedHoldings")
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def user(sql, profile="risk"):
+    def user(sql: str, profile: str = "risk"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -86,7 +89,7 @@ def checks(query, manifest):
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )
 
-    def reject(work, code):
+    def reject(work: Callable[[], Any], code: str):
         try:
             work()
         except RuntimeError as error:
@@ -393,7 +396,7 @@ def checks(query, manifest):
     )
     accepted = submit()
 
-    def worker(sql):
+    def worker(sql: str):
         return query("SET SESSION AUTHORIZATION synthetic_scope_worker;" + sql)
 
     assert (

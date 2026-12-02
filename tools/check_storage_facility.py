@@ -2,8 +2,10 @@
 
 import json
 import os
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -11,7 +13,7 @@ from tools.check_reference_editing import main
 from tools.storage_facility_fixture import StorageFacilityFixture, literal
 
 
-def rejected(work, code):
+def rejected(work: Callable[[], Any], code: str):
     try:
         work()
     except RuntimeError as error:
@@ -20,7 +22,7 @@ def rejected(work, code):
         raise AssertionError("Expected " + code)
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     for page in ("facility_definitions", "facility_activity"):
         assert query(f"SELECT assistant.is_prompt_page('{page}');") == "t", (
             "Facility page identity must use the closed native prompt catalog: " + page
@@ -96,7 +98,7 @@ def checks(query, manifest):
         == defined
     )
 
-    def zoned_retry(request):
+    def zoned_retry(request: str):
         selected = fixture.capture(day="2021-01-15")
         return json.loads(
             runtime_query(
@@ -181,10 +183,10 @@ def checks(query, manifest):
         "storage_facility_witness",
     )
 
-    def ratio(number, denominator=1):
+    def ratio(number: int, denominator: int = 1):
         return {"n": str(number), "d": str(denominator)}
 
-    def witness(command, closing, intervals):
+    def witness(command: dict[str, Any], closing: int, intervals: list[Any]):
         return dict(
             implementation="storage_assessment_witness_v1",
             rulesVersion=command["versionId"],
@@ -197,7 +199,15 @@ def checks(query, manifest):
             intervals=intervals,
         )
 
-    def segment(begin, end, activities, level, closing, injection, bands):
+    def segment(
+        begin: list[dict[str, str]] | str | None,
+        end: list[dict[str, str]] | str | None,
+        activities: list[str],
+        level: int,
+        closing: int,
+        injection: int,
+        bands: list[int],
+    ):
         return dict(
             **{"from": begin},
             through=end,

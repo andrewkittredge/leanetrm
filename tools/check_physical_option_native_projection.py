@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_physical_foreign_projection import configured
@@ -15,7 +17,7 @@ from tools.check_reference_editing import main
 from tools.preview_fixture import futures_brokers_sql
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = unique_reference(native_sources(root))
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
     ref_catalog, ref_revision = (
@@ -55,12 +57,21 @@ def fixture(root):
 
 
 def option_child(
-    query, manifest, call, capture, delivery, margin, book, booking, contract, mark
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    delivery,
+    margin: dict[str, Any],
+    book,
+    booking: dict[str, Any],
+    contract,
+    mark,
 ):
     catalog = manifest["catalogId"]
     definition = manifest["revisionId"]
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     series, strike = query(

@@ -1,6 +1,7 @@
 """Explicit calendar terms for synthetic contracts, never application defaults."""
 
 from copy import deepcopy
+from typing import Any
 
 
 def all_dates_policy(*, observation):
@@ -16,7 +17,9 @@ def all_dates_policy(*, observation):
     )
 
 
-def side_calendar_policy(reference, *, delivery, observation, payment):
+def side_calendar_policy(
+    reference: dict[str, Any], *, delivery: bool, observation: bool, payment: bool
+):
     return dict(
         implementation="side_calendar_policy_v1",
         **{

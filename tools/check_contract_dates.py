@@ -1,17 +1,28 @@
 """Shared contract-date library checks in a newly owned synthetic preview."""
 
+from __future__ import annotations
+
 import json
 import re
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest, psql, environment):
-    def client(profile):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
+    def client(profile: str):
         value = PreviewClient(url)
         value.bootstrap()
         value.call("profile", {"profile": profile})
@@ -49,7 +60,7 @@ def run_checks(url, query, manifest, psql, environment):
         {k: schedule[k] for k in ("id", "version", "generation")},
     )
 
-    def context(day="2021-01-15"):
+    def context(day: str = "2021-01-15"):
         selected = viewer.call(
             "date-schedules/context",
             {"effectiveOn": day, "knownAt": None, "mode": "current"},
@@ -206,7 +217,7 @@ def run_checks(url, query, manifest, psql, environment):
     ]:
         editor.call("date-schedules/contracts/save", invalid, expected=422)
 
-    def version(who=editor, version=1):
+    def version(who: PreviewClient = editor, version: int = 1):
         return next(
             v
             for v in who.call("date-schedules")["contractDefinitions"]
@@ -526,7 +537,7 @@ def run_checks(url, query, manifest, psql, environment):
 
     # Each statement below is the one the API sent, captured behind a controlled lock and planned for the
     # same reader: row security is paid for what the operation asked about, once per version it visits.
-    def captured(who, path, *request, expected=200):
+    def captured(who: PreviewClient, path: str, *request, expected: int = 200):
         locker = subprocess.Popen(
             psql,
             env=environment,
@@ -562,15 +573,15 @@ def run_checks(url, query, manifest, psql, environment):
         return statement
 
     # A sequential scan would count every row after an ANALYZE, whatever the statement's scope.
-    def issued(profile):
+    def issued(profile: str):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
         )
 
-    def binding(statement, *values):
+    def binding(statement: str, *values):
         return re.sub(r"\$(\d+)", lambda m: f"'{values[int(m[1]) - 1]}'", statement)
 
-    def visited(statement, profile, *values):
+    def visited(statement: str, profile: str, *values):
         token = issued(profile)
         bound = binding(statement, *values)
         output = query(
@@ -578,7 +589,7 @@ def run_checks(url, query, manifest, psql, environment):
         )
         rows = {}
 
-        def walk(node):
+        def walk(node: dict[str, Any]):
             if "Relation Name" in node:
                 rows[node["Relation Name"]] = rows.get(
                     node["Relation Name"], 0
@@ -636,7 +647,7 @@ def run_checks(url, query, manifest, psql, environment):
 
     # Every secured relation in the statement decides its rows from one set: the count follows the
     # statement's relations, while a check per row would follow the library's versions, contracts and fields.
-    def decisions(statement, profile, *values):
+    def decisions(statement: str, profile: str, *values):
         stats = "SELECT 'CALLS|'||coalesce(sum(calls) FILTER(WHERE funcname IN('contract_date_visible','contract_date_schedule_visible')),0)||'|'||coalesce(sum(calls) FILTER(WHERE funcname='visible_contract_date_versions'),0) FROM pg_stat_xact_user_functions WHERE schemaname='security';"
         output = query(
             f"SET track_functions='all';SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{issued(profile)}');{stats}{binding(statement, *values)};{stats}ROLLBACK;"
@@ -694,7 +705,13 @@ def run_checks(url, query, manifest, psql, environment):
         "SELECT string_agg(format('(%L::uuid,%L::uuid,%s)',catalog_id,definition_id,version),',') FROM market_data.contract_date_versions;"
     )
 
-    def agreed(profile, bind="", setup="", later="", extra=""):
+    def agreed(
+        profile: str | None,
+        bind: str = "",
+        setup: str = "",
+        later: str = "",
+        extra: str = "",
+    ):
         admitted = f"SELECT 'SET|'||coalesce(string_agg(k.c||','||k.d||','||k.v,';') FILTER(WHERE security.contract_date_visible(k.c,k.d,k.v)),'') FROM(VALUES {every}{extra})k(c,d,v);"
         listed = "SELECT 'SET|'||coalesce(string_agg(s.catalog||','||s.definition||','||s.version,';'),'') FROM security.visible_contract_date_versions() s;"
         identity = (
@@ -720,10 +737,10 @@ def run_checks(url, query, manifest, psql, environment):
         )
         return set_based
 
-    def market(view):
+    def market(view: dict[str, Any]):
         return f"SELECT security.use_market_context('{catalog}','{view['contextId']}');"
 
-    def raw(statement):
+    def raw(statement: str):
         return f"SET LOCAL session_replication_role=replica;{statement}SET LOCAL session_replication_role=origin;"
 
     draft_key, published_key, literal_key = (
@@ -801,14 +818,14 @@ def run_checks(url, query, manifest, psql, environment):
     ), "A context admitted another catalog"
 
     # A draft is held by authoring authority, so it ends the statement's window when that authority ends first.
-    def grants(subject):
+    def grants(subject: str):
         return f"(SELECT principal_id FROM security.identity_bindings WHERE subject='{subject}')"
 
     ending = raw(f"""INSERT INTO security.role_grants SELECT gen_random_uuid(),{grants("editor")},r.role_id,r.tenant_id,r.workspace_id,r.granted_from,r.granted_to,false FROM security.role_grants r WHERE r.principal_id={grants("viewer")} AND NOT r.revoked;
       UPDATE security.role_grants SET granted_to=clock_timestamp()+interval '30 seconds' WHERE principal_id={grants("editor")} AND role_id NOT IN(SELECT role_id FROM security.role_grants WHERE principal_id={grants("viewer")});""")
     windows = "SELECT 'UNTIL|'||(security.contract_date_authority_until()=security.authority_until('ReadMarketData'))||'|'||(security.contract_date_authority_until()=greatest(security.authority_until('WriteMarketDefinitions'),security.authority_until('SealMarketDefinitions')));"
 
-    def window(profile, bind="", setup=""):
+    def window(profile: str, bind: str = "", setup: str = ""):
         output = query(
             f"BEGIN;{setup}SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{issued(profile)}');{bind}{windows}ROLLBACK;"
         ).splitlines()
@@ -824,7 +841,7 @@ def run_checks(url, query, manifest, psql, environment):
 
     # Field mutations must take the same parent row lock as publication. An API
     # advisory gate alone does not protect this authorized raw storage boundary.
-    def child_interlock(expired=False):
+    def child_interlock(expired: bool = False):
         owner = subprocess.Popen(
             psql,
             env=environment,
@@ -904,7 +921,7 @@ def run_checks(url, query, manifest, psql, environment):
     )
     assert hidden.splitlines()[-1] == "0,0", hidden
 
-    def reject(statement, state, code=None):
+    def reject(statement: str, state: str, code: str | None = None):
         verify = f"IF SQLERRM<>'{code}' THEN RAISE;END IF;" if code else ""
         query(
             f"BEGIN;DO $$BEGIN {statement};RAISE EXCEPTION 'Expected rejection';EXCEPTION WHEN SQLSTATE '{state}' THEN {verify}NULL;END$$;ROLLBACK;"

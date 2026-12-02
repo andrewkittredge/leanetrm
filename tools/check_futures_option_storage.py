@@ -1,16 +1,21 @@
 """Option reference and market storage in the owned exchange example: sourced product facts,
 configured close-of-trading times, explicit strikes, synthetic settlements and exact-version keys."""
 
+from collections.abc import Callable
+from typing import Any
 
-def run_checks(query, manifest):
+
+def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     R = f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'"
     in_revision = f"(catalog_id,revision_id)=({R})"
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         assert condition, name
         print("PASS " + name, flush=True)
 
-    def rejected(sql, state, constraint="", message=None):
+    def rejected(
+        sql: str, state: str, constraint: str = "", message: str | None = None
+    ):
         """The statements fail with this SQLSTATE on this named constraint (and message), then roll back."""
         expected = (
             ""
@@ -192,7 +197,7 @@ ROLLBACK;""")
         "futures_option_products",
     ]
 
-    def draft_copy(tables):
+    def draft_copy(tables: list[str]):
         return (
             f"INSERT INTO ref_data.revisions(catalog_id,id,revision_key) VALUES({D},'option_storage_check');"
             + "".join(
@@ -221,7 +226,7 @@ ROLLBACK;""")
         f"SELECT row_to_json(p) FROM ref_data.futures_option_products p WHERE {in_revision} AND code='nymex_on';"
     )
 
-    def styled(code, changes):
+    def styled(code: str, changes: str):
         return f"INSERT INTO ref_data.futures_option_products SELECT (jsonb_populate_record(NULL::ref_data.futures_option_products,'{product}'::jsonb||jsonb_build_object('revision_id','{draft}','code','{code}',{changes}))).*;"
 
     check(
@@ -266,7 +271,7 @@ ROLLBACK;""")
     )
     listed = chain + ["trading_close_times", "futures_series", "futures_milestones"]
 
-    def option_insert(changes):
+    def option_insert(changes: str):
         return f"INSERT INTO ref_data.futures_option_series SELECT (jsonb_populate_record(NULL::ref_data.futures_option_series,'{on_option}'::jsonb||jsonb_build_object('revision_id','{draft}','code','changed'{changes}))).*;"
 
     check(

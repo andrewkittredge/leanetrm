@@ -2,11 +2,16 @@
 version; one current grant per user and agent; coverage; Revoke; Retire revoking open grants; the grant audit; a
 workspace's grants for those who administer its access; through the API; owned synthetic preview only."""
 
+from __future__ import annotations
+
 import json
 import re
 import subprocess
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import (
@@ -40,7 +45,7 @@ RECORDS = (
 EPOCH = "SELECT generation FROM security.epoch WHERE id=true;"
 
 
-def check_upgrade(query, migration):
+def check_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0068 applies: it refuses to start while any delegation is unrevoked, since a grant is a delegation with
     a grant record, and refuses changed helpers."""
     body = migration_body(migration)
@@ -51,7 +56,7 @@ def check_upgrade(query, migration):
         f"INSERT INTO security.principals VALUES('{agent}','agent',true),('{user}','human',true);"
     )
 
-    def delegation(revoked):
+    def delegation(revoked: str):
         return (
             f"INSERT INTO security.agent_delegations VALUES('{uuid4()}','{agent}','{user}','{tenant}','{workspace}',"
             f"clock_timestamp()-interval '2 days',clock_timestamp()-interval '1 day',{revoked});"
@@ -100,7 +105,7 @@ def check_upgrade(query, migration):
     )
 
 
-def check_workspace_upgrade(query, migration):
+def check_workspace_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0079 applies: it refuses a changed definition or privilege of the authority helper its read relies on."""
     check_guard(
         query,
@@ -116,31 +121,39 @@ def check_workspace_upgrade(query, migration):
     )
 
 
-def run_checks(url, query, psql, manifest, environment, admin, viewer):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    admin: PreviewClient,
+    viewer,
+):
     """`admin` and `viewer` are sessions of the preview administrator and the viewer, shared with the other modules."""
     contexts = Contexts(query, manifest)
     passed = 0
 
-    def check(name, condition=True, observed=None):
+    def check(name: str, condition: bool = True, observed=None):
         nonlocal passed
         assert condition, name if observed is None else f"{name}: observed {observed}"
         passed += 1
         print("PASS " + name, flush=True)
 
-    def client(profile):
+    def client(profile: str):
         session = PreviewClient(url)
         session.bootstrap()
         session.call("profile", {"profile": profile})
         return session
 
-    def principal(subject):
+    def principal(subject: str):
         return query(
             f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{ISSUER}' AND subject='{subject}';"
         )
 
     stamp = uuid4().hex[:8]
 
-    def persona(name, roles):
+    def persona(name: str, roles: list[str]):
         # A session can sign in only as the accounts it created.
         session = client("admin")
         session.call(
@@ -163,7 +176,13 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer):
         persona("curator", ["market_data_editor", "access_administrator"]),
     )
 
-    def refusal(session, path, body, status, code):
+    def refusal(
+        session: PreviewClient,
+        path: str,
+        body: dict[str, Any] | None,
+        status: int,
+        code: str,
+    ):
         answer = session.call(path, body, expected=status)
         assert answer["code"] == code, (path, answer)
         return answer
@@ -191,7 +210,7 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer):
     )
     trader_principal = principal("trader")
 
-    def offers(session, agent_id=None):
+    def offers(session: PreviewClient, agent_id=None):
         return [
             offer
             for offer in session.call(USABLE)["agents"]
@@ -251,7 +270,12 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer):
     )
 
     # Grant (§7.1): the request names only the agent version; refusals write nothing and take no exclusive admission.
-    def grant(session, version=1, agent_id=None, operation=None):
+    def grant(
+        session: PreviewClient,
+        version: int = 1,
+        agent_id=None,
+        operation: str | None = None,
+    ):
         return session.call(
             f"{GRANTS}/grant",
             {
@@ -719,7 +743,7 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer):
     )
 
     # Delegated authority (§13): an agent context reads under a current grant only.
-    def agent_reads(delegation):
+    def agent_reads(delegation: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'{ISSUER}','{agent_principal}','agent_credential','{contexts.tenant}','{contexts.workspace}',{delegation},'preview_runtime',60);"
@@ -875,7 +899,7 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer):
 
     # Exclusive admission: while another request is admitted, refusals and no-ops answer at once and a grant that
     # writes waits; outside it a command that passes every check is refused.
-    def admitted(work):
+    def admitted(work: Callable[..., Any]):
         return holding(
             psql,
             environment,
@@ -981,7 +1005,12 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer):
     )
 
     # Revoke (§7.1): only its delegator, answering another user's grant like an unknown one; needs no UseAgents.
-    def revoke(session, grant_id, operation=None, expected=200):
+    def revoke(
+        session: PreviewClient,
+        grant_id: str,
+        operation: str | None = None,
+        expected: int = 200,
+    ):
         return session.call(
             f"{GRANTS}/revoke",
             {"operationId": operation or str(uuid4()), "grantId": grant_id},

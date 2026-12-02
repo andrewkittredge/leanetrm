@@ -1,9 +1,14 @@
 """Negotiated transport encoding preserves the exact authorized trading response."""
 
+from __future__ import annotations
+
 import gzip
 import http.client
 import json
 import ssl
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor, Request
 
@@ -64,7 +69,11 @@ def _raw(client, origin, csrf, path, body=None, encoding=None, headers=None, tls
         connection.close()
 
 
-def _checks(raw, frame, check):
+def _checks(
+    raw: Callable[..., tuple[int, dict[str, str], bytes]],
+    frame: dict[str, Any],
+    check: Callable[..., None],
+):
     view = {
         "mode": "trades",
         "bookIds": [],
@@ -174,13 +183,23 @@ def _checks(raw, frame, check):
     return body
 
 
-def run_checks(c, check, query, manifest):
+def run_checks(
+    c: PreviewClient,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+):
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
     data = c.call("workspace")
     frame = initial_frame(data, "2020-12-18")
 
-    def raw(path, body=None, encoding=None, headers=None):
+    def raw(
+        path: str,
+        body: dict[str, dict[str, Any] | str] | None = None,
+        encoding: str | None = None,
+        headers=None,
+    ):
         return _raw(c, c.url, c.token, path, body, encoding, headers)
 
     body = _checks(raw, frame, check)
@@ -192,12 +211,12 @@ def run_checks(c, check, query, manifest):
     )
 
 
-def run_hosted_checks(client, origin, certificate, workspace):
+def run_hosted_checks(client, origin, certificate: Path, workspace: dict[str, Any]):
     """Call in the existing owned TLS/forwarded-header fixture before its empty reset."""
     tls = ssl.create_default_context(cafile=str(certificate))
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1

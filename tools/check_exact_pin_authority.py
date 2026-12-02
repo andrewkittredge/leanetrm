@@ -1,21 +1,31 @@
 """Adversarial exact reads against the archived policy oracle; owned, rollback-only faults."""
 
+from collections.abc import Callable
+from typing import Any
+
 from tools.native_read_transport import captured_input, register_captured_input
 
 
-def run_checks(query, manifest, context, pins, legacy, current):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context,
+    pins,
+    legacy: str,
+    current,
+):
     catalog, revision, tenant, workspace = (
         manifest[k] for k in ("catalogId", "revisionId", "tenantId", "workspaceId")
     )
     ids = "ARRAY[" + ",".join("'" + p + "'::uuid" for p in pins) + "]"
     prefix = captured_input(query, context)["market_prefix"]
 
-    def issue(seconds=120):
+    def issue(seconds: int = 120):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','viewer','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',{seconds});"
         )
 
-    def bound(token, retained=True):
+    def bound(token, retained: bool = True):
         return (
             f"SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');"
             + (
@@ -27,7 +37,7 @@ def run_checks(query, manifest, context, pins, legacy, current):
             + f"SELECT security.use_close_session('{catalog}','test_utc_close');"
         )
 
-    def equal(selected=ids):
+    def equal(selected: str = ids):
         return f"""SELECT coalesce((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.observed_at,o.received_at,o.id)
           FROM market_data.observations o WHERE o.catalog_id='{catalog}' AND o.definition_revision_id='{revision}' AND o.id=ANY({selected})),'[]')
          =coalesce((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.observed_at,o.received_at,o.id)

@@ -3,7 +3,7 @@
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url):
+def run_checks(url: str):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

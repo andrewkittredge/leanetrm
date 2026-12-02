@@ -1,8 +1,12 @@
 """Exercise the market editor with certified browser inputs on a disposable preview."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.authority_wait import lock_holder
@@ -33,8 +37,8 @@ def add_grid_curves(market):
     return market.replace(marker, curves + marker, 1)
 
 
-def run_checks(url, query, manifest):
-    def client(profile):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()
         c.call("profile", {"profile": profile})
@@ -43,7 +47,7 @@ def run_checks(url, query, manifest):
     day = "2020-12-18"
     at = day + "T16:00:00Z"
 
-    def capture(c):
+    def capture(c: PreviewClient):
         known = c.call(
             "date-schedules/context", {"effectiveOn": day, "mode": "current"}
         )["context"]
@@ -54,7 +58,9 @@ def run_checks(url, query, manifest):
             "snapshotId": None,
         }
 
-    def call(c, route, body, expected=200):
+    def call(
+        c: PreviewClient, route: str, body: bytes | dict[str, Any], expected: int = 200
+    ):
         return c.call("curve-marks/editor/" + route, body, expected=expected)
 
     editor = client("editor")
@@ -253,7 +259,7 @@ def run_checks(url, query, manifest):
         == "curve_mark_source"
     )
 
-    def change(value, revision, context=fresh):
+    def change(value: str, revision: int, context: dict[str, str | None] = fresh):
         return {
             **batch,
             "operationId": str(uuid4()),
@@ -421,13 +427,20 @@ def run_checks(url, query, manifest):
     )
 
 
-def check_native_receipt(query, manifest, editor, batch, curves, counts):
+def check_native_receipt(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    editor: PreviewClient,
+    batch: dict[str, Any],
+    curves,
+    counts: Callable[[], Any],
+):
     catalog = manifest["catalogId"]
 
-    def native(sql):
+    def native(sql: str):
         return runtime_query(query, manifest, sql, profile="editor")
 
-    def capture(day):
+    def capture(day: str):
         return native(
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )
@@ -447,7 +460,9 @@ def check_native_receipt(query, manifest, editor, batch, curves, counts):
         reason="Synthetic\u00a0reason ".ljust(500, "🌱"),
     )
 
-    def publish(body, selected=context, settings=""):
+    def publish(
+        body: dict[str, Any], selected: dict[str, Any] = context, settings: str = ""
+    ):
         return json.loads(
             native(
                 f"{settings}SELECT security.record_curve_mark_batch("
@@ -455,7 +470,7 @@ def check_native_receipt(query, manifest, editor, batch, curves, counts):
             )
         )
 
-    def status(body):
+    def status(body: dict[str, Any]):
         return editor.call(
             "curve-marks/editor/status",
             {
@@ -465,7 +480,7 @@ def check_native_receipt(query, manifest, editor, batch, curves, counts):
             },
         )
 
-    def refused(body, error, selected=context):
+    def refused(body: dict[str, Any], error: str, selected: dict[str, Any] = context):
         before = counts()
         try:
             publish(body, selected)
@@ -536,7 +551,7 @@ def check_native_receipt(query, manifest, editor, batch, curves, counts):
     return {k: canonical[k] for k in ("kind", "ownerId", "operationId")}
 
 
-def check_catalogue_read_only(query, setup):
+def check_catalogue_read_only(query, setup: Callable[[], Any]):
     """Model a grant gap deterministically: catalogue sampling sees no import grant."""
     signature = "security.curve_mark_editor_setup(uuid,uuid,timestamptz,jsonb,text,integer,integer)"
     original = query.raw(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -557,7 +572,9 @@ def check_catalogue_read_only(query, setup):
         query.raw(original)
 
 
-def check_expired(query, manifest, attempt):
+def check_expired(
+    query: Callable[..., Any], manifest: dict[str, Any], attempt: Callable[[], Any]
+):
     """A later import grant cannot replace the deadline captured before the status lock."""
     role = query("SELECT id FROM security.roles WHERE code='market_data_editor';")
     actor = query(

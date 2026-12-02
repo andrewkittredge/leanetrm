@@ -1,10 +1,11 @@
 """Certified schedule time travel using fresh owned HTTP test clients."""
 
 import re
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 
-def run_checks(Client, check):
+def run_checks(Client: type, check: Callable[..., None]):
     editor = Client()
     editor.bootstrap()
     editor.call("profile", {"profile": "editor"})
@@ -15,7 +16,7 @@ def run_checks(Client, check):
     viewer.bootstrap()
     viewer.call("profile", {"profile": "viewer"})
 
-    def capture(day="2021-02-15", known=None):
+    def capture(day: str = "2021-02-15", known: str | None = None):
         return viewer.call(
             "date-schedules/context",
             {
@@ -25,7 +26,7 @@ def run_checks(Client, check):
             },
         )
 
-    def resolve(ctx):
+    def resolve(ctx: dict[str, str]):
         return viewer.call(
             "date-schedules/resolve", {"expression": "oe.temporal", "context": ctx}
         )

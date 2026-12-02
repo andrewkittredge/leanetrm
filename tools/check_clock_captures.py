@@ -2,10 +2,12 @@
 
 import hashlib
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     assert query("SELECT to_regclass('ref_data.clock_captures') IS NOT NULL;") == "t", (
         "Power clock captures must be published reference definitions, not untrusted booking assertions."
     )

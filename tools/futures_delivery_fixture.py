@@ -1,36 +1,38 @@
 """Explicit saved physical continuation terms for isolated synthetic consumers."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
 def configure(
-    query,
-    manifest,
-    call,
-    capture,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[[], Any],
     *,
-    curve,
+    curve: str,
     contract,
     book,
-    entity,
-    entity_revision,
+    entity: int | str,
+    entity_revision: int | str,
     mark_contract,
-    account_code,
-    account_effective_at,
-    as_of,
-    delivery_from,
-    delivery_to,
-    cash_due,
-    carrying,
-    policy_from,
-    policy_until,
+    account_code: str,
+    account_effective_at: str,
+    as_of: str,
+    delivery_from: str,
+    delivery_to: str,
+    cash_due: str,
+    carrying: str,
+    policy_from: str,
+    policy_until: str,
     mark_definition_revision_id=None,
-    mark_curve=None,
+    mark_curve: str | None = None,
 ):
     catalog = manifest["catalogId"]
 
-    def lit(value):
+    def lit(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     source = json.loads(

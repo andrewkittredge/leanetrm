@@ -9,8 +9,10 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
@@ -18,7 +20,11 @@ from tools.authority_wait import lock_holder
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checks(query, worker_once=None, controller_once=None):
+def checks(
+    query: Callable[..., Any],
+    worker_once: Callable[..., Any] | None = None,
+    controller_once: Callable[..., Any] | None = None,
+):
     assert query("SELECT to_regclass('automation.jobs') IS NOT NULL;") == "t", (
         "Durable jobs are missing"
     )
@@ -52,7 +58,7 @@ def checks(query, worker_once=None, controller_once=None):
     INSERT INTO security.role_grants SELECT gen_random_uuid(),'{admin}',id,'{tenant}','{workspace}',clock_timestamp(),'9999-12-31',false FROM security.roles WHERE code='access_administrator';
     INSERT INTO automation.workers VALUES('automation_test_worker','{worker}','{tenant}','{workspace}','scheduler');""")
 
-    def user(subject, sql, selected_workspace=workspace):
+    def user(subject: str, sql: str, selected_workspace: str = workspace):
         token = query(
             f"SET SESSION AUTHORIZATION automation_test_auth; SELECT security.issue_context('https://automation.invalid','{subject}','human_interactive','{tenant}','{selected_workspace}',NULL,'automation_test_runtime',60);"
         )
@@ -60,7 +66,7 @@ def checks(query, worker_once=None, controller_once=None):
             f"SET SESSION AUTHORIZATION automation_test_runtime; BEGIN; SELECT security.use_context('{token}'); {sql}; COMMIT;"
         )
 
-    def reject(work, code):
+    def reject(work: Callable[[], Any], code: str):
         try:
             work()
         except RuntimeError as error:
@@ -108,7 +114,7 @@ def checks(query, worker_once=None, controller_once=None):
         "profileVersion": None,
     }
 
-    def create(subject, body):
+    def create(subject: str, body: dict[str, Any]):
         return json.loads(
             user(
                 subject,
@@ -149,7 +155,7 @@ def checks(query, worker_once=None, controller_once=None):
         "permission denied",
     )
 
-    def control(subject, action, version, request_id=None):
+    def control(subject: str, action: str, version: int, request_id: str | None = None):
         body = {
             "requestId": request_id or str(uuid4()),
             "id": job,
@@ -181,7 +187,7 @@ def checks(query, worker_once=None, controller_once=None):
         "maximumAttempts": 3,
     }
 
-    def edit(subject, body):
+    def edit(subject: str, body: dict[str, Any]):
         return json.loads(
             user(
                 subject,
@@ -290,12 +296,18 @@ def checks(query, worker_once=None, controller_once=None):
         "job_fence",
     )
 
-    def finish(c):
+    def finish(c: dict[str, Any]):
         return query(
             f"SET SESSION AUTHORIZATION automation_test_worker; SELECT automation.finish_run('{c['id']}',{c['fence']},'{c['workerId']}',true,NULL,NULL);"
         )
 
-    def wait_behind_job_lock(term, ended, work, table="jobs", identifier=job):
+    def wait_behind_job_lock(
+        term: str,
+        ended: str,
+        work: Callable[[], None],
+        table: str = "jobs",
+        identifier: str = job,
+    ):
         # The term starts once the lock is held, and the lock is kept until the work has waited for it within the term.
         with ThreadPoolExecutor(max_workers=1) as pool:
             blocker = pool.submit(
@@ -323,7 +335,7 @@ def checks(query, worker_once=None, controller_once=None):
             finally:
                 blocker.result()
 
-    def grants_ended(principal):
+    def grants_ended(principal: str):
         return f"(SELECT bool_and(granted_to<=clock_timestamp()) FROM security.role_grants WHERE principal_id='{principal}')"
 
     # Natural expiry while waiting for the exact job lock cannot retain admission authority.
@@ -439,7 +451,7 @@ def checks(query, worker_once=None, controller_once=None):
     INSERT INTO security.agent_delegations VALUES('{delegation}','{agent}','{admin}','{tenant}','{workspace}',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',false);
     INSERT INTO security.delegation_permissions VALUES('{delegation}','RunJobs');COMMIT;""")
 
-    def agent_context(sql, mandate=delegation):
+    def agent_context(sql: str, mandate: str | None = delegation):
         selected = f"'{mandate}'" if mandate else "NULL"
         token = query(
             f"SET SESSION AUTHORIZATION automation_test_auth;SELECT security.issue_context('https://automation.invalid','agent','agent_credential','{tenant}','{workspace}',{selected},'automation_test_runtime',60);"
@@ -550,7 +562,7 @@ def checks(query, worker_once=None, controller_once=None):
         "availability": "pause",
     }
 
-    def node_command(subject, body):
+    def node_command(subject: str, body: dict[str, int | str]):
         return json.loads(
             user(
                 subject,
@@ -797,7 +809,7 @@ def checks(query, worker_once=None, controller_once=None):
     assert rejected["mustStop"] and rejected["launchPrepared"]
     reject(lambda: finish(rejected), "job_fence")
 
-    def expired_worker_wait(sql, table, identifier):
+    def expired_worker_wait(sql: str, table: str, identifier: str):
         try:
             wait_behind_job_lock(
                 f"UPDATE security.role_grants SET granted_to=clock_timestamp()+interval '2 seconds' WHERE principal_id='{worker}';",
@@ -975,7 +987,7 @@ def main():
             PGTZ="UTC",
         )
 
-        def run(command, **kw):
+        def run(command: list[Any], **kw):
             return subprocess.run(
                 [str(v) for v in command],
                 cwd=ROOT,
@@ -1030,7 +1042,7 @@ def main():
             if started.returncode:
                 raise RuntimeError(started.stderr)
 
-            def query(sql):
+            def query(sql: str):
                 result = run(
                     [bins / "psql", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1"],
                     input=sql,
@@ -1124,7 +1136,7 @@ def main():
                 )
                 assert result.returncode == 0, result.stderr
 
-            def controller_once(profile):
+            def controller_once(profile: str):
                 result = subprocess.run(
                     [
                         str(args.dotnet.resolve()),

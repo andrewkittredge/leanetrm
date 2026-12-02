@@ -1,7 +1,9 @@
 """A physical point supplies one exact published forecast; bookings retain that selection."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -9,7 +11,7 @@ from tools.preview_fixture import gas_purchase
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

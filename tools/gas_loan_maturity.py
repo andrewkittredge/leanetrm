@@ -1,11 +1,13 @@
 """Positive original loan principal can mature into only independent unpaid cash."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 
-def checks(query, manifest, state):
+def checks(query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -13,10 +15,10 @@ def checks(query, manifest, state):
     account = state["account"]
     at = "2020-12-21T16:00:00Z"
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -30,7 +32,7 @@ def checks(query, manifest, state):
             f"SELECT security.resolve_operation_context('{catalog}','2020-12-21',NULL);"
         )
 
-    def record(action, body, policy=None):
+    def record(action: str, body: dict[str, Any], policy: str | None = None):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',"
@@ -44,7 +46,7 @@ def checks(query, manifest, state):
     )
     assert policy
 
-    def repay(loan, lot, key, quantity):
+    def repay(loan, lot, key: str, quantity: str):
         evidence = record(
             "evidence",
             {

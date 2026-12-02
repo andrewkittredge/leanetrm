@@ -6,11 +6,19 @@ interval-series values only the PPA valuation reads: the run sends start and eve
 waits on the lock while the check acts.
 """
 
+from __future__ import annotations
+
 import itertools
 import threading
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from tools.assistant_context import holding
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 STREAM = "trading/workspace/stream"
 CONVENTION = "trading_workspace_v1"
@@ -31,7 +39,9 @@ PPA_VALUES = "market_data.interval_series_values"
 FAILED = "fail: "
 
 
-def pivot(view, *dimensions, convention="trading_blotter_totals_v1"):
+def pivot(
+    view: dict[str, Any], *dimensions, convention: str = "trading_blotter_totals_v1"
+):
     """A pivot of the view's own books and portfolios."""
     return {
         **view,
@@ -46,10 +56,10 @@ def pivot(view, *dimensions, convention="trading_blotter_totals_v1"):
 class Streams:
     """Streams and their workspace oracle; every frame read is kept to check the shape of any error frame."""
 
-    def __init__(self, c):
+    def __init__(self, c: PreviewClient):
         self.c, self.frames = c, []
 
-    def read(self, body):
+    def read(self, body: dict[str, Any]):
         frames = list(self.c.stream(STREAM, body))
         self.frames.extend(frames)
         return frames
@@ -61,7 +71,13 @@ class Streams:
 class Reader:
     """A stream read on its own thread, each frame stamped as it arrives, so the caller can act while it runs."""
 
-    def __init__(self, c, body, streams=None, timeout=20):
+    def __init__(
+        self,
+        c: PreviewClient,
+        body: dict[str, Any],
+        streams: Streams | None = None,
+        timeout: int = 20,
+    ):
         self.frames, self.error, self.done = [], None, False
         self.changed = threading.Condition()
         self.thread = threading.Thread(
@@ -69,7 +85,7 @@ class Reader:
         )
         self.thread.start()
 
-    def _read(self, c, body, streams, timeout):
+    def _read(self, c: PreviewClient, body, streams, timeout: int):
         try:
             for frame in c.stream(STREAM, body, timeout=timeout):
                 with self.changed:
@@ -84,7 +100,7 @@ class Reader:
                 self.done = True
                 self.changed.notify_all()
 
-    def until(self, arrived, timeout=20):
+    def until(self, arrived: Callable[[Any], Any], timeout: int = 20):
         """The index of the first frame for which arrived holds; fails if the stream ends or times out first."""
         deadline = time.perf_counter() + timeout
         with self.changed:
@@ -101,21 +117,21 @@ class Reader:
                 assert remaining > 0, "the awaited frame did not arrive in time"
                 self.changed.wait(remaining)
 
-    def finish(self, timeout=20):
+    def finish(self, timeout: int = 20):
         self.thread.join(timeout)
         assert not self.thread.is_alive(), "the stream did not end in time"
         assert self.error is None, self.error
         return self.frames
 
 
-def lock_waiters(query, table):
+def lock_waiters(query: Callable[[Any], Any], table: str):
     """The backends waiting for a lock on table."""
     return query(
         f"SELECT string_agg(pid::text,',' ORDER BY pid) FROM pg_locks WHERE relation='{table}'::regclass AND NOT granted;"
     )
 
 
-def until(condition, seconds, message):
+def until(condition: Callable[..., Any], seconds: int, message: str):
     """Polls condition; returns the seconds it took to hold."""
     began = time.monotonic()
     while not condition():
@@ -124,7 +140,7 @@ def until(condition, seconds, message):
     return time.monotonic() - began
 
 
-def grammar(frames):
+def grammar(frames: list):
     """Start, one or more rows frames, then complete; valued rises to the announced positions; final members come last."""
     types = [f["type"] for f in frames]
     assert (
@@ -146,11 +162,11 @@ def grammar(frames):
     ]
 
 
-def rows(frames):
+def rows(frames: list):
     return [row for f in frames if f["type"] == "rows" for row in f["rows"]]
 
 
-def whole(frames):
+def whole(frames: list):
     """No trade is split across frames."""
     seen = {}
     for index, f in enumerate(frames):
@@ -161,7 +177,7 @@ def whole(frames):
             seen[trade] = index
 
 
-def equals_workspace(frames, workspace):
+def equals_workspace(frames: list, workspace: dict[str, Any]):
     """Rows, blotter, summaries, catalog and the start rights are the workspace's."""
     start, complete = frames[0], frames[-1]
     blotter = {k: v for k, v in workspace["blotter"].items() if k != "holdings"}
@@ -180,13 +196,26 @@ def equals_workspace(frames, workspace):
 
 
 def run_checks(
-    c, context, view, workspace_rows, original_context, query, psql, environment, log
+    c: PreviewClient,
+    context: dict[str, str],
+    view: dict[str, Any],
+    workspace_rows,
+    original_context: dict[str, str],
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    log: Path,
 ):
     """context is current knowledge on working data; original_context the retained context before the later bookings;
     log is the API's log file."""
     s = Streams(c)
 
-    def body(selected=None, catalog="directory", summaries=(), at=None):
+    def body(
+        selected: dict[str, Any] | None = None,
+        catalog: str = "directory",
+        summaries: list | tuple = (),
+        at: dict[str, str] | None = None,
+    ):
         return {
             "context": at or retained,
             "view": selected or view,
@@ -194,7 +223,7 @@ def run_checks(
             "summaries": list(summaries),
         }
 
-    def positions(at):
+    def positions(at: dict[str, str]):
         return c.call(
             "trading/positions",
             {
@@ -424,13 +453,13 @@ def run_checks(
     before = sum(r["instrumentType"] != "ppa" for r in workspace_rows)
     assert 0 < before < len(workspace_rows)
 
-    def blocked(work):
+    def blocked(work: Callable[..., Any]):
         """Runs work while the PPA valuation waits on its values, once every earlier position has been sent."""
         return holding(
             psql, environment, f"LOCK TABLE {PPA_VALUES} IN ACCESS EXCLUSIVE MODE", work
         )
 
-    def waiting(reader):
+    def waiting(reader: Reader):
         trigger = reader.until(lambda f: f["type"] == "rows" and f["valued"] >= before)
         assert reader.frames[trigger][1]["valued"] == before, (
             "a PPA row arrived with the earlier positions"
@@ -543,7 +572,7 @@ def run_checks(
     )
 
 
-def run_valuation_status_checks(c, frame):
+def run_valuation_status_checks(c: PreviewClient, frame: dict[str, Any]):
     """D220 at a close that cannot value every position: the stream sends the same unvalued rows and totals as the workspace."""
     s = Streams(c)
     view = {
@@ -605,7 +634,14 @@ def run_valuation_status_checks(c, frame):
     )
 
 
-def run_hosted_checks(session, principal, query, psql, environment, frame):
+def run_hosted_checks(
+    session,
+    principal: str,
+    query: Callable[..., Any],
+    psql,
+    environment,
+    frame: dict[str, Any],
+):
     """A hosted sign-in session that ends while a stream's read runs is refused by the stream's own authority check.
 
     Sign-out revokes under the security epoch, so it waits for the read's transaction; a session reaching its end does

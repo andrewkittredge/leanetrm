@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from tools.check_all import ALL_GROUPS, GROUPS
 
@@ -38,7 +39,7 @@ MANAGED_CHECKS = frozenset(("OpenEtrm.Rates.Checks", "OpenEtrm.Shared.Checks"))
 ROOT_DOCUMENTS = frozenset(("README.md", "CONTRIBUTING.md", "CLA.md", "SECURITY.md"))
 
 
-def consumers(path):
+def consumers(path: str):
     parts = PurePosixPath(path).parts
     if path in ROOT_DOCUMENTS or (path.startswith("docs/") and path.endswith(".md")):
         return ("repository",)
@@ -69,7 +70,7 @@ def consumers(path):
     return ALL_GROUPS
 
 
-def plan(paths, *, event):
+def plan(paths: list[Any] | tuple | None, *, event: str):
     selected = {"repository"}
     reason = "Selected the union of declared path consumers."
     if event != "pull_request" or not paths:
@@ -82,7 +83,7 @@ def plan(paths, *, event):
     return {"groups": groups, "full": groups == list(ALL_GROUPS), "reason": reason}
 
 
-def changed_paths(root, event, payload):
+def changed_paths(root: Path, event: str, payload: dict[str, Any]):
     def git(*arguments):
         return subprocess.check_output(
             ["git", *arguments], cwd=root, stderr=subprocess.PIPE

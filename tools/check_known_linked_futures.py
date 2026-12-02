@@ -1,6 +1,8 @@
 """Knowledge-only generated futures retain their accepted option causality."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_actions import checks as action_checks
@@ -8,7 +10,7 @@ from tools.check_lifecycle_actions import fixture
 from tools.check_reference_editing import main
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     action_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -20,7 +22,7 @@ def checks(query, manifest):
         f"(e.catalog_id,e.futures_trade_id,e.publication_order) WHERE e.catalog_id='{catalog}' ORDER BY e.publication_order LIMIT 1;"
     ).split("|")
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"

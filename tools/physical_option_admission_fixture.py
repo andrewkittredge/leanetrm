@@ -2,12 +2,15 @@
 
 import json
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.economic_worker_fixture import provision
 
 
-def prepare(query, manifest, login):
+def prepare(query: Callable[..., Any], manifest: dict[str, Any], login: str):
     provision(query, manifest, login, permissions=())
     reader = str(uuid4())
     query(f"""WITH role AS(INSERT INTO security.roles VALUES('{reader}','synthetic_option_source_reader','Synthetic read-only option source reader') RETURNING id),
@@ -25,7 +28,14 @@ def prepare(query, manifest, login):
       SELECT min(granted_to) FROM grants;""")
 
 
-def check(query, manifest, login, packet, foreign, original_until):
+def check(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    login: str,
+    packet: Path,
+    foreign: dict[str, Any],
+    original_until,
+):
     receipts = json.loads(packet.with_suffix(".economic-worker.json").read_text())
     selected = json.loads(packet.read_text())
     catalog = manifest["catalogId"]
@@ -43,13 +53,13 @@ def check(query, manifest, login, packet, foreign, original_until):
     def invocation(
         trade=selected["tradeId"],
         binding=selected["bindingId"],
-        revision=1,
-        source="source_until",
-        history="history_until",
+        revision: int = 1,
+        source: str = "source_until",
+        history: str = "history_until",
     ):
         return f"lifecycle.require_option_history_read('{catalog}','{trade}','{binding}',{revision},'{context}','{at}','{day}',{source},{history})"
 
-    def refuses(call):
+    def refuses(call: str):
         return f"BEGIN PERFORM {call};RAISE EXCEPTION 'synthetic_read_was_accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;"
 
     engine = receipts["engineVersion"]

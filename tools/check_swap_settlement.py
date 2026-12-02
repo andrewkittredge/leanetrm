@@ -1,11 +1,18 @@
 """Synthetic swap lifecycle and independent economic bridge oracles."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from fractions import Fraction as F
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
+
+if TYPE_CHECKING:
+    from tools.lifecycle_swap_client import LifecycleSwapClient
 
 TRADES = {
     "mode": "trades",
@@ -26,7 +33,7 @@ SETTLEMENT_VALUES = {
 }
 
 
-def held_row(c, context, trade):
+def held_row(c: LifecycleSwapClient, context: dict[str, Any], trade):
     """A trade's Blotter row at the close of a swap context."""
     report = c.call(
         "trading/blotter",
@@ -35,7 +42,9 @@ def held_row(c, context, trade):
     return next(h for h in report["holdings"] if h["tradeId"] == trade)
 
 
-def check_settlement_keeps_facts(projected, settled, what):
+def check_settlement_keeps_facts(
+    projected: dict[str, Any], settled: dict[str, Any], what: str
+):
     """The row of a swap before its first determination and after it differ only in what the lifecycle values."""
     changed = sorted(
         k
@@ -53,7 +62,12 @@ def check_settlement_keeps_facts(projected, settled, what):
     )
 
 
-def check_stated_sides(c, context, trade, expected):
+def check_stated_sides(
+    c: LifecycleSwapClient,
+    context: dict[str, Any],
+    trade,
+    expected: list[dict[str, int | str]],
+):
     """A read with no pure valuation, as a swap valued by its lifecycle has, states each membership's kind and direction (D207)."""
     read = c.call(
         "swaps/editor", {"context": context, "tradeId": trade, "revision": None}
@@ -63,7 +77,13 @@ def check_stated_sides(c, context, trade, expected):
     )
 
 
-def check_pnl_scope(c, query, body, context, at):
+def check_pnl_scope(
+    c: LifecycleSwapClient,
+    query: Callable[[Any], Any],
+    body: dict[str, Any],
+    context: dict[str, str],
+    at: str,
+):
     """Exact selected trades are independent; a hidden head cannot reveal older terms."""
     selected = c.call("swaps/book", {**deepcopy(body), "operationId": str(uuid4())})
     unrelated = deepcopy(body)
@@ -131,12 +151,21 @@ def check_pnl_scope(c, query, body, context, at):
     )
 
 
-def run_foundation(c, query, url, body, before, after, before_at, currency):
+def run_foundation(
+    c: LifecycleSwapClient,
+    query: Callable[[Any], Any] | None,
+    url: str,
+    body: dict[str, Any],
+    before: dict[str, str],
+    after: dict[str, str],
+    before_at,
+    currency,
+):
     terms = deepcopy(body)
     terms["operationId"] = str(uuid4())
     booked = c.call("swaps/book", terms)
 
-    def preview(trade, context, revision=1):
+    def preview(trade, context: dict[str, str], revision: int = 1):
         return {
             "context": context,
             "tradeId": trade,
@@ -148,7 +177,7 @@ def run_foundation(c, query, url, body, before, after, before_at, currency):
             "roundingPolicy": "currency_minor_units_to_even_v1",
         }
 
-    def command(p, value, version):
+    def command(p: dict[str, int | str], value: dict[str, Any], version: int):
         return {
             "preview": p,
             "operationId": str(uuid4()),
@@ -307,13 +336,19 @@ def run_foundation(c, query, url, body, before, after, before_at, currency):
     )
 
 
-def run_lifecycle(c, workspace, context, trade, currency):
+def run_lifecycle(
+    c: LifecycleSwapClient,
+    workspace: dict[str, Any],
+    context: dict[str, str],
+    trade,
+    currency,
+):
     frames = {f["at"][:19]: f for f in workspace["frames"]}
 
-    def at(day):
+    def at(day: str):
         return {**context, "snapshotId": frames[day]["id"]}
 
-    def inspect(selected):
+    def inspect(selected: dict[str, Any]):
         return c.call(
             "swaps/settlement/inspect",
             {
@@ -325,7 +360,7 @@ def run_lifecycle(c, workspace, context, trade, currency):
             },
         )
 
-    def preview(selected, slot):
+    def preview(selected: dict[str, Any], slot: int):
         return {
             "context": selected,
             "tradeId": trade,
@@ -337,7 +372,7 @@ def run_lifecycle(c, workspace, context, trade, currency):
             "roundingPolicy": "currency_minor_units_to_even_v1",
         }
 
-    def determine(selected, slot, version, due=None):
+    def determine(selected: dict[str, Any], slot: int, version: int, due=None):
         p = preview(selected, slot)
         value = c.call("swaps/settlement/preview", p)
         return {
@@ -351,7 +386,7 @@ def run_lifecycle(c, workspace, context, trade, currency):
             "correctionDueAt": due,
         }
 
-    def cash(selected, determination, amount, version):
+    def cash(selected: dict[str, Any], determination, amount: str, version: int):
         return c.call(
             "swaps/settlement/payment",
             {
@@ -532,7 +567,12 @@ def run_lifecycle(c, workspace, context, trade, currency):
 
 
 def run_late_cash(
-    c, monthly_body, opening_context, closing_context, currency, opening_at
+    c: LifecycleSwapClient,
+    monthly_body: dict[str, Any],
+    opening_context: dict[str, str],
+    closing_context: dict[str, str],
+    currency,
+    opening_at,
 ):
     body = {**monthly_body, "operationId": str(uuid4())}
     booked = c.call("swaps/book", body)
@@ -615,7 +655,12 @@ def run_late_cash(
     )
 
 
-def run_future_boundary(c, body, before, after):
+def run_future_boundary(
+    c: LifecycleSwapClient,
+    body: dict[str, Any],
+    before: dict[str, str],
+    after: dict[str, str],
+):
     """Independent side ranges must not make completed fixed terms amendable."""
     terms = deepcopy(body)
     terms["operationId"] = str(uuid4())
@@ -678,7 +723,9 @@ def run_future_boundary(c, body, before, after):
     )
 
 
-def run_cross_market_bridge(c, legacy, context):
+def run_cross_market_bridge(
+    c: LifecycleSwapClient, legacy: dict[str, Any], context: dict[str, str]
+):
     catalog = c.call("swaps/catalog", context)
     source = next(i for i in catalog["indices"] if i["curve"] == "daily_gas")
     terms = deepcopy(legacy)
@@ -740,7 +787,9 @@ def run_cross_market_bridge(c, legacy, context):
     )
 
 
-def run_newtrade_basis_refusal(c, body, context):
+def run_newtrade_basis_refusal(
+    c: LifecycleSwapClient, body: dict[str, Any], context: dict[str, str]
+):
     opening = c.call("swaps/catalog", context)
     terms = deepcopy(body)
     terms["operationId"] = str(uuid4())

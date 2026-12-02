@@ -1,9 +1,11 @@
 """Separate books for browser settlement cases in the owned synthetic database."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import UUID, uuid4
 
 
-def prepare(query, manifest):
+def prepare(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog = str(UUID(manifest["catalogId"]))
     books = {
         name: str(uuid4())

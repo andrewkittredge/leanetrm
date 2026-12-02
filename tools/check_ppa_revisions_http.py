@@ -1,6 +1,10 @@
 """Independent exact-bundle operation cases, including inaccessible book members."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.benchmark_ppa_http import terms as volume_terms
@@ -9,8 +13,13 @@ from tools.exact_values import fraction, instant
 from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
+if TYPE_CHECKING:
+    from tools.benchmark_ppa_http import HttpFixture
 
-def run_checks(url, query, manifest, fixture):
+
+def run_checks(
+    url: str, query: Callable[..., Any], manifest: dict[str, Any], fixture: HttpFixture
+):
     client = fixture.client
     frames = client.call("ppa/frames")
     bundle = manifest["ppaR3"]["bundle"]
@@ -38,7 +47,7 @@ def run_checks(url, query, manifest, fixture):
             f"INSERT INTO trading.books VALUES('{catalog}','{book}','d0000000-0000-0000-0000-000000000001','Synthetic revision check',1,'2020-01-01T00:00:00Z');"
         )
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -47,7 +56,7 @@ def run_checks(url, query, manifest, fixture):
     def cutoff():
         return fixture.cutoff()
 
-    def book(t, frame, book_id, first, last):
+    def book(t, frame: dict[str, Any], book_id, first, last):
         request = {
             "operationId": str(uuid4()),
             "snapshotId": frame["id"],
@@ -65,13 +74,20 @@ def run_checks(url, query, manifest, fixture):
         }
         return client.call("ppa/book", request), request
 
-    def inspect(trade, frame=a, known=None):
+    def inspect(trade, frame: dict[str, Any] = a, known=None):
         return client.call(
             "ppa/editor",
             {"snapshotId": frame["id"], "tradeId": trade, "knownAt": known or cutoff()},
         )
 
-    def preview(ids, frame=a, scope="trades", known=None, expected=200, **changes):
+    def preview(
+        ids: list[str],
+        frame: dict[str, Any] = a,
+        scope: str = "trades",
+        known=None,
+        expected: int = 200,
+        **changes,
+    ):
         selected = frame.get("ppaBundle") or {
             "definitionRevisionId": manifest["revisionId"],
             "referenceCatalogId": manifest["referenceCatalogId"],

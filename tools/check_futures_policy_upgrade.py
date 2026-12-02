@@ -1,9 +1,11 @@
 """Retained admission-schema fixture for an owned policy-migration check only."""
 
 import copy
+from collections.abc import Callable
+from typing import Any
 
 
-def prepare(reference, market, manifest):
+def prepare(reference: str, market, manifest: dict[str, Any]):
     r = manifest["referenceCatalogId"]
     rev = manifest["referenceRevisionId"]
     source = "20000000-0000-0000-0000-000000000091"
@@ -54,8 +56,14 @@ INSERT INTO ref_data.futures_execution_admissions(catalog_id,revision_id,series_
     return reference, market, manifest
 
 
-def run_checks(query, reference, market, manifest, migration):
-    def body(sql):
+def run_checks(
+    query: Callable[[str], Any],
+    reference: str,
+    market,
+    manifest: dict[str, Any],
+    migration: str,
+):
+    def body(sql: str):
         return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")
 
     # This fixture precedes 0040; index-fixing definitions arrive in 0050 and

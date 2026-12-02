@@ -1,21 +1,28 @@
 """Computed parents stay connected through booked risk and retained worker replay."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 
 def run_checks(
-    client,
-    manifest,
-    query,
-    run_worker,
-    frame,
+    client: PreviewClient,
+    manifest: dict[str, Any],
+    query: Callable[[Any], Any],
+    run_worker: Callable[[], None],
+    frame: dict[str, Any],
     parent,
-    signed,
-    terms,
-    parent_price,
-    signed_price,
+    signed: dict[str, Any],
+    terms: dict[str, Any],
+    parent_price: Fraction,
+    signed_price: Fraction,
 ):
     client.call("profile", {"profile": "editor"})
     signed = deepcopy(signed)
@@ -42,7 +49,7 @@ def run_checks(
         },
     )
 
-    def reference(version):
+    def reference(version: dict[str, Any]):
         return {
             "catalogId": manifest["catalogId"],
             "curveId": version["id"],
@@ -138,7 +145,7 @@ def run_checks(
         {"context": context, "bookIds": [terms["bookId"]], "portfolioIds": []},
     )
 
-    def axis(code):
+    def axis(code: str):
         return next(
             t["factor"]
             for t in catalog["scenarioTargets"]
@@ -217,7 +224,7 @@ def run_checks(
     )
 
 
-def check_weights(query, manifest, curve_id):
+def check_weights(query: Callable[..., Any], manifest: dict[str, Any], curve_id):
     """The database independently rejects invalid relations and post-insert draft drift."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

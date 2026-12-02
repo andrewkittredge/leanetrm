@@ -1,10 +1,12 @@
 """Adversarial close visibility in an owned synthetic database, with rollback-only faults."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import UUID, uuid4
 
 
-def run_checks(query, claim, profile):
+def run_checks(query: Callable[[Any], Any], claim: dict[str, Any], profile):
     run, worker = str(UUID(claim["id"])), str(UUID(claim["workerId"]))
     fence = int(claim["fence"])
     catalog, close, context = (
@@ -47,7 +49,7 @@ def run_checks(query, claim, profile):
         f"SELECT format('%L,%L,%L,%L::uuid,%L::uuid',i.issuer,i.subject,i.login_kind,j.tenant_id,j.workspace_id) FROM automation.runs r JOIN automation.jobs j ON j.id=r.job_id JOIN security.identity_bindings i ON i.principal_id=j.owner_id WHERE r.id='{run}' AND i.login_kind='human_interactive';"
     )
 
-    def issue(login):
+    def issue(login: str):
         if login == "pilot_fixture_runtime":
             token = query(
                 f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_pilot_context('{run}',{fence},'{worker}');"

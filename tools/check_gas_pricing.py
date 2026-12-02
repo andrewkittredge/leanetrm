@@ -1,8 +1,13 @@
 """Independent admission and valuation oracles for synthetic gas payment entries."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -10,7 +15,7 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def request(c):
+def request(c: PreviewClient):
     workspace = c.call("workspace")
     context = {
         "snapshotId": initial_frame(workspace, "2020-12-18")["id"],
@@ -46,7 +51,14 @@ def request(c):
         ),
     }
 
-    def cash(code, index, convention, direction, part, spread="0"):
+    def cash(
+        code: str,
+        index: str,
+        convention: str,
+        direction: str,
+        part: dict[str, Any],
+        spread: str = "0",
+    ):
         return {
             "code": code,
             "role": "indexed_consideration",
@@ -102,7 +114,13 @@ def request(c):
     return context, body
 
 
-def run_checks(url, query, manifest, run_worker, admin_load):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    run_worker,
+    admin_load,
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -217,7 +235,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
     }
 
 
-def modern_ticket_replay(c, context, source):
+def modern_ticket_replay(c: PreviewClient, context, source):
     body = deepcopy(source)
     body["operationId"] = str(uuid4())
     body["cashSides"] = [
@@ -272,7 +290,7 @@ def modern_ticket_replay(c, context, source):
     )
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[[str], Any], migration: Path):
     from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
@@ -307,7 +325,14 @@ def upgrade_checks(query, migration):
 
 
 def staged_booking(
-    query, manifest, original, invalid, code, *, at="2020-12-18T16:00:00Z", fields=None
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    original: dict[str, Any],
+    invalid: dict[str, Any],
+    code: str,
+    *,
+    at: str = "2020-12-18T16:00:00Z",
+    fields: dict[str, Any] | None = None,
 ):
     """Replay the original sealed programs with a new authenticated command in a rollback-only transaction."""
     from tools.check_booked_side_programs import runtime_query
@@ -343,7 +368,7 @@ def staged_booking(
     )
 
 
-def native_admission(query, manifest, body):
+def native_admission(query: Callable[..., Any], manifest: dict[str, Any], body):
     mutations = [
         ("share", None),
         ("share", "0"),
@@ -365,7 +390,14 @@ def native_admission(query, manifest, body):
     )
 
 
-def billing_checks(c, query, manifest, body, booked, plain):
+def billing_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    body,
+    booked: dict[str, Any],
+    plain,
+):
     from tools.check_booked_side_programs import runtime_query
 
     after = {
@@ -458,15 +490,15 @@ def route_checks(c, context, body, booked, run_worker, admin_load):
     trade = booked["tradeId"]
     shared = {**context, "convention": "trading_workspace_v1"}
 
-    def editor(selected=None):
+    def editor(selected: dict[str, str] | None = None):
         return c.call(
             "gas/composition/editor", {"context": selected or context, "tradeId": trade}
         )["valuation"]
 
-    def values(value):
+    def values(value: dict[str, Any]):
         return [Fraction(s["presentValue"]) for s in value["sides"]]
 
-    def risk(expected, queued=True):
+    def risk(expected: list[int], queued: bool = True):
         c.call("profile", {"profile": "risk"})
         scope = {
             "context": shared,
@@ -513,7 +545,7 @@ def route_checks(c, context, body, booked, run_worker, admin_load):
             ) == financial(result), done
         c.call("profile", {"profile": "trader"})
 
-    def routes(expected, preview=True):
+    def routes(expected: list[int], preview: bool = True):
         value = editor()
         assert values(value) == expected, value
         assert Fraction(value["presentValue"]) == sum(expected)
@@ -563,7 +595,7 @@ def route_checks(c, context, body, booked, run_worker, admin_load):
     )
     obligation = quantities["rows"][0]["obligationId"]
 
-    def record(day, kind, quantity, status="provisional"):
+    def record(day: str, kind: str, quantity: str, status: str = "provisional"):
         return c.call(
             "gas/quantities/record",
             {

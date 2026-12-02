@@ -4,8 +4,11 @@ Authority/head arguments represent trusted snapshots, not caller claims. Serial
 transitions specify future atomic outcomes, not SQL/RLS/durability implementation.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from fractions import Fraction
 from fractions import Fraction as F
 from zoneinfo import ZoneInfo
 
@@ -17,12 +20,12 @@ class Refusal(ValueError):
     pass
 
 
-def require(condition, code):
+def require(condition, code: str):
     if not condition:
         raise Refusal(code)
 
 
-def native_month(year, month, zone, minutes):
+def native_month(year: int, month: int, zone: str, minutes: int):
     require(minutes in (15, 60), "cadence")
     z = ZoneInfo(zone)
     start = datetime(year, month, 1, tzinfo=z).astimezone(UTC)
@@ -35,7 +38,13 @@ def native_month(year, month, zone, minutes):
     return tuple(cells)
 
 
-def gross_cash(whole_asset_mwh, capacity_mw, contract_mw, strike, sign):
+def gross_cash(
+    whole_asset_mwh: tuple,
+    capacity_mw: tuple,
+    contract_mw: Fraction,
+    strike: Fraction,
+    sign: int,
+):
     require(len(whole_asset_mwh) == len(capacity_mw) > 0, "asset_coverage")
     require(all(x is not None and x >= 0 for x in whole_asset_mwh), "meter_required")
     require(
@@ -51,7 +60,7 @@ def gross_cash(whole_asset_mwh, capacity_mw, contract_mw, strike, sign):
     )
 
 
-def round_cash(amount, policy):
+def round_cash(amount: Fraction | int, policy: str):
     require(policy == ROUND, "rounding_policy")
     scaled = abs(F(amount)) * 100
     quotient, remainder = divmod(scaled.numerator, scaled.denominator)
@@ -75,7 +84,7 @@ class Family:
     sign: int
     assignments: tuple  # trusted explicit (binding, side) lineage mappings
 
-    def occurrence(self, year, month):
+    def occurrence(self, year: int, month: int):
         return self.catalog, self.trade, self.name, year, month
 
 
@@ -111,7 +120,15 @@ class PlannedOccurrence:
 
 
 def plan(
-    family, year, month, minutes, history, selected_head, active_from, active_to, as_of
+    family: Family,
+    year: int,
+    month: int,
+    minutes: int,
+    history: dict[int, tuple[Binding]],
+    selected_head: int,
+    active_from: datetime,
+    active_to: datetime,
+    as_of: datetime,
 ):
     grid = native_month(year, month, family.zone, minutes)
     require(as_of >= grid[-1][1], "month_not_complete")
@@ -174,7 +191,13 @@ class Finality:
     known: datetime
 
 
-def select_final(target, readings, publications, as_of, known_at):
+def select_final(
+    target: tuple,
+    readings: tuple[Reading, ...],
+    publications: tuple[Finality, ...],
+    as_of: datetime,
+    known_at: datetime,
+):
     # Validate supplied facts before selection, including excluded future facts.
     require(
         len({(r.target, r.revision) for r in readings}) == len(readings),
@@ -239,18 +262,18 @@ class Proposal:
 
 
 def preview(
-    family,
-    year,
-    month,
-    book,
-    trade_head,
-    planned,
-    readings,
-    publications,
-    as_of,
-    known_at,
+    family: Family,
+    year: int,
+    month: int,
+    book: str,
+    trade_head: int,
+    planned: PlannedOccurrence,
+    readings: tuple[Reading, ...],
+    publications: tuple[Finality, ...],
+    as_of: datetime,
+    known_at: datetime,
     rounding,
-    approval_policy,
+    approval_policy: str,
 ):
     rows = planned.rows
     require(
@@ -337,7 +360,16 @@ class Approval:
     expires: datetime
 
 
-def approve(id, proposal, expected, maker, checker, now, expires, actors):
+def approve(
+    id: str,
+    proposal: Proposal,
+    expected: int,
+    maker: str,
+    checker: str,
+    now: datetime,
+    expires: datetime,
+    actors: tuple[Actor, ...],
+):
     m = authority(actors, maker, "propose", proposal.book)
     c = authority(actors, checker, "approve", proposal.book)
     require(m != c, "separation")
@@ -373,7 +405,13 @@ class State:
 
 
 def accept(
-    state, command, actors, current_heads, current_trade_head, now, certified_at
+    state,
+    command: Command,
+    actors,
+    current_heads,
+    current_trade_head,
+    now,
+    certified_at,
 ):
     p, approval = command.proposal, command.approval
     permission = "accept" if command.expected == 0 else "adjust"
@@ -457,7 +495,14 @@ class PaymentEvidence:
     known: datetime
 
 
-def value_partition(provisional, accepted, paid, as_of, known_at, discount):
+def value_partition(
+    provisional: tuple,
+    accepted: tuple,
+    paid: tuple,
+    as_of: datetime,
+    known_at: datetime,
+    discount: Fraction | None,
+):
     """paid is immutable external S4 evidence, not a payment command.
 
     provisional: (contribution key, signed exact cash, due) known rows only.

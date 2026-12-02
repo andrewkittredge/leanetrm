@@ -1,8 +1,10 @@
 """Owned synthetic live outputs with an expired, explicitly frozen upstream future."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.close_session_fixture import draft, grant, publish
@@ -13,7 +15,7 @@ EXPIRED = identity("5", 6)
 FINAL = identity("7", 8800001)
 
 
-def prepare(reference, market, manifest):
+def prepare(reference: str, market, manifest: dict[str, Any]):
     old = (
         "'test_gas_202102','last_trading','known','2021-01-28','2021-01-28 15:30:00+00'"
     )
@@ -58,8 +60,8 @@ def prepare(reference, market, manifest):
     return reference, market, manifest
 
 
-def run_checks(url, query, manifest):
-    def client(profile):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    def client(profile: str):
         value = PreviewClient(url)
         value.bootstrap()
         value.call("profile", {"profile": profile})

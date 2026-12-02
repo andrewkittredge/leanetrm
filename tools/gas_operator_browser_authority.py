@@ -1,14 +1,17 @@
 """Bounded same-actor permission loss during an owned operator browser check."""
 
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from pathlib import Path
 from threading import Event
+from typing import Any
 from uuid import uuid4
 
 
 @contextmanager
-def control(query, manifest, directory):
+def control(query: Callable[..., Any], manifest: dict[str, Any], directory: Path):
     assert directory.name.startswith("oetrm-ref-")
     request = directory / "operator-authority-request.json"
     response = directory / "operator-authority-response.json"

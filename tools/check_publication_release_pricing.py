@@ -1,14 +1,16 @@
 """Release-aware source inspection through the owned synthetic preview's real API."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4, uuid5
 
 from tools.preview_client import PreviewClient
 
 
-def prepare_market(market, manifest):
+def prepare_market(market, manifest: dict[str, Any]):
     """Independent synthetic physical forwards with explicit last-trade expiries."""
     marker = "UPDATE market_data.revisions SET"
     assert market.count(marker) == 1
@@ -57,7 +59,7 @@ INSERT INTO market_data.constituent_mappings SELECT(jsonb_populate_record(NULL::
     return market.replace(marker, sql + marker, 1)
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})
@@ -76,7 +78,7 @@ def run_checks(url, query, manifest):
     )
     target = native["contracts"][0]["id"]
 
-    def node(id, kind, parameters=None, inputs=None, **rest):
+    def node(id: str, kind: str, parameters=None, inputs=None, **rest):
         return dict(
             id=id, kind=kind, parameters=parameters or {}, inputs=inputs or {}, **rest
         )
@@ -191,7 +193,7 @@ def run_checks(url, query, manifest):
         },
     )
 
-    def status(frame):
+    def status(frame: dict[str, Any]):
         return sorted(
             client.call(
                 f"contract-price-terms/status?snapshotId={frame['id']}&curveId={curve['id']}&version={curve['version']}"

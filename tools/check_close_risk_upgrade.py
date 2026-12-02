@@ -1,13 +1,20 @@
 """Preserve retained v1 occurrence/report identities across the existing-close upgrade."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, retained, manifest, migration):
+def run_checks(
+    query: Callable[[str], Any],
+    retained: list,
+    manifest: dict[str, Any],
+    migration: str,
+):
     """Seed only the owned pre-upgrade fixture and roll back the entire probe."""
 
-    def body(sql):
+    def body(sql: str):
         return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")
 
     catalog, definition, reference, revision, tenant, workspace = (
@@ -146,7 +153,7 @@ def run_checks(query, retained, manifest, migration):
     # Compare every original column, including scheduling, fences, exact money,
     # publication identity and request/response payloads. New columns alone are omitted.
     def snapshot():
-        def item(table):
+        def item(table: str):
             additions = ["close_risk_profile_id", "mode"]
             if table == "automation.pilot_report_models":
                 additions.append("ppa_instrument_id")

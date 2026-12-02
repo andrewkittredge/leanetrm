@@ -4,14 +4,21 @@ This is a compatibility/knowledge test, not a sourced market seed. The real
 2021 Eastern DST grid is shared with the existing collected-price fixture.
 """
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.exact_values import instant
 from tools.price_publication_fixture import index_binding
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def prepare_market(market, manifest):
+
+def prepare_market(market, manifest: dict[str, Any]):
     """Deliberate incompatible quote for a refusal check, not a market convention."""
     rc, rr = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
     sql = f"""INSERT INTO ref_data.quote_specifications
@@ -44,7 +51,14 @@ def prepare_market(market, manifest):
 
 
 def run_checks(
-    client, query, manifest, snapshot, first, second, first_prices, second_prices
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    snapshot,
+    first: dict[str, Any],
+    second: dict[str, Any],
+    first_prices: list[str],
+    second_prices: list[str],
 ):
     client.call("profile", {"profile": "editor"})
     client.call(
@@ -123,7 +137,7 @@ def run_checks(
         "(SELECT count(*) FROM market_data.price_publication_versions),(SELECT count(*) FROM market_data.price_publication_releases);"
     )
 
-    def check(request, prices, receipt):
+    def check(request: dict[str, Any], prices: list[str], receipt: dict[str, Any]):
         result = client.call("price-publications/power/preview", request)
         assert (
             result["publication"] == definition["key"]

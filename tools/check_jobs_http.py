@@ -1,17 +1,19 @@
 """Exercise job ownership through authenticated HTTP and the RLS boundary."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def observe_nodes(query):
+def observe_nodes(query: Callable[..., Any]):
     query("""SET SESSION AUTHORIZATION jobs_fixture_worker;
     SELECT automation.observe_nodes('syntheticcluster00000000001','[{"id":"syntheticnode0000000000001","version":7,"name":"Synthetic shared worker","role":"worker","state":"ready","availability":"active","cpuNano":1000000000,"memoryBytes":1073741824,"workloadNode":true}]'::jsonb);""")
 
 
-def prepare(query, manifest):
+def prepare(query: Callable[[str], Any], manifest: dict[str, Any]):
     # This projection is synthetic. No Docker or host connection is configured.
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     worker = str(uuid4())
@@ -44,7 +46,7 @@ def prepare(query, manifest):
         INSERT INTO power_data.job_sources VALUES('{job}','{source}','{catalog}');""")
 
 
-def run_checks(url, query=None):
+def run_checks(url: str, query: Callable[[str], Any] | None = None):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})
@@ -210,7 +212,7 @@ def run_checks(url, query=None):
     )
 
 
-def check_collection_jobs(url, query):
+def check_collection_jobs(url: str, query: Callable[..., Any]):
     import json
     import time
     from concurrent.futures import ThreadPoolExecutor
@@ -369,7 +371,7 @@ def check_collection_jobs(url, query):
             f"UPDATE security.workspace_memberships SET enabled=true WHERE principal_id='{collector['principal_id']}';"
         )
 
-    def wait_for(sql):
+    def wait_for(sql: str):
         until = time.monotonic() + 10
         while time.monotonic() < until:
             if query(sql) == "t":
@@ -378,7 +380,7 @@ def check_collection_jobs(url, query):
         raise AssertionError("The owned database concurrency barrier was not reached")
 
     @contextmanager
-    def owned_hold(sql):
+    def owned_hold(sql: str):
         name = "synthetic_collection_hold_" + uuid4().hex
         with ThreadPoolExecutor(max_workers=1) as pool:
             held = pool.submit(

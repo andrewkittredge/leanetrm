@@ -3,13 +3,21 @@
 import json
 import subprocess
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import trade_booking
 from tools.swap_fixture import REVISION
 
 
-def run_checks(query, manifest, psql, environment):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]
@@ -24,28 +32,28 @@ def run_checks(query, manifest, psql, environment):
     ]
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS swap storage: " + name, flush=True)
 
-    def issue(profile="trader", seconds=60):
+    def issue(profile: str = "trader", seconds: int = 60):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',{seconds});"
         )
 
-    def runtime(sql, token=None):
+    def runtime(sql: str, token=None):
         return f"SET SESSION AUTHORIZATION preview_runtime; BEGIN; SELECT security.use_context('{token or issue()}'); {sql} COMMIT;"
 
-    def reject(sql, code="P0001", message=None):
+    def reject(sql: str, code: str = "P0001", message: str | None = None):
         guard = (
             "" if message is None else f"IF SQLERRM<>'{message}' THEN RAISE; END IF;"
         )
         return f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; EXCEPTION WHEN SQLSTATE '{code}' THEN {guard} END $$;"
 
-    def booking(operation=None, **changes):
+    def booking(operation: str | None = None, **changes):
         terms = {
             "operation": str(operation or uuid4()),
             "definition": REVISION,
@@ -60,7 +68,7 @@ def run_checks(query, manifest, psql, environment):
         }
         terms.update(changes)
 
-        def rule(days):
+        def rule(days: int):
             return json.dumps(
                 {
                     "frequency": "monthly",
@@ -249,7 +257,7 @@ def run_checks(query, manifest, psql, environment):
     check("bound historical context cannot write a backdated swap")
     default = f"SELECT security.swap_discount_default('{catalog}','{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','usd','{REVISION}','2020-12-18T16:00:00Z')->>'id';"
 
-    def mappings(source, ids, effective):
+    def mappings(source, ids: list[Any], effective: str):
         """Publish copies of one retained mapping under explicit identities and instant."""
         identities = ",".join(f"'{i}'" for i in ids)
         return f"""SELECT pg_advisory_xact_lock(730849102);
@@ -258,7 +266,7 @@ def run_checks(query, manifest, psql, environment):
           'publication_order',(SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}')))).*
           FROM trading.currency_discount_defaults d CROSS JOIN unnest(ARRAY[{identities}]::uuid[]) m(id) WHERE d.catalog_id='{catalog}' AND d.id='{source}';"""
 
-    def read_after(owner_sql, sql):
+    def read_after(owner_sql: str, sql: str):
         """Read as the runtime after owner writes in one rolled-back transaction."""
         return f"BEGIN; {owner_sql} SET SESSION AUTHORIZATION preview_runtime; SELECT security.use_context('{issue()}'); {sql} ROLLBACK;"
 

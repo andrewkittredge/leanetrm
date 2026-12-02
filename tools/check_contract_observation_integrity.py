@@ -1,7 +1,10 @@
 """Exact definition/reference foreign keys for retained contract observations."""
 
+from collections.abc import Callable
+from typing import Any
 
-def run(query):
+
+def run(query: Callable[..., Any]):
     # The ordinary booking just completed with prompt selection and no selected
     # contract. Its definition must still be constrained despite that NULL key.
     assert (
@@ -52,7 +55,7 @@ ROLLBACK;""")
     )
 
 
-def check_snapshots(query):
+def check_snapshots(query: Callable[..., Any]):
     query("""BEGIN;
 CREATE SCHEMA observation_integrity_probe;
 DO $check$
@@ -107,7 +110,7 @@ ROLLBACK;""")
     )
 
 
-def check_parent_snapshots(query):
+def check_parent_snapshots(query: Callable[..., Any]):
     query("""BEGIN;
 CREATE SCHEMA observation_integrity_probe;
 ALTER TABLE trading.swap_contract_observation_terms DISABLE TRIGGER immutable_record;
@@ -160,7 +163,7 @@ ROLLBACK;""")
     )
 
 
-def check_series_contract(query):
+def check_series_contract(query: Callable[..., Any]):
     query("""BEGIN;
 ALTER TABLE trading.swap_contract_observations DISABLE TRIGGER immutable_record;
 DO $check$

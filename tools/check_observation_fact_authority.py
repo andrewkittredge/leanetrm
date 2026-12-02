@@ -10,12 +10,23 @@ import json
 import select
 import subprocess
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
+from subprocess import Popen
+from typing import Any
 from uuid import UUID, uuid4
 
 
-def run_checks(query, manifest, context, pins, psql, environment, owned_root):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context,
+    pins,
+    psql: list[Path | str],
+    environment: dict[str, str],
+    owned_root: Path,
+):
     from tools.native_read_transport import captured_input, register_captured_input
 
     inputs = captured_input(query, context)
@@ -35,10 +46,10 @@ def run_checks(query, manifest, context, pins, psql, environment, owned_root):
         f"SELECT pg_get_functiondef('{point_signature}'::regprocedure);"
     )
 
-    def quoted(value):
+    def quoted(value: UUID | str):
         return "'" + str(value).replace("'", "''") + "'"
 
-    def ids(values):
+    def ids(values: list[str]):
         return (
             "ARRAY["
             + ",".join(quoted(UUID(v)) + "::uuid" for v in values)
@@ -47,14 +58,14 @@ def run_checks(query, manifest, context, pins, psql, environment, owned_root):
 
     selected = ids(pins)
 
-    def issue(subject="viewer", seconds=120):
+    def issue(subject: str = "viewer", seconds: int = 120):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid',{quoted(subject)},'human_interactive','{tenant}',"
             f"'{workspace}',NULL,'preview_runtime',{seconds});"
         )
 
-    def bind(token, retained=True, session="test_utc_close"):
+    def bind(token, retained: bool = True, session: str = "test_utc_close"):
         return (
             f"SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');"
             + (
@@ -66,16 +77,16 @@ def run_checks(query, manifest, context, pins, psql, environment, owned_root):
             + f"SELECT security.use_close_session('{catalog}',{quoted(session)});"
         )
 
-    def facts(array=selected, cat=catalog, rev=revision):
+    def facts(array: str = selected, cat: str = catalog, rev: str = revision):
         return f"security.read_observation_facts('{cat}','{rev}',{array})"
 
-    def rows(source):
+    def rows(source: str):
         return (
             "SELECT coalesce(jsonb_agg(to_jsonb(o) ORDER BY o.observed_at,o.received_at,o.id),'[]')::text "
             f"FROM {source} o;"
         )
 
-    def native(array=selected, cat=catalog, rev=revision):
+    def native(array: str = selected, cat: str = catalog, rev: str = revision):
         # Independent predecessor query: both anchors and siblings are ordinary RLS reads.
         return f"""WITH anchors AS MATERIALIZED(
           SELECT DISTINCT series_id,source_code,source_event_id,observed_at,role
@@ -84,14 +95,19 @@ def run_checks(query, manifest, context, pins, psql, environment, owned_root):
           FROM market_data.observations o JOIN anchors a USING(series_id,source_code,source_event_id,observed_at,role)
           WHERE o.catalog_id='{cat}' AND o.definition_revision_id='{rev}';"""
 
-    def result(sql, retained=True, session="test_utc_close", subject="viewer"):
+    def result(
+        sql: str,
+        retained: bool = True,
+        session: str = "test_utc_close",
+        subject: str = "viewer",
+    ):
         return json.loads(
             query(
                 "BEGIN;" + bind(issue(subject), retained, session) + sql + "ROLLBACK;"
             )
         )
 
-    def refuses(statement, code="42501"):
+    def refuses(statement: str, code: str = "42501"):
         return (
             f"DO $fault$BEGIN {statement};RAISE EXCEPTION 'Expected fact-read refusal';"
             f"EXCEPTION WHEN SQLSTATE '{code}' THEN NULL;END$fault$;"
@@ -347,7 +363,7 @@ def run_checks(query, manifest, context, pins, psql, environment, owned_root):
             flush=True,
         )
 
-    def stop(child):
+    def stop(child: Popen[str]):
         if child is None:
             return
         if child.poll() is None:
@@ -409,13 +425,13 @@ def run_checks(query, manifest, context, pins, psql, environment, owned_root):
             query(point_definition)
 
     def pending_read(
-        array,
-        retained,
-        session,
-        action,
-        subject="viewer",
-        seconds=120,
-        expected_error=None,
+        array: str,
+        retained: bool,
+        session: str,
+        action: Callable[..., Any],
+        subject: str = "viewer",
+        seconds: int = 120,
+        expected_error: str | None = None,
     ):
         pending = None
         try:
@@ -569,7 +585,7 @@ def run_checks(query, manifest, context, pins, psql, environment, owned_root):
       'id','{second}','source_revision_id','{uuid4()}','corrects_id','{first}','received_at',clock_timestamp()))).*
       FROM market_data.observations o WHERE(o.catalog_id,o.id)=('{catalog}','{first}');""")
 
-    def record(code, replacement):
+    def record(code: str, replacement: str):
         pin_json = query(
             f"SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',definition_revision_id,'seriesId',series_id,'observationId',CASE WHEN observation_id='{anchor}' THEN '{replacement}'::uuid ELSE observation_id END,'inputUse',input_use))::text FROM market_data.market_close_pins WHERE(catalog_id,close_id)=('{catalog}','{newest}');"
         )
@@ -630,7 +646,14 @@ def run_checks(query, manifest, context, pins, psql, environment, owned_root):
 
 
 def run_frame_checks(
-    query, manifest, context, pins, psql, environment, owned_root, dotnet
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context,
+    pins,
+    psql: list[Path | str],
+    environment: dict[str, str],
+    owned_root: Path,
+    dotnet,
 ):
     from tools.native_read_transport import captured_input
 
@@ -679,7 +702,7 @@ def run_frame_checks(
     signature = "security.read_observation_pins(uuid,uuid,uuid[])"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
 
-    def stop(child):
+    def stop(child: Popen[str]):
         if child is not None and child.poll() is None:
             child.terminate()
             try:

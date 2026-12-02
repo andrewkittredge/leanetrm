@@ -1,14 +1,16 @@
 """Exact symbol bounds shared by retained units and managed amount labels."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, source = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
 
-    def unit(symbol):
+    def unit(symbol: str):
         revision = str(uuid4())
         escaped = symbol.replace("'", "''")
         return (
@@ -21,7 +23,7 @@ def run_checks(query, manifest):
         """,
         )
 
-    def rejected(sql):
+    def rejected(sql: str):
         try:
             query("\\set VERBOSITY verbose\n" + sql)
         except RuntimeError as error:

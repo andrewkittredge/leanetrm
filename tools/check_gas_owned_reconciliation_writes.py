@@ -3,9 +3,11 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_owned_reconciliation import checks as source_checks
@@ -13,7 +15,7 @@ from tools.check_reference_editing import main
 from tools.gas_owned_reconciliation_seal import upgrade_checks
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     selected = source_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -21,10 +23,10 @@ def checks(query, manifest):
     at = selected["at"]
     account = selected["account"]
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, rollback=False):
+    def call(sql: str, rollback: bool = False):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"

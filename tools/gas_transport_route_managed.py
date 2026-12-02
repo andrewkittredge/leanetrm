@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 BASELINE = [
     {
@@ -29,16 +30,16 @@ BASELINE = [
 
 def checkpoint(
     f,
-    route,
-    mode,
+    route: str,
+    mode: str,
     *,
-    operation=None,
-    command=None,
-    revision=None,
-    quantities=None,
-    segments=7,
-    nodes=4,
-    capacities=4,
+    operation: str | None = None,
+    command: dict[str, Any] | None = None,
+    revision: str | None = None,
+    quantities: list[dict[str, str]] | None = None,
+    segments: int = 7,
+    nodes: int = 4,
+    capacities: int = 4,
     context=None,
 ):
     if not os.environ.get("DOTNET"):

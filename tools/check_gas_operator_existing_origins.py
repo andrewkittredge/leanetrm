@@ -5,9 +5,11 @@ current-schema qualifier retains the complete managed and economic baseline.
 """
 
 import json
+from collections.abc import Callable
 from datetime import datetime
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_fee_existing_origins import _state as gas_state
@@ -18,16 +20,20 @@ from tools.preview_fixture import fixture as synthetic_fixture
 from tools.seed_fixture_market import load_fixture
 
 
-def _literal(value):
+def _literal(value: dict[str, Any]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def _operations(query, manifest, at="2020-12-20T16:00:00Z"):
+def _operations(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    at: str = "2020-12-20T16:00:00Z",
+):
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
 
-    def call(statement):
+    def call(statement: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -36,7 +42,7 @@ def _operations(query, manifest, at="2020-12-20T16:00:00Z"):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{statement}COMMIT;"
         )
 
-    def record(account, action, body, policy=None, revision=None):
+    def record(account, action, body, policy: str | None = None, revision=None):
         context = call(
             f"SELECT security.capture_date_context('{catalog}','{at[:10]}',NULL);"
         )
@@ -53,7 +59,7 @@ def _operations(query, manifest, at="2020-12-20T16:00:00Z"):
     return call, record
 
 
-def _seed_base(query, manifest):
+def _seed_base(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -147,7 +153,7 @@ def _seed_base(query, manifest):
             )
     owned, operator = (accounts[key] for key in ("owned_inventory", "operator_balance"))
 
-    def evidence(account, key, kind, quantity, when):
+    def evidence(account: str, key: str, kind: str, quantity: str, when: str):
         return record(
             account,
             "evidence",
@@ -286,7 +292,7 @@ def _seed_base(query, manifest):
     )
 
 
-def _seed_counterparts(query, manifest):
+def _seed_counterparts(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
     call, record = _operations(query, manifest)
     owned = json.loads(
@@ -342,7 +348,7 @@ def _seed_counterparts(query, manifest):
             },
         )
 
-    def evidence(account, key, kind, quantity, when):
+    def evidence(account: str, key: str, kind: str, quantity: str, when: str):
         return record(
             account,
             "evidence",
@@ -519,7 +525,7 @@ def _seed_counterparts(query, manifest):
     return acknowledgement
 
 
-def _origins(query, catalog, identities, acknowledgement):
+def _origins(query: Callable[..., Any], catalog: str, identities, acknowledgement):
     selected = ",".join("'" + identity + "'::uuid" for identity in identities)
     rows = json.loads(
         query(
@@ -692,7 +698,7 @@ def _origins(query, catalog, identities, acknowledgement):
     )
 
 
-def _future_loss(query, manifest):
+def _future_loss(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
     _, record = _operations(query, manifest, "2020-12-23T16:00:00Z")
     lot = json.loads(
@@ -738,7 +744,7 @@ def main():
     root = Path(__file__).resolve().parents[1]
     target = "0309_gas_operator_quantity_reconciliation.sql"
 
-    def verify(query):
+    def verify(query: Callable[..., Any]):
         catalog = prepared["manifest"]["catalogId"]
         assert gas_state(query, catalog, prepared["tables"]) == prepared["state"], (
             "Operator migration rewrote old financial, bank, publication or receipt rows."
@@ -761,7 +767,7 @@ def main():
             flush=True,
         )
 
-    def before_migration(query, migration):
+    def before_migration(query: Callable[..., Any], migration):
         if prepared and not prepared.get("verified") and migration.name > target:
             verify(query)
         if migration.name != target:
@@ -801,7 +807,7 @@ def main():
         assert prepared, "The operator predecessor must be seeded before0309."
         return "", "", "", prepared["manifest"]
 
-    def checks(query, manifest):
+    def checks(query: Callable[..., Any], manifest: dict[str, Any]):
         assert prepared and manifest is prepared["manifest"]
         if not prepared.get("verified"):
             verify(query)

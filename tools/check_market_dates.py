@@ -1,7 +1,9 @@
 """Authorized, exact-snapshot date availability for the header calendar."""
 
+from collections.abc import Callable
 from contextlib import contextmanager
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -11,7 +13,7 @@ SESSION = "demo_close_1600"
 
 
 @contextmanager
-def visibility_probe(query, predicate):
+def visibility_probe(query: Callable[[Any], Any], predicate: str):
     """Observe or subtract native visibility tuples without changing SELECT policies."""
     signature = "security.observation_visibility_scope(uuid,uuid,uuid[])"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -61,7 +63,12 @@ $function$;
         )
 
 
-def run_checks(url, query=None, manifest=None, log=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any] | None = None,
+    manifest: dict[str, Any] | None = None,
+    log=None,
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call(

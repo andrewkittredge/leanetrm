@@ -1,11 +1,14 @@
 """Indexed consideration upgrade refuses unreviewed native predecessors."""
 
 import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 from tools.assistant_context import check_guard, migration_body
 
 
-def run_checks(query, migration):
+def run_checks(query: Callable[[str], Any], migration: Path):
     text = migration.read_text()
     signatures = [
         s

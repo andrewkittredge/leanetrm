@@ -1,6 +1,9 @@
 """Gas title, operator claims and surviving commodity loans in owned PostgreSQL."""
 
 import json
+from collections.abc import Callable
+from concurrent.futures import Future
+from typing import Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
@@ -13,7 +16,13 @@ from tools.preview_fixture import (
 )
 
 
-def checks(query, manifest, economic_worker=None, *, form_source_counterexamples=True):
+def checks(
+    query,
+    manifest: dict[str, Any],
+    economic_worker: Callable[..., Any] | None = None,
+    *,
+    form_source_counterexamples: bool = True,
+):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -46,10 +55,10 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
         "('ReadGasOwnedHoldings','RecordGasOwnedHoldings','ConfigureGasOwnedHoldings','RunScenario') ON CONFLICT DO NOTHING;"
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader", rollback=False, inputs=True):
+    def call(sql: str, profile: str = "trader", rollback: bool = False, inputs=True):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -68,15 +77,15 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
         )
 
     def command(
-        account,
-        action,
-        body,
-        policy=None,
-        operation=None,
-        profile="trader",
+        account: str,
+        action: str,
+        body: dict[str, Any],
+        policy: str | None = None,
+        operation: str | None = None,
+        profile: str = "trader",
         context=None,
-        rollback=False,
-        inputs=True,
+        rollback: bool = False,
+        inputs: bool = True,
     ):
         policy_id, policy_revision = policy or (None, None)
         sql_uuid = lambda value: "NULL" if value is None else "'" + str(value) + "'"
@@ -90,7 +99,7 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
             )
         )
 
-    def rejected(work, code):
+    def rejected(work: Callable[..., Any], code: str):
         try:
             work()
         except RuntimeError as error:
@@ -116,7 +125,11 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
     contract = "50000000-0000-0000-0000-000000000001"
     account_count = 0
 
-    def account(kind, selected_book=None, effective_at="2020-12-18T00:00:00Z"):
+    def account(
+        kind: str,
+        selected_book: str | None = None,
+        effective_at: str = "2020-12-18T00:00:00Z",
+    ):
         nonlocal account_count
         account_count += 1
         identity = str(uuid4())
@@ -146,7 +159,7 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
 
     policies = {}
 
-    def bind(identity, action, code):
+    def bind(identity: str, action: str, code: str):
         policy = str(uuid4())
         query(
             f"BEGIN;INSERT INTO trading.publications SELECT '{catalog}',coalesce(max(publication_order),0)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';"
@@ -169,7 +182,12 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
     evidence_count = 0
 
     def evidence(
-        identity, kind, qty, when="2020-12-19T12:00:00Z", source=None, revision=0
+        identity: str,
+        kind: str,
+        qty: int,
+        when: str = "2020-12-19T12:00:00Z",
+        source: str | None = None,
+        revision: int = 0,
     ):
         nonlocal evidence_count
         evidence_count += 1
@@ -204,12 +222,14 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
     ]:
         bind(operator, action, code)
 
-    def apply(identity, action, body, **options):
+    def apply(identity: str, action: str, body: dict[str, Any], **options):
         return command(identity, action, body, policies[(identity, action)], **options)
 
     missing_refusals = []
 
-    def expect_rolled_back_refusal(identity, action, body, code):
+    def expect_rolled_back_refusal(
+        identity: str, action: str, body: dict[str, Any], code: str
+    ):
         try:
             apply(identity, action, body, rollback=True)
         except RuntimeError as error:
@@ -655,7 +675,7 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
     )
     shared_context = capture()
 
-    def race(key):
+    def race(key: str):
         try:
             return apply(
                 owned,
@@ -765,7 +785,7 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
     commit_name = "gas_commit_probe_" + uuid4().hex
     gate = uuid4().int % (1 << 63)
 
-    def waiting(name, event, work):
+    def waiting(name: str, event: str, work: Future):
         deadline = time.monotonic() + 10
         while (
             query(
@@ -1013,13 +1033,13 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
     print(result.stdout.strip(), flush=True)
 
     def configure(
-        identity,
-        action,
-        body,
-        operation=None,
+        identity: str,
+        action: str,
+        body: dict[str, Any],
+        operation: str | None = None,
         context=None,
-        receipt=False,
-        rollback=False,
+        receipt: bool = False,
+        rollback: bool = False,
     ):
         return json.loads(
             call(
@@ -1174,7 +1194,7 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
     # not a reason to reject the earlier projection or consume stock early.
     later_at = "2020-12-23T16:00:00Z"
 
-    def later_command(action, body, policy=None):
+    def later_command(action: str, body: dict[str, Any], policy: str | None = None):
         selected = call(
             f"SELECT security.resolve_operation_context('{catalog}','2020-12-23',NULL);"
         )

@@ -1,14 +1,16 @@
 """Publication authoring and normalized final ingestion over the owned preview API."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 from tools.price_publication_fixture import index_binding
 
 
-def prepare_market(market, manifest):
+def prepare_market(market, manifest: dict[str, Any]):
     """One compatible quote without a fixing binding, before the fixture is sealed."""
     marker = "UPDATE ref_data.revisions SET"
     assert market.count(marker) == 1
@@ -21,7 +23,7 @@ def prepare_market(market, manifest):
     return market.replace(marker, alias + marker, 1)
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})

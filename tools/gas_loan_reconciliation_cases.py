@@ -1,11 +1,21 @@
 """Independent native loan counterexamples; no calculations mirror the writer."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 
-def checks(query, call, record, evidence, capture, state, manifest):
+def checks(
+    query: Callable[..., Any],
+    call,
+    record,
+    evidence,
+    capture: Callable[..., Any],
+    state: dict[str, Any],
+    manifest: dict[str, Any],
+):
     catalog, account, loan, at = (
         manifest["catalogId"],
         state["account"],
@@ -32,13 +42,13 @@ def checks(query, call, record, evidence, capture, state, manifest):
         "evidence": "Synthetic complete loan source correction",
     }
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def command(selection, op=operation):
+    def command(selection: dict[str, Any], op: str = operation):
         return f"SELECT security.reconcile_gas_loan_quantities('{catalog}','{op}','{account}',{literal(selection)},'{at}','{context}','{policy}',1,false)::text;"
 
-    def refused(statement, codes):
+    def refused(statement: str, codes: list[str]):
         try:
             call(
                 statement

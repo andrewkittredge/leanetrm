@@ -2,9 +2,12 @@
 
 import json
 import re
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import check_guard
@@ -14,7 +17,7 @@ from tools.preview_fixture import RCAT, RREV, trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[[str], Any], migration: Path):
     """Before 0221: the set-based choices refuse a helper whose definition or privileges have drifted."""
     text = migration.read_text()
     signatures = re.findall(r"^\s*\('([^']+)','[a-f0-9]{64}'", text, re.MULTILINE)
@@ -32,7 +35,7 @@ def upgrade_checks(query, migration):
     check_guard(query, text, "0221", "facility_choices_upgrade", changes)
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -117,7 +120,7 @@ def run_checks(url, query, manifest):
     catalog_id = manifest["catalogId"]
     at = "2021-01-15T08:00:00Z"
 
-    def call(sql, profile="trader", context=None):
+    def call(sql: str, profile: str = "trader", context=None):
         bind = (
             ""
             if context is None
@@ -128,7 +131,7 @@ def run_checks(url, query, manifest):
         )
         return runtime_query(query, manifest, bind + sql, profile=profile)
 
-    def rejected(sql, code, profile="trader", context=None):
+    def rejected(sql: str, code: str, profile: str = "trader", context=None):
         try:
             call(sql, profile, context)
         except RuntimeError as error:
@@ -136,7 +139,9 @@ def run_checks(url, query, manifest):
         else:
             raise AssertionError("Expected " + code)
 
-    def command(body, operation=None, effective=at):
+    def command(
+        body: dict[str, Any], operation: str | None = None, effective: str = at
+    ):
         payload = json.dumps(body).replace("'", "''")
         return (
             f"SELECT security.record_facility_quantity_command('{catalog_id}',"
@@ -205,7 +210,7 @@ def run_checks(url, query, manifest):
         "VACUUM ref_data.locations;ANALYZE ref_data.units,ref_data.quantity_specifications;"
     )
 
-    def pages(statement):
+    def pages(statement: str):
         plan = json.loads(
             call(f"EXPLAIN(ANALYZE,BUFFERS,FORMAT JSON) {statement}", context=capture())
         )[0]["Plan"]
@@ -223,7 +228,9 @@ def run_checks(url, query, manifest):
     # gas days they carry, so the catalog-wide read stays within a page budget.
     assert reads["directory"] < 20000 and reads["choices"] < 15000, reads
 
-    def choices(ledger_id=None, as_of=None, prefix=""):
+    def choices(
+        ledger_id: str | None = None, as_of: str | None = None, prefix: str = ""
+    ):
         scope = "NULL" if ledger_id is None else f"'{ledger_id}'"
         from tools.native_read_transport import register_captured_input
 
@@ -360,7 +367,7 @@ def run_checks(url, query, manifest):
     assert read()["source"]["quantity"] == "100"
     frozen = capture()
 
-    def allocation(amounts, previous=None, selected_source=source_id):
+    def allocation(amounts: list[str], previous=None, selected_source=source_id):
         return {
             "kind": "allocate",
             "ledgerId": ledger,
@@ -467,7 +474,7 @@ def run_checks(url, query, manifest):
         for amount in ["50", "49"]
     ]
 
-    def race(sql):
+    def race(sql: str):
         try:
             return json.loads(call(sql))
         except RuntimeError as error:
@@ -555,7 +562,7 @@ def run_checks(url, query, manifest):
       REVOKE ALL ON FUNCTION security.synthetic_invalid_facility_plan(uuid,uuid,uuid,uuid,numeric) FROM PUBLIC;
       GRANT EXECUTE ON FUNCTION security.synthetic_invalid_facility_plan(uuid,uuid,uuid,uuid,numeric) TO openetrm_runtime;""")
 
-    def bypass(target, amount, source=larger["revisionId"]):
+    def bypass(target, amount: str, source=larger["revisionId"]):
         return f"SELECT security.synthetic_invalid_facility_plan('{catalog_id}','{ledger}','{source}','{target}',{amount});"
 
     rejected(bypass(targets[0], "3001"), "facility_quantity_overallocated")
@@ -704,7 +711,12 @@ def run_checks(url, query, manifest):
     )
     client.bootstrap()
 
-    def http_save(body, instant, operation=None, expected=200):
+    def http_save(
+        body: dict[str, Any],
+        instant: str,
+        operation: str | None = None,
+        expected: int = 200,
+    ):
         return client.call(
             "facilities/quantities/record",
             {

@@ -1,11 +1,23 @@
 """Independent source/counterpart attacks on the financial Transport consumer."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.gas_transport_financial_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
-def source_and_seals(f, booking, outcome, rejected):
+
+def source_and_seals(
+    f: FinancialTransportFixture,
+    booking: dict[str, Any],
+    outcome: dict[str, Any],
+    rejected: Callable[[Any, str], None],
+):
     from tools.gas_transport_financial_managed import value
 
     trade = outcome["tradeId"]

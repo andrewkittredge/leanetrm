@@ -1,10 +1,16 @@
 """Competing real producers adopt one logical source stream at most once."""
 
+from __future__ import annotations
+
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.gas_transport_route_fixture import RouteFixture
 
-def concurrency(f):
+
+def concurrency(f: RouteFixture):
     entries = []
     for key in ["synthetic_route_competitor_one", "synthetic_route_competitor_two"]:
         definition = f.route_definition(key)

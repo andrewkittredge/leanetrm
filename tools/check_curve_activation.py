@@ -1,8 +1,10 @@
 """Effective custom-curve versions under certified synthetic knowledge contexts."""
 
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.native_read_transport import select_context_inputs
@@ -11,7 +13,7 @@ from tools.preview_client import PreviewClient, initial_frame
 POLICY = "complete_effective_timeline_v1"
 
 
-def run_checks(url, manifest, query):
+def run_checks(url: str, manifest: dict[str, Any], query: Callable[..., Any]):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})
@@ -309,7 +311,7 @@ def run_checks(url, manifest, query):
     )
     accepted = []
 
-    def reject_sql(sql, message, marker=None):
+    def reject_sql(sql: str, message: str, marker: str | None = None):
         try:
             query(sql)
         except RuntimeError as error:

@@ -1,7 +1,10 @@
 """A complete synthetic book with source-known future cashout memberships."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import fixture as base_fixture
@@ -10,7 +13,7 @@ CALENDAR = "synthetic_accepted_cashout_horizon"
 SESSION = "synthetic_accepted_cashout_value"
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = base_fixture(root)
     cat, rev = (manifest["referenceCatalogId"], manifest["referenceRevisionId"])
     extra = f"INSERT INTO ref_data.calendars SELECT catalog_id,revision_id,'{CALENDAR}',clock_code,weekend_mask,coverage_from,coverage_to FROM ref_data.calendars WHERE(catalog_id,revision_id,code)=('{cat}','{rev}','test_business');\n INSERT INTO ref_data.calendar_days SELECT catalog_id,revision_id,'{CALENDAR}',business_date,is_business_day,description FROM ref_data.calendar_days WHERE(catalog_id,revision_id,calendar_code)=('{cat}','{rev}','test_business');\n INSERT INTO ref_data.calendar_days VALUES('{cat}','{rev}','{CALENDAR}','2020-12-21',false,'Synthetic accepted cashout closure'),('{cat}','{rev}','{CALENDAR}','2020-12-22',false,'Synthetic accepted cashout closure');"
@@ -19,7 +22,16 @@ def fixture(root):
 
 
 def configure(
-    query, manifest, call, capture, read, record, amend, packet, *, mode="normal"
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    read: Callable[..., Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+    *,
+    mode: str = "normal",
 ):
     assert mode in ("normal", "zero", "due", "paid")
     zero = mode == "zero"
@@ -100,7 +112,7 @@ def configure(
             target=account,
         )
 
-    def evidence(key, kind, quantity, when):
+    def evidence(key: str, kind: str, quantity: str, when: str):
         return record(
             "evidence",
             {

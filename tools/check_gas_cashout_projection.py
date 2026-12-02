@@ -4,8 +4,10 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_owned_holdings import checks as owned_checks
@@ -14,7 +16,7 @@ from tools.check_reference_editing import main
 before = {}
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0294_gas_cashout_projection.sql":
         return
     signatures = (
@@ -65,7 +67,7 @@ def upgrade_checks(query, migration):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     for signature, oid in before.items():
         assert (
             query(f"SELECT oid FROM pg_proc WHERE oid='{signature}'::regprocedure;")
@@ -77,10 +79,10 @@ def checks(query, manifest):
     )
     at = "2020-12-20T16:00:00Z"
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, rollback=False):
+    def call(sql: str, rollback: bool = False):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -113,7 +115,7 @@ def checks(query, manifest):
     )
     account = str(uuid4())
 
-    def command(action, body, policy=None):
+    def command(action: str, body: dict[str, Any], policy: str | None = None):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',"
@@ -209,7 +211,12 @@ def checks(query, manifest):
         ],
     }
 
-    def configure(value, operation=None, context=None, rollback=False):
+    def configure(
+        value: dict[str, Any],
+        operation: str | None = None,
+        context=None,
+        rollback: bool = False,
+    ):
         return json.loads(
             call(
                 f"SELECT security.configure_gas_owned_projection('{catalog}','{operation or uuid4()}','projection_profile','{account}',{literal(value)},'{at}','{context or capture()}',false)::text;",

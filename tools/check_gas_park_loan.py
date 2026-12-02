@@ -2,7 +2,9 @@
 
 import json
 import os
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -10,7 +12,7 @@ from tools.gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejec
 from tools.gas_park_loan_valuation import checkpoint
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     assert query("SELECT assistant.is_prompt_page('blotter_new_park_loan');") == "t"
     assert query("SELECT assistant.is_prompt_page('synthetic_unlisted_page');") == "f"
     f = ParkLoanFixture(query, manifest)
@@ -159,7 +161,14 @@ def checks(query, manifest):
                 )
             )
 
-        def command(action, value, *, operation=None, context=None, preview=False):
+        def command(
+            action: str,
+            value: dict[str, Any],
+            *,
+            operation: str | None = None,
+            context=None,
+            preview: bool = False,
+        ):
             return json.loads(
                 f.call(
                     f"SELECT security.record_gas_park_loan('{f.catalog}','{operation or uuid4()}',"

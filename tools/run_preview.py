@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import Any
 from urllib.request import urlopen
 from uuid import uuid4
 
@@ -28,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SESSION_MARGIN = 10
 
 
-def reserve_port(requested):
+def reserve_port(requested: int):
     """Return the API's loopback port and the socket the caller closes when it launches the API. A port chosen here
     (requested 0) stays bound until then, so a fixture's listener started in between cannot be given it."""
     reservation = socket.socket()
@@ -38,7 +39,7 @@ def reserve_port(requested):
     return requested, reservation
 
 
-def measure_worker(command, cwd, env, timeout):
+def measure_worker(command, cwd: Path | None, env: dict[str, Any], timeout: int):
     """Return the first and peak sampled worker RSS in KiB, and reap the owned process."""
     first = None
     peak = 0
@@ -1250,7 +1251,7 @@ def main():
     browser_cleanup_ok = True
     log = None
 
-    def run(command, **kwargs):
+    def run(command: list[Path | str], **kwargs):
         return subprocess.run(
             [str(v) for v in command],
             env=env,
@@ -1350,13 +1351,13 @@ def main():
         ]
         transport = None
 
-        def raw_query(sql):
+        def raw_query(sql: str):
             result = run(psql, input=sql)
             if result.returncode:
                 raise RuntimeError(result.stderr)
             return result.stdout.strip()
 
-        def query(sql):
+        def query(sql: str):
             result = raw_query(transport.prepare(sql) if transport is not None else sql)
             return transport.receive(result) if transport is not None else result
 
@@ -3146,7 +3147,7 @@ def main():
             query("CREATE DATABASE preview_swing_0402 TEMPLATE postgres")
             query("CREATE DATABASE preview_swing_fresh TEMPLATE postgres")
 
-            def prefix_query(database, sql):
+            def prefix_query(database, sql: str):
                 command = psql.copy()
                 command[command.index("-d") + 1] = database
                 result = run(command, input=prefix_transports[database].prepare(sql))
@@ -3299,7 +3300,9 @@ def main():
             )
 
         # A worker's calculation timeout; its process gets 30 s more to claim, report and exit.
-        def prepare_risk_worker(selected=None, login="preview_risk_worker", timeout=60):
+        def prepare_risk_worker(
+            selected=None, login: str = "preview_risk_worker", timeout: int = 60
+        ):
             from tools.check_risk_jobs_db import provision_worker
 
             provision_worker(query, selected or manifest, login)
@@ -3324,7 +3327,7 @@ def main():
 
         # The private administrator command, run with the authenticator and the dedicated loader login (D360).
         def admin_load_in_term(request):
-            def private(name, value):
+            def private(name: str, value: str):
                 path = temporary / name
                 path.write_text(value)
                 path.chmod(0o600)
@@ -3366,11 +3369,14 @@ def main():
             )
 
         def risk_worker_runner(
-            selected=None, login="preview_risk_worker", timeout=60, worker_env=None
+            selected=None,
+            login: str = "preview_risk_worker",
+            timeout: int = 60,
+            worker_env: dict[str, str] | None = None,
         ):
             worker_env = worker_env or prepare_risk_worker(selected, login, timeout)
 
-            def run(measure=False):
+            def run(measure: bool = False):
                 command = [str(dotnet), str(frozen_dll), "--risk-worker", "once"]
                 if not measure:
                     subprocess.run(
@@ -5241,7 +5247,7 @@ def main():
                     def __init__(self):
                         super().__init__(url)
 
-                def check(name, condition=True):
+                def check(name: str, condition: bool = True):
                     if not condition:
                         raise AssertionError(name)
                     print("PASS " + name, flush=True)
@@ -6159,7 +6165,7 @@ def main():
                 if args.risk_pool_workload_check:
                     from tools.check_risk_pool_workload import run as workload_check
 
-                    def measured_pool_worker(task):
+                    def measured_pool_worker(task: dict[str, Any]):
                         identity = {
                             "OPENETRM_TASK_ID": task["id"],
                             "OPENETRM_NODE_ID": task["node"],
@@ -6190,7 +6196,7 @@ def main():
                 if args.historical_pool_check:
                     from tools.check_historical_pool import run as historical_check
 
-                    def historical_worker(task):
+                    def historical_worker(task: dict[str, Any]):
                         identity = {
                             "OPENETRM_TASK_ID": task["id"],
                             "OPENETRM_NODE_ID": task["node"],
@@ -7242,7 +7248,7 @@ def main():
                     run_supplemental_checks as check_supplemental_pins,
                 )
 
-                def check_pin(name, condition=True):
+                def check_pin(name: str, condition: bool = True):
                     if not condition:
                         raise AssertionError(name)
                     print("PASS " + name, flush=True)

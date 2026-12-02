@@ -4,11 +4,15 @@ The Blotter is a report, not a whole-book consumer (D246): it lists a PPA booked
 definition versions than the selected close as a position it cannot value, and leaves it out of valuation totals.
 """
 
+from __future__ import annotations
+
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import holding
@@ -32,12 +36,21 @@ MONEY_BY_BOOK = {
 }
 
 
-def check(name, condition, detail=None):
+def check(name: str, condition: bool, detail: dict | list | None = None):
     assert condition, f"{name}: {detail}"
     print("PASS", name, flush=True)
 
 
-def check_blotter(client, query, catalog, frame, book, future, ppa, bundle):
+def check_blotter(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    catalog: str,
+    frame: dict[str, Any],
+    book: str,
+    future,
+    ppa,
+    bundle: dict[str, Any],
+):
     """The Blotter lists the other-version PPA unvalued, values the rest, and leaves the PPA out of valuation totals."""
     context = {
         "snapshotId": frame["id"],
@@ -119,7 +132,14 @@ def check_blotter(client, query, catalog, frame, book, future, ppa, bundle):
 
 
 def run_checks(
-    url, query, manifest, dotnet, owned_root, environment, psql, database_environment
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    dotnet,
+    owned_root: Path,
+    environment: dict[str, str],
+    psql: list[Path | str],
+    database_environment: dict[str, str],
 ):
     catalog, tenant, workspace = [
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -159,7 +179,7 @@ def run_checks(
         },
     )
 
-    def runtime(sql):
+    def runtime(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);"
@@ -222,7 +242,7 @@ def run_checks(
         )
     )
 
-    def managed(mode):
+    def managed(mode: str):
         subprocess.run(
             [
                 str(dotnet),
@@ -282,7 +302,14 @@ def run_checks(
 
 
 def check_publication_reference(
-    client, context, view, reference, manifest, query, psql, environment
+    client: PreviewClient,
+    context,
+    view,
+    reference: str,
+    manifest: dict[str, Any],
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
 ):
     """A listed, unvalued PPA still owns its exact non-root reference authority."""
     assert reference != manifest["referenceCatalogId"]
@@ -299,7 +326,7 @@ def check_publication_reference(
         "progressive": True,
     }
 
-    def until(predicate, message):
+    def until(predicate: Callable[..., Any], message: str):
         end = time.monotonic() + 10
         while time.monotonic() < end:
             if predicate():
@@ -307,7 +334,7 @@ def check_publication_reference(
             time.sleep(0.02)
         raise AssertionError(message)
 
-    def waiting(table):
+    def waiting(table: str):
         return query(
             f"SELECT a.pid FROM pg_locks l JOIN pg_stat_activity a USING(pid) WHERE a.usename='preview_runtime' AND l.relation='{table}'::regclass AND NOT l.granted;"
         )

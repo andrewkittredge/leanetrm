@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def sql_text(expression):
+def sql_text(expression: str):
     """The value of a concatenation of SQL string literals."""
     literal = r"E?'(?:[^']|'')*'"
     if not re.fullmatch(rf"\s*{literal}(\s*\|\|\s*{literal})*\s*", expression):
@@ -22,7 +22,7 @@ def sql_text(expression):
     )
 
 
-def condition_of(statement):
+def condition_of(statement: str):
     """The condition PL/pgSQL reads from `IF <condition> THEN ...`: up to the first THEN outside parentheses and literals."""
     assert statement.startswith("IF ")
     depth, position = 0, 3

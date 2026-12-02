@@ -8,10 +8,12 @@ volatility and discount its calibration receipt records."""
 import os
 import platform
 import time
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
 from math import exp, sqrt
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_option_lifecycle import side_lots
@@ -35,7 +37,9 @@ SETTLED_DATE = "2026-10-14"
 TIMEOUT = 300
 
 
-def run_checks(url, query, manifest, *, run_worker):
+def run_checks(
+    url: str, query: Callable[[str], Any], manifest, *, run_worker: Callable[..., Any]
+):
     base = PreviewClient(url)
     base.bootstrap()
     c = PreviewClient(url, "exchange")
@@ -56,7 +60,7 @@ def run_checks(url, query, manifest, *, run_worker):
     booking = {"snapshotId": first["id"], "knowledgeMode": "current"}
     current = {"snapshotId": frame["id"], "knowledgeMode": "current"}
 
-    def check(name, condition, actual=None):
+    def check(name: str, condition, actual=None):
         assert condition, f"{name}: {actual}"
         print("PASS " + name, flush=True)
 
@@ -154,7 +158,13 @@ def run_checks(url, query, manifest, *, run_worker):
         "counterpartyRevision": catalog["counterparties"][0]["revision"],
     }
 
-    def book_option(option, lots, premium, into=book, paid=PAYMENT_DATE):
+    def book_option(
+        option: dict[str, Any],
+        lots: str,
+        premium: str,
+        into=book,
+        paid: str = PAYMENT_DATE,
+    ):
         return action_clients[option["product"]].call(
             "options/book",
             {
@@ -264,7 +274,7 @@ def run_checks(url, query, manifest, *, run_worker):
         (exercised, linked),
     )
 
-    def blotter(context):
+    def blotter(context: dict[str, str]):
         view = {
             "mode": "trades",
             "bookIds": [book],
@@ -284,7 +294,7 @@ def run_checks(url, query, manifest, *, run_worker):
     blotter_seconds = time.monotonic() - started
     rows = {(r["tradeId"], r["bindingId"]): r for r in read["holdings"]}
 
-    def option_row(key):
+    def option_row(key: str):
         booked = held[key][0]
         return rows[(booked["tradeId"], booked["optionInstrumentId"])]
 
@@ -294,7 +304,7 @@ def run_checks(url, query, manifest, *, run_worker):
         option_row("on"),
     )
 
-    def premium_row(key):
+    def premium_row(key: str):
         booked = held[key][0]
         return rows[(booked["tradeId"], booked["premiumInstrumentId"])]
 
@@ -522,7 +532,7 @@ def run_checks(url, query, manifest, *, run_worker):
         timeout=TIMEOUT,
     )
 
-    def underlying(option):
+    def underlying(option: dict[str, Any]):
         series = option["underlyingSeries"]
         curve, month = series.rsplit("_", 1)
         return next(
@@ -534,10 +544,10 @@ def run_checks(url, query, manifest, *, run_worker):
 
     factors = {key: underlying(option) for key, (_, option, _) in held.items()}
 
-    def tick(factor):
+    def tick(factor: dict[str, Any]):
         return Decimal("0.01") if factor["curves"] == ["nymex_cl"] else Decimal("0.001")
 
-    def request_with(sizes, policy=REBUILT):
+    def request_with(sizes: dict, policy: str = REBUILT):
         pricing = {
             **risk_catalog["pricingPolicy"],
             "futuresOptions": {
@@ -582,7 +592,7 @@ def run_checks(url, query, manifest, *, run_worker):
         for k in ("on", "lo")
     }
 
-    def too_small(target, size, smallest, declaring=None):
+    def too_small(target, size: Decimal, smallest: Decimal, declaring=None):
         """The refusal's sentence for one shock: the target, its size and the smallest shock that spans two price steps."""
         return f"{target}: a shock of {plain(size)} is smaller than that for {declaring or 'it'}; shock by at least {plain(smallest)}."
 
@@ -705,7 +715,11 @@ def run_checks(url, query, manifest, *, run_worker):
         timeout=TIMEOUT,
     )
 
-    def position(key, component="optionInstrumentId", run=None):
+    def position(
+        key: str,
+        component: str = "optionInstrumentId",
+        run: dict[str, Any] | None = None,
+    ):
         booked = held[key][0]
         factor_id = factors[key]["id"]
         result = next(
@@ -728,7 +742,7 @@ def run_checks(url, query, manifest, *, run_worker):
         position("lo")["values"],
     )
 
-    def greeks_off(run, key, lift=0):
+    def greeks_off(run: dict[str, Any], key: str, lift: int = 0):
         """The option's delta, in contracts, and gamma, as a share, from the independent tree at the run's own calibration receipt
         and its base futures price, lifted by any nested stress."""
         option, values = held[key][1], position(key, run=run)["values"]
@@ -818,7 +832,7 @@ def run_checks(url, query, manifest, *, run_worker):
     # Named fields that legitimately differ: the read envelope the HTTP report adds (context, asOf, canBook, canRunDealRisk)
     # and the curve-graph work counters, because a retained job rebuilds its admitted graph from the job's manifest. Every
     # value, receipt, exclusion, scenario identity and option work count must be identical.
-    def comparable(result):
+    def comparable(result: dict[str, Any]):
         kept = {
             k: v
             for k, v in result.items()
@@ -1310,7 +1324,7 @@ def run_checks(url, query, manifest, *, run_worker):
     return future
 
 
-def years(frame, option):
+def years(frame: dict[str, Any], option: dict[str, Any]):
     """The option's time to expiry at the frame under act_365_fixed_instant_v1: exact elapsed time over a 365-day year."""
     elapsed = (
         datetime.fromisoformat(option["expiryAt"]) - datetime.fromisoformat(frame["at"])
@@ -1320,20 +1334,28 @@ def years(frame, option):
         return Decimal(elapsed) / (365 * 86400 * 10**6)
 
 
-def rebuilt_price_step(futures, volatility, expiry_years, steps=400):
+def rebuilt_price_step(
+    futures: Decimal, volatility: Decimal, expiry_years: Decimal, steps: int = 400
+):
     """The price step of the tree rebuilt around the futures price: futures × (exp(2 × volatility × √(years ÷ steps)) − 1) (futures-options.md)."""
     with localcontext() as exact_context:
         exact_context.prec = 50
         return futures * ((2 * volatility * (expiry_years / steps).sqrt()).exp() - 1)
 
 
-def centred_price_step(futures, strike, volatility, expiry_years, steps=401):
+def centred_price_step(
+    futures: Decimal,
+    strike: Decimal,
+    volatility: Decimal,
+    expiry_years: Decimal,
+    steps: int = 401,
+):
     """The price step of the strike-centred tree under discounting, its level spacing: futures × (u ÷ d − 1), where u = h(d1) ÷ h(d2),
     d = (1 − h(d1)) ÷ (1 − h(d2)) and h is the Peizer-Pratt inversion (futures-options.md)."""
     with localcontext() as exact_context:
         exact_context.prec = 50
 
-        def inversion(deviations):
+        def inversion(deviations: Decimal):
             scaled = deviations / (
                 steps + Decimal(1) / 3 + Decimal("0.1") / (steps + 1)
             )
@@ -1346,12 +1368,12 @@ def centred_price_step(futures, strike, volatility, expiry_years, steps=401):
         return futures * (tilted * (1 - probability) / (probability * (1 - tilted)) - 1)
 
 
-def plain(value):
+def plain(value: Decimal):
     """A decimal as the backend prints one: no exponent and no trailing zeros."""
     return format(value.normalize(), "f")
 
 
-def two_steps(step, tick):
+def two_steps(step: Decimal, tick: Decimal):
     """Two price steps in whole trading ticks."""
     with localcontext() as exact_context:
         exact_context.prec = 50
@@ -1359,7 +1381,13 @@ def two_steps(step, tick):
 
 
 def american_greeks(
-    right, futures, strike, volatility, expiry_years, discount, steps=1000
+    right,
+    futures: float,
+    strike: float,
+    volatility: float,
+    expiry_years: float,
+    discount: float,
+    steps: int = 1000,
 ):
     """Delta and gamma per unit of quote from an independent binary64 Cox-Ross-Rubinstein tree with early exercise. The tree starts
     two steps before the valuation instant, so the futures price and both its neighbours are nodes, and the Greeks are read from
@@ -1393,7 +1421,7 @@ def american_greeks(
     ) / ((above - below) / 2)
 
 
-def booked_premium(query, manifest, trade):
+def booked_premium(query: Callable[..., Any], manifest: dict[str, Any], trade):
     return query(
         f"SELECT trim_scale(premium) FROM trading.futures_option_trade_revisions WHERE catalog_id='{manifest['catalogId']}' AND trade_id='{trade}';"
     )

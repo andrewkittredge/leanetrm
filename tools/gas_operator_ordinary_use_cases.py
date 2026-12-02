@@ -1,17 +1,28 @@
 """Operator receipt correction requires an explicit surviving ordinary-use plan."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid4
 
 PRESERVE = "preserve_unallocated_source_quantity_v1"
 
 
-def _literal(value):
+def _literal(value: dict[str, Any]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[str], Any],
+    capture: Callable[..., Any],
+    read: Callable[[Any, Any], Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     case = next(row for row in packet["counterpartCases"] if row["receiptLotId"])
     claim = case["claimId"]
@@ -43,7 +54,7 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
     )
     receipt = next(row for row in before["positions"] if row["id"] == lot)
 
-    def revised(evidence_id, quantity):
+    def revised(evidence_id, quantity: str):
         old = next(row for row in before["evidence"] if row["id"] == evidence_id)
         occurred = (
             datetime.fromisoformat(old["occurred_at"])
@@ -102,7 +113,7 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
     }
     context = capture("2020-12-23")
 
-    def correct(selection, operation, selected_context=context):
+    def correct(selection: dict[str, Any], operation: str, selected_context=context):
         return json.loads(
             call(
                 f"SELECT security.reconcile_gas_operator_quantities("

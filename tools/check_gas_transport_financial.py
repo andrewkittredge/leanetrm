@@ -1,7 +1,9 @@
 """Qualify booked whole-rights Transport and independent ordinary fee cash."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -9,7 +11,7 @@ from tools.gas_park_loan_fixture import fixture
 from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
 
-def rejected(work, code):
+def rejected(work: Callable[..., Any], code: str):
     try:
         work()
     except RuntimeError as error:
@@ -18,7 +20,7 @@ def rejected(work, code):
         raise AssertionError("Expected " + code)
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     f = FinancialTransportFixture(query, manifest)
     # Other products can inspect future valuation dates with an earlier knowledge
     # cutoff. An empty Transport scope must not impose its valuation restriction.
@@ -32,7 +34,7 @@ def checks(query, manifest):
         captured_input(query, future_context)["known_at"]
     ) < datetime.fromisoformat(future_at)
 
-    def future_scope(trades="NULL"):
+    def future_scope(trades: str = "NULL"):
         return f.call(
             f"SELECT security.use_market_context('{f.catalog}','{future_context}');"
             f"SELECT security.use_trading_context('{f.catalog}','{future_at}','{future_at[:10]}');"

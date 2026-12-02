@@ -1,6 +1,10 @@
 """Server booking facts are immutable across retries and financial amendments."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -8,7 +12,13 @@ from tools.preview_fixture import futures_brokers, futures_brokers_sql, trade_bo
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, query=None, manifest=None, client=None, administrator=None):
+def run_checks(
+    url: str,
+    query: Callable[..., Any] | None = None,
+    manifest: dict[str, Any] | None = None,
+    client: PreviewClient | None = None,
+    administrator=None,
+):
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

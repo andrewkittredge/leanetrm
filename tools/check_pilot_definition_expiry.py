@@ -3,11 +3,21 @@
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def _wait_for_payload(query, psql, environment, sql, arm_expiry, is_expired):
+def _wait_for_payload(
+    query: Callable[[Any], Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    sql: str,
+    arm_expiry: str,
+    is_expired: str,
+):
     locker = subprocess.Popen(
         psql,
         env=environment,
@@ -74,7 +84,13 @@ def _wait_for_payload(query, psql, environment, sql, arm_expiry, is_expired):
             locker.communicate(timeout=10)
 
 
-def run_checks(query, manifest, psql, environment, job):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    job,
+):
     owner = query(f"SELECT owner_id FROM automation.jobs WHERE id='{job}';")
     roles = json.loads(
         query(
@@ -139,7 +155,14 @@ def run_checks(query, manifest, psql, environment, job):
     )
 
 
-def run_context_checks(query, manifest, psql, environment, claim, token):
+def run_context_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    claim: dict[str, Any],
+    token,
+):
     run = claim["id"]
     original = query(f"SELECT lease_until::text FROM automation.runs WHERE id='{run}';")
     before = query(

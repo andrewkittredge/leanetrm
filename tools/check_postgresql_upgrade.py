@@ -7,8 +7,10 @@ import json
 import shlex
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_pilot_close import prepare as prepare_pilot_worker
@@ -22,7 +24,7 @@ OLD = "postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab
 NEW = "postgres:19.0-bookworm@sha256:f8b826440669ad283328d2ac8326682539eddd91867904ad5abf4ec19269d241"
 
 
-def close_fixture(query, manifest):
+def close_fixture(query: Callable[[str], str], manifest: dict[str, Any]):
     catalog, revision, reference, reference_revision, tenant, workspace = (
         manifest[key]
         for key in (
@@ -64,7 +66,9 @@ COMMIT;""")
     return publish
 
 
-def queued_risk_fixture(query, runtime, manifest):
+def queued_risk_fixture(
+    query: Callable[[str], str], runtime: Callable[..., str], manifest: dict[str, Any]
+):
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     portfolio, book = str(uuid4()), str(uuid4())
     query(f"""BEGIN;
@@ -176,7 +180,7 @@ END$risk_fixture$;""",
     )
 
 
-def prepare_upgrade_workers(query, manifest):
+def prepare_upgrade_workers(query: Callable[[str], str], manifest: dict[str, Any]):
     provision_worker(query, manifest, "upgrade_risk_worker")
     prepare_pilot_worker(query, manifest)
     catalog = manifest["catalogId"]
@@ -189,7 +193,12 @@ SELECT gen_random_uuid(),principal_id,'{tenant}','{workspace}','{catalog}','upgr
 FROM security.workspace_memberships WHERE(tenant_id,workspace_id)=('{tenant}','{workspace}') AND login_handle IN('approver','pilot_fixture_worker');""")
 
 
-def occurrence_fixture(query, runtime, manifest, valuation_policy):
+def occurrence_fixture(
+    query: Callable[[str], str],
+    runtime: Callable[..., str],
+    manifest: dict[str, Any],
+    valuation_policy,
+):
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     mark = json.loads(
         query(f"""SELECT jsonb_build_object('seriesId',o.series_id,'anchorObservationId',o.id,'moveTicks',0,'value',o.value::text,'contractId',k.id)
@@ -268,7 +277,7 @@ WHERE(m.catalog_id,m.revision_id,m.curve_code)=('{catalog}','{revision}','future
             )
         )
 
-    def operation(claimed, sql):
+    def operation(claimed: dict[str, Any], sql: str):
         token = query(
             f"SET SESSION AUTHORIZATION pilot_fixture_scheduler; SELECT automation.issue_pilot_context('{claimed['id']}',{claimed['fence']},'{claimed['workerId']}');"
         )
@@ -297,7 +306,7 @@ def main():
     created = False
     built = False
 
-    def docker(*arguments, data=None):
+    def docker(*arguments, data: str | None = None):
         command = ["docker", *map(str, arguments)]
         if args.ssh_host:
             command = ["ssh", "-o", "BatchMode=yes", args.ssh_host, shlex.join(command)]
@@ -308,7 +317,7 @@ def main():
             raise RuntimeError(result.stderr + result.stdout[-2000:])
         return result.stdout
 
-    def execute(*arguments, data=None, user="postgres"):
+    def execute(*arguments, data: str | None = None, user: str = "postgres"):
         return docker(
             "exec",
             "-i",
@@ -323,7 +332,7 @@ def main():
 
     major = 18
 
-    def query(sql):
+    def query(sql: str):
         return execute(
             f"/usr/lib/postgresql/{major}/bin/psql",
             "-XqAt",
@@ -354,7 +363,7 @@ def main():
             "--schema-only",
         ).encode()
 
-    def canonical_schema_dump(source_dump):
+    def canonical_schema_dump(source_dump: bytes):
         # PG19 itself canonicalizes source18 parsed constraints/views. Compare
         # complete dumps afterward; never weaken schema checks by stripping SQL.
         directory = "/tmp/qualification/canonical"
@@ -426,7 +435,7 @@ def main():
                 "stop",
             )
 
-    def start(version):
+    def start(version: int):
         execute(
             f"/usr/lib/postgresql/{version}/bin/pg_ctl",
             "-D",
@@ -437,7 +446,7 @@ def main():
             "start",
         )
 
-    def stop(version):
+    def stop(version: int):
         execute(
             f"/usr/lib/postgresql/{version}/bin/pg_ctl",
             "-D",
@@ -448,12 +457,12 @@ def main():
             "stop",
         )
 
-    def check(label, condition=True):
+    def check(label: str, condition: bool = True):
         if not condition:
             raise AssertionError(label)
         print("PASS " + label, flush=True)
 
-    def rejected(sql, message):
+    def rejected(sql: str, message: str):
         try:
             query(sql)
         except RuntimeError as error:
@@ -550,7 +559,7 @@ COPY --from=old /usr/share/doc/postgresql-client-18 /usr/share/doc/postgresql-cl
         publish_close = close_fixture(query, manifest)
         old_close = publish_close()
 
-        def runtime(sql, profile="viewer"):
+        def runtime(sql: str, profile: str = "viewer"):
             token = query(
                 "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
                 f"'https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}',"

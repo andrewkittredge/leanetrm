@@ -1,7 +1,10 @@
 """Generated development closes for the aligned-history consumer, never a production import."""
 
+from collections.abc import Callable
+from typing import Any
 
-def calendar(reference, manifest):
+
+def calendar(reference: str, manifest: dict[str, Any]):
     """Weekday UTC history and calendar-day New York windows; no exchange holiday claim."""
     catalog, revision = (
         manifest[k] for k in ("referenceCatalogId", "referenceRevisionId")
@@ -36,7 +39,7 @@ def calendar(reference, manifest):
     return before + sql + "\nCOMMIT;" + after
 
 
-def seed(query, manifest):
+def seed(query: Callable[..., Any], manifest: dict[str, Any]):
     """Extend existing dated inputs, source and roles; preserve all pinned example closes.
 
     This is called only by the owned preview after its database identity check.

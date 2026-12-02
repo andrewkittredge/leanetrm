@@ -1,9 +1,19 @@
 """Independent original-request/source consistency for fresh financial facts."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
 from tools.gas_transport_financial_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
-def booking_context(f, sample_trade, rejected):
+
+def booking_context(
+    f: FinancialTransportFixture, sample_trade, rejected: Callable[..., None]
+):
     # A future owner-definer can omit an application check. The private typed
     # counterpart must still tie every duplicate request source pin together.
     f.query("""CREATE OR REPLACE FUNCTION trading.synthetic_financial_bad_book_context(catalog uuid,body jsonb,source uuid,at timestamptz,sample uuid) RETURNS void

@@ -2,19 +2,26 @@
 
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import fixture, trade_booking, trading_fixture
 from tools.swap_fixture import fixture as swap_fixture
 
 
-def run_checks(query, psql, environment, root):
+def run_checks(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    root: Path,
+):
     name = "openetrm_fixing_upgrade_" + uuid4().hex
     target = list(psql)
     target[target.index("-d") + 1] = name
 
-    def upgraded(sql):
+    def upgraded(sql: str):
         result = subprocess.run(
             [str(p) for p in target],
             input=sql,
@@ -29,7 +36,7 @@ def run_checks(query, psql, environment, root):
             raise AssertionError(result.stderr)
         return result.stdout.strip()
 
-    def legacy_fixture(sql):
+    def legacy_fixture(sql: str):
         # Cluster roles already belong to the outer, newly owned preview. The
         # two fixtures otherwise remain unchanged, including their sealed pins.
         return "\n".join(
@@ -66,7 +73,7 @@ def run_checks(query, psql, environment, root):
             manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
         )
 
-        def runtime(sql):
+        def runtime(sql: str):
             token = upgraded(
                 "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
                 f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -75,7 +82,7 @@ def run_checks(query, psql, environment, root):
                 f"SET SESSION AUTHORIZATION preview_runtime; BEGIN; SELECT security.use_context('{token}'); {sql} COMMIT;"
             )
 
-        def rule(days):
+        def rule(days: int):
             return json.dumps(
                 {
                     "frequency": "monthly",
@@ -95,7 +102,7 @@ def run_checks(query, psql, environment, root):
             f"SELECT index_a_code FROM ref_data.settlement_targets WHERE catalog_id='{manifest['referenceCatalogId']}' AND revision_id='{manifest['referenceRevisionId']}' AND code='test_index_target';"
         )
 
-        def arguments(op=operation, quantity=100):
+        def arguments(op: str = operation, quantity: int = 100):
             return (
                 f"'{catalog}','{op}',NULL,NULL,'d1000000-0000-0000-0000-000000000001',"
                 f"'{manifest['revisionId']}','{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}',"
@@ -185,7 +192,7 @@ def run_checks(query, psql, environment, root):
             == "f"
         )
 
-        def reject(arguments_sql, message):
+        def reject(arguments_sql: str, message: str):
             runtime(
                 "DO $$BEGIN PERFORM security.retry_legacy_swap_with_parties("
                 + arguments_sql

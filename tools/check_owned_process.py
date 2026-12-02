@@ -11,7 +11,7 @@ from tools.owned_process import live_group_members, stop_owned_group, stop_owned
 EXITING = PermissionError(errno.EPERM, "Operation not permitted")
 
 
-def check(label, code, exits_first=False, refused=False):
+def check(label: str, code: str, exits_first: bool = False, refused: bool = False):
     process = subprocess.Popen(
         [sys.executable, "-u", "-c", code],
         stdout=subprocess.PIPE,

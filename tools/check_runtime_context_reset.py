@@ -1,9 +1,12 @@
 """The runtime-context cutover refuses prior financial bindings atomically."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, migration):
+def run_checks(query: Callable[[str], Any], migration: Path):
     sql = migration.read_text()
     assert sql.count("\nBEGIN;") == 1 and sql.rstrip().endswith("COMMIT;")
     candidate = (

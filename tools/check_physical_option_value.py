@@ -5,7 +5,9 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools import physical_option_admission_fixture as admission
@@ -18,7 +20,7 @@ from tools.preview_fixture import futures_brokers_sql
 from tools.rate_curve_fixture import discount_default
 
 
-def fixture(root, *, child_original=False):
+def fixture(root: Path, *, child_original: bool = False):
     source = unique_reference(physical_sources(root))
     if not child_original:
         return source
@@ -58,7 +60,7 @@ def fixture(root, *, child_original=False):
     )
 
 
-def unique_reference(source):
+def unique_reference(source: tuple):
     reference, market, security, manifest = source
     # The vanilla reference calibration contract requires a unique native
     # underlying curve. This bounded consumer does not infer a preferred curve
@@ -75,26 +77,26 @@ def unique_reference(source):
 
 
 def option_value(
-    query,
-    manifest,
-    call,
-    capture,
-    delivery,
-    margin,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    delivery: dict[str, Any],
+    margin: dict[str, Any],
     book,
-    booking,
+    booking: dict[str, Any],
     contract,
     mark,
     *,
     economic=False,
     native_child=False,
-    browser=None,
+    browser: Callable[..., Any] | None = None,
 ):
     catalog = manifest["catalogId"]
     primary = manifest["revisionId"]
     secondary = manifest["physicalSecondaryRevision"]
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     series = query(
@@ -356,7 +358,14 @@ def option_value(
         )
 
 
-def checks(query, manifest, *, economic=False, native_child=False, browser=None):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    *,
+    economic: bool = False,
+    native_child: bool = False,
+    browser: Callable[..., None] | None = None,
+):
     physical_setup(
         query,
         manifest,

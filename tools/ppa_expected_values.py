@@ -21,6 +21,7 @@ import json
 from datetime import date, datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,18 +31,18 @@ def instant(value):
     return datetime.fromisoformat(value)
 
 
-def exact(value):
+def exact(value: Fraction | int):
     value = Fraction(value)
     return {"numerator": str(value.numerator), "denominator": str(value.denominator)}
 
 
-def expected(fixture):
+def expected(fixture: dict[str, Any]):
     if fixture["schema"] != "synthetic_ppa_oracle_v1":
         raise ValueError("Unsupported fixture schema")
     result = {}
     cases = fixture["cases"]
 
-    def put(case, name, value):
+    def put(case: str, name: str, value: Fraction | int):
         result[f"{case}/{name}"] = exact(value)
 
     key = "01_segmented_payment"
@@ -351,7 +352,7 @@ def expected(fixture):
     return result
 
 
-def compare(actual, oracle, require_all=False):
+def compare(actual: dict[str, Any], oracle: dict[str, Any], require_all: bool = False):
     if not isinstance(actual, dict) or not actual:
         raise ValueError(
             "Comparison requires a nonempty object of exported oracle paths"

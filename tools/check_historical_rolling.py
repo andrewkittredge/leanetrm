@@ -1,11 +1,17 @@
 """Bounded frozen-holdings forecast/HPL oracles; this is not an operating backtest workflow."""
 
+from __future__ import annotations
+
 from copy import deepcopy
 from datetime import datetime, timedelta
 from fractions import Fraction
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 
-def run_checks(client, frames):
+def run_checks(client: PreviewClient, frames):
     instant = lambda value: datetime.fromisoformat(value)
     scope_context = lambda frame: {
         "snapshotId": frame["id"],

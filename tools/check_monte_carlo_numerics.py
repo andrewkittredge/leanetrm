@@ -71,7 +71,7 @@ def run_checks(dotnet):
             )
             data = json.loads(result.read_text())
 
-        def normal(index, pair, seed=20261104):
+        def normal(index: int, pair: int, seed: int = 20261104):
             for attempt in range(128):
                 digest = hashlib.sha256(
                     b"OpenETRM MC polar v1"

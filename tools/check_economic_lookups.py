@@ -1,6 +1,10 @@
 """Economic-key retention and lookup checks on an owned synthetic installation."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -8,7 +12,12 @@ from tools.preview_fixture import futures_brokers, futures_brokers_sql, trade_bo
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, query, manifest, client=None):
+def run_checks(
+    url: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    client: PreviewClient | None = None,
+):
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

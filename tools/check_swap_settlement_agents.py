@@ -1,11 +1,13 @@
 """An explicitly delegated synthetic agent uses the same managed settlement operations."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import TENANT, WORKSPACE, identity
 
 
-def prepare(query, fixture):
+def prepare(query: Callable[[str], Any], fixture: dict[str, Any]):
     agent, readonly_agent, delegation, readonly, revoked, delegator_role = (
         str(uuid4()) for _ in range(6)
     )

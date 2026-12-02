@@ -1,8 +1,13 @@
 """Synthetic selection, temporal visibility and held valuation checks."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -138,7 +143,7 @@ def run_checks(url, query, manifest, run_worker):
         == "gas_quantity_policy"
     )
 
-    def quantities(context=after):
+    def quantities(context: dict[str, str] = after):
         return c.call(
             "gas/quantities/read",
             {
@@ -151,7 +156,7 @@ def run_checks(url, query, manifest, run_worker):
     original = quantities()
     obligation = original["rows"][0]["obligationId"]
 
-    def read_heads(context):
+    def read_heads(context: dict[str, Any]):
         bind = (
             select_context_inputs(cat, context)
             + f"SELECT security.use_market_context('{cat}','{context['contextId']}');SELECT security.use_trading_context('{cat}','2021-01-15T08:00:00Z');"
@@ -167,7 +172,13 @@ def run_checks(url, query, manifest, run_worker):
 
     assert read_heads(original["context"]) == []
 
-    def record(day, kind, amount, status="provisional", previous=None):
+    def record(
+        day: str,
+        kind: str,
+        amount: str | None,
+        status: str = "provisional",
+        previous=None,
+    ):
         request = {
             "context": after,
             "tradeId": trade,
@@ -232,7 +243,12 @@ def run_checks(url, query, manifest, run_worker):
     }
 
 
-def initial_route_checks(c, context, booked, preview):
+def initial_route_checks(
+    c: PreviewClient,
+    context: dict[str, str],
+    booked: dict[str, Any],
+    preview: dict[str, Any],
+):
     from tools.check_portfolio_risk import VIEW
 
     trade = booked["tradeId"]
@@ -293,7 +309,9 @@ def initial_route_checks(c, context, booked, preview):
     )
 
 
-def legacy_ticket_replay(c, query, manifest, context, body, booked):
+def legacy_ticket_replay(
+    c, query, manifest: dict[str, Any], context, body, booked: dict[str, Any]
+):
     draft = c.call(
         "tickets/trade",
         {
@@ -386,7 +404,7 @@ def legacy_ticket_replay(c, query, manifest, context, body, booked):
     )
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[[str], Any], migration: Path):
     from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
@@ -413,18 +431,18 @@ def upgrade_checks(query, migration):
 
 
 def valuation_checks(
-    c,
-    query,
-    manifest,
-    run_worker,
-    context,
-    body,
-    booked,
-    legacy,
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    run_worker: Callable[..., Any],
+    context: dict[str, str],
+    body: dict[str, Any],
+    booked: dict[str, Any],
+    legacy: dict[str, Any],
     obligation,
-    first,
-    record,
-    quantities,
+    first: dict[str, Any],
+    record: Callable[..., Any],
+    quantities: Callable[..., Any],
 ):
     from tools.check_portfolio_risk import VIEW, financial
 
@@ -432,7 +450,7 @@ def valuation_checks(
     trade = booked["tradeId"]
     binding = booked["instrumentId"]
 
-    def editor(selected=context):
+    def editor(selected: dict[str, str] = context):
         return c.call(
             "gas/composition/editor", {"context": selected, "tradeId": trade}
         )["valuation"]
@@ -561,7 +579,7 @@ def valuation_checks(
         "INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities'])p WHERE code='trader' ON CONFLICT DO NOTHING;"
     )
 
-    def facility(command, at="2021-01-15T08:00:00Z"):
+    def facility(command: dict[str, Any], at: str = "2021-01-15T08:00:00Z"):
         payload = json.dumps(command).replace("'", "''")
         return json.loads(
             runtime_query(
@@ -591,7 +609,7 @@ def valuation_checks(
     plan = None
     adoption = None
 
-    def adopt(amount, at="2021-01-15T08:00:00Z"):
+    def adopt(amount: str, at: str = "2021-01-15T08:00:00Z"):
         nonlocal plan, adoption
         plan = facility(
             {
@@ -786,7 +804,14 @@ def valuation_checks(
     )
 
 
-def worker_scope_checks(c, query, manifest, request, booked, legacy):
+def worker_scope_checks(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    request: dict[str, Any],
+    booked: dict[str, Any],
+    legacy: dict[str, Any],
+):
     cat = manifest["catalogId"]
     trade = booked["tradeId"]
     binding = booked["instrumentId"]
@@ -815,7 +840,7 @@ def worker_scope_checks(c, query, manifest, request, booked, legacy):
         == "f"
     )
 
-    def refuse(sql):
+    def refuse(sql: str):
         try:
             worker(sql)
         except RuntimeError as error:
@@ -844,7 +869,7 @@ def worker_scope_checks(c, query, manifest, request, booked, legacy):
     refuse(read.replace(cat, str(uuid4())))
 
     # Faults live only in rolled-back transactions in the owned disposable database.
-    def drift(sql):
+    def drift(sql: str):
         return (
             "RESET SESSION AUTHORIZATION;SET LOCAL session_replication_role=replica;"
             + sql
@@ -881,7 +906,7 @@ def worker_scope_checks(c, query, manifest, request, booked, legacy):
     )
 
 
-def usage_fee_checks(c, body, context):
+def usage_fee_checks(c: PreviewClient, body: dict[str, Any], context: dict[str, str]):
     fee = deepcopy(body)
     fee["operationId"] = str(uuid4())
     fee["cashSides"].append(

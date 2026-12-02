@@ -1,6 +1,9 @@
 """Current operator source bridges preserve every qualified execution identity."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 SIGNATURES = (
     "trading.check_gas_owned_integrity()",
@@ -18,7 +21,7 @@ SIGNATURES = (
 retained = None
 
 
-def _identities(query):
+def _identities(query: Callable[..., Any]):
     selected = ",".join("'" + name + "'::regprocedure" for name in SIGNATURES)
     # Parsed default expressions retain their meaning; the parse tree's source
     # offsets may legitimately change when pg_get_functiondef is executed.
@@ -31,7 +34,7 @@ def _identities(query):
     )
 
 
-def checks(query, migration):
+def checks(query: Callable[..., Any], migration: Path):
     global retained
     if migration.name != "0309_gas_operator_quantity_reconciliation.sql":
         return
@@ -156,7 +159,7 @@ def checks(query, migration):
     )
 
 
-def verify(query):
+def verify(query: Callable[..., Any]):
     assert retained is not None
     current = _identities(query)
     assert set(current) == set(retained)

@@ -3,14 +3,24 @@
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import Contexts
 from tools.preview_client import PreviewClient
 
 
-def run_checks(query, manifest, psql, environment, close_id, context):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    close_id,
+    context: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     cut = json.loads(
         Contexts(query, manifest).runtime(
@@ -32,7 +42,7 @@ def run_checks(query, manifest, psql, environment, close_id, context):
         )
     )
 
-    def indexes(node):
+    def indexes(node: dict[str, Any]):
         return [node.get("Index Name")] + [
             value for child in node.get("Plans", []) for value in indexes(child)
         ]
@@ -72,7 +82,7 @@ def run_checks(query, manifest, psql, environment, close_id, context):
     DO $$BEGIN PERFORM security.read_market_close_parts('{catalog}',ARRAY['{close_id}'::uuid],'{uuid4()}');
     RAISE EXCEPTION 'A close read mislabeled its bound context';EXCEPTION WHEN SQLSTATE '42501' THEN NULL;END$$;ROLLBACK;""")
 
-    def attempt(expect_refusal, direct=False):
+    def attempt(expect_refusal: bool, direct: bool = False):
         # The exact close reader checks its certified pins, so the direct read waits on them.
         table = "market_close_pins" if direct else "market_close_members"
         read = (
@@ -191,7 +201,14 @@ def run_checks(query, manifest, psql, environment, close_id, context):
     )
 
 
-def check_generated_history(url, query, manifest, run_id, curve, contract_id):
+def check_generated_history(
+    url: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    run_id: str,
+    curve: str,
+    contract_id,
+):
     reader = PreviewClient(url)
     reader.bootstrap()
     reader.call("profile", {"profile": "viewer"})

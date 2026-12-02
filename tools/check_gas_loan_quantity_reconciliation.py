@@ -4,7 +4,9 @@ import argparse
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from tools.check_reference_editing import main
 from tools.gas_loan_maturity_checks import checks as maturity_checks
@@ -14,7 +16,7 @@ from tools.gas_loan_retirement import checks as retirement_checks
 from tools.gas_loan_source_authority import checks as authority_checks
 
 
-def withdrawal_checks(query, manifest):
+def withdrawal_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     state = configure(query, manifest)
     root = Path(__file__).resolve().parents[1]
     path = Path(query("SHOW unix_socket_directories;")) / "gas-loan-correction.json"
@@ -39,7 +41,7 @@ def withdrawal_checks(query, manifest):
     issuer = manifest["identityIssuer"]
     at = state["at"]
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"

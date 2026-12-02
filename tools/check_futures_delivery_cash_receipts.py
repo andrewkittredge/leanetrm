@@ -3,13 +3,15 @@
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from tools.check_futures_margin_journal import checks as cash_checks
 from tools.check_reference_editing import main
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     # Create old cash receipts through the exact, previously qualified 0272
     # public writer. No receipt/history row is deleted or edited. This temporary
     # code window exists only in this disposable upgrade-compatibility fixture.

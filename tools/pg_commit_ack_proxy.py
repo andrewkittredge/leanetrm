@@ -9,17 +9,19 @@ import socket
 import struct
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 
 class CommitAckProxy:
     def __init__(
         self,
-        upstream_socket,
-        directory,
-        committed,
-        runtime_user="pilot_fixture_runtime",
-        port=55439,
+        upstream_socket: Path,
+        directory: Path,
+        committed: Callable[[], dict[str, Any]] | None,
+        runtime_user: str = "pilot_fixture_runtime",
+        port: int = 55439,
     ):
         self.upstream = str(upstream_socket)
         self.directory = Path(directory)
@@ -36,7 +38,7 @@ class CommitAckProxy:
         self.thread = None
 
     @staticmethod
-    def read_exact(connection, length):
+    def read_exact(connection, length: int):
         chunks = bytearray()
         while len(chunks) < length:
             chunk = connection.recv(length - len(chunks))

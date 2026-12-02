@@ -38,7 +38,7 @@ def main():
         root = Path(tempfile.mkdtemp(prefix="oetrm-boundary-", dir="/tmp")).resolve()
         safe_to_remove = True
 
-        def run(command):
+        def run(command: list[Path | str]):
             result = subprocess.run(
                 [str(v) for v in command],
                 cwd=ROOT,

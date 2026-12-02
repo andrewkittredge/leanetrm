@@ -4,6 +4,9 @@ import json
 import re
 import subprocess
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 ISSUER = "https://preview.invalid"
@@ -11,11 +14,11 @@ ADMINISTRATOR_ROLE = "(SELECT id FROM security.roles WHERE code='access_administ
 WINDOW = "CURRENT_TIMESTAMP-INTERVAL '1 day',CURRENT_TIMESTAMP+INTERVAL '1 day'"
 
 
-def expect(sql, code):
+def expect(sql: str, code: str):
     return f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; EXCEPTION WHEN SQLSTATE '{code}' THEN NULL; END $$;"
 
 
-def refused(sql, message):
+def refused(sql: str, message: str):
     # Any other error, and the sentinel itself, escapes the handler.
     return (
         f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; "
@@ -23,12 +26,18 @@ def refused(sql, message):
     )
 
 
-def migration_body(migration):
+def migration_body(migration: str):
     """A migration's statements without its own transaction, to run inside a check's."""
     return migration.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")
 
 
-def check_guard(query, migration, number, guard, changes):
+def check_guard(
+    query: Callable[..., Any],
+    migration: str,
+    number: str,
+    guard: str,
+    changes: list[Any] | tuple,
+):
     """Before migration `number` applies: it refuses a helper whose definition or privileges differ from those it was written against."""
     body = migration_body(migration)
     for change, helper in changes:
@@ -50,7 +59,7 @@ def check_guard(query, migration, number, guard, changes):
     )
 
 
-def refused_at(failure, code, site):
+def refused_at(failure: str | None, code: str, site: str):
     """Whether a verbose error output refuses with `code` at the frame matching `site`: for an
     authorization error, the recheck that called actor()."""
     frames = [line.removeprefix("CONTEXT:  ") for line in (failure or "").splitlines()]
@@ -81,7 +90,9 @@ def state(*tables):
     )
 
 
-def holding(psql, environment, lock, work, ending="ROLLBACK"):
+def holding(
+    psql, environment, lock: str, work: Callable[..., Any], ending: str = "ROLLBACK"
+):
     """Runs `work` while another session holds `lock`, so a command needing it waits there; that session then ends
     its transaction with `ending`."""
     holder = subprocess.Popen(
@@ -105,7 +116,7 @@ def holding(psql, environment, lock, work, ending="ROLLBACK"):
         holder.wait(timeout=10)
 
 
-def waiting(query, count, operation, timeout=4):
+def waiting(query: Callable[..., Any], count: int, operation: str, timeout: int = 4):
     """Returns once `count` backends running `operation` wait on a lock, or fails after `timeout` seconds."""
     deadline = time.monotonic() + timeout
     while query(
@@ -120,7 +131,7 @@ def waiting(query, count, operation, timeout=4):
 class Contexts:
     """Binds request contexts in the preview workspace, or in identities that roll back with their check."""
 
-    def __init__(self, query, manifest):
+    def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
         self.query = query
         self.tenant, self.workspace = (
             str(UUID(manifest[key])) for key in ("tenantId", "workspaceId")
@@ -129,7 +140,7 @@ class Contexts:
             f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{ISSUER}' AND subject='admin';"
         )
 
-    def runtime(self, profile, statement):
+    def runtime(self, profile: str, statement: str):
         token = self.query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'{ISSUER}','{profile}','human_interactive','{self.tenant}','{self.workspace}',NULL,'preview_runtime',60);"
@@ -138,7 +149,15 @@ class Contexts:
             f"SET SESSION AUTHORIZATION preview_runtime; BEGIN; SELECT security.use_context('{token}'); {statement} COMMIT;"
         )
 
-    def rolled_back(self, setup, subject, login_kind, workspace, delegation, statement):
+    def rolled_back(
+        self,
+        setup: str,
+        subject: str,
+        login_kind: str,
+        workspace: UUID | str,
+        delegation: str,
+        statement: str,
+    ):
         return self.query(
             f"BEGIN; {setup}\nSET SESSION AUTHORIZATION preview_authenticator;\n"
             f"SELECT security.issue_context('{ISSUER}','{subject}','{login_kind}','{self.tenant}','{workspace}',{delegation},"
@@ -146,7 +165,9 @@ class Contexts:
             f"SET SESSION AUTHORIZATION preview_runtime;\nSELECT security.use_context(:'token');\n{statement}\nROLLBACK;"
         )
 
-    def delegated_agent(self, statement, permission="ManageModelProviders", also=()):
+    def delegated_agent(
+        self, statement: str, permission: str = "ManageModelProviders", also: tuple = ()
+    ):
         """An agent with access_administrator and a current delegation of `permission`, and of those `also` names, runs
         `statement`. Agent principals hold only the agent reader role (migration 0066); the setup lifts that guard inside
         its own rolled-back transaction, so an operation's refusal of a delegated context shows on its own."""
@@ -173,7 +194,7 @@ class Contexts:
             + statement,
         )
 
-    def second_workspace(self, statement):
+    def second_workspace(self, statement: str):
         """The preview administrator runs `statement` in a new workspace of the same tenant."""
         workspace = uuid4()
         return self.rolled_back(
@@ -189,16 +210,16 @@ class Contexts:
 
     def expiring(
         self,
-        psql,
-        environment,
-        expiry,
-        lock,
-        statement,
-        grants="true",
-        warm=None,
-        held=None,
-        subject="admin",
-        admission="security.use_context",
+        psql: list[Path | str],
+        environment: dict[str, str],
+        expiry: str,
+        lock: str,
+        statement: str,
+        grants: str = "true",
+        warm: str | None = None,
+        held: tuple[str, str] | None = None,
+        subject: str = "admin",
+        admission: str = "security.use_context",
     ):
         """Runs `statement` directly as the person `subject`, preview administrator by default, bound by
         `admission`, while another session holds `lock`, until their role grants that `grants` selects

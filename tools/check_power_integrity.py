@@ -7,20 +7,22 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def fixture(
-    query,
-    manifest,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
     *,
-    batch_other=False,
-    source_other=False,
-    attempt_other=False,
-    price_other=False,
+    batch_other: bool = False,
+    source_other: bool = False,
+    attempt_other: bool = False,
+    price_other: bool = False,
 ):
     catalog = manifest["catalogId"]
     rc, rr = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
@@ -64,7 +66,7 @@ def fixture(
     return sql, attempt, source
 
 
-def rejected(query, sql, state):
+def rejected(query: Callable[..., Any], sql: str, state: str):
     try:
         query(sql)
     except RuntimeError as error:
@@ -75,7 +77,7 @@ def rejected(query, sql, state):
         )
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     migration = ROOT / "db/migrations/0048_delivery_catalog_integrity.sql"
     if migration.is_file():
         upgrade = migration.read_text()
@@ -217,7 +219,7 @@ def main():
     )
     safe_to_remove = True
 
-    def run(command, **options):
+    def run(command: list[Any], **options):
         result = subprocess.run(
             [str(v) for v in command],
             cwd=ROOT,
@@ -232,7 +234,7 @@ def main():
             raise RuntimeError(result.stderr)
         return result.stdout.strip()
 
-    def query(sql):
+    def query(sql: str):
         return run(
             [
                 binaries / "psql",

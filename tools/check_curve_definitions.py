@@ -1,13 +1,17 @@
 """D318 curve definition previews over a rolling date mapping in an owned synthetic preview."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest):
-    def client(profile):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    def client(profile: str):
         value = PreviewClient(url)
         value.bootstrap()
         value.call("profile", {"profile": profile})
@@ -16,7 +20,7 @@ def run_checks(url, query, manifest):
     editor, approver, viewer = (client(p) for p in ("editor", "approver", "viewer"))
     cat = manifest["catalogId"]
 
-    def close(who, day):
+    def close(who: PreviewClient, day: str):
         """The one close the fixture records on a day, as the session lists it."""
         frames = [
             f["id"]
@@ -26,7 +30,7 @@ def run_checks(url, query, manifest):
         assert len(frames) == 1, (day, frames)
         return frames[0]
 
-    def context(day):
+    def context(day: str):
         selected = viewer.call(
             "date-schedules/context",
             {"effectiveOn": day, "knownAt": None, "mode": "current"},
@@ -150,7 +154,12 @@ def run_checks(url, query, manifest):
     )
 
     # A preview resolves its window at the close the header selects: its date, under the session's knowledge.
-    def preview(definition, day="2021-01-15", who=viewer, expected=200):
+    def preview(
+        definition: dict[str, Any],
+        day: str = "2021-01-15",
+        who: PreviewClient = viewer,
+        expected: int = 200,
+    ):
         return who.call(
             "curve-definitions/preview",
             {"definition": definition, "snapshotId": close(who, day)},
@@ -376,14 +385,20 @@ def run_checks(url, query, manifest):
         == "curve_definition"
     )
 
-    def save(body, who=editor, expected=200):
+    def save(body: dict[str, Any], who: PreviewClient = editor, expected: int = 200):
         return who.call(
             "curve-definitions/save",
             {"snapshotId": close(who, "2021-01-15"), **body},
             expected=expected,
         )
 
-    def publish(receipt, who=approver, expected=200, request=None, shock=None):
+    def publish(
+        receipt: dict[str, Any],
+        who: PreviewClient = approver,
+        expected=200,
+        request: str | None = None,
+        shock: dict[str, Any] | None = None,
+    ):
         body = {
             "requestId": request or str(uuid4()),
             **{k: receipt[k] for k in ("id", "version", "generation")},
@@ -394,7 +409,7 @@ def run_checks(url, query, manifest):
             expected=expected,
         )
 
-    def listed(who=viewer):
+    def listed(who: PreviewClient = viewer):
         return who.call("curve-definitions")["definitions"]
 
     first = {"requestId": str(uuid4()), "definition": rates}
@@ -619,7 +634,7 @@ def run_checks(url, query, manifest):
         )
         return revision
 
-    def tenors_of(revision):
+    def tenors_of(revision: str):
         return json.loads(
             query(f"""SELECT json_agg(json_build_array(t.label,t.series_id,s.value_specification_code) ORDER BY t.ordinal)
             FROM market_data.rate_curve_tenors t JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(t.catalog_id,t.revision_id,t.series_id)
@@ -747,7 +762,7 @@ def run_checks(url, query, manifest):
     getcontext().prec = 50
 
     def factor(
-        mark, days
+        mark: str, days: int
     ):  # continuous compounding, ACT/365 Fixed, from a percent mark; rounded once to 18 places
         return str(
             (-(Decimal(mark) / 100) * days / Decimal(365))
@@ -792,10 +807,14 @@ def run_checks(url, query, manifest):
 
     # D362: admitting a published contract curve materializes the window's contracts at the named close and writes the curve, its
     # members and its direct source, recording the exact definition version it admits.
-    def admit_contracts(body, who=editor, expected=200):
+    def admit_contracts(
+        body: dict[str, Any], who: PreviewClient = editor, expected: int = 200
+    ):
         return who.call("curve-definitions/admit-contracts", body, expected=expected)
 
-    def contract_admission(receipt, revision, day="2021-01-15"):
+    def contract_admission(
+        receipt: dict[str, Any], revision: str, day: str = "2021-01-15"
+    ):
         return {
             "requestId": str(uuid4()),
             "revisionId": revision,
@@ -804,7 +823,7 @@ def run_checks(url, query, manifest):
             "snapshotId": close(editor, day),
         }
 
-    def seal(revision):
+    def seal(revision: str):
         query(
             f"INSERT INTO market_data.revision_periods VALUES('{cat}','{revision}','2020-01-01','2022-01-01');"
         )
@@ -812,7 +831,7 @@ def run_checks(url, query, manifest):
             f"UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{cat}','{revision}');"
         )
 
-    def members(revision, curve):
+    def members(revision: str, curve: str):
         return json.loads(
             query(f"""SELECT json_agg(json_build_array(m.ordinal,k.id,k.kind,k.delivery_from,k.delivery_to,k.expiry_at AT TIME ZONE 'UTC',k.futures_series_code,s.id) ORDER BY m.ordinal)
             FROM market_data.curve_members m JOIN market_data.contracts k ON(k.catalog_id,k.revision_id,k.id)=(m.catalog_id,m.revision_id,m.contract_id)
@@ -1151,7 +1170,7 @@ def run_checks(url, query, manifest):
 
     # Every listed curve has a configuration destination. Read-only destinations
     # retain exact identities and say why editing is unavailable.
-    def offered(who):
+    def offered(who: PreviewClient):
         return who.call("workspace/navigation")["curveConfigurations"]
 
     pinned = viewer.call(

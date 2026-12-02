@@ -1,11 +1,14 @@
 """Synthetic checks for service-only collection and commit-certified corrections."""
 
 import json
-from datetime import UTC, timedelta
+from collections.abc import Callable
+from datetime import UTC, date, timedelta
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def malformed_report_window(today):
+def malformed_report_window(today: date):
     # Keep the live worker's calendar separate from the fixed Eastern DST oracles.
     offset = -1
     while (today + timedelta(days=offset)).isoformat() in ("2026-11-01", "2026-11-02"):
@@ -13,7 +16,13 @@ def malformed_report_window(today):
     return today + timedelta(days=offset), offset
 
 
-def run_checks(query, manifest, dotnet, root, environment):
+def run_checks(
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    dotnet,
+    root: Path,
+    environment: dict[str, str],
+):
     assert query("SELECT to_regclass('power_data.sources') IS NOT NULL;") == "t"
     assert (
         query(
@@ -70,7 +79,7 @@ def run_checks(query, manifest, dotnet, root, environment):
 
     first_at = datetime(2026, 11, 2, 5, tzinfo=UTC)
 
-    def payload(price):
+    def payload(price: str):
         return json.dumps(
             [
                 {
@@ -88,7 +97,7 @@ def run_checks(query, manifest, dotnet, root, environment):
             ]
         )
 
-    def publish(price, extra=""):
+    def publish(price: str, extra: str = ""):
         return query(f"""SET SESSION AUTHORIZATION synthetic_collector;SELECT power_data.worker_lock();
         DO $$DECLARE a uuid;BEGIN a=power_data.begin_attempt('{job}','2026-11-02','2026-11-02');{extra}
         PERFORM power_data.finish_attempt(a,'{payload(price)}'::jsonb,NULL);END$$;""")
@@ -136,7 +145,7 @@ def run_checks(query, manifest, dotnet, root, environment):
         "SELECT known_at::text FROM power_data.receipts ORDER BY sequence LIMIT 1;"
     )
 
-    def available(cutoff):
+    def available(cutoff: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','editor','human_interactive','{t}','{w}',NULL,'preview_runtime',60);"
         )
@@ -174,7 +183,7 @@ def run_checks(query, manifest, dotnet, root, environment):
     query(f"SELECT power_data.certify('{c}');")
     assert query("SELECT count(*) FROM power_data.batches;") == "3"
 
-    def read(cutoff):
+    def read(cutoff: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','editor','human_interactive','{t}','{w}',NULL,'preview_runtime',60);"
         )
@@ -265,7 +274,7 @@ def run_checks(query, manifest, dotnet, root, environment):
     PERFORM power_data.finish_attempt(a,NULL,'synthetic_failure');END$$;""")
     assert query("SELECT count(*) FROM power_data.batches;") == "3"
 
-    def reject_raw(body, code):
+    def reject_raw(body: str, code: str):
         try:
             query(body)
             raise AssertionError("Accepted invalid raw collection operation")

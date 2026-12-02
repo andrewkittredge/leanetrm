@@ -3,8 +3,12 @@ commission cash is unpaid and what is paid, beside gross execution P&L and never
 determined fee counts from the effective time of the revision that recorded it, a payment from its paid time, both under
 the read's knowledge cutoff; an amendment's reversal nets with the fee it reverses."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -17,7 +21,7 @@ OPTION = "futures_option_premium_v1"
 def _checker():
     passed = 0
 
-    def check(name, condition, actual=None):
+    def check(name: str, condition: bool, actual=None):
         nonlocal passed
         assert condition, f"{name}: {actual}"
         passed += 1
@@ -26,7 +30,7 @@ def _checker():
     return check, lambda: passed
 
 
-def _setup(c, query, prefix):
+def _setup(c: PreviewClient, query: Callable[..., Any], prefix: str):
     """Brokers of this check's own, so its schedule rows share no key with rows another check saved in the same fixture."""
     for permission in ("ManageAgreements", "ReadTrades"):
         query(
@@ -34,7 +38,7 @@ def _setup(c, query, prefix):
         )
     c.call("profile", {"profile": "editor"})
 
-    def counterparty(code):
+    def counterparty(code: str):
         return c.call(
             "parties/save",
             {
@@ -51,7 +55,7 @@ def _setup(c, query, prefix):
     return counterparty
 
 
-def _save_row(c, **row):
+def _save_row(c: PreviewClient, **row):
     c.call("profile", {"profile": "editor"})
     saved = c.call(
         "commissions/schedule/save",
@@ -73,7 +77,11 @@ def _save_row(c, **row):
     return saved
 
 
-def _broker_fields(clearing, executing=None, effect=None):
+def _broker_fields(
+    clearing: dict[str, Any],
+    executing: dict[str, Any] | None = None,
+    effect: str | None = None,
+):
     return {
         "clearingBrokerId": clearing["id"],
         "clearingBrokerRevision": clearing["revision"],
@@ -83,7 +91,12 @@ def _broker_fields(clearing, executing=None, effect=None):
     }
 
 
-def run_checks(url, query, manifest, client=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    client: PreviewClient | None = None,
+):
     """Futures on the standard example: booking, a payment, an amendment read at two dates, Determine commissions read under
     two knowledge cutoffs, the Blotter's totals and gross execution P&L."""
     check, passed = _checker()
@@ -166,7 +179,7 @@ def run_checks(url, query, manifest, client=None):
         "executionPrice": "3",
     }
 
-    def blotter(frame, knowledge=None):
+    def blotter(frame: dict[str, Any], knowledge: dict[str, str] | None = None):
         view = {
             "mode": "trades",
             "bookIds": [book],
@@ -191,7 +204,7 @@ def run_checks(url, query, manifest, client=None):
             timeout=120,
         )
 
-    def row(read, trade):
+    def row(read: dict[str, Any], trade):
         return next(r for r in read["blotter"]["holdings"] if r["tradeId"] == trade)
 
     def line(read, trade):
@@ -200,7 +213,7 @@ def run_checks(url, query, manifest, client=None):
             (a["currency"], a["unpaid"], a["paid"]) for a in found["amounts"]
         ]
 
-    def total(read):
+    def total(read: dict[str, Any]):
         mine = [
             t
             for t in read["blotter"]["commissions"]["currencies"]
@@ -454,7 +467,7 @@ def run_checks(url, query, manifest, client=None):
     print(f"PASS commission value: {passed()} futures checks", flush=True)
 
 
-def run_option_checks(url, query, manifest):
+def run_option_checks(url: str, query: Callable[[str], Any], manifest):
     """Futures options on the exchange example: the option row states the trade's line, its premium row none, and a
     commission changes neither row's value."""
     check, passed = _checker()

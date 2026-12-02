@@ -1,9 +1,12 @@
 """Independent cross-trade payment ledger checks on isolated stock PostgreSQL."""
 
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from fractions import Fraction as F
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_swaps import checks as swaps
@@ -12,11 +15,19 @@ from tools.check_reference_editing import main
 
 
 def cross(
-    query, manifest, call, managed, booking, occurrence, policy, snapshot, calendar
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    managed: Callable[..., Any],
+    booking: dict[str, Any],
+    occurrence: dict[str, Any],
+    policy: dict[str, Any],
+    snapshot,
+    calendar,
 ):
     catalog = manifest["catalogId"]
 
-    def lit(value):
+    def lit(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     query(
@@ -77,7 +88,13 @@ def cross(
     at = "2021-03-20T08:00:00Z"
 
     # request_contexts is private: use a psql DO-free CTE to retain the admitted ID.
-    def native(fn, body, profile="trader", delay=0, deadline=30):
+    def native(
+        fn: str,
+        body: dict[str, Any],
+        profile: str = "trader",
+        delay: float = 0,
+        deadline: float = 30,
+    ):
         return json.loads(
             call(
                 f"WITH s AS MATERIALIZED(SELECT security.resolve_operation_context('{catalog}','2021-03-20',NULL) id),a AS MATERIALIZED(SELECT id,security.admit_trading_business_source('{catalog}',id,'{at}','2021-03-20') FROM s) SELECT settlement_data.{fn}('{catalog}',{lit(body)},'{at}',id,clock_timestamp()+interval '{deadline} seconds')::text FROM a;"
@@ -103,7 +120,7 @@ def cross(
         "members": [{"tradeId": t, "revision": 1} for t in trades],
     }
 
-    def command(kind, details):
+    def command(kind: str, details: dict[str, Any]):
         return {
             "operationId": str(uuid4()),
             "previewHash": "a" * 64,
@@ -172,7 +189,12 @@ def cross(
             for i in ids
         ]
 
-    def detail(values, amount="50", reference="Synthetic receipt", **extra):
+    def detail(
+        values: list[str],
+        amount: str = "50",
+        reference: str = "Synthetic receipt",
+        **extra,
+    ):
         return dict(
             agreementId=agreement,
             agreementRevision=1,
@@ -366,7 +388,7 @@ def cross(
         f"SELECT binding_id FROM trading.swap_trade_revisions WHERE(catalog_id,trade_id,revision)=('{catalog}','{trades[0]}',1);"
     )
 
-    def legacy(amount, ref, reverses=None):
+    def legacy(amount: str, ref: str, reverses=None):
         context = call(
             f"SELECT security.resolve_operation_context('{catalog}','2021-03-20',NULL);"
         )
@@ -410,7 +432,7 @@ def cross(
         raise AssertionError("Legacy writer reversed one child of a group")
     contested = command("record", detail(["-200", "230"], "30", "Synthetic contested"))
 
-    def attempt(action):
+    def attempt(action: Callable[..., Any]):
         try:
             return ("ok", action())
         except RuntimeError as e:
@@ -567,7 +589,7 @@ def cross(
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     common = {
         "ReadMarketData",
         "ReadTrades",
@@ -599,7 +621,7 @@ def checks(query, manifest):
     swaps(query, manifest, cross_trade_checks=cross)
 
 
-def upgrade(query, migration):
+def upgrade(query: Callable[..., Any], migration: Path):
     if migration.name.startswith("0452_"):
         from tools.assistant_context import check_guard
 

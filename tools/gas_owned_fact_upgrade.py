@@ -1,7 +1,11 @@
 """Original financial fact acknowledgement preserves exact native boundaries."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
-def checks(query, migration):
+
+def checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0314_gas_owned_financial_fact_acknowledgements.sql":
         return
     from tools.assistant_context import migration_body

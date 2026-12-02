@@ -1,6 +1,8 @@
 """Rate curve storage checks in the schema runner's owned cluster only."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CAT = "40000000-0000-0000-0000-000000000001"
@@ -11,30 +13,30 @@ SERIES = "f1000000-0000-0000-0000-000000000001"
 REF = f"'{RCAT}','{RREV}'"
 
 
-def run_checks(query, reject):
+def run_checks(query: Callable[..., Any], reject: Callable[..., None]):
     query(
         (ROOT / "db/migrations/0006_rate_curves.sql").read_text(),
         label="rate curve migration applies with protected roles",
     )
 
-    def definition(revision=REV, value_type="test_dimensionless"):
+    def definition(revision: str = REV, value_type: str = "test_dimensionless"):
         return f"""INSERT INTO market_data.revisions VALUES ('{CAT}','{revision}',{REF},'draft',0);
         INSERT INTO market_data.series VALUES ('{CAT}','{revision}','{SERIES}','zero_rate',{REF},NULL,NULL,'{value_type}');
         INSERT INTO market_data.rate_curves VALUES ('{CAT}','{revision}','rates',{REF},'test_interest','fixture','valuation_utc_date');"""
 
-    def point(revision=REV, maturity="2042-01-01", sid=SERIES):
+    def point(revision: str = REV, maturity: str = "2042-01-01", sid: str = SERIES):
         return f"INSERT INTO market_data.rate_curve_points VALUES ('{CAT}','{revision}','rates','{maturity}','{sid}',0);"
 
-    def seal(revision=REV):
+    def seal(revision: str = REV):
         return f"UPDATE market_data.revisions SET state='sealed' WHERE catalog_id='{CAT}' AND id='{revision}';"
 
-    def issue(n):
+    def issue(n: int):
         return query(
             "SET SESSION AUTHORIZATION openetrm_authenticator; SELECT security.issue_context("
             f"'https://identity.invalid','subject_{n}','human_interactive','b0000000-0000-0000-0000-000000000001','b1000000-0000-0000-0000-000000000001',NULL,'openetrm_runtime',60);"
         )
 
-    def runtime(n, sql):
+    def runtime(n: int, sql: str):
         return f"SET SESSION AUTHORIZATION openetrm_runtime; BEGIN; SELECT security.use_context('{issue(n)}'); {sql} COMMIT;"
 
     query(

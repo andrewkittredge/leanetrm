@@ -1,12 +1,27 @@
 """Run independent whole-book PV and ordinary scenario checkpoints."""
 
+from __future__ import annotations
+
 import json
 import os
 import subprocess
+from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tools.gas_park_loan_fixture import ParkLoanFixture
 
 
-def checkpoint(f, booked, book, exposure, unpaid, service_components, name):
+def checkpoint(
+    f: ParkLoanFixture,
+    booked: dict[str, Any],
+    book,
+    exposure: Decimal,
+    unpaid: Decimal,
+    service_components: int,
+    name: str,
+):
     dotnet = os.environ.get("DOTNET")
     if not dotnet:
         return

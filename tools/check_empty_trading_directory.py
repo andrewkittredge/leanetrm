@@ -1,9 +1,21 @@
 """Consumer-scoped empty-directory checks in the owned synthetic database."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(c, check, query, manifest):
+
+def run_checks(
+    c: PreviewClient,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+):
     _catalog, reference, tenant, workspace = [
         str(UUID(manifest[key]))
         for key in ["catalogId", "referenceCatalogId", "tenantId", "workspaceId"]
@@ -225,10 +237,12 @@ def run_checks(c, check, query, manifest):
     c.call("profile", {"profile": "viewer"})
 
 
-def run_nonempty_checks(c, query, manifest):
+def run_nonempty_checks(
+    c: PreviewClient, query: Callable[[str], Any], manifest: dict[str, Any]
+):
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1

@@ -1,14 +1,23 @@
 """Bounded projection work and authority in retained swap reads."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from tools.check_booked_side_programs import runtime_query
 from tools.native_read_transport import select_context_inputs
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(client, query, manifest):
+
+def run_checks(
+    client: PreviewClient, query: Callable[[str], Any], manifest: dict[str, Any]
+):
     client.call("profile", {"profile": "trader"})
     client.call("market/current", {})
     frame = next(
@@ -105,7 +114,13 @@ def run_checks(client, query, manifest):
     assert read() == expected, "Quote visibility checks changed retained terms."
 
 
-def _projection_rows(query, manifest, bind, statement, expected):
+def _projection_rows(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    bind: str,
+    statement: str,
+    expected,
+):
     """Contracts and weights come from the same selected projection rows."""
     query(
         "CREATE FUNCTION public.synthetic_swap_projection_visit() RETURNS boolean "
@@ -145,7 +160,7 @@ def _projection_rows(query, manifest, bind, statement, expected):
         query("DROP FUNCTION public.synthetic_swap_projection_visit();")
 
 
-def _upgrade(query, read):
+def _upgrade(query: Callable[..., Any], read: Callable[[], Any]):
     """Upgrade populated predecessor data; an unexpected predecessor stays intact."""
     root = Path(__file__).resolve().parents[1]
     original = (root / "db/migrations/0148_swap_program_admission.sql").read_text()

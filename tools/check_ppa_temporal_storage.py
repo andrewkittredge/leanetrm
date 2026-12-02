@@ -1,10 +1,12 @@
 """Independent certified-cutoff checks for the bounded PPA readers."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, definition, reference, ref_revision, tenant, workspace = [
         manifest[k]
         for k in (
@@ -19,13 +21,13 @@ def run_checks(query, manifest):
     valuation = "2020-12-15T16:00:00Z"
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS PPA temporal storage: " + name, flush=True)
 
-    def runtime(sql):
+    def runtime(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);"
@@ -36,7 +38,7 @@ def run_checks(query, manifest):
             + sql
         )
 
-    def reject(sql, code):
+    def reject(sql: str, code: str):
         try:
             query(runtime(sql) + "ROLLBACK;")
         except RuntimeError as error:
@@ -44,7 +46,7 @@ def run_checks(query, manifest):
         else:
             raise AssertionError("Accepted invalid PPA temporal read: " + code)
 
-    def capture(day="2020-12-15"):
+    def capture(day: str = "2020-12-15"):
         return query(
             runtime(f"SELECT security.capture_date_context('{catalog}','{day}',NULL);")
             + "COMMIT;"
@@ -52,7 +54,7 @@ def run_checks(query, manifest):
 
     context = capture()
 
-    def guard(pins, selected=context, at=valuation):
+    def guard(pins: list[str], selected=context, at: str = valuation):
         ids = ",".join("'" + p + "'::uuid" for p in pins)
         return (
             f"SELECT security.ppa_require_market('{catalog}','{definition}','{reference}','{ref_revision}',"
@@ -119,7 +121,7 @@ def run_checks(query, manifest):
         current_mapping["id"] == later_mapping,
     )
 
-    def tou(requested):
+    def tou(requested: list[dict[str, int]]):
         encoded = json.dumps(requested).replace("'", "''")
         return (
             f"SELECT security.ppa_tou_versions('{catalog}','{definition}','{reference}','{ref_revision}',"

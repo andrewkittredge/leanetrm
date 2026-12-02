@@ -1,16 +1,20 @@
 """Workspace selection stays tab-local. Only an expressly saved mapping retains its inputs."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 from urllib.request import HTTPCookieProcessor, build_opener
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from tools.check_booked_side_programs import capture_context
 from tools.native_read_transport import captured_input
 from tools.preview_client import PreviewClient
 
 
-def open_tab(account, identifier=None):
+def open_tab(account: PreviewClient, identifier: UUID | None = None):
     """One account cookie and CSRF identity, independent page headers for GET and POST."""
     tab = PreviewClient(account.url)
     tab.jar = account.jar
@@ -21,13 +25,13 @@ def open_tab(account, identifier=None):
     return tab
 
 
-def prepare(tab, day, mode="current", at=None):
+def prepare(tab: PreviewClient, day: str, mode: str = "current", at: str | None = None):
     return tab.call(
         "date-schedules/context", {"effectiveOn": day, "mode": mode, "knownAt": at}
     )["context"]
 
 
-def select(tab, context):
+def select(tab: PreviewClient, context: dict[str, Any]):
     result = tab.call(
         "market/context",
         {
@@ -42,7 +46,7 @@ def select(tab, context):
     )
 
 
-def priced(tab, day):
+def priced(tab: PreviewClient, day: str):
     navigation = tab.call("workspace/navigation")
     matching = [
         row
@@ -64,7 +68,7 @@ def priced(tab, day):
     )
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
 
     def counts():
@@ -199,7 +203,7 @@ def run_checks(url, query, manifest):
     saved_mapping(first, second, late_day, query, catalog)
 
 
-def history_counts(query, catalog):
+def history_counts(query: Callable[..., Any], catalog: str):
     tables = (
         "market_data.temporal_contexts",
         "market_data.market_contexts",
@@ -210,7 +214,14 @@ def history_counts(query, catalog):
     return tuple(map(int, query("SELECT " + ",".join(columns)).split("|")))
 
 
-def read_trading_workspace(query, runtime, catalog, as_of, statement, known_at=None):
+def read_trading_workspace(
+    query: Callable[..., Any],
+    runtime: Callable[..., Any],
+    catalog: str,
+    as_of: str,
+    statement: str,
+    known_at=None,
+):
     """Read populated trade facts in a fresh transaction at an unretained workspace cutoff."""
     before = history_counts(query, catalog)
     day = as_of[:10]
@@ -234,7 +245,13 @@ def read_trading_workspace(query, runtime, catalog, as_of, statement, known_at=N
     return json.loads(answer)
 
 
-def saved_mapping(first, second, late_day, query, catalog):
+def saved_mapping(
+    first: PreviewClient,
+    second: PreviewClient,
+    late_day: str,
+    query: Callable[..., Any],
+    catalog: str,
+):
     def counts():
         return history_counts(query, catalog)
 

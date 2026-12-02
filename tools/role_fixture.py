@@ -1,9 +1,13 @@
 """Roles made in a check for an identity that must lack something its installed roles hold."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def hold_without(query, manifest, principal, *permissions):
+def hold_without(
+    query: Callable[[Any], Any], manifest: dict[str, Any], principal: str, *permissions
+):
     """Give `principal` one new role in place of every role it holds. The role carries each permission the principal
     holds now except `permissions`, from now on. The installed roles stay as installed. Returns the role's id."""
     if not permissions:
@@ -34,7 +38,7 @@ def hold_without(query, manifest, principal, *permissions):
     return role
 
 
-def person(query, issuer, subject):
+def person(query: Callable[[Any], Any], issuer: str, subject: str):
     """The principal of a fixture person, by sign-in name."""
     return query(
         f"SELECT principal_id FROM security.identity_bindings WHERE(issuer,subject)=('{issuer}','{subject}');"

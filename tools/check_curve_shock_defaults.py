@@ -1,14 +1,21 @@
 """D502 curve-owned default price shocks: recorded revisions and the risk catalog's offered sizes, in an owned synthetic preview."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.check_portfolio_risk import initial_frame
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(Client, check, query):
-    def client(profile):
+
+def run_checks(Client: type, check: Callable[..., None], query: Callable[[str], Any]):
+    def client(profile: str):
         value = Client()
         value.bootstrap()
         value.call("profile", {"profile": profile})
@@ -20,7 +27,7 @@ def run_checks(Client, check, query):
     frame = initial_frame(risk.call("workspace"), "2020-12-18")
     at = datetime.fromisoformat(frame["at"])
 
-    def catalog(knowledge="current", context_id=None):
+    def catalog(knowledge: str = "current", context_id=None):
         context = {
             "snapshotId": frame["id"],
             "convention": "trading_workspace_v1",
@@ -61,13 +68,13 @@ def run_checks(Client, check, query):
         WHERE(c.catalog_id,c.revision_id,c.code)=('{owner["curve"]["revision"]["catalogId"]}','{owner["curve"]["revision"]["revisionId"]}','{owner["curve"]["code"]}');""")
     )
 
-    def setup(who):
+    def setup(who: PreviewClient):
         """The defaults editor's own read of the close: its certified context, within the session that records."""
         return who.call(
             "curve-shock-defaults/setup", {"snapshotId": frame["id"], "owners": [owner]}
         )
 
-    def record(who, command, expected=200):
+    def record(who: PreviewClient, command: dict[str, Any], expected: int = 200):
         opened = (
             setup(who)
             if expected != 403

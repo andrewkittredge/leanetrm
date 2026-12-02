@@ -1,6 +1,9 @@
 """A qualified, enabled provider, priced and enabled model identities and published agents, made through Settings ›
 AI as an administrator would, for the page-assistant checks; owned synthetic preview only."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.check_agent_administration import RATES
@@ -9,6 +12,10 @@ from tools.check_model_qualification import terms
 from tools.check_model_versions import capabilities
 from tools.check_model_versions import command as model_command
 from tools.check_provider_tests import KEY
+
+if TYPE_CHECKING:
+    from tools.check_hosted_assistant import Api
+    from tools.preview_client import PreviewClient
 
 AGENTS, MODELS, PROVIDERS = (
     "settings/ai/agents",
@@ -20,7 +27,9 @@ AGENTS, MODELS, PROVIDERS = (
 class Fixture:
     """Names everything it makes `Synthetic <label> …` with the run's stamp."""
 
-    def __init__(self, admin, query, manifest, administrator, stamp, label):
+    def __init__(
+        self, admin: Api | PreviewClient, query, manifest, administrator, stamp, label
+    ):
         self.admin, self.query, self.administrator, self.stamp, self.label = (
             admin,
             query,
@@ -37,7 +46,7 @@ class Fixture:
             if p["vendor"] == "anthropic"
         )
 
-    def provider_change(self, action):
+    def provider_change(self, action: str):
         return self.admin.call(
             f"{PROVIDERS}/{action}",
             provider_command("anthropic", self.provider()["version"]),
@@ -87,10 +96,10 @@ class Fixture:
             ),
         )
 
-    def display_name(self, identifier):
+    def display_name(self, identifier: str):
         return f"Synthetic {self.label} model {identifier[-12:]}"
 
-    def model(self, identifier, rates=RATES):
+    def model(self, identifier: str, rates: str = RATES):
         """A model identity with recorded capabilities, a rate set in force and switched on; `rates` lists its uncached input,
         cache read, cache write and output rates as SQL, NULL where a dimension is not offered."""
         added = self.admin.call(
@@ -113,7 +122,7 @@ class Fixture:
         )
         return added["id"]
 
-    def create(self, name):
+    def create(self, name: str):
         return self.admin.call(
             f"{AGENTS}/create",
             {"operationId": str(uuid4()), "name": f"Synthetic {name} {self.stamp}"},
@@ -121,11 +130,15 @@ class Fixture:
 
     def save(
         self,
-        agent_state,
+        agent_state: dict[str, Any],
         model_id,
-        tools=("read_current_page", "read_market_data", "read_trades"),
-        days=28,
-        roles=("trader", "risk_analyst"),
+        tools: list[str] | tuple = (
+            "read_current_page",
+            "read_market_data",
+            "read_trades",
+        ),
+        days: int = 28,
+        roles: list[str] | tuple[str, str] = ("trader", "risk_analyst"),
         **limits,
     ):
         return self.admin.call(
@@ -156,7 +169,7 @@ class Fixture:
             },
         )
 
-    def publish(self, agent_state):
+    def publish(self, agent_state: dict[str, Any]):
         return self.admin.call(
             f"{AGENTS}/publish",
             {

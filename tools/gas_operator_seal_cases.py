@@ -2,6 +2,8 @@
 
 import json
 import re
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_operator_source_authority import _state
@@ -14,7 +16,9 @@ def _literal(value):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def _refused(call, sql, expected, label, immediate):
+def _refused(
+    call: Callable[..., Any], sql: str, expected: str, label: str, immediate: bool
+):
     try:
         call(
             sql
@@ -39,7 +43,16 @@ def _refused(call, sql, expected, label, immediate):
         )
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[str], Any],
+    capture: Callable[..., Any],
+    read: Callable[[Any, Any], Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     account = packet["accountId"]
     candidate = json.loads(json.dumps(packet["body"]))
@@ -101,7 +114,14 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
     _acknowledgement_members(query, manifest, call, capture, amend, packet)
 
 
-def _acknowledgement_members(query, manifest, call, capture, amend, packet):
+def _acknowledgement_members(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     account = packet["accountId"]
     body = packet["body"]
@@ -188,7 +208,14 @@ def _acknowledgement_members(query, manifest, call, capture, amend, packet):
     )
 
 
-def _original_cash(query, manifest, call, capture, record, packet):
+def _original_cash(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call,
+    capture: Callable[..., Any],
+    record: Callable[..., Any],
+    packet,
+):
     catalog = manifest["catalogId"]
     account = packet["accountId"]
     terms = packet["cashoutTerms"]

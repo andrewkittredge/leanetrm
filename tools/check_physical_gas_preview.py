@@ -1,13 +1,21 @@
 """Physical gas ticket checks against an owned synthetic preview."""
 
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 from tools.preview_fixture import gas_purchase, held_gas_measures
 
 
-def run_checks(url, query=None, manifest=None, *, extra_locations=0):
+def run_checks(
+    url: str,
+    query: Callable[..., Any] | None = None,
+    manifest: dict[str, Any] | None = None,
+    *,
+    extra_locations: int = 0,
+):
     """A gas purchase of one physical side, its payment and a usage fee: the trade a single-point booking is, entered as its composition."""
     c = PreviewClient(url)
     c.bootstrap()
@@ -194,7 +202,9 @@ def run_checks(url, query=None, manifest=None, *, extra_locations=0):
     )
 
 
-def run_shape_checks(query, manifest, *, extra_locations=0):
+def run_shape_checks(
+    query: Callable[[str], Any], manifest: dict[str, Any], *, extra_locations: int = 0
+):
     """Alter only owned disposable rows inside rolled-back subtransactions."""
     catalog = manifest["catalogId"]
     from tools.check_booked_side_programs import runtime_query
@@ -357,7 +367,7 @@ if __name__ == "__main__":
     run_checks(sys.argv[1])
 
 
-def check_completion_admission(query, manifest, receipt):
+def check_completion_admission(query: Callable[..., Any], manifest, receipt):
     catalog = manifest["catalogId"]
     instrument = receipt["instrumentId"]
     cases = [

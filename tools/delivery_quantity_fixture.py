@@ -1,5 +1,7 @@
 """A synthetic monthly 3.20 location mark that stays live through delivery."""
 
+from typing import Any
+
 from tools.preview_fixture import CAT, REV, M, R, identity
 
 POINT = "synthetic_quantity_point"
@@ -7,20 +9,20 @@ CURVE = "synthetic_quantity_location"
 
 
 def add_fixture(
-    reference,
+    reference: str,
     market,
     security,
-    manifest,
+    manifest: dict[str, Any],
     *,
-    price="3.20",
-    prefix="synthetic_quantity",
-    number=94500,
-    curve_name="Synthetic selected quantity location",
-    quote="test_gas_outright",
-    target="test_index_target",
-    start_minute=0,
-    clock="test_utc",
-    months=(("2021-01-01", "2021-02-01"),),
+    price: list[str] | str | tuple[str, str, str] = "3.20",
+    prefix: str = "synthetic_quantity",
+    number: int = 94500,
+    curve_name: str = "Synthetic selected quantity location",
+    quote: str = "test_gas_outright",
+    target: str = "test_index_target",
+    start_minute: int = 0,
+    clock: str = "test_utc",
+    months: tuple = (("2021-01-01", "2021-02-01"),),
 ):
     point, curve, group, assignment = (
         prefix + suffix for suffix in ("_point", "_location", "_group", "_assignment")

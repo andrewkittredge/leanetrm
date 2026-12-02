@@ -3,7 +3,9 @@
 import copy
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from tools.native_read_transport import captured_input
 
@@ -22,7 +24,7 @@ def runtime_query(
     )
 
 
-def capture_context(query, manifest, day):
+def capture_context(query: Callable[..., Any], manifest: dict[str, Any], day: str):
     return runtime_query(
         query,
         manifest,
@@ -35,7 +37,14 @@ def append_program(catalog, request, schedule, content):
     return f"SELECT security.seal_side_schedule_program('{catalog}','{request}','{schedule}',decode('{encoded.hex()}','hex'));"
 
 
-def literal_program(header, rows, roots, grids=(), *, version="booked_side_program_v2"):
+def literal_program(
+    header: dict[str, int | str],
+    rows: list[Any],
+    roots: list[dict[str, int | str]],
+    grids: list[dict[str, Any]] | tuple = (),
+    *,
+    version: str = "booked_side_program_v2",
+):
     """Independent seven-instruction quantity × price × discount fixture."""
     operands = (
         {},
@@ -79,8 +88,16 @@ def literal_program(header, rows, roots, grids=(), *, version="booked_side_progr
     }
 
 
-def check_literal_program(runtime, query, catalog, request, schedule, program, reject):
-    def append(document):
+def check_literal_program(
+    runtime: Callable[..., Any],
+    query: Callable[..., Any],
+    catalog: str,
+    request,
+    schedule,
+    program: dict[str, Any],
+    reject: Callable[[str, str], str],
+):
+    def append(document: dict[str, Any]):
         return append_program(
             catalog, request, schedule, json.dumps(document, separators=(",", ":"))
         )
@@ -168,7 +185,13 @@ def check_literal_program(runtime, query, catalog, request, schedule, program, r
     )
 
 
-def install_stage_prerequisite(runtime, query, catalog, request, schedule):
+def install_stage_prerequisite(
+    runtime: Callable[..., Any],
+    query: Callable[..., Any],
+    catalog: str,
+    request: str,
+    schedule,
+):
     """Existing topology tests require an artifact before testing other seals.
 
     Their assertions concern ports/geometry, not program compilation. Program
@@ -181,7 +204,13 @@ def install_stage_prerequisite(runtime, query, catalog, request, schedule):
 
 
 def run_direct_read_checks(
-    query, manifest, root, dotnet, environment, instruments, required_families
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    root: Path,
+    dotnet,
+    environment: dict[str, str],
+    instruments,
+    required_families: tuple,
 ):
     """Only published bytes may be consumed; disable every normalized-content RPC."""
     from uuid import UUID
@@ -215,7 +244,9 @@ def run_direct_read_checks(
             runtime_query(query, manifest, refusal, prefix=wrong_command, commit=False)
             read = f"PERFORM security.read_swap_publication('{catalog}','{operation}','{identifier}')"
 
-            def denied_swap(statement, code="42501", message=None):
+            def denied_swap(
+                statement: str, code: str = "42501", message: str | None = None
+            ):
                 exact = (
                     ""
                     if message is None
@@ -280,7 +311,9 @@ def run_direct_read_checks(
                 "Booking authority reads complete sealed member identities"
             )
 
-            def denied_identity(statement, code="42501", message=None):
+            def denied_identity(
+                statement: str, code: str = "42501", message: str | None = None
+            ):
                 exact = (
                     ""
                     if message is None
@@ -424,7 +457,9 @@ def run_direct_read_checks(
     return items
 
 
-def book_native_programs(url, manifest, query):
+def book_native_programs(
+    url: str, manifest: dict[str, Any], query: Callable[[str], Any]
+):
     from copy import deepcopy
     from uuid import uuid4
 
@@ -578,7 +613,12 @@ def book_native_programs(url, manifest, query):
     return items
 
 
-def run_authority_checks(query, manifest, entry, before_context):
+def run_authority_checks(
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    entry: dict[str, Any],
+    before_context,
+):
     from uuid import uuid4
 
     catalog = manifest["catalogId"]
@@ -586,10 +626,10 @@ def run_authority_checks(query, manifest, entry, before_context):
     selected = entry["contextId"]
     at = entry["asOf"]
 
-    def read(identifier=instrument, context=selected):
+    def read(identifier: str = instrument, context=selected):
         return f"PERFORM security.read_instrument_side_programs('{catalog}','{identifier}','{context}','{at}')"
 
-    def refused(statement, code="42501", message=None):
+    def refused(statement: str, code: str = "42501", message: str | None = None):
         exact = "" if message is None else f"IF SQLERRM<>'{message}' THEN RAISE;END IF;"
         return f"DO $$BEGIN {statement};RAISE EXCEPTION 'Expected executable read refusal';EXCEPTION WHEN SQLSTATE '{code}' THEN {exact} END$$;"
 
@@ -684,7 +724,7 @@ def run_authority_checks(query, manifest, entry, before_context):
     runtime_query(query, manifest, refused(read()), prefix=withdrawal, commit=False)
     from tools.check_trading_history_boundary import install_proxy
 
-    def check_archived(statement):
+    def check_archived(statement: str):
         install_proxy(query)
         try:
             floor = f"SELECT public.synthetic_history_boundary('{catalog}','{uuid4()}','{selected}');"
@@ -702,7 +742,7 @@ def run_authority_checks(query, manifest, entry, before_context):
         f"BEGIN;SET LOCAL SESSION AUTHORIZATION openetrm_risk_worker;{refused(read())}ROLLBACK;"
     )
 
-    def cells(identifier=instrument, context=selected):
+    def cells(identifier: str = instrument, context=selected):
         return f"PERFORM security.read_instrument_schedule_cells('{catalog}','{identifier}','{context}','{at}')"
 
     for identifier in (instrument, str(uuid4())):
@@ -721,7 +761,7 @@ def run_authority_checks(query, manifest, entry, before_context):
         f"BEGIN;SET LOCAL SESSION AUTHORIZATION openetrm_risk_worker;{refused(cells())}ROLLBACK;"
     )
 
-    def metadata(identifier=instrument, context=selected):
+    def metadata(identifier: str = instrument, context=selected):
         return f"PERFORM security.read_ppa_program_metadata('{catalog}','{identifier}','{context}','{at}')"
 
     for identifier in (instrument, str(uuid4())):
@@ -740,7 +780,7 @@ def run_authority_checks(query, manifest, entry, before_context):
         f"BEGIN;SET LOCAL SESSION AUTHORIZATION openetrm_risk_worker;{refused(metadata())}ROLLBACK;"
     )
 
-    def swap_metadata(identifier=instrument, context=selected):
+    def swap_metadata(identifier: str = instrument, context=selected):
         return f"PERFORM security.read_swap_program_metadata('{catalog}','{identifier}','{context}','{at}')"
 
     for identifier in (instrument, str(uuid4())):
@@ -853,7 +893,7 @@ def run_authority_checks(query, manifest, entry, before_context):
     )
 
 
-def run_schema_checks(query):
+def run_schema_checks(query: Callable[[str], Any]):
     assert (
         query("SELECT to_regclass('trading.side_schedule_programs') IS NOT NULL;")
         == "t"

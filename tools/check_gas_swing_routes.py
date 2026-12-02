@@ -1,12 +1,16 @@
 """Joint swing value through the retained trading and risk routes."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import datetime
 from decimal import Decimal, localcontext
 from difflib import unified_diff
 from fractions import Fraction
 from itertools import islice
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_swing_reference import day, fixture, reference
@@ -16,7 +20,7 @@ DAYS = ["2021-01-31", "2021-02-01", "2021-02-02"]
 AT = "2020-12-18T16:00:00Z"
 
 
-def assert_replay(field, queued, live):
+def assert_replay(field: str, queued, live):
     if queued != live:
 
         def lines(value):
@@ -28,8 +32,16 @@ def assert_replay(field, queued, live):
         raise AssertionError(field + " replay mismatch\n" + "\n".join(islice(diff, 10)))
 
 
-def pnl_report(risk, policies, trade, opening, closing, known_at, refusal=None):
-    def endpoint(ctx):
+def pnl_report(
+    risk: PreviewClient,
+    policies: dict[str, Any],
+    trade: dict[str, Any],
+    opening: dict[str, Any],
+    closing: dict[str, Any],
+    known_at,
+    refusal: str | None = None,
+):
+    def endpoint(ctx: dict[str, Any]):
         return {
             "snapshotId": ctx["snapshotId"],
             "convention": "trading_workspace_v1",
@@ -69,13 +81,21 @@ def pnl_report(risk, policies, trade, opening, closing, known_at, refusal=None):
     return result["report"]
 
 
-def pnl_values(risk, policies, trade, opening, closing, known_at, refusal=None):
+def pnl_values(
+    risk: PreviewClient,
+    policies,
+    trade: dict[str, Any],
+    opening: dict[str, Any],
+    closing: dict[str, Any],
+    known_at,
+    refusal: str | None = None,
+):
     report = pnl_report(risk, policies, trade, opening, closing, known_at, refusal)
     if report is not None:
         return report["totals"][0]["values"]
 
 
-def book_coverage_case(c, context, body):
+def book_coverage_case(c: PreviewClient, context, body: dict[str, Any]):
     """A missed Jan 30 blocks Jan 31, while Feb 1 has its own monthly budget."""
     body = deepcopy(body)
     body["operationId"] = str(uuid4())
@@ -141,7 +161,9 @@ def book_coverage_case(c, context, body):
     ), cut
 
 
-def check_coverage_ticket(c, fixture, context, *, priced):
+def check_coverage_ticket(
+    c: PreviewClient, fixture: dict[str, Any], context, *, priced: bool
+):
     selection = {k: fixture[k] for k in ("tradeId", "bindingId", "revision")}
     ticket = c.call("tickets/trade", dict(context=context, **selection))
     days = ticket["actions"]["recordSwing"]["days"]
@@ -182,7 +204,9 @@ def check_coverage_ticket(c, fixture, context, *, priced):
     )
 
 
-def paid_coverage_view(c, context, trade, cutoff, *, withdrawn):
+def paid_coverage_view(
+    c: PreviewClient, context, trade: dict[str, Any], cutoff: str, *, withdrawn: bool
+):
     """The single January payment follows the elected Jan 2 amount through both clocks."""
     workspace = c.call("workspace")
     opening, closing = [
@@ -292,7 +316,7 @@ def paid_coverage_view(c, context, trade, cutoff, *, withdrawn):
     return result
 
 
-def check_graph_work(work):
+def check_graph_work(work: dict[str, Any]):
     counters = {
         "evaluatedNodes",
         "reusedReads",
@@ -305,7 +329,7 @@ def check_graph_work(work):
     ), work
 
 
-def check_swing_display_lanes(position, lanes):
+def check_swing_display_lanes(position: dict[str, Any], lanes: tuple):
     for lane in lanes:
         (right,) = position["swingRights"][lane]
         assert right["counted"] is None or isinstance(right["counted"], str), lane
@@ -318,7 +342,7 @@ def check_swing_display_lanes(position, lanes):
         ), lane
 
 
-def check_reserved_lanes(row, amounts, revision):
+def check_reserved_lanes(row: dict[str, Any], amounts: dict[str, Any], revision: str):
     for lane, amount in amounts.items():
         assert Fraction(row["values"][lane]) == Fraction(amount), (
             lane,
@@ -329,7 +353,7 @@ def check_reserved_lanes(row, amounts, revision):
         assert day["revisionId"] == revision, (lane, day, revision)
 
 
-def check_portfolio_groups(trades, groups):
+def check_portfolio_groups(trades: list[Any], groups: list[Any]):
     # This gas book has a single instrument type and currency. Its money pivot partitions by portfolio and measure.
     expected = {}
     for holding in trades:
@@ -358,7 +382,13 @@ def check_portfolio_groups(trades, groups):
         ), group
 
 
-def upgraded_book_checks(c, ctx, book, swing, companion):
+def upgraded_book_checks(
+    c: PreviewClient,
+    ctx: dict[str, Any],
+    book: str,
+    swing: dict[str, Any],
+    companion: dict[str, Any],
+):
     shared = {**ctx, "convention": "trading_workspace_v1"}
     view = {
         "mode": "trades",
@@ -448,7 +478,16 @@ def upgraded_book_checks(c, ctx, book, swing, companion):
     )
 
 
-def route_checks(c, query, manifest, context, template, run_worker, book, cashout):
+def route_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    template: dict[str, Any],
+    run_worker: Callable[..., Any],
+    book: str,
+    cashout: dict[str, Any],
+):
     risk = PreviewClient(c.url)
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})
@@ -456,7 +495,7 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
     writer.bootstrap()
     writer.call("profile", {"profile": "editor"})
 
-    def book_strip(prefix):
+    def book_strip(prefix: str):
         body = deepcopy(template)
         body.update(bookId=book, operationId=str(uuid4()))
         body["physicalSides"][0]["deliveryPoint"] = prefix + "_point"
@@ -501,10 +540,10 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
         "pivotConvention": None,
     }
 
-    def shared(ctx):
+    def shared(ctx: dict[str, Any]):
         return {**ctx, "convention": "trading_workspace_v1"}
 
-    def read(trade, ctx):
+    def read(trade: dict[str, Any], ctx: dict[str, str]):
         return c.call(
             "gas/swing/read",
             {
@@ -516,7 +555,7 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
 
     coordinates = {}
 
-    def pin(trade, ctx):
+    def pin(trade, ctx: dict[str, Any]):
         selected = read(trade, ctx)["context"]
         coordinates[selected["contextId"]] = {
             "effectiveOn": selected["effectiveOn"],
@@ -525,7 +564,7 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
         }
         return {**ctx, "contextId": selected["contextId"], "knowledgeMode": "retained"}
 
-    def mark(curve, month, value, previous=0):
+    def mark(curve, month, value, previous: int = 0):
         return writer.call(
             "volatility-marks/record",
             {
@@ -540,7 +579,9 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
             },
         )["marks"][0]
 
-    def routes(case, ctx, expected=None, reason=None):
+    def routes(
+        case: tuple, ctx: dict[str, str], expected=None, reason: str | None = None
+    ):
         body, trade = case
         if not ctx.get("contextId"):
             ctx = pin(trade, ctx)
@@ -669,17 +710,17 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
             assert abs(Decimal(actual) - expected) < Decimal("1e-8"), (actual, expected)
 
     def job(
-        case,
-        ctx,
+        case: tuple,
+        ctx: dict[str, Any],
         expected,
         *,
-        reason=None,
-        bumpsize="0.001",
+        reason: str | None = None,
+        bumpsize: str = "0.001",
         shift=None,
-        after_submit=None,
-        factor_day=DAYS[0],
-        peer=None,
-        cashout_report=None,
+        after_submit: Callable[[], Any] | None = None,
+        factor_day: str = DAYS[0],
+        peer: tuple | None = None,
+        cashout_report: dict[str, Any] | None = None,
     ):
         trade = case[1]["tradeId"]
         if ctx.get("contextId"):
@@ -984,10 +1025,12 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
     routes(gain, prior, reason="exercise_marks")
     job(gain, prior, None, reason="exercise_marks")
 
-    def at(day):
+    def at(day: str):
         return {**context, "snapshotId": initial_frame(c.call("workspace"), day)["id"]}
 
-    def elect(trade, index, quantity, effective=AT):
+    def elect(
+        trade: dict[str, Any], index: int, quantity: str | None, effective: str = AT
+    ):
         heads = read(trade, context)["heads"]
         return c.call(
             "gas/swing/record",
@@ -1266,7 +1309,7 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
         + 300
     )
 
-    def missing(endpoint):
+    def missing(endpoint: str):
         details = position[endpoint + "MissingAssessments"]
         keys = [
             (d["sourceSlot"], d["day"], d["owner"], d["ownerOrdinal"], d["reason"])
@@ -1319,7 +1362,11 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
     feb = mark(curve, "2021-02", "0.71", 1)
     dates = [datetime.fromisoformat(d + "T03:15:00Z") for d in DAYS]
 
-    def oracle(january="0.33", january_forward="320", calculation_at=clock):
+    def oracle(
+        january: str = "0.33",
+        january_forward: str = "320",
+        calculation_at: datetime = clock,
+    ):
         with localcontext() as precision:
             precision.prec = 80
             inputs = [
@@ -1337,7 +1384,7 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
 
     opening_clock = datetime.fromisoformat("2021-01-01T08:00:00Z")
 
-    def pricing_pnl(cutoff, january):
+    def pricing_pnl(cutoff: str, january: str):
         pnl = pnl_values(risk, policies, stochastic[1], future, stochastic_at, cutoff)
         start, end = oracle(january, calculation_at=opening_clock), oracle(january)
         for field, value in [
@@ -1471,7 +1518,13 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
     )
 
 
-def reported_cash_checks(c, query, manifest, context, trade):
+def reported_cash_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    trade,
+):
     from tools.check_booked_side_programs import runtime_query
     from tools.check_gas_imbalance import browser_authority
     from tools.preview_fixture import CURRENCY
@@ -1484,7 +1537,7 @@ def reported_cash_checks(c, query, manifest, context, trade):
     ids = {key: trade[key] for key in ("tradeId", "instrumentId")}
     days = ["2021-01-13", "2021-01-14", "2021-01-15"]
 
-    def elections(amounts):
+    def elections(amounts: list[str]):
         heads = c.call("gas/swing/read", dict(context=context, **ids))["heads"]
         return c.call(
             "gas/swing/record",
@@ -1509,7 +1562,9 @@ def reported_cash_checks(c, query, manifest, context, trade):
             ),
         )
 
-    def write(kind, day, details, *, selected=cut):
+    def write(
+        kind: str, day: str, details: dict[str, Any], *, selected: dict[str, Any] = cut
+    ):
         proposal = {
             "context": selected,
             "tradeId": ids["tradeId"],

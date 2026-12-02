@@ -9,7 +9,11 @@ import re
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
+from subprocess import Popen
+from threading import Event
+from typing import Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from tools.owned_process import stop_owned_group
@@ -57,7 +61,7 @@ def stale_worker_assemblies():
     )
 
 
-def provision(query, manifest, prefix):
+def provision(query: Callable[[str], Any], manifest: dict[str, Any], prefix: str):
     """Create one catalog's scheduler and runtime logins and their service principal; return both logins."""
     if not re.fullmatch(r"[a-z][a-z0-9_]*", prefix):
         raise ValueError("A scheduler prefix must be a lowercase identifier")
@@ -79,7 +83,14 @@ INSERT INTO automation.pilot_runtime_logins VALUES('{scheduler}','{runtime}','{c
     return scheduler, runtime
 
 
-def environment(base, socket_directory, logins, manifest_file, *, application):
+def environment(
+    base,
+    socket_directory: Path,
+    logins: tuple[str, str],
+    manifest_file: Path,
+    *,
+    application: str,
+):
     """Write the scheduler's and runtime's private connection files beside the socket; return the worker's environment."""
     files = []
     for login in logins:
@@ -106,7 +117,7 @@ def environment(base, socket_directory, logins, manifest_file, *, application):
     return worker
 
 
-def seed_policies(url, example, catalog):
+def seed_policies(url: str, example: str, catalog: str):
     """Save this example's demo policies through the ordinary operation; a repeat returns the first outcomes (D238)."""
     client = PreviewClient(url, example)
     client.bootstrap()
@@ -130,7 +141,7 @@ def seed_policies(url, example, catalog):
         )
 
 
-def tail(log, lines=40):
+def tail(log: Path, lines: int = 40):
     path = Path(log)
     return (
         "\n".join(path.read_text(errors="replace").splitlines()[-lines:])
@@ -139,7 +150,14 @@ def tail(log, lines=40):
     )
 
 
-def start(dotnet, worker_dll, worker_env, log, *, ready_seconds=60):
+def start(
+    dotnet: str,
+    worker_dll: Path,
+    worker_env: dict,
+    log: Path,
+    *,
+    ready_seconds: int = 60,
+):
     """Start the real scheduler and return once its host has started; a startup failure raises with its log."""
     with open(log, "w") as output:
         process = subprocess.Popen(
@@ -166,7 +184,7 @@ def start(dotnet, worker_dll, worker_env, log, *, ready_seconds=60):
     return process
 
 
-def watch(process, log, label, stopping):
+def watch(process: Popen[bytes], log: Path, label: str, stopping: Event):
     """Report a scheduler that stops before `stopping` is set, with its log, since its work would otherwise wait unseen."""
 
     def report():
@@ -181,7 +199,9 @@ def watch(process, log, label, stopping):
     threading.Thread(target=report, daemon=True).start()
 
 
-def native(query, manifest, prefix, *, dotnet):
+def native(
+    query: Callable[..., Any], manifest: dict[str, Any], prefix: str, *, dotnet: str
+):
     """Give a native check database a real scheduler; return its login and a function that runs it once."""
     if stale := stale_worker_assemblies():
         raise RuntimeError("Rebuild src/OpenEtrm.Worker: " + ", ".join(stale))

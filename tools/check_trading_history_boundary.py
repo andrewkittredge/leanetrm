@@ -1,33 +1,40 @@
 """A definition cutover cannot present archived trading history as a complete book."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from tools.native_read_transport import captured_input
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def install_proxy(query):
+
+def install_proxy(query: Callable[..., Any]):
     query("""CREATE FUNCTION public.synthetic_history_boundary(catalog uuid,operation uuid,source uuid) RETURNS void
         LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS
         $$SELECT trading.record_history_boundary($1,$2,$3)$$;""")
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, tenant, workspace = [
         str(UUID(manifest[k])) for k in ("catalogId", "tenantId", "workspaceId")
     ]
     book = "d1000000-0000-0000-0000-000000000001"
     at = "2020-12-18T16:00:00Z"
 
-    def issue(profile="trader"):
+    def issue(profile: str = "trader"):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}',"
             f"'{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def runtime(body, profile="trader", before=""):
+    def runtime(body: str, profile: str = "trader", before: str = ""):
         return query(
             f"BEGIN;SET SESSION AUTHORIZATION preview_runtime;"
             f"SELECT security.use_context('{issue(profile)}');{before}{body} ROLLBACK;"
@@ -40,7 +47,7 @@ def run_checks(query, manifest):
             f"SELECT security.resolve_operation_context('{catalog}','2020-12-18',NULL);COMMIT;"
         )
 
-    def refused(statement, code, message=None):
+    def refused(statement: str, code: str, message: str | None = None):
         exact = "" if message is None else f"IF SQLERRM<>'{message}' THEN RAISE;END IF;"
         return (
             f"DO $$BEGIN {statement};RAISE EXCEPTION 'Expected {message or code} refusal';"
@@ -155,7 +162,13 @@ def run_checks(query, manifest):
     )
 
 
-def run_http_checks(query, manifest, url, owned_root, client=None):
+def run_http_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    url: str,
+    owned_root: Path,
+    client: PreviewClient | None = None,
+):
     """Install one test-only boundary in the launcher's owned cluster, then remove it."""
     from tools.preview_client import PreviewClient, initial_frame
 

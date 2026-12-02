@@ -3,13 +3,17 @@
 import copy
 import hashlib
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
 from tools.check_reference_editing import main
 
 
-def calendar_terms(reference, revision, code="test_utc_every_day", publication=None):
+def calendar_terms(
+    reference: str, revision: str, code: str = "test_utc_every_day", publication=None
+):
     # Independently specified published fixture, not a database-generated oracle.
     calendar = {
         "contract": "captured_calendar_definition_v1",
@@ -51,7 +55,7 @@ def calendar_terms(reference, revision, code="test_utc_every_day", publication=N
     return policy, requested
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     from tools.check_clock_captures import run_checks as check_clocks
 
     check_clocks(query, manifest)
@@ -85,10 +89,10 @@ def run_checks(query, manifest):
         "Published TOUs must own exact calendar references and an explicit holiday convention."
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any] | list[Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def runtime(statement):
+    def runtime(statement: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
         )
@@ -178,7 +182,12 @@ def run_checks(query, manifest):
         reference, revision, publication=captured["publication"]
     )
 
-    def begin(captured, selected, request=None, envelope=None):
+    def begin(
+        captured: dict[str, Any] | None,
+        selected: dict[str, Any] | None,
+        request: str | None = None,
+        envelope: dict[str, dict[str, Any] | str] | None = None,
+    ):
         identity = {
             "contract": "synthetic_calendar_admission_v1",
             "CalendarPolicy": captured,
@@ -207,13 +216,13 @@ def run_checks(query, manifest):
         )
         return f"SELECT security.begin_side_schedule('{catalog}','{request or uuid4()}',0,{literal(command)},'BookTrade',NULL,NULL,{literal(header)});"
 
-    def rejected(statement, code):
+    def rejected(statement: str, code: str):
         runtime(
             f"DO $$BEGIN BEGIN {statement.replace('SELECT ', 'PERFORM ')} RAISE EXCEPTION 'accepted invalid calendar';"
             f"EXCEPTION WHEN OTHERS THEN IF position('{code}' in SQLERRM)=0 THEN RAISE;END IF;END;END$$;"
         )
 
-    def cold_source(label):
+    def cold_source(label: str):
         source_catalog, source_revision, selected_revision = (
             str(uuid4()) for _ in range(3)
         )
@@ -270,7 +279,7 @@ def run_checks(query, manifest):
     ids = ",".join("'" + g["id"] + "'" for g in grants)
     errors = []
 
-    def blocking_query(statement):
+    def blocking_query(statement: str):
         try:
             query(statement)
         except RuntimeError as error:
@@ -363,7 +372,7 @@ def run_checks(query, manifest):
         COMMIT;
     """)
 
-    def listed(prefix=""):
+    def listed(prefix: str = ""):
         return json.loads(
             runtime(
                 prefix
@@ -448,7 +457,9 @@ def run_checks(query, manifest):
         "implementation": "monthly_payment_date_rules_v1",
     }
 
-    def native_date(rule, starts="2026-12-01", ends="2027-01-01"):
+    def native_date(
+        rule: dict[str, Any], starts: str = "2026-12-01", ends: str = "2027-01-01"
+    ):
         return runtime(
             later
             + f"SELECT security.synthetic_payment_date({literal(payment_policy)},'{starts}','{ends}',{literal(rule)});"
@@ -505,7 +516,7 @@ def run_checks(query, manifest):
         "calendarPolicy": payment_policy,
     }
 
-    def native_period(body):
+    def native_period(body: dict[str, Any]):
         return f"SELECT security.synthetic_fixed_period('{catalog}','{reference}','{revision}',{literal(body)},'2027-01-01T23:00:00Z');"
 
     assert json.loads(runtime(later + native_period(period)))["paymentAt"].startswith(

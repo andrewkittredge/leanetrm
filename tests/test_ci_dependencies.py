@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 from tools.ci_dependencies import prepare_packages, select_installation
 
 
-def digest(data):
+def digest(data: bytes):
     return hashlib.sha256(data).hexdigest()
 
 
@@ -45,7 +45,7 @@ class DependencyCacheTests(unittest.TestCase):
         self.archive = self.make_archive(self.payloads)
         self.downloads = []
 
-    def make_archive(self, members):
+    def make_archive(self, members: dict[str, bytes]):
         stream = io.BytesIO()
         with tarfile.open(fileobj=stream, mode="w:gz") as archive:
             for name, data in members.items():
@@ -60,7 +60,7 @@ class DependencyCacheTests(unittest.TestCase):
         }
         return data
 
-    def download(self, url, path):
+    def download(self, url: str, path: Path):
         self.downloads.append(url)
         path.write_bytes(
             self.archive
@@ -124,7 +124,7 @@ class DependencyCacheTests(unittest.TestCase):
         self.assertEqual(list(self.cache.glob("*.deb")), [])
 
     def test_mirror_failure_does_not_silently_change_sources(self):
-        def unavailable(url, path):
+        def unavailable(url: str, path):
             self.downloads.append(url)
             raise OSError("unavailable")
 

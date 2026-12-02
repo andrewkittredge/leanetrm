@@ -1,9 +1,13 @@
 """Publication settlement upgrades retain the reviewed trigger security boundaries."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
 from tools.assistant_context import check_guard
 
 
-def run_checks(query, migration):
+def run_checks(query: Callable[[str], Any], migration: Path):
     changes = []
     for signature in (
         "market_data.guard_contract_price_term()",

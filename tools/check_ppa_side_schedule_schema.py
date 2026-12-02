@@ -1,14 +1,16 @@
 """Side-owned PPA geometry contracts on the launcher's disposable database."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 
 
-def encoded(value):
+def encoded(value: dict[str, Any]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def run_checks(query):
+def run_checks(query: Callable[[str], Any]):
     assert (
         query("SELECT to_regclass('trading.ppa_side_schedules') IS NOT NULL;") == "t"
     ), "PPA sides must retain their own concrete delivery shape"
@@ -82,7 +84,7 @@ def run_checks(query):
         "memberships": [{"role": "energy_delivery", "ordinal": 0, "side": source}],
     }
 
-    def shape(document, side):
+    def shape(document: dict[str, Any], side: dict[str, dict[str, Any] | str]):
         return json.loads(
             query(
                 f"SELECT security.ppa_schedule_document({encoded(document)},{encoded(side)});"
@@ -113,7 +115,7 @@ def run_checks(query):
         "Capacity payments inherit the explicit monthly row shape"
     )
 
-    def reject(document, side):
+    def reject(document: dict[str, Any], side: dict[str, dict[str, Any] | str]):
         try:
             shape(document, side)
         except RuntimeError as error:
@@ -154,7 +156,13 @@ def run_checks(query):
     )
 
 
-def run_storage_checks(query, request, save, catalog, instrument):
+def run_storage_checks(
+    query: Callable[..., Any],
+    request: dict[str, Any],
+    save: Callable[..., Any],
+    catalog: str,
+    instrument,
+):
     from uuid import uuid4
 
     from tools.interval_curve_fixture import tou_product

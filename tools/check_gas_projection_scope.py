@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_margin_adoption import successor_grants
@@ -16,13 +18,13 @@ from tools.owned_process import stop_owned_groups
 from tools.preview_fixture import fixture as base_fixture
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = base_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
 
 
-def checks(query, manifest, *, probe="base"):
+def checks(query: Callable[..., Any], manifest: dict[str, Any], *, probe: str = "base"):
     assert probe in ("base", "callback", "both")
     baseline(query, manifest, economic_worker=worker_checks)
     host = Path(query("SHOW unix_socket_directories;"))
@@ -48,7 +50,7 @@ def checks(query, manifest, *, probe="base"):
     path = host / "gas-scope-authority.json"
     root = Path(__file__).resolve().parents[1]
 
-    def verify(test_case, book_id=None, context_id=None):
+    def verify(test_case: str, book_id: str | None = None, context_id=None):
         selected = retained | {"testCase": test_case}
         if book_id is not None:
             selected["bookId"] = book_id
@@ -176,7 +178,7 @@ def checks(query, manifest, *, probe="base"):
 if __name__ == "__main__":
     from tools.gas_projection_scope_upgrade import checks as scope_upgrade
 
-    def upgrade(query, migration):
+    def upgrade(query: Callable[..., Any], migration):
         worker_upgrade(query, migration)
         scope_upgrade(query, migration)
 

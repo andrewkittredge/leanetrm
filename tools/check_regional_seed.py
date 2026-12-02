@@ -1,18 +1,22 @@
 """Independent numerical and temporal checks of the regional synthetic preset."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def usd_values(client, snapshot):
+def usd_values(client: PreviewClient, snapshot):
     result = client.call(
         "trading/blotter",
         {
@@ -49,7 +53,7 @@ def usd_values(client, snapshot):
     }
 
 
-def usd_baseline(url):
+def usd_baseline(url: str):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -59,7 +63,7 @@ def usd_baseline(url):
     return values
 
 
-def startup_checks(url):
+def startup_checks(url: str):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})
@@ -81,7 +85,7 @@ def startup_checks(url):
     )
 
 
-def prepare(query, manifest):
+def prepare(query: Callable[[str], Any], manifest: dict[str, Any]):
     """Interrupt after a real committed mapping, then race two resumptions."""
     from tools.regional_seed import install
 
@@ -90,7 +94,7 @@ def prepare(query, manifest):
     class Interrupted(Exception):
         pass
 
-    def fail_after_mapping(sql):
+    def fail_after_mapping(sql: str):
         nonlocal interrupted
         result = query(sql)
         if (
@@ -119,7 +123,7 @@ def prepare(query, manifest):
     return results[0]
 
 
-def authorization_checks(query, manifest):
+def authorization_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     """Real hosted admission on disposable synthetic accounts, including expiry."""
     from tools.regional_seed import install
     from tools.seed_exact_rows import hosted_write, rows_sql
@@ -130,7 +134,7 @@ def authorization_checks(query, manifest):
     )
     issuer = "https://regional-seed.synthetic.invalid/local"
 
-    def account(full):
+    def account(full: bool):
         principal = str(uuid4())
         login = "seed_" + uuid4().hex[:12]
         digest = uuid4().hex + uuid4().hex
@@ -154,7 +158,7 @@ INSERT INTO security.hosted_sessions(token_digest,principal_id,credential_versio
     _reader, reader_identity = account(False)
     owner, owner_identity = account(True)
 
-    def denied(action):
+    def denied(action: Callable[..., Any]):
         try:
             action()
         except RuntimeError as error:
@@ -213,7 +217,7 @@ INSERT INTO security.hosted_sessions(token_digest,principal_id,credential_versio
     # A phase admitted before its sign-in or role grants end must still roll back at exit. After its write the phase
     # waits for a private lock, kept until it has waited there with that authority live and the authority has ended.
     # A phase that started late never waits there, which fails the lock holder.
-    def expires_in_flight(table, term):
+    def expires_in_flight(table: str, term: str):
         gate = uuid4().int % (1 << 63)
         application = "regional_seed_expiry_" + uuid4().hex
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -279,7 +283,7 @@ INSERT INTO security.hosted_sessions(token_digest,principal_id,credential_versio
     )
 
 
-def factor(rate, maturity, effective):
+def factor(rate: str, maturity: str, effective: str):
     days = (date.fromisoformat(maturity) - date.fromisoformat(effective)).days
     with localcontext() as arithmetic:
         arithmetic.prec = 80
@@ -288,7 +292,13 @@ def factor(rate, maturity, effective):
         )
 
 
-def run_checks(url, manifest, regional, query, run_worker):
+def run_checks(
+    url: str,
+    manifest: dict[str, Any],
+    regional: dict[str, Any],
+    query: Callable[..., Any],
+    run_worker: Callable[..., Any],
+):
     from tools.check_currency_integrity import run_checks as check_currency_integrity
 
     check_currency_integrity(query)

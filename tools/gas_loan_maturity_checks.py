@@ -3,13 +3,15 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from tools.gas_loan_maturity import checks as mature
 from tools.gas_loan_quantity_fixture import configure
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     state = configure(query, manifest)
     cash = mature(query, manifest, state)
     catalog = manifest["catalogId"]

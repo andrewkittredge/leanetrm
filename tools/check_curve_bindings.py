@@ -1,26 +1,33 @@
 """Direct mixed-grid sources through the existing physical ticket and risk path."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.check_portfolio_risk import financial
 from tools.preview_fixture import RCAT, RREV, held_gas_measures, trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
+
 
 def run_checks(
-    client,
-    manifest,
-    query,
-    run_worker,
-    frame,
-    mixed,
-    daily_graph,
-    publish,
-    preview,
-    exact,
+    client: PreviewClient,
+    manifest: dict[str, Any],
+    query: Callable[..., Any],
+    run_worker: Callable[[], None],
+    frame: dict[str, Any],
+    mixed: dict[str, Any],
+    daily_graph: dict[str, Any],
+    publish: Callable[[dict[str, Any]], Any],
+    preview: Callable[..., Any],
+    exact: Callable[[Any], Fraction],
 ):
     alternate = deepcopy(daily_graph)
     alternate.update(
@@ -49,7 +56,7 @@ def run_checks(
         "implementation": "published_custom_curve_projection_v1",
     }
 
-    def physical(code, start, end):
+    def physical(code: str, start: str, end: str):
         return {
             "code": code,
             "pipeline": path["pipeline"],

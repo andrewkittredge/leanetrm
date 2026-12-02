@@ -2,10 +2,12 @@
 
 import json
 import subprocess
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.benchmark_ppa_http import HttpFixture, terms
@@ -15,7 +17,14 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(
-    url, query, manifest, dotnet, owned_root, app_environment, psql, environment
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    dotnet,
+    owned_root: Path,
+    app_environment: dict[str, str],
+    psql: list[Path | str],
+    environment: dict[str, str],
 ):
     root = Path(owned_root).resolve()
     assert (root / ".openetrm-preview").is_file() and (
@@ -292,7 +301,7 @@ def run_checks(
         flush=True,
     )
 
-    def due(job):
+    def due(job: dict[str, Any]):
         query(
             f"UPDATE automation.jobs SET next_due_at=clock_timestamp()-interval '1 second' WHERE id='{job['id']}';"
         )
@@ -391,7 +400,7 @@ def run_checks(
         ]
         return {name: query(f"SELECT count(*) FROM {name};") for name in names}
 
-    def work(job, pending=None):
+    def work(job: dict[str, Any], pending: str | None = None):
         before = market_counts()
         result = subprocess.run(
             command,

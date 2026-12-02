@@ -1,6 +1,8 @@
 """Independent actual-ledger qualification for the balance-time fee profile."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -8,7 +10,7 @@ from tools.gas_balance_fee_fixture import PROFILE, booking
 from tools.gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejected
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     f = ParkLoanFixture(query, manifest)
     owned, book = f.account("balance_fee_borrower")
     for action in ["gas.loan.borrow", "gas.loan.repay", "gas.cash.record_payment"]:
@@ -49,7 +51,14 @@ def checks(query, manifest):
         flush=True,
     )
 
-    def command(action, value, *, operation=None, context=None, preview=False):
+    def command(
+        action: str,
+        value: dict[str, Any],
+        *,
+        operation: str | None = None,
+        context=None,
+        preview: bool = False,
+    ):
         return json.loads(
             f.call(
                 f"SELECT security.record_gas_park_loan('{f.catalog}','{operation or uuid4()}',"
@@ -82,7 +91,7 @@ def checks(query, manifest):
         and read()["balances"]["outstandingPrincipal"] == "720"
     )
 
-    def selection(through, previous, key, *, effective=None):
+    def selection(through: str, previous, key: str, *, effective: str | None = None):
         return {
             "expectedVersion": read()["stateVersion"],
             "previousDeterminationId": previous,

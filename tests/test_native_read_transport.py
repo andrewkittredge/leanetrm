@@ -5,7 +5,7 @@ from tools.native_read_transport import NativeReadTransport
 
 
 class NativeReadTransportChecks(unittest.TestCase):
-    def source(self, instant):
+    def source(self, instant: str):
         return {
             "catalog_id": "00000000-0000-0000-0000-000000000001",
             "id": "00000000-0000-0000-0000-000000000002",

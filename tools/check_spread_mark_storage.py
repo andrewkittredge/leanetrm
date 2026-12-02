@@ -3,8 +3,10 @@
 
 import json
 import time
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -14,10 +16,10 @@ from tools.preview_fixture import fixture, trading_fixture
 EARLY, LATE = "2020-12-15T16:00:00Z", "2020-12-16T16:00:00Z"
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest):
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
 
-    def runtime(sql, actor="editor"):
+    def runtime(sql: str, actor: str = "editor"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{actor}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',120);"
@@ -29,7 +31,7 @@ def run_checks(query, manifest):
             + "COMMIT;"
         )
 
-    def reject(sql, code, actor="editor"):
+    def reject(sql: str, code: str, actor: str = "editor"):
         try:
             runtime(sql, actor)
         except RuntimeError as error:
@@ -67,7 +69,7 @@ def run_checks(query, manifest):
     reject(record(body), "42501", "viewer")
     reject("SELECT count(*) FROM trading.spread_marks;", "permission denied")
 
-    def refuse(code, change):
+    def refuse(code: str, change: Callable[[Any], Any]):
         changed = deepcopy(body)
         change(changed)
         reject(record(changed), code)
@@ -171,7 +173,7 @@ def run_checks(query, manifest):
 
     months = "ARRAY['2021-02-01','2021-03-01','2021-04-01']::date[]"
 
-    def read(context, as_of, actor="trader"):
+    def read(context, as_of: str, actor: str = "trader"):
         return json.loads(
             runtime(
                 f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{as_of}');"

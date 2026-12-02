@@ -2,13 +2,16 @@
 """Qualify the operating schedule grammar using disposable synthetic staging."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import migration_body
 from tools.check_reference_editing import main
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, definition, reference, revision, tenant, workspace = [
         manifest[k]
         for k in (
@@ -21,10 +24,10 @@ def run_checks(query, manifest):
         )
     ]
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def runtime(sql):
+    def runtime(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);"
@@ -129,7 +132,7 @@ def run_checks(query, manifest):
     )
 
 
-def before_migration(query, migration):
+def before_migration(query: Callable[..., Any], migration: Path):
     if migration.name != "0346_operating_retained_programs.sql":
         return
     body = migration_body(migration.read_text())

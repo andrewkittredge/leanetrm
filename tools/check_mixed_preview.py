@@ -3,14 +3,15 @@
 import http.cookiejar
 import json
 from decimal import Decimal
+from typing import Any
 from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 
-def run_checks(url, export):
+def run_checks(url: str, export: dict[str, Any]):
     passed = 0
 
-    def check(label, condition):
+    def check(label: str, condition: bool):
         nonlocal passed
         if not condition:
             raise AssertionError(label)
@@ -22,7 +23,13 @@ def run_checks(url, export):
             self.http = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
             self.token = self.call("bootstrap")["csrfToken"]
 
-        def call(self, path, body=None, status=200, headers=None):
+        def call(
+            self,
+            path: str,
+            body: dict[str, Any] | None = None,
+            status: int = 200,
+            headers=None,
+        ):
             h = {"Origin": url, **(headers or {})}
             if body is not None:
                 h.update(
@@ -44,7 +51,7 @@ def run_checks(url, export):
                 raise AssertionError((path, response.code, status, data))
             return data
 
-        def evaluate(self, frame, curve):
+        def evaluate(self, frame: dict[str, Any], curve):
             return self.call("evaluate", {"snapshotId": frame["id"], "curve": curve})
 
     c = Client()

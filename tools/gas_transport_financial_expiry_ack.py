@@ -1,15 +1,26 @@
 """The lifecycle adapter can discover only an exact accepted expiry fact."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
 from tools.gas_transport_financial_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
-def accepted_expiry(f, closed, rejected):
+
+def accepted_expiry(
+    f: FinancialTransportFixture,
+    closed: dict[str, Any],
+    rejected: Callable[[Any, str], None],
+):
     original = json.loads(
         f.query(
             f"SELECT to_jsonb(c) FROM trading.gas_transport_financial_commands c "
@@ -18,7 +29,7 @@ def accepted_expiry(f, closed, rejected):
     )
     body = original["request"]["body"]
 
-    def lookup(command=body, *, profile="trader"):
+    def lookup(command: dict[str, Any] = body, *, profile: str = "trader"):
         return json.loads(
             f.call(
                 f"SELECT security.gas_transport_financial_accepted_expiry('{f.catalog}',{literal(command)});",

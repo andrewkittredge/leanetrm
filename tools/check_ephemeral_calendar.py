@@ -1,11 +1,16 @@
 """A transient calendar cut keeps exact knowledge across independent identity transactions."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from decimal import Decimal
 from http.client import HTTPConnection
+from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 from tools.assistant_context import holding
@@ -13,11 +18,18 @@ from tools.preview_client import PreviewClient
 from tools.seed_session_closes import record_close
 
 
-def interrupted_reads(viewer, request, manifest, query, psql, environment):
+def interrupted_reads(
+    viewer: PreviewClient,
+    request: dict[str, Any],
+    manifest: dict[str, Any],
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     """Hold the first date binding after its cutoff has committed, in this disposable database."""
     lock = "pg_advisory_xact_lock(367,1)"
 
-    def wait_for_binding(blocked):
+    def wait_for_binding(blocked: bool):
         deadline = time.monotonic() + 15
         while query("""SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory'
             AND classid=367 AND objid=1 AND objsubid=2 AND NOT granted);""") != (
@@ -90,7 +102,13 @@ def interrupted_reads(viewer, request, manifest, query, psql, environment):
     )
 
 
-def run_checks(url, query, manifest, psql, environment):
+def run_checks(
+    url: str,
+    query,
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     catalog = manifest["catalogId"]
     count = "SELECT (to_regclass('market_data.temporal_contexts') IS NOT NULL)::integer"
     child_counts = "SELECT " + ",".join(
@@ -124,14 +142,14 @@ def run_checks(url, query, manifest, psql, environment):
             f"SELECT security.workspace_context_id('{catalog}',DATE '2020-12-18','{selected[0]}');"
         )
 
-    def bind(selected, identifier):
+    def bind(selected: tuple, identifier: str):
         at, prefix, system, timeline = selected
         return (
             f"SELECT security.bind_operation_read('{catalog}','{identifier}',DATE '2020-12-18',"
             f"'{at}',{int(prefix)},'{system}',{int(timeline)});"
         )
 
-    def session(profile):
+    def session(profile: str):
         client = PreviewClient(url)
         client.bootstrap()
         client.call("profile", {"profile": profile})
@@ -249,7 +267,7 @@ def run_checks(url, query, manifest, psql, environment):
             "Malformed calendar request advanced the publication watermark"
         )
 
-    def strip(viewer):
+    def strip(viewer: PreviewClient):
         return viewer.call("market/dates", request)
 
     interrupted_reads(viewers[0], request, manifest, query, psql, environment)

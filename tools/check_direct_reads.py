@@ -1,17 +1,24 @@
 """Page reads called without a session match their pages; driven by check_page_reads.py."""
 
+from __future__ import annotations
+
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from tools.preview_client import initial_frame
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 # An author's pages also carry authoring rights, which differ between working and historical views.
 PROFILE = "editor"
 TRADER = "trader"
 
 
-def page_view(c, name, context=None):
+def page_view(c: PreviewClient, name: str, context: dict[str, Any] | None = None):
     """Record the selected view's page reads in an existing session, so no session is spent.
 
     A historical view refuses current-only TOU definitions; that refusal is its page read."""
@@ -31,7 +38,7 @@ def page_view(c, name, context=None):
         },
     )
 
-    def current_only(path, body=None):
+    def current_only(path: str, body: dict[str, Any] | None = None):
         return (
             c.call(path, body)
             if context is None
@@ -73,7 +80,7 @@ def page_view(c, name, context=None):
     }
 
 
-def trade_view(c):
+def trade_view(c: PreviewClient):
     """Record trading pages as a trader, who may read trades: the workspace over working data
     captured now with two summaries, a re-read of that capture and a selected historical context,
     and the booking directory, a pivoted Blotter and trade detail under the re-read."""
@@ -163,14 +170,21 @@ def trade_view(c):
     return recorded
 
 
-def run_checks(views, trades, dotnet, environment, directory, query):
+def run_checks(
+    views,
+    trades,
+    dotnet,
+    environment: dict[str, str],
+    directory: Path,
+    query: Callable[[str], Any],
+):
     from tools.assistant_context import Contexts
     from tools.native_read_transport import select_context_inputs
 
     manifest = json.loads((Path(directory) / "manifest.json").read_text())
     contexts = {}
 
-    def inputs(value):
+    def inputs(value: dict[str, Any]):
         if isinstance(value, dict):
             if all(
                 value.get(k) is not None

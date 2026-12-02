@@ -2,7 +2,9 @@
 
 import argparse
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -46,7 +48,7 @@ ALIASES = (
 )
 
 
-def helper_state(query):
+def helper_state(query: Callable[..., Any]):
     names = ",".join(
         "'" + name + "'"
         for name in HELPERS + ALIASES + ("require_legacy_execution_replay",)
@@ -60,12 +62,12 @@ def helper_state(query):
     )
 
 
-def upgrade_guards(query, migration, helpers, valid_row):
+def upgrade_guards(query: Callable[..., Any], migration: Path, helpers, valid_row):
     from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
 
-    def refused(change, expected):
+    def refused(change: str, expected: str):
         try:
             query("BEGIN;" + change + body + "ROLLBACK;")
         except RuntimeError as error:
@@ -125,11 +127,11 @@ def upgrade_guards(query, migration, helpers, valid_row):
     )
 
 
-def literal(value):
+def literal(value: dict[str, Any]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = baseline(root)
     return (
         reference,
@@ -139,7 +141,7 @@ def fixture(root):
     )
 
 
-def checks(query, manifest, case):
+def checks(query: Callable[..., Any], manifest: dict[str, Any], case):
     catalog, tenant, workspace, rcat, rrev = (
         manifest[k]
         for k in (
@@ -160,7 +162,7 @@ def checks(query, manifest, case):
         "INSERT INTO security.role_permissions SELECT role_id,'ManageAgreements' FROM security.role_permissions WHERE permission='BookTrade' ON CONFLICT DO NOTHING;"
     )
 
-    def call(sql, profile="trader", scope=manifest):
+    def call(sql: str, profile: str = "trader", scope: dict[str, Any] = manifest):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'{scope.get('identityIssuer', 'https://preview.invalid')}','{profile}','human_interactive','{scope['tenantId']}','{scope['workspaceId']}',NULL,'preview_runtime',60);"
@@ -256,7 +258,7 @@ def checks(query, manifest, case):
             "dueParameter": None,
         } | changes
 
-    def save(terms):
+    def save(terms: dict[str, Any]):
         return json.loads(
             call(
                 f"SELECT security.save_execution_commission_row('{catalog}','{uuid4()}',{literal(terms)})::text;"
@@ -409,14 +411,19 @@ def checks(query, manifest, case):
             flush=True,
         )
 
-        def replay(sql, expected, scope=manifest):
+        def replay(sql: str, expected, scope: dict[str, Any] = manifest):
             before = facts()
             observed = json.loads(call(sql, scope=scope))
             assert observed == expected, (expected, observed)
             assert facts() == before, "A legacy replay changed retained facts"
 
         def rejected(
-            sql, message=None, *, code="P0001", profile="trader", scope=manifest
+            sql: str,
+            message: str | None = None,
+            *,
+            code: str = "P0001",
+            profile: str = "trader",
+            scope: dict[str, Any] = manifest,
         ):
             before = facts()
             assert sql.startswith("SELECT "), sql

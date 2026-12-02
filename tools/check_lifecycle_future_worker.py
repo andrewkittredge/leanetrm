@@ -4,7 +4,9 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_economic_worker import ROOT
@@ -20,19 +22,20 @@ from tools.preview_fixture import (
 from tools.preview_fixture import fixture as baseline
 
 
-def fixture(root):
+def fixture(root: Path):
     return baseline(root, fixing_frames=True)
 
 
 def checks(
-    query,
-    manifest,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
     *,
-    execution_price="3",
-    daily_at="2020-12-21T16:00:00Z",
-    daily_due_at="2020-12-22T16:00:00Z",
-    source_fields=None,
-    job_checks=None,
+    execution_price: str = "3",
+    daily_at: str = "2020-12-21T16:00:00Z",
+    daily_due_at: str = "2020-12-22T16:00:00Z",
+    source_fields: Callable[[Any, dict[str, Any], dict[str, Any]], dict[str, Any]]
+    | None = None,
+    job_checks: Callable[[Any, Any, Any], Any] | None = None,
 ):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -64,10 +67,10 @@ def checks(
         "INSERT INTO security.role_permissions SELECT role_id,'RunScenario' FROM security.role_permissions WHERE permission='AmendTrade' ON CONFLICT DO NOTHING;"
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -169,7 +172,7 @@ def checks(
     stamps = {p.name: p.read_bytes() for p in frozen.glob("OpenEtrm.*.dll")}
     dotnet = os.environ.get("DOTNET", "dotnet")
 
-    def managed(mode):
+    def managed(mode: str):
         result = subprocess.run(
             [dotnet, str(frozen / "OpenEtrm.Api.Checks.dll"), mode, str(path)],
             cwd=ROOT,

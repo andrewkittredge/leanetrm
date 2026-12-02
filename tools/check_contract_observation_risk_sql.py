@@ -1,15 +1,17 @@
 """Adversarial admission checks for retained dated-source risk samples."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.native_read_transport import select_owned_inputs
 from tools.preview_fixture import TENANT, WORKSPACE
 
 
-def run(query, job_id):
+def run(query: Callable[..., Any], job_id):
     job_id = str(UUID(job_id))
     job = json.loads(
         query(
@@ -28,7 +30,9 @@ def run(query, job_id):
     revision, sample = candidates[0]
     revision = str(UUID(revision))
 
-    def qualify(value, *, outside_scope=False, rejected=False):
+    def qualify(
+        value: dict[str, Any], *, outside_scope: bool = False, rejected: bool = False
+    ):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'https://preview.invalid','risk','human_interactive','{TENANT}','{WORKSPACE}',NULL,'preview_runtime',60);"

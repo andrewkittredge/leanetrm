@@ -12,7 +12,9 @@ A scheduled swap (D214) on the standard monthly curve is booked last, so the cou
 
 import json
 from collections import defaultdict
+from collections.abc import Callable
 from fractions import Fraction
+from typing import Any
 from uuid import UUID, uuid4, uuid5
 
 from tools.check_blotter_desk_fields import (
@@ -71,7 +73,7 @@ BOOKED = (
 OPERATIONS = UUID("e1000000-0000-0000-0000-000000000003")
 
 
-def close_context(frame):
+def close_context(frame: dict[str, Any]):
     """The trading context of a close, with current knowledge."""
     return {
         "snapshotId": frame["id"],
@@ -80,7 +82,7 @@ def close_context(frame):
     }
 
 
-def blotter(c, frame, view=TRADES):
+def blotter(c, frame, view: dict[str, Any] = TRADES):
     """A Blotter read at a close, and the retained context it was read under."""
     read = c.call("trading/blotter", {"context": close_context(frame), "view": view})
     return read, {
@@ -90,7 +92,7 @@ def blotter(c, frame, view=TRADES):
     }
 
 
-def book_key(item):
+def book_key(item: dict[str, Any]):
     """What a book total keeps apart: book, instrument type, quantity specification and currency."""
     return (
         item["bookId"],
@@ -100,11 +102,11 @@ def book_key(item):
     )
 
 
-def key(item):
+def key(item: dict[str, Any]):
     return item["tradeId"], item["bindingId"]
 
 
-def unvalued_rows(rows):
+def unvalued_rows(rows: list):
     """The positions a Blotter read reports unvalued, as a risk run lists them: each with the book it is held in."""
     return sorted(
         (
@@ -123,23 +125,23 @@ def unvalued_rows(rows):
     )
 
 
-def excluded(report):
+def excluded(report: dict[str, Any]):
     return sorted(report["excludedPositions"], key=key)
 
 
-def values(report):
+def values(report: dict[str, Any]):
     """Each position's values under a run's first factor."""
     return {key(p): p["values"] for p in report["factors"][0]["positions"]}
 
 
-def risk_catalog(c, context):
+def risk_catalog(c, context: dict[str, Any]):
     return c.call(
         "portfolio/risk/catalog",
         {"context": context, "bookIds": [], "portfolioIds": []},
     )
 
 
-def ng_factor(choices):
+def ng_factor(choices: dict[str, Any]):
     """The factor of the February contract on the custom monthly NG curve, which every close observes."""
     return next(
         f["factor"]
@@ -148,7 +150,9 @@ def ng_factor(choices):
     )
 
 
-def risk_request(choices, context, factor, books=(), size="0.1"):
+def risk_request(
+    choices: dict[str, Any], context: dict[str, Any], factor, books=(), size="0.1"
+):
     """A run of one bump on one factor under the policies the catalog offers."""
     return {
         "context": context,
@@ -165,10 +169,10 @@ def risk_request(choices, context, factor, books=(), size="0.1"):
     }
 
 
-def run_checks(url, session=None):
+def run_checks(url: str, session=None):
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -208,7 +212,7 @@ def run_checks(url, session=None):
         },
     )
 
-    def report(frame, view):
+    def report(frame, view: dict[str, Any]):
         return blotter(c, frame, view)[0]
 
     def partitions(rows):
@@ -217,7 +221,7 @@ def run_checks(url, session=None):
             groups[book_key(r)].append(r)
         return groups
 
-    def check_totals(name, rows, read):
+    def check_totals(name: str, rows, read: dict[str, Any]):
         expected = partitions(rows)
         actual = {book_key(g): g for g in read["groups"]}
         check(
@@ -534,7 +538,7 @@ def run_checks(url, session=None):
         == [r["groups"] for r in mixed_alone],
     )
 
-    def values_any(group):
+    def values_any(group: dict[str, Any]):
         return (
             group["executionPnl"]
             if group["instrumentType"] == "future"
@@ -566,7 +570,7 @@ def run_checks(url, session=None):
         {"context": {**futures, "snapshotId": dec31["id"]}, "view": contract_view},
     )
 
-    def futures_group(g):
+    def futures_group(g: dict[str, Any]):
         selected = [
             r
             for r in rows
@@ -617,7 +621,7 @@ def run_checks(url, session=None):
     return c
 
 
-def run_risk_checks(session, run_worker):
+def run_risk_checks(session, run_worker: Callable[[], None]):
     """A risk run leaves out the positions its base close cannot value and lists them (D220).
 
     Each run shocks one exact contract. What it keeps must be the result of a run over exactly the positions
@@ -626,7 +630,7 @@ def run_risk_checks(session, run_worker):
     """
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition=True):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -678,7 +682,7 @@ def run_risk_checks(session, run_worker):
         "Dec 31, 2020 risk",
     )
 
-    def alone(position, value):
+    def alone(position, value: dict[str, Any]):
         row = held[position]
         delta = (
             Fraction(row["quoteMultiplier"]) * Fraction(row["quantity"])
@@ -803,7 +807,7 @@ def run_scheduled_checks(session):
     """
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -827,7 +831,7 @@ def run_scheduled_checks(session):
         if i["curve"] == "base_forward"
     )
 
-    def payment(days):
+    def payment(days: int):
         return {
             "frequency": "monthly",
             "rule": "days_after_period_end",
@@ -840,7 +844,7 @@ def run_scheduled_checks(session):
             "implementation": "monthly_payment_date_rules_v1",
         }
 
-    def side(amounts, terms):
+    def side(amounts: tuple[str, str], terms: Callable[..., Any]):
         return {
             "calendarPolicy": all_dates_policy(observation=terms is floating),
             "basis": "period_total",

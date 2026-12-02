@@ -9,7 +9,7 @@ from tools.preview_fixture import futures_brokers, trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url):
+def run_checks(url: str):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -36,7 +36,7 @@ def run_checks(url):
     assert len(catalog["indices"]) >= 2
     passed = 0
 
-    def check(name, ok):
+    def check(name: str, ok):
         nonlocal passed
         assert ok, name
         passed += 1
@@ -49,7 +49,7 @@ def run_checks(url):
     index = next(i for i in catalog["indices"] if i["commodity"] == "test_gas")
     contract = index["contracts"][0]
 
-    def rule(days):
+    def rule(days: int):
         return {
             "frequency": "monthly",
             "rule": "days_after_period_end",

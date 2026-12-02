@@ -1,8 +1,10 @@
 """Explicit synthetic option enrolment for shared Lifecycle HTTP checks."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 from tools.futures_delivery_fixture import configure
@@ -12,12 +14,12 @@ class LifecycleOptionClient:
     def __init__(
         self,
         client,
-        query,
-        manifest,
+        query: Callable[..., Any],
+        manifest: dict[str, Any],
         *,
-        issuer,
+        issuer: str,
         context,
-        as_of,
+        as_of: str,
         business_date,
         from_at,
         until_at,
@@ -44,14 +46,14 @@ class LifecycleOptionClient:
         self.receipts = {}
         self.retired = set()
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str):
         return getattr(self.client, name)
 
     @staticmethod
-    def lit(value):
+    def lit(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def native(self, sql, profile="trader"):
+    def native(self, sql: str, profile: str = "trader"):
         m = self.manifest
         from tools.native_read_transport import select_context_inputs
 
@@ -245,7 +247,7 @@ class LifecycleOptionClient:
             },
         }
 
-    def acknowledge(self, original, operation):
+    def acknowledge(self, original: str, operation: str):
         retained = deepcopy(self.receipts[original][1])
         retained["operationId"] = operation
         return self.client.call("lifecycle/execute", retained)

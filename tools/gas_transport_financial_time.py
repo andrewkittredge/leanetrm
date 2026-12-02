@@ -1,9 +1,21 @@
 """Financial-state applicability and future-head controls over exact source cuts."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
 
-def future_capacity(f, trade, state, rejected):
+def future_capacity(
+    f: FinancialTransportFixture,
+    trade,
+    state: str,
+    rejected: Callable[[Any, str], None],
+):
     previous_at = f.at
     f.at = "2020-12-20T23:59:59.999999Z"
     try:
@@ -34,7 +46,7 @@ def future_capacity(f, trade, state, rejected):
         f.at = previous_at
 
 
-def accept_future_capacity(f, body):
+def accept_future_capacity(f: FinancialTransportFixture, body: dict[str, str]):
     from tools.gas_transport_financial_managed import checkpoint, value
 
     historical = f.capture()

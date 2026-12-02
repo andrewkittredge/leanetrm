@@ -1,9 +1,16 @@
 """All-acknowledgement receipts still have a complete independent native seal."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def checks(query, call, command, catalog):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    command: Callable[..., Any],
+    catalog: str,
+):
     before = query(
         f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"
     )

@@ -2,11 +2,13 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(client, query, manifest):
+def run_checks(client, query: Callable[..., Any], manifest: dict[str, Any]):
     r, rr = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
     catalog, _ = client.call("/api/power-imports")
     source = next(
@@ -245,7 +247,7 @@ def run_checks(client, query, manifest):
     assert "overlays" not in exact
 
     # The earlier cutoff still reads every interval as it was known then.
-    def facts(read):
+    def facts(read: dict[str, Any]):
         return [
             (row["start"], row["price"]["value"], row["batchId"], row["knownAt"])
             for row in read["rows"]

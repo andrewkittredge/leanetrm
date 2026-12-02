@@ -1,14 +1,16 @@
 """Exact clocked quantity bounds and worker authority in the owned power fixture."""
 
 import json
+from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 from uuid import uuid4
 
 from tools.check_blotter_valuation_status import risk_catalog, risk_request
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run(url, query, manifest, at, trade):
+def run(url: str, query: Callable[[Any], Any], manifest, at: str, trade):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "risk"})
@@ -75,7 +77,7 @@ def run(url, query, manifest, at, trade):
         for slot, period, start, end, hours in expected
     ], actual
 
-    def denied(sql, expected="42501"):
+    def denied(sql: str, expected: str = "42501"):
         try:
             query("\\set VERBOSITY verbose\n" + sql)
         except RuntimeError as error:

@@ -8,7 +8,9 @@ import socket
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from urllib.request import urlopen
 from uuid import uuid4
 
@@ -61,17 +63,17 @@ def build_assets(dotnet):
 
 
 def run(
-    query,
-    manifest,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
     dotnet,
     browser,
-    children,
-    fixture,
-    script,
+    children: list[Any],
+    fixture: dict[str, Any],
+    script: str,
     *,
-    worker_enabled=True,
-    timeout=240,
-    artifacts=(),
+    worker_enabled: bool = True,
+    timeout: int = 240,
+    artifacts: list[str] | tuple = (),
     api_bin=None,
 ):
     api_source = api_artifact(
@@ -108,7 +110,7 @@ def run(
         path.chmod(0o600)
         environment[variable] = str(path)
 
-    def connection(login):
+    def connection(login: str):
         return f"Host={root};Port=55439;Database=postgres;Username={login};SSL Mode=Disable;Timeout=5;Command Timeout=5;Maximum Pool Size=2"
 
     environment.update(

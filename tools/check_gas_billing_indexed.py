@@ -4,7 +4,11 @@ Expected amounts are worked by hand from final quantity x share x (fixing + spre
 fixes 13 January at 3.30 and the monthly index fixes January at 3.00 (gas_pricing_fixture).
 """
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -20,7 +24,7 @@ NEXT_DAY_FIXING = identity("7", 94601 * 100 + 90)
 MONTHLY_FIXING = identity("7", 94610 * 100 + 90)
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -56,7 +60,7 @@ def run_checks(url, query, manifest):
         },
     )["rows"][0]["obligationId"]
 
-    def final(day, value, previous=None):
+    def final(day: str, value: str, previous=None):
         return c.call(
             "gas/quantities/record",
             {
@@ -74,7 +78,12 @@ def run_checks(url, query, manifest):
             },
         )
 
-    def preview(slot=1, day="2021-01-13", view=after, profile=INDEXED):
+    def preview(
+        slot: int = 1,
+        day: str = "2021-01-13",
+        view: dict[str, Any] = after,
+        profile: str = INDEXED,
+    ):
         return {
             "context": view,
             "tradeId": trade,
@@ -87,7 +96,15 @@ def run_checks(url, query, manifest):
             "roundingPolicy": "currency_minor_units_to_even_v1",
         }
 
-    def accept(reviewed, value, *, previous=None, reason=None, due=None, **changes):
+    def accept(
+        reviewed: dict[str, Any],
+        value: dict[str, Any],
+        *,
+        previous=None,
+        reason: str | None = None,
+        due: str | None = None,
+        **changes,
+    ):
         return {
             "preview": reviewed,
             "operationId": str(uuid4()),
@@ -519,7 +536,7 @@ def run_checks(url, query, manifest):
     )
 
 
-def point_checks(c, context, trade):
+def point_checks(c: PreviewClient, context: dict[str, str], trade):
     """A payment on point publications bills from the fixing its location's dated periods retained for the day.
 
     The in-term fixture receives 100 a day and pays the location's daily index, fixed at 3.19 for 4 November 2026,

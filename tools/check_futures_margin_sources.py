@@ -3,14 +3,16 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
     host = query("SHOW unix_socket_directories;")
     assert Path(host).resolve().name.startswith("oetrm-ref-")
@@ -22,7 +24,7 @@ def checks(query, manifest):
             f"'https://preview.invalid','viewer','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def current(on="2020-12-18"):
+    def current(on: str = "2020-12-18"):
         token = issue()
         return query(
             "SET SESSION AUTHORIZATION preview_runtime;BEGIN;"
@@ -46,7 +48,7 @@ def checks(query, manifest):
         f"SELECT expiry_at FROM market_data.contracts WHERE(catalog_id,revision_id,id)=('{catalog}','{manifest['revisionId']}','{contract}');"
     )
 
-    def terminal_observation(identifier, role):
+    def terminal_observation(identifier: str, role: str):
         query(
             "INSERT INTO market_data.observations "
             f"SELECT catalog_id,'{identifier}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,"

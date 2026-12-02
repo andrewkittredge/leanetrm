@@ -1,6 +1,8 @@
 """Retirement guards, run only in the schema check's newly owned cluster."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 RETIRED = [
@@ -11,7 +13,7 @@ RETIRED = [
 ]
 
 
-def run_checks(query, reject):
+def run_checks(query: Callable[..., Any], reject: Callable[..., None]):
     migration = (ROOT / "db/migrations/0005_retire_unused_definitions.sql").read_text()
     # Failed scripts abort their transaction; no retained content is discarded.
     prefix = """INSERT INTO ref_data.catalogs VALUES ('e0000000-0000-0000-0000-000000000001','retirement_check','Synthetic');

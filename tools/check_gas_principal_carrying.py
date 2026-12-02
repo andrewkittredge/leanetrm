@@ -4,8 +4,10 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from tools.check_gas_futures_delivery import checks as delivery_checks
 from tools.check_lifecycle_actions import fixture as action_fixture
@@ -13,21 +15,21 @@ from tools.check_reference_editing import main
 from tools.role_fixture import hold_without, person
 
 
-def fixture(root):
+def fixture(root: Path):
     return action_fixture(
         root,
         rate_inputs=[("2026-12-31", Decimal("0.04")), ("2027-06-30", Decimal("0.045"))],
     )
 
 
-def checks(query, manifest, *, carrying):
+def checks(query: Callable[..., Any], manifest: dict[str, Any], *, carrying: str):
     delivery_checks(query, manifest, carrying=carrying)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     issuer = manifest["identityIssuer"]
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )

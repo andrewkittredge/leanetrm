@@ -1,5 +1,7 @@
 """Create explicit synthetic monthly/daily swaps through owned preview operations."""
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
 from uuid import UUID, uuid5
@@ -14,7 +16,9 @@ from tools.synthetic_side_calendars import all_dates_policy
 FIXED_COEFFICIENT = "-1"
 
 
-def seed_swaps(url, run_id, owned_root, client=None):
+def seed_swaps(
+    url: str, run_id: str, owned_root: Path, client: PreviewClient | None = None
+):
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()

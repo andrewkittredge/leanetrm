@@ -1,11 +1,18 @@
 """Native receipt-expiry regression for a caller-owned disposable preview only."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import UUID, uuid4
 
 
-def run_checks(query, manifest, request, saved):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    request: dict[str, Any],
+    saved: dict[str, Any],
+):
     """Run after saving the supplied v2 command in the owned HTTP fixture."""
     catalog, tenant, workspace = (
         str(UUID(manifest[key])) for key in ("catalogId", "tenantId", "workspaceId")
@@ -19,7 +26,7 @@ def run_checks(query, manifest, request, saved):
     def text_literal(value):
         return "'" + value.replace("'", "''") + "'"
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return text_literal(json.dumps(value)) + "::jsonb"
 
     valuation = query(
@@ -37,7 +44,7 @@ def run_checks(query, manifest, request, saved):
         ],
     }
 
-    def native(body, expiry, ending="COMMIT;"):
+    def native(body: dict[str, Any], expiry: int, ending: str = "COMMIT;"):
         token = str(
             UUID(
                 query(

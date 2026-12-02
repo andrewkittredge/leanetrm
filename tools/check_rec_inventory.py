@@ -1,24 +1,31 @@
 """Independent synthetic checks for evidenced certificate accounts and serial ranges."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = "0411_inventory_role_grants.sql"
 
 
-def run_checks(query, manifest, psql=None, environment=None):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str] | None = None,
+    environment: dict[str, str] | None = None,
+):
     catalog = manifest["catalogId"]
     passed = 0
 
-    def check(label, condition=True):
+    def check(label: str, condition: bool = True):
         nonlocal passed
         assert condition, label
         passed += 1
         print("PASS REC inventory: " + label, flush=True)
 
-    def runtime(sql, actor="operator"):
+    def runtime(sql: str, actor: str = "operator"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{actor}','human_interactive','{manifest['tenantId']}',"
@@ -29,10 +36,10 @@ def run_checks(query, manifest, psql=None, environment=None):
             f"SELECT security.use_context('{token}');" + sql + "COMMIT;"
         )
 
-    def literal(value):
+    def literal(value: dict[str, Any] | list):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def reject(sql, code, actor="operator"):
+    def reject(sql: str, code: str, actor: str = "operator"):
         try:
             query(runtime(sql, actor))
         except RuntimeError as error:
@@ -52,10 +59,12 @@ def run_checks(query, manifest, psql=None, environment=None):
     }
     operation = str(uuid4())
 
-    def configure(body=account, request=operation):
+    def configure(
+        body: dict[str, int | str] | list = account, request: str = operation
+    ):
         return f"SELECT security.configure_rec_account('{catalog}','{request}',{literal(body)},'2020-12-15T12:00:00Z');"
 
-    def holders(permission):
+    def holders(permission: str):
         return set(
             query(
                 "SELECT r.code FROM security.role_permissions p JOIN security.roles r ON r.id=p.role_id "
@@ -177,7 +186,12 @@ def run_checks(query, manifest, psql=None, environment=None):
         evidenceReference="SYNTHETIC-ISSUANCE-001",
     )
 
-    def record(action, expected, business=None, request=None):
+    def record(
+        action: dict[str, Any],
+        expected: int,
+        business: str | None = None,
+        request: str | None = None,
+    ):
         return (
             f"SELECT security.record_rec_inventory('{catalog}','{request or uuid4()}','{account['accountId']}',"
             f"'{business or uuid4()}',{expected},'2020-12-15T12:00:00Z',{literal(action)});"
@@ -491,7 +505,7 @@ def run_checks(query, manifest, psql=None, environment=None):
     return passed
 
 
-def before_migration(query, migration):
+def before_migration(query: Callable[..., Any], migration):
     if migration.name == MIGRATION:
         # An installation may already have granted some of these by hand; the migration keeps those grants. Only reads
         # of a role the missing-role case below names are granted here, so no later step runs on a hand grant alone.

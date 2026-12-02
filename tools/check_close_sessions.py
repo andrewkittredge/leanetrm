@@ -1,19 +1,21 @@
 """D334 close sessions are authored, published and granted through the API, in an owned synthetic preview."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.close_session_fixture import draft, grant, publish
 from tools.preview_client import PreviewClient
 
 
-def client(url, profile):
+def client(url: str, profile: str):
     value = PreviewClient(url)
     value.bootstrap()
     value.call("profile", {"profile": profile})
     return value
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     def issue():
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','viewer','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',120);"

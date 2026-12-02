@@ -1,7 +1,9 @@
 """Sampled futures observations retain complete ordered canonical source terms."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -9,7 +11,7 @@ from tools.preview_fixture import CAT, TENANT, WORKSPACE
 from tools.synthetic_schedule_stage import copy_stage
 
 
-def run_checks(query, request):
+def run_checks(query: Callable[..., Any], request: dict[str, Any]):
     source = request["operationId"]
     manifest = {"tenantId": TENANT, "workspaceId": WORKSPACE}
     retained = json.loads(

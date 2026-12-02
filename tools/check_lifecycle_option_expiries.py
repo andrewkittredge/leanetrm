@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_option_scheduling import fixture as task_fixture
@@ -23,7 +25,7 @@ CASES = (
 )
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0293_option_instruction_review.sql":
         return
     from tools.assistant_context import check_guard
@@ -72,7 +74,7 @@ def upgrade_checks(query, migration):
         )
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = task_fixture(root)
     catalog, revision, rcat, rrev = (
         manifest[k]
@@ -150,7 +152,7 @@ INSERT INTO market_data.curve_members SELECT '{catalog}','{revision}','nymex_on'
     return reference, market, security, manifest
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
     issuer = manifest["identityIssuer"]
     query(
@@ -164,10 +166,10 @@ def checks(query, manifest):
         "INSERT INTO security.role_permissions SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY['ReadTrades','ReadGasOwnedHoldings'])p WHERE permission='WriteMarketDefinitions' ON CONFLICT DO NOTHING;"
     )
 
-    def lit(value):
+    def lit(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
@@ -232,7 +234,7 @@ def checks(query, manifest):
             f"SELECT security.resolve_operation_context('{catalog}','{at[:10]}',NULL);"
         )
 
-    def request(booked, context):
+    def request(booked: dict[str, Any], context):
         return {
             "operationId": str(uuid4()),
             "context": {"contextId": context, "asOf": at, "businessDate": at[:10]},
@@ -380,7 +382,7 @@ def checks(query, manifest):
     # These rights have their own declared instruction capability and cutoffs.
     # The open cutoff is genuinely in the future; the writer's wall-clock fence
     # stays active, and every reference was sealed before any trade was booked.
-    def instruction_trade(code, lots=2):
+    def instruction_trade(code: str, lots: int = 2):
         booked = json.loads(
             call(
                 f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_instruction_{code}',{lots},0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;"
@@ -389,7 +391,12 @@ def checks(query, manifest):
         enrolled.enroll(booked["tradeId"])
         return booked
 
-    def instruction(booked, action, version=0, at="2026-10-16T16:00:00Z"):
+    def instruction(
+        booked: dict[str, Any],
+        action: str,
+        version: int = 0,
+        at: str = "2026-10-16T16:00:00Z",
+    ):
         selected = call(
             f"SELECT security.resolve_operation_context('{catalog}','2026-10-16',NULL);"
         )
@@ -414,7 +421,7 @@ def checks(query, manifest):
             },
         }
 
-    def refused(body, code):
+    def refused(body: dict[str, Any], code: str):
         try:
             call(f"SELECT lifecycle.option_proposal('{catalog}',{lit(body)});")
         except RuntimeError as error:

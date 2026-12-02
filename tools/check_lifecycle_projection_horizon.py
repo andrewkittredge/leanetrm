@@ -1,7 +1,9 @@
 """Certified close-session horizon selection in owned disposable PostgreSQL."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_margin_adoption import successor_grants
@@ -13,7 +15,7 @@ from tools.seed_fixture_market import load_fixture
 _upgrade = {}
 
 
-def bootstrap(query, manifest):
+def bootstrap(query: Callable[..., Any], manifest: dict[str, Any]):
     query(trading_fixture(manifest["catalogId"]))
     query(
         f"SELECT security.initialize_operating_policies('{manifest['tenantId']}','{manifest['workspaceId']}');"
@@ -21,7 +23,7 @@ def bootstrap(query, manifest):
     query(catalogue_fixture(manifest, "https://preview.invalid"))
 
 
-def before_migration(query, migration):
+def before_migration(query: Callable[..., Any], migration):
     if migration.name != "0271_lifecycle_projection_horizon.sql":
         return
     reference, market, security, manifest = fixture(Path(__file__).resolve().parents[1])
@@ -47,16 +49,16 @@ def before_migration(query, migration):
     _upgrade.update(manifest=manifest, context=old)
 
 
-def loaded_fixture(root):
+def loaded_fixture(root: Path):
     return ("", "", "", _upgrade["manifest"]) if _upgrade else fixture(root)
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
     if not _upgrade:
         bootstrap(query, manifest)
 
-    def call(sql, profile="risk"):
+    def call(sql: str, profile: str = "risk"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
@@ -66,7 +68,7 @@ def checks(query, manifest):
             f"SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def capture(day="2020-12-18"):
+    def capture(day: str = "2020-12-18"):
         operation = (
             "security.capture_date_context"
             if _upgrade
@@ -74,7 +76,11 @@ def checks(query, manifest):
         )
         return call(f"SELECT {operation}('{catalog}','{day}',NULL);")
 
-    def publish(code, cutoff="16:00", effective=("2020-12-01", "2021-12-01")):
+    def publish(
+        code: str,
+        cutoff: str = "16:00",
+        effective: tuple[str, str] = ("2020-12-01", "2021-12-01"),
+    ):
         body = json.dumps(
             draft(code, "test_business", cutoff, ["future"], effective)
         ).replace("'", "''")
@@ -128,13 +134,20 @@ def checks(query, manifest):
             == "t"
         )
 
-    def read(context, opening="2020-12-18T16:00:00Z", day="2020-12-18", version=1):
+    def read(
+        context,
+        opening: str = "2020-12-18T16:00:00Z",
+        day: str = "2020-12-18",
+        version: int = 1,
+    ):
         return (
             f"SELECT security.read_lifecycle_projection_horizon('{catalog}','{session['code']}',{version},'{context}',"
             f"'{opening}','{day}')::text;"
         )
 
-    def choices(context, day="2020-12-18", opening="2020-12-18T16:00:00Z"):
+    def choices(
+        context, day: str = "2020-12-18", opening: str = "2020-12-18T16:00:00Z"
+    ):
         return json.loads(
             call(
                 f"SELECT security.lifecycle_projection_sessions('{catalog}','{context}','{opening}','{day}')::text;"
@@ -163,7 +176,7 @@ def checks(query, manifest):
     before_cutoff = json.loads(call(read(current, "2020-12-18T15:00:00Z")))
     assert before_cutoff["closes"][0]["date"] == "2020-12-18"
 
-    def reject(sql, code):
+    def reject(sql: str, code: str):
         try:
             call(sql)
         except RuntimeError as error:
@@ -270,7 +283,7 @@ def checks(query, manifest):
         )
     )
 
-    def final_read(context, official="future"):
+    def final_read(context, official: str = "future"):
         return (
             f"SELECT security.read_lifecycle_projection_final('{catalog}','{definition}','future','{official}','{contract['id']}',"
             f"'{contract['expiry']}','{context}','2020-12-18T16:00:00Z','2020-12-18')::text;"

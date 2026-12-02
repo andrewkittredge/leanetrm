@@ -9,13 +9,21 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
+from subprocess import Popen
+from typing import Any
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_checks(query, manifest, psql=None, environment=None):
+def run_checks(
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[str] | None = None,
+    environment: dict[str, str] | None = None,
+):
     catalog, definition, reference, revision, tenant, workspace = [
         manifest[k]
         for k in (
@@ -29,13 +37,13 @@ def run_checks(query, manifest, psql=None, environment=None):
     ]
     passed = 0
 
-    def check(label, condition=True):
+    def check(label: str, condition: bool = True):
         nonlocal passed
         assert condition, label
         passed += 1
         print("PASS operating facilities: " + label, flush=True)
 
-    def runtime(sql, actor="editor", expiry=120):
+    def runtime(sql: str, actor: str = "editor", expiry: int = 120):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{actor}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',{expiry});"
@@ -45,7 +53,7 @@ def run_checks(query, manifest, psql=None, environment=None):
             f"SELECT security.use_context('{token}');" + sql + "COMMIT;"
         )
 
-    def reject(sql, code, actor="editor"):
+    def reject(sql: str, code: str, actor: str = "editor"):
         try:
             query(runtime(sql, actor))
         except RuntimeError as error:
@@ -53,7 +61,7 @@ def run_checks(query, manifest, psql=None, environment=None):
         else:
             raise AssertionError("Accepted invalid operating facility: " + code)
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     thermal = {
@@ -96,7 +104,9 @@ def run_checks(query, manifest, psql=None, environment=None):
         "terms": terms,
     }
 
-    def save(body=facility, request=None, expected=0):
+    def save(
+        body: dict[str, Any] = facility, request: str | None = None, expected: int = 0
+    ):
         return (
             f"SELECT physical.save_power_operating_facility('{catalog}','{request or uuid4()}',"
             f"{expected},{literal(body)});"
@@ -111,17 +121,17 @@ def run_checks(query, manifest, psql=None, environment=None):
 
     def read(
         context,
-        version=1,
-        selected=facility["id"],
-        at="2020-12-15T16:00:00Z",
-        business_on="2020-12-15",
+        version: int = 1,
+        selected: str = facility["id"],
+        at: str = "2020-12-15T16:00:00Z",
+        business_on: str = "2020-12-15",
     ):
         return (
             f"SELECT physical.read_power_operating_facility('{catalog}','{selected}',{version},"
             f"'{context}','{at}','{business_on}');"
         )
 
-    def directory(context, policy):
+    def directory(context, policy: str):
         return (
             f"SELECT physical.list_power_operating_facilities('{catalog}','{context}',"
             f"'2020-12-15T16:00:00Z','2020-12-15','{policy}');"
@@ -129,7 +139,7 @@ def run_checks(query, manifest, psql=None, environment=None):
 
     # The installed roles carry the authority (D444): Market data editor sets up and reads, a trade
     # reader only reads, and a role without the read capability reaches nothing.
-    def holders(permission):
+    def holders(permission: str):
         return set(
             query(
                 "SELECT r.code FROM security.role_permissions p JOIN security.roles r ON r.id=p.role_id "
@@ -365,7 +375,7 @@ def run_checks(query, manifest, psql=None, environment=None):
         "roles without Physical read authority read no facility, directory or request outcome"
     )
 
-    def reject_control(change, operation, code):
+    def reject_control(change: str, operation: str, code: str):
         try:
             query(
                 "BEGIN;"
@@ -485,7 +495,7 @@ def run_checks(query, manifest, psql=None, environment=None):
         children = []
         gate_name = "operating_gate_" + uuid4().hex
 
-        def process(sql, keep_input=False):
+        def process(sql: str, keep_input: bool = False):
             child = subprocess.Popen(
                 psql,
                 env=environment,
@@ -502,7 +512,7 @@ def run_checks(query, manifest, psql=None, environment=None):
                 child.stdin = None
             return child
 
-        def wait_until(sql, limit=10):
+        def wait_until(sql: str, limit: int = 10):
             until = time.monotonic() + limit
             while time.monotonic() < until:
                 if query(sql) == "t":
@@ -510,7 +520,7 @@ def run_checks(query, manifest, psql=None, environment=None):
                 time.sleep(0.02)
             raise AssertionError("Timed out waiting for the disposable test barrier")
 
-        def collect(child, success=True, code=None):
+        def collect(child: Popen[str], success: bool = True, code: str | None = None):
             out, error = child.communicate(timeout=15)
             assert (child.returncode == 0) == success, error
             if code:
@@ -606,7 +616,7 @@ def main():
     startup_attempted = False
     safe_to_remove = True
 
-    def run(command, **kwargs):
+    def run(command: list[str], **kwargs):
         return subprocess.run(
             command,
             env=environment,
@@ -682,7 +692,7 @@ def main():
             "VERBOSITY=verbose",
         ]
 
-        def query(sql):
+        def query(sql: str):
             result = run(psql, input=sql)
             if result.returncode:
                 raise RuntimeError(result.stderr)

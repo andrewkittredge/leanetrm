@@ -1,9 +1,17 @@
 """Priced trading consumes required milestones without inspecting unrelated metadata."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
 from tools.preview_client import initial_frame
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(c, check, query):
+
+def run_checks(c: PreviewClient, check: Callable[..., None], query: Callable[..., Any]):
     c.call("profile", {"profile": "trader"})
     view = {
         "mode": "trades",

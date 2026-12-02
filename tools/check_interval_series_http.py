@@ -4,8 +4,10 @@ import hashlib
 import json
 import re
 import socket
+from collections.abc import Callable
 from datetime import datetime
 from http.client import HTTPResponse
+from typing import Any
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor
 from uuid import UUID, uuid4
@@ -18,7 +20,7 @@ from tools.preview_fixture import installed_tzdb
 STALE_CLOCK, STALE_TZDB = "synthetic_stale_eastern", "2000a"
 
 
-def prepare_market(market, manifest):
+def prepare_market(market, manifest: dict[str, Any]):
     """Add the stale clock to the synthetic reference revision before the fixture seals it."""
     if installed_tzdb() == STALE_TZDB:
         raise ValueError(
@@ -39,7 +41,7 @@ def prepare_market(market, manifest):
     return market.replace(marker, rule + "\n" + marker, 1)
 
 
-def declared(client, path, body):
+def declared(client, path: str, body: dict[str, Any]):
     """(status, code, message) of the server's answer to a POST that declares the body's size with Expect: 100-continue.
 
     The body is never sent, so an early refusal cannot race the upload; a server that asks for it
@@ -66,7 +68,7 @@ def declared(client, path, body):
     return response.status, refusal.get("code"), refusal.get("message")
 
 
-def chunked(client, path, size):
+def chunked(client, path: str, size: int):
     """(status, code, message) of the answer to a POST whose body, over `size` bytes, is sent chunked with no
     declared length, so only reading it can find it too large."""
     address = urlsplit(client.url)
@@ -99,20 +101,25 @@ def chunked(client, path, size):
     return response.status, refusal.get("code"), refusal.get("message")
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS interval series http: " + name, flush=True)
 
-    def refused(path, body, status, code):
+    def refused(path: str, body: dict[str, Any], status: int, code: str):
         return client.call(path, body, expected=status)["code"] == code
 
-    def revise(expected, start, values, reason="Synthetic HTTP import"):
+    def revise(
+        expected: int,
+        start: str,
+        values: list[Any],
+        reason: str = "Synthetic HTTP import",
+    ):
         return {
             "requestId": str(uuid4()),
             "seriesId": series,
@@ -121,7 +128,7 @@ def run_checks(url, query, manifest):
             "segments": [{"start": start, "values": values}],
         }
 
-    def window(start, end):
+    def window(start: str, end: str):
         # Each read pins a fresh certified cutoff, as the screen does on every catalog load.
         return {
             "seriesId": series,
@@ -130,7 +137,7 @@ def run_checks(url, query, manifest):
             "knownAt": client.call("interval-series")["knownAt"],
         }
 
-    def utc(at):
+    def utc(at: str):
         return at.replace("Z", "+00:00")
 
     anonymous = PreviewClient(url)
@@ -158,7 +165,7 @@ def run_checks(url, query, manifest):
     client.call("profile", {"profile": "editor"})
     catalog = client.call("interval-series")
 
-    def parsed_at(value):
+    def parsed_at(value: str):
         return datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", value))
 
     # Latest browsing is bounded and honors withdrawals and the caller's exact cutoff.

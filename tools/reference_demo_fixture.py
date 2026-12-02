@@ -1,13 +1,15 @@
 """Add an explicitly synthetic, rate-enabled demo bundle without replacing inputs."""
 
 import json
+from collections.abc import Callable
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from tools.rate_curve_fixture import dated_curve
 
 
-def install(query, manifest):
+def install(query: Callable[[str], Any], manifest: dict[str, Any]):
     cat, ref, original = [
         str(UUID(manifest[k]))
         for k in ("catalogId", "referenceCatalogId", "referenceRevisionId")
@@ -55,7 +57,7 @@ def install(query, manifest):
         f"INSERT INTO ref_data.revisions(catalog_id,id,revision_key) VALUES('{ref}','{revision}','synthetic_reference_demo_v1');",
     ]
 
-    def copy(table, predicate):
+    def copy(table: str, predicate: str):
         sql.append(
             f"INSERT INTO ref_data.{table} SELECT(jsonb_populate_record(NULL::ref_data.{table},to_jsonb(r)||jsonb_build_object('revision_id','{revision}'))).* FROM ref_data.{table} r WHERE catalog_id='{ref}' AND revision_id='{original}' AND ({predicate});"
         )

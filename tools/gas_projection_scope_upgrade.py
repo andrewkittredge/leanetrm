@@ -1,7 +1,11 @@
 """The fixed scope reader depends only on its exact admitted predecessors."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
-def checks(query, migration):
+
+def checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0312_gas_projection_scope_admission.sql":
         return
     body = (

@@ -4,7 +4,9 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_owned_reconciliation import checks as source_checks
@@ -13,13 +15,13 @@ from tools.gas_lifecycle_agent_upgrade import checks as upgrade_checks
 from tools.preview_fixture import fixture as base_fixture
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = base_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     metadata = json.loads(
         query("""SELECT jsonb_agg(jsonb_build_object('signature',p.oid::regprocedure::text,'sourceHash',md5(p.prosrc),
       'language',l.lanname,'owner',r.rolname,'securityDefiner',p.prosecdef,'config',p.proconfig,'volatility',p.provolatile,
@@ -114,10 +116,10 @@ def checks(query, manifest):
                 "The native role boundary accepted a human/service gas operator or an ordinary role on an agent."
             )
 
-    def literal(value):
+    def literal(value: dict[str, int | str]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"

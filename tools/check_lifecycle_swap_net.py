@@ -1,23 +1,25 @@
 """Qualified gross/net swap actions reuse the existing native settlement ledger."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
 def checks(
-    query,
-    manifest,
-    call,
-    managed,
-    booking,
-    occurrence,
-    determine_policy,
-    snapshot,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    managed: Callable[[dict[str, Any]], dict[str, Any]],
+    booking: dict[str, Any],
+    occurrence: dict[str, int | str],
+    determine_policy: dict[str, int | str],
+    snapshot: str,
     calendar_source,
 ):
     catalog = manifest["catalogId"]
 
-    def lit(value):
+    def lit(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     booked = managed(
@@ -139,7 +141,14 @@ def checks(
     assert list(map(F, balances().split(","))) == [-300, 350]
     reviewed_requests = []
 
-    def record(version, amount, values, reference, reverses=None, expected_error=None):
+    def record(
+        version: int,
+        amount: str | None,
+        values: list[str],
+        reference: str,
+        reverses=None,
+        expected_error: str | None = None,
+    ):
         selected = {
             **packet,
             "action": "swap.net",
@@ -238,7 +247,7 @@ def checks(
         ],
     }
 
-    def native(body, derived):
+    def native(body: dict[str, Any], derived: dict[str, Any]):
         return call(
             f"SELECT security.admit_trading_business_source('{catalog}','{source['contextId']}','2021-01-15T08:00:00Z','2021-01-15');"
             f"SELECT lifecycle.record_swap_net_action('{catalog}',{lit(body)},lifecycle.capture_action_authority('{catalog}','swap.net',{lit(body)}),{lit(derived)})::text;"

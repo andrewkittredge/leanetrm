@@ -1,11 +1,18 @@
 """Synthetic exact-boundary checks for explicitly selected settlement indices."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.preview_fixture import CAT, REV, R, identity
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 INDEX = "synthetic_override_index"
 UNQUALIFIED = "synthetic_unqualified_index"
@@ -22,7 +29,7 @@ CHOICE = {
 }
 
 
-def _insert(market, definitions, observations):
+def _insert(market, definitions: list[str], observations: list[str]):
     marker = "UPDATE market_data.revisions SET"
     assert marker in market
     market = market.replace(marker, "\n".join(definitions) + "\n" + marker, 1)
@@ -31,7 +38,7 @@ def _insert(market, definitions, observations):
     )
 
 
-def prepare_primary(market, manifest):
+def prepare_primary(market, manifest: dict[str, Any]):
     """The target and override indices have distinct final series for one month."""
     references = [
         f"INSERT INTO ref_data.price_index_definitions SELECT catalog_id,revision_id,'{code}',commodity_code,location_code,currency_code,quote_unit_code,quote_multiplier,calendar_code FROM ref_data.price_index_definitions WHERE(catalog_id,revision_id,code)=({R},'test_price');"
@@ -73,7 +80,7 @@ def prepare_primary(market, manifest):
     return _insert(market, definitions, observations)
 
 
-def prepare_daily(market, manifest):
+def prepare_daily(market, manifest: dict[str, Any]):
     """Each daily override fixing has its own immutable series and final fact."""
     revision = manifest["revisionId"]
     definitions = []
@@ -114,7 +121,12 @@ def prepare_daily(market, manifest):
     return _insert(market, definitions, observations)
 
 
-def run_checks(client, query, manifest, frames):
+def run_checks(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    frames: dict,
+):
     from tools.check_blotter_valuation_status import risk_request
     from tools.check_index_fixings import booking, draft, swap_index
 

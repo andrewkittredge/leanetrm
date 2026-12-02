@@ -1,11 +1,19 @@
 """First pricing may explicitly hydrate the complete catalog in its bound read."""
 
+from __future__ import annotations
 
-def run_checks(c, check):
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
+
+
+def run_checks(c: PreviewClient, check: Callable[..., None]):
     c.call("profile", {"profile": "viewer"})
     workspace = c.call("workspace/catalog")
 
-    def compare(full):
+    def compare(full: dict[str, Any]):
         frame = next(f for f in full["frames"] if f["at"].startswith("2020-12-17"))
         body = {"snapshotId": frame["id"], "curve": "local_power"}
         ordinary = c.call("evaluate", body)

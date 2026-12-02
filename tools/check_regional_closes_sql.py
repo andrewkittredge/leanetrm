@@ -1,9 +1,11 @@
 """D334 close sessions, per-session grants and the close-in-force rule, qualified in SQL on an owned synthetic database."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     reference = (
         "'10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001'"
@@ -13,19 +15,19 @@ def run_checks(url, query, manifest):
         f"SELECT principal_id FROM security.workspace_memberships WHERE(tenant_id,workspace_id,login_handle)=('{tenant}','{workspace}','approver');"
     )
 
-    def refused(statement, code):
+    def refused(statement: str, code: str):
         query(
             f"DO $$BEGIN {statement};RAISE EXCEPTION 'expected {code}';EXCEPTION WHEN SQLSTATE 'P0001' THEN IF SQLERRM<>'{code}' THEN RAISE;END IF;END$$;"
         )
 
-    def session(code, calendar, cutoff):
+    def session(code: str, calendar: str, cutoff: str):
         query(f"""INSERT INTO market_data.close_sessions VALUES('{catalog}','{code}','Synthetic {code}');
         INSERT INTO market_data.close_session_versions(catalog_id,code,version,state,generation,definition_revision_id,reference_catalog_id,reference_revision_id,
          calendar_code,cutoff_local,effective_from,effective_to,actor_id,request_id,request,publisher_id,publish_request_id)
         VALUES('{catalog}','{code}',1,'published',1,'{revision}',{reference},'{calendar}','{cutoff}','2020-12-01','2021-12-01','{approver}','{uuid4()}','{{}}','{approver}','{uuid4()}');
         INSERT INTO market_data.close_session_curves VALUES('{catalog}','{code}',1,'{revision}','future');""")
 
-    def instant(code, day):
+    def instant(code: str, day: str):
         return query(
             f"SELECT to_char(security.close_session_instant('{catalog}','{code}',1,'{day}') AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"');"
         )
@@ -63,7 +65,7 @@ def run_checks(url, query, manifest):
         flush=True,
     )
 
-    def close(code, day, order_hint):
+    def close(code: str, day: str, order_hint: str):
         identity = str(uuid4())
         query(f"""BEGIN;INSERT INTO market_data.market_closes(catalog_id,id,definition_revision_id,reference_catalog_id,reference_revision_id,name,at,kind,actor_id,request_id,request,
          publication_order,publication_xid,session_code,session_version,business_date)
@@ -83,7 +85,7 @@ def run_checks(url, query, manifest):
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','approver','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);"
         )
 
-    def as_approver(expression):
+    def as_approver(expression: str):
         return query(
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token()}');SELECT {expression};COMMIT;"
         ).splitlines()[-1]

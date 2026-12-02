@@ -3,40 +3,46 @@
 import json
 import subprocess
 import time
+from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.preview_fixture import futures_brokers_sql, trade_booking
 
 
-def run_checks(query, manifest, psql, environment):
+def run_checks(
+    query, manifest: dict[str, Any], psql: list[Path | str], environment: dict[str, str]
+):
     catalog = str(UUID(manifest["catalogId"]))
     tenant = str(UUID(manifest["tenantId"]))
     workspace = str(UUID(manifest["workspaceId"]))
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS " + name, flush=True)
 
-    def issue(profile="trader", login="preview_runtime", seconds=60):
+    def issue(
+        profile: str = "trader", login: str = "preview_runtime", seconds: int = 60
+    ):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'{login}',{seconds});"
         )
 
-    def runtime(sql, token=None):
+    def runtime(sql: str, token=None):
         token = token or issue()
         return f"SET SESSION AUTHORIZATION preview_runtime; BEGIN; SELECT security.use_context('{token}'); {sql} COMMIT;"
 
-    def reject(sql, code, message=None):
+    def reject(sql: str, code: str, message: str | None = None):
         guard = (
             "" if message is None else f"IF SQLERRM<>'{message}' THEN RAISE; END IF;"
         )
         return f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; EXCEPTION WHEN SQLSTATE '{code}' THEN {guard} END $$;"
 
-    def bind(context, at):
+    def bind(context, at: str):
         return f"SELECT security.use_market_context('{catalog}','{context}'); SELECT security.use_trading_context('{catalog}','{at}');"
 
     context = query(
@@ -212,10 +218,10 @@ def run_checks(query, manifest, psql, environment):
     )
 
     def booking(
-        valuation="2020-12-18T16:00:00Z",
-        executed=None,
-        lots="1",
-        price="3",
+        valuation: str = "2020-12-18T16:00:00Z",
+        executed: str | None = None,
+        lots: str = "1",
+        price: str = "3",
         operation=None,
     ):
         operation = operation or uuid4()
@@ -271,7 +277,7 @@ ROLLBACK;""")
     )
     children = []
 
-    def connect(sql, name):
+    def connect(sql: str, name: str):
         process = subprocess.Popen(
             psql,
             env={**environment, "PGAPPNAME": name},
@@ -288,7 +294,7 @@ ROLLBACK;""")
                 raise AssertionError(process.stderr.read())
         return process
 
-    def waiter(sql, name):
+    def waiter(sql: str, name: str):
         process = subprocess.Popen(
             psql + ["-v", "VERBOSITY=verbose"],
             env={**environment, "PGAPPNAME": name},

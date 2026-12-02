@@ -1,10 +1,12 @@
 """Exact PPA reference contracts in the launcher's isolated synthetic database."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import UUID, uuid4
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog, revision, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (
@@ -18,13 +20,13 @@ def run_checks(query, manifest):
     ]
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS PPA storage: " + name, flush=True)
 
-    def reject(sql, expected):
+    def reject(sql: str, expected: str):
         try:
             query("\\set VERBOSITY verbose\n" + sql)
         except RuntimeError as error:
@@ -34,7 +36,7 @@ def run_checks(query, manifest):
                 "Storage accepted an invalid PPA definition: " + expected
             )
 
-    def draft_header(draft):
+    def draft_header(draft: str):
         return f"INSERT INTO market_data.revisions VALUES('{catalog}','{draft}','{reference}','{ref_revision}','draft',0);"
 
     draft = str(uuid4())
@@ -80,7 +82,11 @@ def run_checks(query, manifest):
         *tables,
     )
 
-    def clone(draft, changes=None, omitted=None):
+    def clone(
+        draft: str,
+        changes: dict[str, Any] | None = None,
+        omitted: dict[str, str] | None = None,
+    ):
         changes, omitted = changes or {}, omitted or {}
         sql = draft_header(draft)
         for table in inventory:
@@ -91,10 +97,17 @@ def run_checks(query, manifest):
             )
         return sql
 
-    def seal(draft):
+    def seal(draft: str):
         return f"UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{catalog}','{draft}');"
 
-    def altered(table, changes, expected="23514", prefix="", omitted=None, suffix=""):
+    def altered(
+        table: str | None,
+        changes: dict[str, Any],
+        expected: str = "23514",
+        prefix: str = "",
+        omitted: dict[str, str] | None = None,
+        suffix: str = "",
+    ):
         draft = str(uuid4())
         terms = (
             {table: "||'" + json.dumps(changes).replace("'", "''") + "'::jsonb"}
@@ -111,12 +124,12 @@ def run_checks(query, manifest):
             expected,
         )
 
-    def issue(profile="viewer"):
+    def issue(profile: str = "viewer"):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def runtime(token, sql):
+    def runtime(token, sql: str):
         return f"SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{sql}"
 
     for table in tables:

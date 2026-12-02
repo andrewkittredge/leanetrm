@@ -3,7 +3,9 @@
 import json
 import re
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid5
 
 NAMESPACE = UUID("e1000000-0000-0000-0000-000000000004")
@@ -27,7 +29,7 @@ EXPIRIES = [
 PILLARS = ["2021-01-18", "2021-06-18", "2021-12-18"]
 
 
-def compile_plan(dotnet, dll, owned_root):
+def compile_plan(dotnet, dll: Path, owned_root: Path):
     root = Path(owned_root)
     schedules = []
     for order, (symbol, name, dates) in enumerate(
@@ -95,8 +97,8 @@ def compile_plan(dotnet, dll, owned_root):
     return json.loads(target.read_text())
 
 
-def schedule_sql(plan, catalog):
-    def quoted(value):
+def schedule_sql(plan: dict[str, Any], catalog: str):
+    def quoted(value: str):
         return "'" + value.replace("'", "''") + "'"
 
     lines = [f"INSERT INTO market_data.catalogs VALUES('{catalog}','synthetic');"]
@@ -116,7 +118,7 @@ CONTRACT_ROWS = re.compile(
 )
 
 
-def declare_outside_plan(manifest, sql):
+def declare_outside_plan(manifest: dict[str, Any], sql: str):
     """Declare, by id, each contract a fixture's own SQL inserts with its own dates rather than the demo date plan's."""
     manifest["contractsOutsideDatePlan"] = [
         *manifest.get("contractsOutsideDatePlan", []),
@@ -124,7 +126,13 @@ def declare_outside_plan(manifest, sql):
     ]
 
 
-def verify_instrument_dates(query, plan, catalog, revision, outside_plan=()):
+def verify_instrument_dates(
+    query: Callable[..., Any],
+    plan: dict[str, Any],
+    catalog: str,
+    revision: str,
+    outside_plan: tuple = (),
+):
     """Refuse demo rows whose actual dates did not come from the compiled plan.
     `outside_plan` names, by id, the contracts of a fixture that carries its own dates."""
     from datetime import datetime

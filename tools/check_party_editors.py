@@ -6,8 +6,8 @@ from tools.preview_client import PreviewClient
 from tools.preview_fixture import futures_brokers
 
 
-def run_checks(url):
-    def client(profile):
+def run_checks(url: str):
+    def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()
         c.call("profile", {"profile": profile})

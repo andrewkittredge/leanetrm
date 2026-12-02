@@ -1,15 +1,21 @@
 """Closed selector and original-authority checks for read-only presence admission."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from tools.gas_park_loan_fixture import rejected
 
+if TYPE_CHECKING:
+    from tools.gas_park_loan_fixture import ParkLoanFixture
 
-def checks(f, book, context, at):
-    def selected(values):
+
+def checks(f: ParkLoanFixture, book: str, context, at: str):
+    def selected(values: list[str]):
         return "ARRAY[" + ",".join("'" + value + "'" for value in values) + "]::uuid[]"
 
-    def call(books, trades, until=None):
+    def call(books: list[str], trades: list[str], until: str | None = None):
         deadline = (
             until or f"settlement_data.futures_margin_preview_authority('{f.catalog}')"
         )

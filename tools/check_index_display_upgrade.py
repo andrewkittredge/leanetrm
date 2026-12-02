@@ -1,13 +1,15 @@
 """Qualify index names over populated reference display history on stock PostgreSQL."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, source, tenant, workspace = [
         manifest[key]
         for key in (
@@ -18,7 +20,7 @@ def run_checks(query, manifest):
         )
     ]
 
-    def call(profile, sql):
+    def call(profile: str, sql: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -26,7 +28,7 @@ def run_checks(query, manifest):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql};COMMIT;"
         )
 
-    def snapshot(table, remove=None):
+    def snapshot(table: str, remove: str | None = None):
         expression = "to_jsonb(r)" + (f"-'{remove}'" if remove else "")
         return query(
             f"SELECT coalesce(jsonb_agg(v ORDER BY v::text),'[]')::text FROM(SELECT {expression} v FROM {table} r)s;"

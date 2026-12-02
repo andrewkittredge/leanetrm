@@ -1,18 +1,27 @@
 """The new ordinary producer retains its original selected gas authority."""
 
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 from tools.check_futures_margin_adoption import successor_grants
 
 
-def checks(query, call, command, manifest, *, issuer="https://preview.invalid"):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    command: str,
+    manifest: dict[str, Any],
+    *,
+    issuer: str = "https://preview.invalid",
+):
     catalog = manifest["catalogId"]
     before = query(
         f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"
     )
 
-    def refused(statement):
+    def refused(statement: str):
         try:
             call(statement)
         except RuntimeError as error:

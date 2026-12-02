@@ -1,23 +1,33 @@
 """Actual future-effective loan facts stay distinct from opening ownership."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 
-def checks(query, call, catalog, account, original, lender, policy):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    catalog: str,
+    account: str,
+    original: dict[str, Any],
+    lender: dict[str, Any],
+    policy: str,
+):
     at = "2020-12-21T16:00:00Z"
     when = "2020-12-21T10:00:00Z"
 
-    def literal(body):
+    def literal(body: dict[str, Any]):
         return "'" + json.dumps(body).replace("'", "''") + "'::jsonb"
 
-    def capture(day):
+    def capture(day: str):
         return call(
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )
 
-    def record(action, body, selected_policy):
+    def record(action: str, body: dict[str, Any], selected_policy: str | None):
         context = capture("2020-12-21")
         return json.loads(
             call(
@@ -71,7 +81,7 @@ def checks(query, call, catalog, account, original, lender, policy):
         policy,
     )
 
-    def read(kind, day, as_of):
+    def read(kind: str, day: str, as_of: str):
         context = capture(day)
         bind = f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{as_of}');"
         statement = (

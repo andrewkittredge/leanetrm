@@ -1,7 +1,11 @@
 """Bounded PPA authoring, directory and retained schedule inspection checks."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.check_ppa_bookings_http import profile_terms
@@ -10,7 +14,7 @@ from tools.preview_client import PreviewClient
 from tools.preview_fixture import trade_booking
 
 
-def run_checks(url, query, manifest, **_):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any], **_):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -28,7 +32,7 @@ def run_checks(url, query, manifest, **_):
     )
     catalog = client.call("ppa/catalog", {"snapshotId": frame})
 
-    def reference_locations(c):
+    def reference_locations(c: dict[str, Any]):
         reference = c["reference"]
         expected = query(
             f"SELECT code FROM ref_data.locations WHERE(catalog_id,revision_id)=('{reference['catalogId']}','{reference['revisionId']}') ORDER BY code;"
@@ -106,7 +110,7 @@ def run_checks(url, query, manifest, **_):
     def cutoff():
         return client.call("ppa/catalog", {"snapshotId": frame})["knownAt"]
 
-    def directory(books, expected=200, **changes):
+    def directory(books: list[str], expected: int = 200, **changes):
         body = {
             "snapshotId": frame,
             "bookIds": books,
@@ -202,7 +206,7 @@ def run_checks(url, query, manifest, **_):
         "detailMonths": ["2031-11-01"],
     }
 
-    def inspect(expected=200, **changes):
+    def inspect(expected: int = 200, **changes):
         request = {
             "preview": preview,
             "bindingId": binding,
@@ -750,7 +754,9 @@ def run_checks(url, query, manifest, **_):
     }
 
 
-def check_unpriced_blotter(client, query, manifest, snapshot):
+def check_unpriced_blotter(
+    client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any], snapshot
+):
     """Missing native price coverage lists the whole trade unvalued without changing other trades."""
     # April has no declared native shaped blocks. Book an explicit valid profile schedule
     # there, so this check does not depend on another suite leaving an unpriceable trade.
@@ -814,7 +820,7 @@ def check_unpriced_blotter(client, query, manifest, snapshot):
         flush=True,
     )
 
-    def blotter(bookIds):
+    def blotter(bookIds: list[Any]):
         view = {
             "mode": "trades",
             "bookIds": bookIds,

@@ -1,12 +1,24 @@
 """Qualify native-factor alias policies using a new tiny immutable bundle."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.close_session_fixture import sql_session
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(owner, body, query, manifest):
+
+def run_checks(
+    owner: PreviewClient,
+    body: dict[str, dict[str, Any]],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     revision, contract, series, observation = (str(uuid4()) for _ in range(4))
     aliases = ["synthetic_native_alias_a", "synthetic_native_alias_b"]
@@ -49,7 +61,7 @@ def run_checks(owner, body, query, manifest):
     ]
     pins = [{"seriesId": series, "observationId": observation, "inputUse": "variable"}]
 
-    def encoded(value):
+    def encoded(value: list[Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     registered_pins = [{**pin, "definitionRevisionId": revision} for pin in pins]

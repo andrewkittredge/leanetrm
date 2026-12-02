@@ -1,7 +1,10 @@
 """Actual physical performance and reviewed cumulative principal in owned PG."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_physical_delivery import checks as physical_checks
@@ -11,7 +14,7 @@ from tools.check_reference_editing import main
 from tools.preview_fixture import futures_brokers_sql
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     common_upgrade_checks(query, migration)
     if migration.name == "0274_gas_futures_delivery_principal.sql":
         groups = [
@@ -68,17 +71,22 @@ def upgrade_checks(query, migration):
         check_guard(query, migration.read_text(), migration.name[:4], guard, changes)
 
 
-def checks(query, manifest, *, carrying="currency_curve_v1"):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    *,
+    carrying: str = "currency_curve_v1",
+):
     physical_checks(query, manifest, carrying=carrying)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     issuer = manifest["identityIssuer"]
 
-    def literal(value):
+    def literal(value: dict[str, Any] | list[Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -87,12 +95,12 @@ def checks(query, manifest, *, carrying="currency_curve_v1"):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def capture(day="2026-11-06"):
+    def capture(day: str = "2026-11-06"):
         return call(
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )
 
-    def refuse(sql, code):
+    def refuse(sql: str, code: str):
         try:
             call(sql)
         except RuntimeError as error:
@@ -115,7 +123,7 @@ def checks(query, manifest, *, carrying="currency_curve_v1"):
     account = terms["account_id"]
     at = "2026-11-06T16:00:00Z"
 
-    def gas(action, body):
+    def gas(action: str, body: dict[str, Any]):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',NULL,NULL,false)::text;"
@@ -152,7 +160,7 @@ def checks(query, manifest, *, carrying="currency_curve_v1"):
         },
     )
 
-    def evidence(when):
+    def evidence(when: str):
         return gas(
             "evidence",
             {
@@ -183,7 +191,15 @@ def checks(query, manifest, *, carrying="currency_curve_v1"):
             )
         )
 
-    def step(identity, quantity, exact, total, contribution, adjustment, previous):
+    def step(
+        identity: str,
+        quantity: str,
+        exact: str,
+        total: str,
+        contribution: str,
+        adjustment: str,
+        previous: dict[str, Any],
+    ):
         return {
             "performanceId": identity,
             "previousDeterminationId": previous.get(identity),
@@ -194,7 +210,7 @@ def checks(query, manifest, *, carrying="currency_curve_v1"):
             "adjustment": adjustment,
         }
 
-    def continuation(version, steps, observation=None):
+    def continuation(version: int, steps: list, observation: str | None = None):
         return {
             "implementation": "gas_futures_delivery_continuation_v1",
             "positionId": holding,
@@ -204,7 +220,13 @@ def checks(query, manifest, *, carrying="currency_curve_v1"):
             "steps": steps,
         }
 
-    def record(operation, body, plan, action="performance", context=None):
+    def record(
+        operation: str,
+        body: dict[str, Any],
+        plan: dict[str, Any] | None,
+        action: str = "performance",
+        context=None,
+    ):
         policy = (
             terms["action_policy_id"]
             if action == "performance"
@@ -222,7 +244,7 @@ def checks(query, manifest, *, carrying="currency_curve_v1"):
         "2026-11-04T12:00:00Z",
     )
 
-    def body(reference, when, title, version):
+    def body(reference: str, when: str, title, version: int):
         return {
             "positionId": holding,
             "businessReference": reference,
@@ -266,7 +288,7 @@ def checks(query, manifest, *, carrying="currency_curve_v1"):
         == "2"
     )
 
-    def correct(price, version, plan_values):
+    def correct(price: str, version: int, plan_values: list[tuple[str, tuple]]):
         old = final()
         observation = str(uuid4())
         occurrence = old["occurrence_id"]
@@ -644,7 +666,7 @@ def checks(query, manifest, *, carrying="currency_curve_v1"):
     )
     dispatch_at = "2026-11-06T14:00:00Z"
 
-    def dispatch_evidence(quantity):
+    def dispatch_evidence(quantity: str):
         return gas(
             "evidence",
             {
@@ -660,7 +682,7 @@ def checks(query, manifest, *, carrying="currency_curve_v1"):
     oversized = dispatch_evidence("0.5")
     pieces = [dispatch_evidence("0.25") for _ in lots]
 
-    def dispatch(supply):
+    def dispatch(supply: list[dict[str, str | None]]):
         identity = str(uuid4())
         body = {
             "positionId": short,

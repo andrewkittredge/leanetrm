@@ -7,8 +7,10 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 from urllib.request import urlopen
 from uuid import uuid4
 
@@ -21,7 +23,7 @@ from tools.preview_fixture import fixture as baseline
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def fixture(root):
+def fixture(root: Path):
     from tools.gas_pricing_fixture import add_fixture
 
     reference, market, access, manifest = add_fixture(
@@ -35,7 +37,7 @@ def fixture(root):
     )
 
 
-def checks(query, manifest, dotnet):
+def checks(query: Callable[..., Any], manifest: dict[str, Any], dotnet):
     from tools.check_gas_pricing import request
     from tools.preview_client import PreviewClient
     from tools.run_preview import reserve_port
@@ -164,7 +166,7 @@ def checks(query, manifest, dotnet):
     }
     assert "bindingId" not in legacy
 
-    def settle(value):
+    def settle(value: dict[str, Any]):
         wire = json.dumps(value).replace("'", "''")
         return json.loads(
             runtime_query(

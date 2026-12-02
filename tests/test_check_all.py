@@ -128,7 +128,7 @@ POINT_TRADER_MARKS = {
 }
 
 
-def gas_helpers(group, helpers):
+def gas_helpers(group: str, helpers: set[str]):
     if group == "all":
         return helpers
     if group == "gas-native":
@@ -2099,7 +2099,7 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_ci_groups_cover_the_full_gate_and_prepare_each_fresh_checkout(self):
-        def commands(group):
+        def commands(group: str):
             result = []
             run_checks(
                 Path("/pg"),
@@ -2203,7 +2203,7 @@ class CheckAllTests(unittest.TestCase):
             all(owned.values()), "every CI job must run an owned qualification suite"
         )
 
-        def group_of(flag):
+        def group_of(flag: str):
             return next(
                 name
                 for name, value in previews.items()

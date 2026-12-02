@@ -1,6 +1,8 @@
 """Canonical payment-day program admission over populated synthetic schedules."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from tools.check_reference_editing import main
 from tools.check_retained_side_schedules import run_stage_checks
@@ -22,14 +24,14 @@ def qualification():
         / "db/migrations/0318_utc_payment_day_programs.sql"
     )
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration):
         if migration == migration_path:
             predecessor.extend(
                 query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
                 for signature in SIGNATURES
             )
 
-    def checks(query, manifest):
+    def checks(query: Callable[..., Any], manifest: dict[str, Any]):
         assert len(predecessor) == len(SIGNATURES), (
             "The upgrade must start from the actual preceding admission functions."
         )

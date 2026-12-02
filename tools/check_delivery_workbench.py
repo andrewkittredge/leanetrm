@@ -1,7 +1,11 @@
 """Qualify delivery workbench source/target relationships in an owned stock database."""
 
+from __future__ import annotations
+
 import json
 import os
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_delivery_workbench_http import daily_route
@@ -10,7 +14,7 @@ from tools.gas_transport_route_fixture import RouteFixture, fixture, identity, l
 from tools.storage_facility_fixture import StorageFacilityFixture
 
 
-def refuses(action, code):
+def refuses(action: Callable[..., Any], code: str):
     try:
         action()
     except RuntimeError as error:
@@ -19,7 +23,7 @@ def refuses(action, code):
         raise AssertionError("Expected refusal " + code)
 
 
-def before(query, migration):
+def before(query: Callable[..., Any], migration):
     if migration.name != "0358_delivery_workbench_allocations.sql":
         return
     from tools.check_fact_anchor_upgrade import run_checks as guard_checks
@@ -33,7 +37,7 @@ def before(query, migration):
     )
 
 
-def source_setup(query, manifest):
+def source_setup(query: Callable[..., Any], manifest: dict[str, Any]):
     if not os.environ.get("DOTNET"):
         raise ValueError(
             "Set DOTNET to qualify ordinary managed booking and source allocation."
@@ -83,12 +87,14 @@ def source_setup(query, manifest):
     }
 
 
-def temporal_target_regression(f, source, route):
+def temporal_target_regression(
+    f: RouteFixture, source: dict[str, Any], route: dict[str, Any]
+):
     f.at, f.effective = "2021-01-15T23:59:59.999999Z", "2021-01-15T08:00:00Z"
     facts = f.route_read(route["routeId"])
     plans = {p["business_key"]: p for p in facts["plans"]}
 
-    def command(plan, *, kind="allocate", previous=None):
+    def command(plan: dict[str, Any], *, kind: str = "allocate", previous=None):
         return {
             "kind": kind,
             "scopeId": route["routeId"],
@@ -110,7 +116,7 @@ def temporal_target_regression(f, source, route):
             ],
         }
 
-    def record(body, effective, *, context=None, commit=True):
+    def record(body: dict[str, Any], effective: str, *, context=None, commit=True):
         context = context or f.capture(day=effective[:10])
         return json.loads(
             f.call(
@@ -127,7 +133,7 @@ def temporal_target_regression(f, source, route):
         if p["business_key"] == "synthetic_complete_daily_source"
     )
 
-    def native_claim(c):
+    def native_claim(c: dict[str, Any]):
         return {
             "claimId": c["id"],
             "pathId": c["path_id"],
@@ -218,7 +224,7 @@ def temporal_target_regression(f, source, route):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     prepared = source_setup(query, manifest)
     f = prepared["f"]
     assert (
@@ -288,7 +294,7 @@ def checks(query, manifest):
         ],
     }
 
-    def record(body):
+    def record(body: dict[str, Any]):
         return f.call(
             f"SELECT security.record_delivery_route_allocation('{f.catalog}','{uuid4()}',{literal(body)},'{f.effective}','{context}')::text;"
         )

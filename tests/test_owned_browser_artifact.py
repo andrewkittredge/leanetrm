@@ -15,7 +15,7 @@ class StorageBrowserArtifactTests(unittest.TestCase):
         environment.start()
         self.addCleanup(environment.stop)
 
-    def arguments(self, directory):
+    def arguments(self, directory: Path):
         for name in ["psql", "dotnet", "browser"]:
             (directory / name).touch()
         return [

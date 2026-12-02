@@ -4,9 +4,11 @@ import json
 import os
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_margin_adoption import successor_grants
@@ -36,7 +38,7 @@ SCOPE_HELPERS = (
 )
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     action_upgrade_checks(query, migration)
     selected = (
         SCHEDULE_HELPERS
@@ -78,7 +80,7 @@ def upgrade_checks(query, migration):
         check_guard(query, migration.read_text(), migration.name[:4], guard, changes)
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = physical_fixture(root)
     marker = "UPDATE ref_data.revisions SET state='sealed'"
     assert market.count(marker) == 1
@@ -90,16 +92,16 @@ def fixture(root):
     return reference, market, security, manifest
 
 
-def configured(query, manifest, setup):
+def configured(query, manifest: dict[str, Any], setup: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     issuer = manifest["identityIssuer"]
 
-    def literal(value):
+    def literal(value: dict[str, Any] | list[Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -230,7 +232,7 @@ def configured(query, manifest, setup):
         claim["jobId"] == created["id"] and claim["operation"] == "lifecycle_action_v1"
     )
 
-    def issue_inputs(selected):
+    def issue_inputs(selected: dict[str, Any]):
         def issue():
             return query(
                 f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_lifecycle_context('{selected['id']}',{selected['fence']},'{selected['workerId']}');"
@@ -340,7 +342,7 @@ def configured(query, manifest, setup):
         f"INSERT INTO market_data.observations SELECT catalog_id,'{uuid4()}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,'synthetic_scheduled_final','1','final_contract_settlement','final','{at}',clock_timestamp(),5,NULL FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{original}');"
     )
 
-    def managed(job):
+    def managed(job: dict[str, Any]):
         selected = json.loads(
             query(
                 f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.claim_lifecycle_next('{worker_id}',120)::text;"
@@ -555,7 +557,7 @@ def configured(query, manifest, setup):
     host = query("SHOW unix_socket_directories;")
     read_path = Path(host) / "lifecycle-read-check.json"
 
-    def read_result(delayed):
+    def read_result(delayed: bool):
         read_path.write_text(
             json.dumps(
                 {
@@ -731,7 +733,7 @@ def configured(query, manifest, setup):
     }
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     for signature, identity in _PUBLIC_OIDS.items():
         assert query(f"SELECT to_regprocedure('{signature}')::oid;") == identity, (
             "A qualified public lifecycle function identity changed"

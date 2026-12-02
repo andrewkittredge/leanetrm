@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from datetime import UTC, datetime
+from typing import Any
 
 from tools.demo_date_plan import declare_outside_plan
 from tools.interval_curve_fixture import EDITOR, MARKED, SHAPED
@@ -15,7 +16,7 @@ FROM, SWITCH, TO = (
 )
 
 
-def prepare(reference, market, security, manifest):
+def prepare(reference: str, market: str, security: str, manifest: dict[str, Any]):
     manifest = deepcopy(manifest)
     refs = [
         f"INSERT INTO ref_data.locations(catalog_id,revision_id,code,name,type_code,clock_code) VALUES({R},'synthetic_unmapped_power_location','Synthetic unpriced power location','test_physical_site','test_utc');",

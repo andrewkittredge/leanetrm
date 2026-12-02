@@ -10,13 +10,14 @@ from datetime import date, timedelta
 from decimal import Decimal as D
 from decimal import localcontext
 from pathlib import Path
+from typing import Any
 
 from tools.gas_swing_reference import ROOT, TOLERANCE, analytic, distribution
 
 ATOM = D("1e-18")
 
 
-def value(case, spacing):
+def value(case: dict[str, Any], spacing: int):
     days = case["Days"]
     stops = [row["Seconds"] for row in days]
     ticks = sorted({0, *stops, *range(stops[0] % spacing, stops[-1] + 1, spacing)})
@@ -53,7 +54,7 @@ def value(case, spacing):
 
     # Enumerate the complete first decision at each observed history. Conditional
     # last-date choices obey the count and term cap left by that history.
-    def best(day, node, total, changes):
+    def best(day: int, node, total, changes):
         possible = []
         for rank, q in enumerate(case["Choices"]):
             used = changes + int(q != 1)
@@ -85,8 +86,8 @@ def value(case, spacing):
     return root.quantize(ATOM) * D(case["Held"])
 
 
-def run(dotnet):
-    def row(seconds, physical, fixed, sigma):
+def run(dotnet: Path):
+    def row(seconds: int, physical: str, fixed: str, sigma: str):
         return {
             "Seconds": seconds,
             "Physical": physical,

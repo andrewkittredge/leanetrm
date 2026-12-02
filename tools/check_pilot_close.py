@@ -1,13 +1,16 @@
 """Pilot close checks in an owned synthetic database; never a host import."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.close_session_fixture import draft, grant, publish
 from tools.preview_client import PreviewClient
 
 
-def prepare(query, manifest):
+def prepare(query: Callable[..., Any], manifest: dict[str, Any]):
     # Only this new disposable fixture receives the combined operation role.
     # Existing application roles and their permissions remain unchanged.
     role, worker = str(uuid4()), str(uuid4())
@@ -27,13 +30,19 @@ def prepare(query, manifest):
     return worker
 
 
-def run_checks(url, query, manifest, psql, environment):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     catalog = manifest["catalogId"]
     assert (
         query("SELECT to_regclass('market_data.market_closes') IS NOT NULL;") == "t"
     ), "Durable closes are not implemented"
 
-    def client(profile):
+    def client(profile: str):
         value = PreviewClient(url)
         value.bootstrap()
         value.call("profile", {"profile": profile})

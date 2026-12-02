@@ -1,9 +1,13 @@
 """Synthetic same-pipeline capacity sources for retained route qualification."""
 
+from __future__ import annotations
+
 import itertools
 import json
 from datetime import datetime, timedelta
 from fractions import Fraction
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.gas_park_loan_fixture import fixture as capacity_fixture
@@ -13,8 +17,11 @@ from tools.gas_transport_capacity_fixture import (
     literal,
 )
 
+if TYPE_CHECKING:
+    from tools.storage_facility_fixture import StorageFacilityFixture
 
-def fixture(root):
+
+def fixture(root: Path):
     reference, market, access, manifest = capacity_fixture(root)
     pins = f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'"
     rows = []
@@ -40,17 +47,17 @@ def fixture(root):
 
 class RouteFixture(TransportCapacityFixture):
     @staticmethod
-    def instant(value):
+    def instant(value: datetime):
         if isinstance(value, str):
             value = datetime.fromisoformat(value)
         return value.isoformat(timespec="microseconds").replace("+00:00", "Z")
 
     @staticmethod
-    def ratio(value):
+    def ratio(value: Fraction):
         value = Fraction(value)
         return {"n": str(value.numerator), "d": str(value.denominator)}
 
-    def capacity_witness(self, facts, claims):
+    def capacity_witness(self, facts: dict[str, Any], claims: list[Any]):
         """Independent exact interval oracle over explicit synthetic sources."""
         rows = []
         paths = {p["id"]: p for p in facts["paths"]}
@@ -182,9 +189,9 @@ class RouteFixture(TransportCapacityFixture):
 
     def replace_capacity(
         self,
-        facts,
+        facts: dict[str, Any],
         *,
-        evidence="Synthetic revised capacity-source evidence",
+        evidence: str = "Synthetic revised capacity-source evidence",
         effective=None,
         context=None,
     ):
@@ -227,7 +234,7 @@ class RouteFixture(TransportCapacityFixture):
         )
         return body, outcome
 
-    def add_capacity_stream(self, facts, key):
+    def add_capacity_stream(self, facts: dict[str, Any], key: str):
         operation = str(uuid4())
         head = facts["plans"][0]
         existing = [
@@ -268,7 +275,13 @@ class RouteFixture(TransportCapacityFixture):
             body, self.capacity_witness(facts, existing + claims), operation=operation
         )
 
-    def route_plan(self, facts, key="synthetic_route_chosen", *, source_key=None):
+    def route_plan(
+        self,
+        facts: dict[str, Any],
+        key: str = "synthetic_route_chosen",
+        *,
+        source_key: str | None = None,
+    ):
         stream = identity("gas_transport_route_plan_v1:" + key, facts["route"]["id"])
         sources = []
         source_plans = []
@@ -337,7 +350,9 @@ class RouteFixture(TransportCapacityFixture):
             "evidence": "Synthetic conserving whole-stream route adoption",
         }
 
-    def route_witness(self, facts, command, operation):
+    def route_witness(
+        self, facts: dict[str, Any], command: dict[str, Any], operation: str
+    ):
         capacities = []
         segments = []
         nodes = []
@@ -371,7 +386,7 @@ class RouteFixture(TransportCapacityFixture):
         def dt(value):
             return datetime.fromisoformat(value)
 
-        def rate(quantity, start, end):
+        def rate(quantity: Fraction, start: str, end: str):
             return quantity * 3600000000 / self.micros(start, end)
 
         for flow in sorted(command["flows"], key=lambda f: f["segmentId"]):
@@ -559,7 +574,7 @@ class RouteFixture(TransportCapacityFixture):
         self._capacities = result
         return result
 
-    def route_definition(self, key="synthetic_retained_route"):
+    def route_definition(self, key: str = "synthetic_retained_route"):
         capacities = self.capacities()
         route = identity("gas_transport_route_v1:" + key, self.book)
         nodes = []
@@ -636,7 +651,13 @@ class RouteFixture(TransportCapacityFixture):
         }
 
     def route_record(
-        self, body, witness=None, *, operation=None, context=None, effective=None
+        self,
+        body: dict[str, Any],
+        witness: Fraction | datetime | dict[str, Any] | None = None,
+        *,
+        operation: str | None = None,
+        context=None,
+        effective=None,
     ):
         return json.loads(
             self.call(
@@ -645,7 +666,9 @@ class RouteFixture(TransportCapacityFixture):
             )
         )
 
-    def route_read(self, route, *, context=None):
+    def route_read(
+        self, route, *, context: RouteFixture | StorageFacilityFixture | None = None
+    ):
         return json.loads(
             self.call(
                 f"SELECT security.use_market_context('{self.catalog}','{context or self.capture()}');"

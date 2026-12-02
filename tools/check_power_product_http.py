@@ -1,14 +1,28 @@
 """Product selection over captured prices, using real 2020 PJM dates and masks."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.exact_values import fraction, instant
 from tools.price_publication_fixture import index_binding
 
+if TYPE_CHECKING:
+    from tools.power_collection_fixture import Collector
+    from tools.preview_client import PreviewClient
 
-def run_checks(client, query, manifest, capture, collector):
+
+def run_checks(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    capture,
+    collector: Collector,
+):
     publish = collector.publish
     client.call("profile", {"profile": "editor"})
     catalog = client.call("price-publications?snapshotId=" + capture["snapshotId"])

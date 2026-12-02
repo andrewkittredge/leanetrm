@@ -1,12 +1,16 @@
 """Durable risk HTTP checks against the caller's newly owned synthetic preview."""
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 from tools.close_session_fixture import record
 
 
-def run_checks(Client, check, run_worker):
+def run_checks(
+    Client: type, check: Callable[..., None], run_worker: Callable[[], None]
+):
     risk = Client()
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})
@@ -227,7 +231,7 @@ def run_checks(Client, check, run_worker):
         risk.call("portfolio/risk/jobs", parts[0])["id"] == queued[0]["id"],
     )
 
-    def refused(body, code, status=422):
+    def refused(body: dict[str, dict[str, Any] | str], code: str, status: int = 422):
         return (
             risk.call("portfolio/risk/jobs", body, expected=status).get("code") == code
         )

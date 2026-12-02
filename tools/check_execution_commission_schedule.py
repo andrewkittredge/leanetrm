@@ -1,14 +1,23 @@
 """Versioned broker commission schedule rows (D494): authority, idempotent saves, revisions, overlap and refused terms."""
 
-from uuid import uuid4
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+from uuid import UUID, uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest, client=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    client: PreviewClient | None = None,
+):
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -75,7 +84,7 @@ def run_checks(url, query, manifest, client=None):
         }
         return {**terms, **changes}
 
-    def save(terms, operation=None, expected=200):
+    def save(terms: dict[str, Any], operation: UUID | None = None, expected: int = 200):
         return c.call(
             "commissions/schedule/save",
             {"operationId": str(operation or uuid4()), "row": terms},

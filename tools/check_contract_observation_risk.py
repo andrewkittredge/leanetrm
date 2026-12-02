@@ -14,7 +14,7 @@ def run(
     frames = c.call("workspace")["frames"]
     trades = {saved["tradeId"], partial_saved["tradeId"], exact_saved["tradeId"]}
 
-    def report(at, days, correction=0):
+    def report(at: str, days: dict[str, int], correction: int = 0):
         frame = next(f for f in frames if f["at"].startswith(at))
         selected = {
             **context,

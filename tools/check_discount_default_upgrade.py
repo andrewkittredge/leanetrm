@@ -1,5 +1,8 @@
 """Qualify the discount-default key migration over retained synthetic mappings."""
 
+from collections.abc import Callable
+from typing import Any
+
 LOOKUP = (
     "security.swap_discount_default(uuid,uuid,uuid,text,uuid,timestamp with time zone)"
 )
@@ -9,10 +12,10 @@ KEY = (
 )
 
 
-def run_checks(query, retained, migration):
+def run_checks(query: Callable[[str], Any], retained: list, migration: str):
     """Apply the migration after loading retained fixtures; every case rolls back."""
 
-    def body(sql):
+    def body(sql: str):
         return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")
 
     loaded = "BEGIN;" + "".join(body(sql) + "\n" for sql in retained)

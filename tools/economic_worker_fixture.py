@@ -3,13 +3,21 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_risk_jobs_db import provision_worker
 
 
-def provision(query, manifest, login, *, permissions):
+def provision(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    login: str,
+    *,
+    permissions: tuple,
+):
     # Risk analyst reads owned gas as installed (D460); this worker holds it only where `permissions` says so.
     provision_worker(query, manifest, login, without=("ReadGasOwnedHoldings",))
     for permission in permissions:
@@ -23,15 +31,15 @@ def provision(query, manifest, login, *, permissions):
 
 
 def run_saved(
-    query,
-    manifest,
-    packet,
-    frozen,
-    login,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    packet: Path,
+    frozen: Path,
+    login: str,
     *,
-    permissions,
-    expected_jobs,
-    verify_mode="--economic-worker-verify",
+    permissions: tuple,
+    expected_jobs: int,
+    verify_mode: str = "--economic-worker-verify",
 ):
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory == packet.parent.resolve() and directory.name.startswith(
@@ -101,7 +109,9 @@ def run_saved(
         if actual["result"] != saved["report"]:
             differences = []
 
-            def compare(expected, observed, path="$"):
+            def compare(
+                expected: dict[str, Any], observed: dict[str, Any], path: str = "$"
+            ):
                 if len(differences) >= 20:
                     return
                 if isinstance(expected, dict) and isinstance(observed, dict):

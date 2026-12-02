@@ -4,9 +4,11 @@ import argparse
 import json
 import os
 import shutil
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from tools.check_reference_editing import main as native_main
 from tools.owned_lifecycle_browser import api_artifact, build_assets
@@ -18,7 +20,7 @@ def instant(value):
     return datetime.fromisoformat(value).astimezone(UTC)
 
 
-def utc(value):
+def utc(value: datetime):
     return value.isoformat().replace("+00:00", "Z")
 
 
@@ -52,7 +54,7 @@ def main():
     if not args.no_build:
         build_assets(args.dotnet.resolve())
 
-    def checks(query, manifest):
+    def checks(query: Callable[..., Any], manifest: dict[str, Any]):
         manifest["identityIssuer"] = "https://preview.invalid"
         state = StorageFacilityFixture(query, manifest)
         source = state.source()

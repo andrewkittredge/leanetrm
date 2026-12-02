@@ -1,7 +1,11 @@
 """The shared final-read boundary preserves its admitted native execution identity."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
-def checks(query, migration):
+
+def checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0315_gas_read_original_deadline.sql":
         return
     from tools.assistant_context import migration_body

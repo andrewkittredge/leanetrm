@@ -1,9 +1,13 @@
 """Real delivery workbench HTTP/UI qualification in a disposable stock database."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main as native_main
@@ -17,7 +21,7 @@ from tools.preview_fixture import fixture as preview_fixture
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, access, manifest = preview_fixture(root, fixing_frames=True)
     reference, market, manifest = prepare_crude(reference, market, manifest)
     manifest["inputMarkets"] = [manifest.pop("crudeMarket")]
@@ -25,7 +29,7 @@ def fixture(root):
     return reference, market, access, manifest
 
 
-def daily_route(f, *, quantity="100"):
+def daily_route(f: RouteFixture, *, quantity: str = "100"):
     """Use native executable points and an exact whole gas day, without conversion."""
     start, end = "2021-01-01T00:00:00Z", "2021-01-02T00:00:00Z"
     definition = f.definition("synthetic_delivery_daily_capacity")
@@ -150,7 +154,7 @@ def main():
         build_assets(args.dotnet.resolve())
     children = []
 
-    def checks(query, manifest):
+    def checks(query: Callable[..., Any], manifest: dict[str, Any]):
         print(
             "Delivery workbench migrations loaded; preparing exact native sources.",
             flush=True,
@@ -261,13 +265,13 @@ def main():
             query("SELECT count(*) FROM trading.gas_transport_capacity_claims;") == "1"
         ), "Allocations or nominations copied commercial capacity claims"
 
-        def bound(sql, context=None):
+        def bound(sql: str, context=None):
             return f.call(
                 f"SELECT security.use_market_context('{f.catalog}','{context or f.capture()}');"
                 f"SELECT security.use_trading_context('{f.catalog}','{f.at}');" + sql
             )
 
-        def refuses(action, code):
+        def refuses(action: Callable[[], Any], code: str):
             try:
                 action()
             except RuntimeError as error:

@@ -1,10 +1,17 @@
 """Contract examples shared by authenticated native and HTTP quantity-right checks."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def january(base):
+
+def january(base: dict[str, Any]):
     body = deepcopy(base)
     body.update(operationId=str(uuid4()))
     body["physicalSides"][0].update(deliveryFrom="2021-01-01", deliveryTo="2021-02-01")
@@ -36,7 +43,9 @@ def january(base):
     return body
 
 
-def booking_fields(client, query, manifest, base):
+def booking_fields(
+    client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any], base
+):
     from tools.check_gas_pricing import staged_booking
 
     body = january(base)
@@ -162,7 +171,15 @@ def booking_fields(client, query, manifest, base):
     )
 
 
-def finalized_frame_booking(query, manifest, instrument, native, at, attest, before):
+def finalized_frame_booking(
+    query,
+    manifest: dict[str, Any],
+    instrument,
+    native: dict[str, str],
+    at: str,
+    attest: Callable[..., None],
+    before,
+):
     from tools.check_gas_exercise import stage_gas_composition
 
     # Observe the transaction's private evidence using only the disposable
@@ -220,7 +237,7 @@ def finalized_frame_booking(query, manifest, instrument, native, at, attest, bef
 
     # The raw disposable connection ends with COMMIT immediately after this
     # check, just as the managed caller does. Its transport adds no finalizer.
-    def raw(sql):
+    def raw(sql: str):
         return query.raw("\\set VERBOSITY verbose\n" + sql)
 
     cat = manifest["catalogId"]
@@ -265,7 +282,13 @@ def finalized_frame_booking(query, manifest, instrument, native, at, attest, bef
     return receipt
 
 
-def session_frames(client, query, manifest, body, booked):
+def session_frames(
+    client: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    body: dict[str, Any],
+    booked: dict[str, Any],
+):
     import json
 
     from tools.check_booked_side_programs import runtime_query
@@ -304,7 +327,7 @@ def session_frames(client, query, manifest, body, booked):
         query, manifest, f"SELECT security.booking_actor('{cat}')->>'id';"
     ).splitlines()[-1]
 
-    def attest(token, lifetime=40, selected=native):
+    def attest(token, lifetime: int = 40, selected: dict[str, str] = native):
         wire = json.dumps(selected).replace("'", "''")
         query(f"""SET SESSION AUTHORIZATION preview_authenticator;
           SELECT security.attest_gas_swing_booking_frame('{token}','{actor}','{cat}','{wire}'::jsonb,
@@ -422,7 +445,13 @@ def session_frames(client, query, manifest, body, booked):
     )
 
 
-def signed_parcel(client, query, manifest, context, base):
+def signed_parcel(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context,
+    base,
+):
     import json
 
     from tools.check_booked_side_programs import runtime_query
@@ -489,7 +518,7 @@ def signed_parcel(client, query, manifest, context, base):
     )
 
 
-def january_http(client, context, base):
+def january_http(client: PreviewClient, context, base):
     body = january(base)
     binding = client.call("gas/composition/book", body)
     ids = {key: binding[key] for key in ("tradeId", "instrumentId")}
@@ -500,7 +529,7 @@ def january_http(client, context, base):
             {"day": h["day"], "revisionId": h["revisionId"]} for h in read()["heads"]
         ]
 
-    def election(day, quantity):
+    def election(day: str, quantity: str):
         return {
             "day": day,
             "quantity": quantity,
@@ -510,7 +539,7 @@ def january_http(client, context, base):
             "effectiveAt": "2020-12-17T16:00:00Z",
         }
 
-    def command(rows):
+    def command(rows: list[dict[str, str]]):
         return dict(
             context=context,
             **ids,
@@ -579,7 +608,13 @@ def january_http(client, context, base):
     )
 
 
-def january_native(client, query, manifest, context, base):
+def january_native(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context,
+    base,
+):
     import json
 
     from tools.check_booked_side_programs import runtime_query
@@ -601,7 +636,7 @@ def january_native(client, query, manifest, context, base):
         SELECT security.use_trading_context('{cat}','{at}');SELECT security.read_gas_swing_elections('{cat}','{ids["tradeId"]}','{ids["instrumentId"]}')"""
         return json.loads(runtime_query(query, manifest, sql + ";").splitlines()[-1])
 
-    def command(elections):
+    def command(elections: list[Any]):
         heads = [
             {"day": h["day"], "revisionId": h["revisionId"]} for h in read()["heads"]
         ]
@@ -624,7 +659,7 @@ def january_native(client, query, manifest, context, base):
             ],
         )
 
-    def record(command):
+    def record(command: dict[str, Any]):
         wire = json.dumps(command).replace("'", "''")
         return json.loads(
             runtime_query(
@@ -676,7 +711,13 @@ def january_native(client, query, manifest, context, base):
     )
 
 
-def earned_cash_and_amendment(client, query, manifest, context, base):
+def earned_cash_and_amendment(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context,
+    base,
+):
     import json
 
     from tools.check_booked_side_programs import runtime_query
@@ -688,7 +729,7 @@ def earned_cash_and_amendment(client, query, manifest, context, base):
     at = "2021-01-05T12:00:00Z"
     paid = "2021-01-04T12:00:00Z"
 
-    def payment(amount="-1", when=paid):
+    def payment(amount: str = "-1", when: str = paid):
         return {
             "operationId": str(uuid4()),
             "tradeId": ids["tradeId"],
@@ -701,7 +742,7 @@ def earned_cash_and_amendment(client, query, manifest, context, base):
             "allocations": [{"occurrence": 0, "amount": amount}],
         }
 
-    def submit(p):
+    def submit(p: dict[str, Any]):
         from tools.check_booked_side_programs import capture_context
 
         capture_context(query, manifest, "2021-01-05")
@@ -713,7 +754,7 @@ def earned_cash_and_amendment(client, query, manifest, context, base):
             ).splitlines()[-1]
         )
 
-    def refused(p):
+    def refused(p: dict[str, Any]):
         try:
             submit(p)
         except RuntimeError as error:
@@ -727,7 +768,7 @@ def earned_cash_and_amendment(client, query, manifest, context, base):
     draft = payment()
     refused(draft)
 
-    def elect(q):
+    def elect(q: str | None):
         heads = client.call("gas/swing/read", dict(context=context, **ids))["heads"]
         client.call(
             "gas/swing/record",
@@ -787,7 +828,7 @@ def earned_cash_and_amendment(client, query, manifest, context, base):
     )
 
 
-def long_transport(client, context, base, book_native):
+def long_transport(client, context, base, book_native: Callable[..., Any]):
     import json
     from datetime import date, timedelta
 
@@ -832,7 +873,7 @@ def long_transport(client, context, base, book_native):
         assert len(dates) == days
         evidence = "測" * 499 + "🌱"
 
-        def command(rows, view):
+        def command(rows: list, view: dict[str, Any]):
             return dict(
                 context=context,
                 **ids,
@@ -846,7 +887,7 @@ def long_transport(client, context, base, book_native):
                 elections=rows,
             )
 
-        def row(index, proof):
+        def row(index: int, proof: str):
             return {
                 "day": dates[index],
                 "exercisingParty": "us",
@@ -856,7 +897,7 @@ def long_transport(client, context, base, book_native):
                 "quantity": f"1000.{index + 1:04d}" if days == 365 else "1000",
             }
 
-        def send(draft):
+        def send(draft: dict[str, Any]):
             raw = json.dumps(draft, ensure_ascii=False, separators=(",", ":")).encode(
                 "utf8"
             )

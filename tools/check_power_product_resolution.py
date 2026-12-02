@@ -1,18 +1,25 @@
 """Product masks through physical Side price resolution; owned synthetic data."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from tools.exact_values import fraction, instant
 from tools.ppa_demo_terms import profile_terms
 from tools.price_publication_fixture import index_binding
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
+
 ZONE = ZoneInfo("America/New_York")
 
 
-def request(manifest, snapshot, known, membership, product, start, end):
+def request(manifest, snapshot, known, membership: str, product, start: str, end: str):
     terms = profile_terms(manifest)
     hours = terms["memberships"][0]["side"]["quantity"]["hours"]
     hours.update(
@@ -42,13 +49,13 @@ def request(manifest, snapshot, known, membership, product, start, end):
     }
 
 
-def delivery(result):
+def delivery(result: dict[str, Any]):
     return next(
         s for s in result["bindings"][0]["sides"] if s["role"] == "energy_delivery"
     )["measures"]
 
 
-def check_rows(result, expected_starts, price, state):
+def check_rows(result, expected_starts: list, price: Callable[..., Any], state: str):
     rows = delivery(result)["rows"]
     assert [instant(r["interval"]["start"]) for r in rows] == expected_starts
     assert all(fraction(r["quantity"]) == 1 for r in rows)
@@ -65,7 +72,13 @@ def check_rows(result, expected_starts, price, state):
     return rows
 
 
-def forward_products(client, query, manifest, frame, product):
+def forward_products(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest,
+    frame: dict[str, Any],
+    product,
+):
     assert (
         query(
             "SELECT NOT has_function_privilege('openetrm_runtime','security.power_interval_products(uuid,uuid,timestamptz)','EXECUTE') AND NOT has_function_privilege('openetrm_risk_worker','security.power_interval_products(uuid,uuid,timestamptz)','EXECUTE');"
@@ -77,7 +90,7 @@ def forward_products(client, query, manifest, frame, product):
     start, end = instant("2031-11-01T04:00:00Z"), instant("2031-12-01T05:00:00Z")
     cells = [start + timedelta(hours=n) for n in range(721)]
 
-    def peak(at):
+    def peak(at: datetime):
         local = at.astimezone(ZONE)
         return (
             local.weekday() < 5
@@ -192,7 +205,7 @@ PEAK = "test_product_peak"
 OFF = "test_product_off"
 
 
-def prepare_market(market, manifest):
+def prepare_market(market, manifest: dict[str, Any]):
     from tools.interval_curve_fixture import HOLIDAYS
     from tools.preview_fixture import M, R, identity
 
@@ -250,7 +263,13 @@ INSERT INTO ref_data.settlement_targets VALUES({R},'test_product_target','index'
     return market
 
 
-def actual_products(client, query, manifest, frame, product):
+def actual_products(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    frame: dict[str, Any],
+    product: dict[str, Any],
+):
     """Use ordinary physical lookup and captured-price rules, with no forward marks."""
     from datetime import date, datetime
     from uuid import uuid4
@@ -398,7 +417,13 @@ def actual_products(client, query, manifest, frame, product):
             for n in range(int((last - first).total_seconds() / 3600))
         ]
 
-    def preview(day, membership, known=None, selected=None, expected=200):
+    def preview(
+        day,
+        membership,
+        known=None,
+        selected: dict[str, Any] | None = None,
+        expected: int = 200,
+    ):
         grid = cells(day)
         snapshot = selected or frame
         body = request(
@@ -422,7 +447,7 @@ def actual_products(client, query, manifest, frame, product):
         body["detailMonths"] = [day.replace(day=1).isoformat()]
         return client.call("ppa/preview", body, expected=expected)
 
-    def partial(day, chosen):
+    def partial(day, chosen: Callable[[Any], bool]):
         # Trusted sparse capture fixture. Certification uses real commit time;
         # no publication/finality assertion or collector completeness is inferred.
         token = str(uuid4())

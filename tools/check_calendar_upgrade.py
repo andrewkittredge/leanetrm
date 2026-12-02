@@ -1,6 +1,8 @@
 """Populated-schema drift checks for the canonical calendar migration chain."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 
 from tools.assistant_context import check_guard, migration_body
 from tools.check_fact_anchor_upgrade import run_checks as check_helpers
@@ -169,7 +171,7 @@ REQUIRED_SIGNATURES = {
 }
 
 
-def run_checks(query, migration):
+def run_checks(query: Callable[[Any], Any], migration):
     # Every calendar migration through LNG consumes an installed native helper.
     # A removed guard fails this suite before any new writer can be enabled.
     parts = migration.read_text().split("$calendar_helpers$")
@@ -240,7 +242,7 @@ def run_checks(query, migration):
 if __name__ == "__main__":
     from tools.check_reference_editing import main
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration):
         if migration.name[:4] in REQUIRED_SIGNATURES:
             run_checks(query, migration)
 

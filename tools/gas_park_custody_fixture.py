@@ -1,6 +1,9 @@
 """Explicit synthetic inputs for same-point retained-title Park custody."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_park_loan_fixture import ParkLoanFixture, literal
@@ -10,7 +13,7 @@ PROFILE = "physical_gas_park_custody_v1"
 RETURN_ORDER = "nondecreasing_accepted_custody_return_instants_v1"
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = park_loan_fixture(root)
     # This synthetic market hub is also an explicitly declared physical custody
     # point. Its existing independent market mark needs no location inference.
@@ -23,7 +26,7 @@ def fixture(root):
 
 
 class CustodyFixture(ParkLoanFixture):
-    def __init__(self, query, manifest):
+    def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
         super().__init__(query, manifest)
         query(
             "INSERT INTO security.role_permissions SELECT role_id,p.code FROM security.role_permissions r "
@@ -31,7 +34,7 @@ class CustodyFixture(ParkLoanFixture):
             "('ReadGasOperations','RecordGasOperations','ConfigureGasServices') ON CONFLICT DO NOTHING;"
         )
 
-    def book_scope(self, label):
+    def book_scope(self, label: str):
         book = str(uuid4())
         self.query(
             f"INSERT INTO trading.books SELECT catalog_id,'{book}',portfolio_id,'Synthetic {label}',publication_order,effective_at "
@@ -39,7 +42,15 @@ class CustodyFixture(ParkLoanFixture):
         )
         return book
 
-    def booking(self, book, perspective, owned, *, fee="12.5", direction="pay"):
+    def booking(
+        self,
+        book: str,
+        perspective: str,
+        owned,
+        *,
+        fee: str = "12.5",
+        direction: str = "pay",
+    ):
         return {
             "operationId": str(uuid4()),
             "snapshotId": str(uuid4()),
@@ -78,7 +89,7 @@ class CustodyFixture(ParkLoanFixture):
             "feeRecognition": "accepted_custody_v1",
         }
 
-    def book(self, body):
+    def book(self, body: dict[str, Any]):
         return json.loads(
             self.call(
                 f"SELECT security.book_gas_park_custody('{self.catalog}',{literal(body)},'{self.at}')::text;"
@@ -98,13 +109,13 @@ class CustodyFixture(ParkLoanFixture):
     def custody_evidence(
         self,
         trade,
-        key,
-        kind,
-        quantity,
-        observed,
+        key: str,
+        kind: str,
+        quantity: str,
+        observed: str,
         *,
-        revision=0,
-        operation=None,
+        revision: int = 0,
+        operation: str | None = None,
         context=None,
     ):
         body = {
@@ -122,7 +133,7 @@ class CustodyFixture(ParkLoanFixture):
             )
         )
 
-    def custody_policy(self, action):
+    def custody_policy(self, action: str):
         policy = str(uuid4())
         body = {
             "operationId": str(uuid4()),
@@ -140,13 +151,13 @@ class CustodyFixture(ParkLoanFixture):
     def record(
         self,
         trade,
-        action,
-        body,
-        policy,
+        action: str,
+        body: dict[str, Any],
+        policy: str,
         *,
-        operation=None,
+        operation: str | None = None,
         context=None,
-        preview=False,
+        preview: bool = False,
     ):
         return json.loads(
             self.call(

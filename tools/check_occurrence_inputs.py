@@ -1,10 +1,21 @@
 """Each later recurrence resolves a new input policy outcome, once."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(owner, definition, query):
+
+def run_checks(
+    owner: PreviewClient,
+    definition: dict[str, dict[str, Any]],
+    query: Callable[..., Any],
+):
     body = json.loads(json.dumps(definition))
     body["schedule"].update(
         requestId=str(uuid4()),
@@ -38,7 +49,7 @@ def run_checks(owner, definition, query):
                 f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_pilot_context('{claim['id']}',{claim['fence']},'{claim['workerId']}');"
             )
 
-        def operation(sql):
+        def operation(sql: str):
             return query(
                 f"SET SESSION AUTHORIZATION pilot_fixture_runtime;BEGIN;SELECT security.use_context('{token()}');{sql}COMMIT;"
             )

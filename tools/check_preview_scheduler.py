@@ -1,7 +1,9 @@
 """The interactive preview runs the lifecycle scheduler with explicit synthetic demo policies."""
 
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -19,7 +21,12 @@ EXPECTED = {
 WINDOW = ("2020-01-01T00:00:00Z", "2040-01-01T00:00:00Z")
 
 
-def run_checks(url, query, manifests, seed):
+def run_checks(
+    url,
+    query: Callable[[str], Any],
+    manifests: dict[str, Any],
+    seed: Callable[..., Any],
+):
     """`manifests` maps each preview example to its manifest; `seed(example)` repeats that example's policy seed."""
     assert set(manifests) == set(EXPECTED), manifests.keys()
     for example, manifest in manifests.items():

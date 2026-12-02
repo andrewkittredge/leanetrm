@@ -1,17 +1,27 @@
 """Independent resource and source-capacity cases for ordinary gas corrections."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 
-def checks(query, call, capture, catalog, account, selected, policy):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    capture: Callable[[], Any],
+    catalog: str,
+    account,
+    selected: dict[str, Any],
+    policy: str,
+):
     at = selected["at"]
     preserve = "preserve_unallocated_source_quantity_v1"
     withdraw = "withdraw_all_source_allocations_v1"
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     def instant(value):
@@ -21,7 +31,7 @@ def checks(query, call, capture, catalog, account, selected, policy):
             .strftime("%Y-%m-%dT%H:%M:%S.%fZ")
         )
 
-    def record(action, body):
+    def record(action: str, body: dict[str, Any]):
         saved = (
             query(
                 f"SELECT policy_id FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)=('{catalog}','{account}','gas.owned.{action}') ORDER BY revision DESC LIMIT 1;"
@@ -37,7 +47,7 @@ def checks(query, call, capture, catalog, account, selected, policy):
             )
         )
 
-    def evidence(key, kind, quantity, when, revision=0):
+    def evidence(key: str, kind: str, quantity: str, when: str, revision: int = 0):
         return record(
             "evidence",
             {
@@ -50,14 +60,21 @@ def checks(query, call, capture, catalog, account, selected, policy):
             },
         )["id"]
 
-    def body(rows):
+    def body(rows: list[Any] | str):
         return {
             "positions": [],
             "consumptions": rows,
             "evidence": "Synthetic explicit complete observed resource correction",
         }
 
-    def use(identity, version, lot, quantity, document, allocation=preserve):
+    def use(
+        identity: str,
+        version: int,
+        lot,
+        quantity: str,
+        document,
+        allocation: str = preserve,
+    ):
         return {
             "consumptionId": identity,
             "expectedRevision": version,
@@ -69,13 +86,15 @@ def checks(query, call, capture, catalog, account, selected, policy):
             "sourceAllocation": allocation,
         }
 
-    def command(selection, context=None, identity=None):
+    def command(
+        selection: dict[str, list | str], context=None, identity: str | None = None
+    ):
         return f"SELECT security.reconcile_gas_owned_quantities('{catalog}','{identity or uuid4()}','{account}',{literal(selection)},'{at}','{context or capture()}','{policy}',1,false)::text;"
 
-    def write(selection, context=None):
+    def write(selection: dict[str, list | str], context=None):
         return json.loads(call(command(selection, context)))
 
-    def refused(statement, codes):
+    def refused(statement: str, codes: list[str]):
         try:
             call(statement)
         except RuntimeError as error:

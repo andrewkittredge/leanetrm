@@ -1,14 +1,22 @@
 """Exact supplied-plan operating previews against an isolated synthetic server."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.exact_values import fraction
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest, *, operating_predecessors):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    *,
+    operating_predecessors: dict[str, Any] | None,
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})
@@ -19,7 +27,7 @@ def run_checks(url, query, manifest, *, operating_predecessors):
         "The selected synthetic editor must have operating-facility authority."
     )
 
-    def one(rows, code):
+    def one(rows, code: str):
         selected = [row for row in rows if row["code"] == code]
         assert len(selected) == 1, f"Expected the exact synthetic reference {code}."
         return selected[0]

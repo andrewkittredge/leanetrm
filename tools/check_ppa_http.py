@@ -1,17 +1,19 @@
 """Independent exact-Fraction acceptance checks for synthetic PPA quantity reads."""
 
+from collections.abc import Callable
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.exact_values import fraction, instant
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     fixture = manifest["ppa"]
     passed = 0
 
-    def calendar_ref(code):
+    def calendar_ref(code: str):
         return {
             "revision": {
                 "catalogId": manifest["referenceCatalogId"],
@@ -20,7 +22,7 @@ def run_checks(url, query, manifest):
             "code": code,
         }
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -36,7 +38,7 @@ def run_checks(url, query, manifest):
 
     heads = {}
 
-    def revise(series, start, values):
+    def revise(series, start: str, values: list[Any]):
         result = client.call(
             "interval-series/revise",
             {
@@ -50,20 +52,26 @@ def run_checks(url, query, manifest):
         heads[series] = result["revision"]
         return result
 
-    def inputs(minutes, start, end, meter=False, values=("0.25", "0.30")):
+    def inputs(
+        minutes: int,
+        start: str,
+        end: str,
+        meter: bool = False,
+        values: tuple[str, str] = ("0.25", "0.30"),
+    ):
         n = int((instant(end) - instant(start)).total_seconds() / 60 / minutes)
         for asset, value in zip(fixture["assets"], values):
             source = fixture["series"][f"{asset}_{minutes}"]
             revise(source["meter" if meter else "forecast"], start, [value] * n)
 
     def quantity(
-        start,
-        end,
-        minutes=60,
-        stage="delivered",
-        policy="estimate_until_actual_v1",
-        known=None,
-        expected=200,
+        start: str,
+        end: str,
+        minutes: int = 60,
+        stage: str = "delivered",
+        policy: str = "estimate_until_actual_v1",
+        known: str | None = None,
+        expected: int = 200,
         **changes,
     ):
         body = {
@@ -289,13 +297,13 @@ def run_checks(url, query, manifest):
     )
 
     def selected_profile(
-        membership,
-        first,
-        last,
+        membership: str,
+        first: str,
+        last: str,
         tou=manifest["intervalCurves"]["pjm"],
-        version=1,
-        expected=200,
-        calendar="synthetic_eastern_holidays",
+        version: int = 1,
+        expected: int = 200,
+        calendar: str = "synthetic_eastern_holidays",
     ):
         return client.call(
             "ppa/profile",

@@ -1,7 +1,9 @@
 """Independent typed-factor cash oracles through ordinary authorized operations."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction as F
+from typing import Any
 from uuid import uuid4
 
 from tools import factor_swap_fixture as fixture
@@ -11,7 +13,12 @@ from tools.preview_fixture import RCAT, trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, query, manifest, run_worker=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    run_worker: Callable[[], None] | None = None,
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -48,7 +55,7 @@ def run_checks(url, query, manifest, run_worker=None):
     }
     periods = [("2021-01-01", "2021-02-01"), ("2021-02-01", "2021-03-01")]
 
-    def side(index, amounts, basis):
+    def side(index: dict[str, Any], amounts: list[Any], basis: str):
         return {
             "calendarPolicy": all_dates_policy(observation=True),
             "basis": basis,

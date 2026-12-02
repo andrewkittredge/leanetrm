@@ -2,8 +2,10 @@
 
 import json
 import time
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction as F
+from typing import Any
 
 from tools.exact_values import fraction
 from tools.power_collection_fixture import Collector
@@ -12,28 +14,28 @@ from tools.power_collection_fixture import Collector
 def run_checks(
     client,
     query,
-    manifest,
+    manifest: dict[str, Any],
     runtime,
-    payload,
+    payload: dict[str, Any],
     frame,
     grid,
-    cutoff,
+    cutoff: Callable[..., Any],
     revise,
-    publish,
+    publish: Callable[..., Any],
     cadence,
-    save,
+    save: Callable[..., Any],
 ):
     catalog = manifest["catalogId"]
     config = manifest["ppa"]["paymentIndexes"][str(cadence)]
     count = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal count
         assert condition, name
         count += 1
         print("PASS indexed settlement HTTP: " + name, flush=True)
 
-    def mapping(binding, revision):
+    def mapping(binding: dict[str, Any], revision: int):
         envelope = json.loads(
             runtime(
                 f"SELECT security.read_ppa_terms('{catalog}','{binding['instrumentId']}');"
@@ -99,7 +101,7 @@ def run_checks(
     )
     lineage = planned["lineage"]["id"]
 
-    def preview(expected=200, known=None, revision=1):
+    def preview(expected: int = 200, known=None, revision: int = 1):
         return client.call(
             "settlement/ppa/preview",
             {
@@ -129,7 +131,7 @@ def run_checks(
         ).append(i)
     prices = [str(i % 7 - 3) for i in range(len(grid))]
 
-    def price_day(day, indices, values, revision):
+    def price_day(day: str, indices, values: list, revision: int):
         return collector.publish(
             "payment",
             str(day),

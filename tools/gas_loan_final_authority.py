@@ -1,9 +1,17 @@
 """Original gas authority must survive work inside the final deferred loan seal."""
 
+from collections.abc import Callable
+from typing import Any
+
 from tools.check_futures_margin_adoption import successor_grants
 
 
-def checks(query, call, command, manifest):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    command: str,
+    manifest: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     signature = "trading.gas_loan_correction_outcome(uuid,uuid)"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")

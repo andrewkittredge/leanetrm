@@ -1,7 +1,20 @@
 """Fresh Blotter reuse authorizes the exact selection and observes durable changes, without valuing trades."""
 
+from __future__ import annotations
 
-def run_checks(c, check, query, manifest):
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
+
+
+def run_checks(
+    c: PreviewClient,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+):
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
     frames = c.call("workspace/navigation")["frames"]
@@ -59,7 +72,9 @@ def run_checks(c, check, query, manifest):
     check("freshness checks require current trade access")
 
 
-def run_update_checks(c, check, query):
+def run_update_checks(
+    c: PreviewClient, check: Callable[..., None], query: Callable[..., Any]
+):
     import time
     from concurrent.futures import ThreadPoolExecutor
 

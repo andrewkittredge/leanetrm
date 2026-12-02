@@ -1,11 +1,25 @@
 """Published synthetic forecasts remain separate from contractual index actuals."""
 
+from __future__ import annotations
+
 from copy import deepcopy
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.lifecycle_swap_client import LifecycleSwapClient
 
-def run(c, context, terms, definition, published, projection, saved):
+
+def run(
+    c: LifecycleSwapClient,
+    context: dict[str, str],
+    terms: dict[str, Any],
+    definition,
+    published: dict[str, Any],
+    projection: dict[str, Any],
+    saved: dict[str, Any],
+):
     # The synthetic two-date mean uses independently specified fixture marks:
     # December17=3.09 and December18=3.10; quantity100 and fixed3 give9.5.
     initial = c.call(

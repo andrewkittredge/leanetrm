@@ -1,8 +1,12 @@
 """Preserve genuine imported markets and valued agreements during publisher installation."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.assistant_context import migration_body
@@ -12,8 +16,11 @@ from tools.gas_park_loan_fixture import fixture
 from tools.point_trader_mark_fixture import PointTraderMarkFixture
 from tools.seed_fixture_market import load_fixture
 
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
-def assert_native_value(f, source):
+
+def assert_native_value(f: FinancialTransportFixture, source: dict[str, Any]):
     # The historical migration qualifier reads its actual native contract.
     # Current managed valuation is exercised by check_point_trader_marks.
     assert source["unpricedReason"] is None
@@ -44,7 +51,7 @@ def run():
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration: Path):
         if migration.name != "0355_point_trader_marks.sql":
             return
         guard_checks(
@@ -102,7 +109,7 @@ def run():
         )
 
         # Migration 0361 gives every commodity an icon after this upgrade; the proof compares the columns that preceded it.
-        def row(table):
+        def row(table: str):
             return (
                 "to_jsonb(t)-'icon_code'"
                 if table == "ref_data.commodities"
@@ -159,7 +166,7 @@ def run():
     def loaded(_):
         return "", "", "", prepared["manifest"]
 
-    def verify(query, _):
+    def verify(query: Callable[..., Any], _):
         f = prepared["f"]
         assert prepared["decoy"]() == prepared["decoy_before"], (
             "Publisher installation changed an unrelated helper with a similar name."

@@ -1,12 +1,14 @@
 """Exercise exact contract terms through the real authored-curve HTTP consumer."""
 
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})
@@ -32,7 +34,7 @@ def run_checks(url, query, manifest):
         },
     )
 
-    def selected(saved, snapshot=live):
+    def selected(saved: dict[str, Any], snapshot: dict[str, Any] = live):
         choices = c.call("contract-price-terms?snapshotId=" + snapshot["id"])
         curve = next(
             v
@@ -41,7 +43,12 @@ def run_checks(url, query, manifest):
         )
         return curve, curve["sources"][0]
 
-    def terms(source, settlement, publication=None, index=None):
+    def terms(
+        source: dict[str, Any],
+        settlement: str,
+        publication: dict[str, Any] | None = None,
+        index=None,
+    ):
         return {
             "nodeId": source["nodeId"],
             "scope": "curve",
@@ -59,7 +66,9 @@ def run_checks(url, query, manifest):
             "projectionPolicy": None,
         }
 
-    def request(saved, setting, snapshot=live):
+    def request(
+        saved: dict[str, Any], setting: dict[str, Any], snapshot: dict[str, Any] = live
+    ):
         return {
             "snapshotId": snapshot["id"],
             "curveId": saved["id"],
@@ -116,7 +125,13 @@ def run_checks(url, query, manifest):
     native = next(s for s in catalog["sources"] if s["code"] == "base_forward")
     target = native["contracts"][0]["id"]
 
-    def node(id, kind, parameters=None, inputs=None, **rest):
+    def node(
+        id: str,
+        kind: str,
+        parameters: dict[str, str] | None = None,
+        inputs: dict[str, str] | None = None,
+        **rest,
+    ):
         return dict(
             id=id, kind=kind, parameters=parameters or {}, inputs=inputs or {}, **rest
         )

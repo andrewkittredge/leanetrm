@@ -1,20 +1,39 @@
 """Exact physical, ambiguous and zero-born operator continuation facts."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_operator_cashout_cases import _body
 from tools.gas_operator_native_continuation_cases import _financial_state
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[[Any], Any],
+    read: Callable[..., Any],
+    record: Callable[[Any], Any],
+    amend: Callable[[Any], Any],
+    packet: dict[str, Any],
+):
     _zero_cash(query, manifest, call, capture, read, record, amend, packet)
     _ambiguous(query, manifest, call, capture, read, record, amend, packet)
     _physical(query, manifest, call, capture, read, record, packet)
 
 
-def _settle(query, catalog, account, call, capture, body, context):
+def _settle(
+    query: Callable[..., Any],
+    catalog: str,
+    account,
+    call: Callable[..., Any],
+    capture,
+    body: dict[str, Any],
+    context,
+):
     from tools.gas_operator_seal_cases import _literal
 
     policy = json.loads(
@@ -31,7 +50,15 @@ def _settle(query, catalog, account, call, capture, body, context):
     )
 
 
-def _seed(query, manifest, record, packet, minute, price, quantity):
+def _seed(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    record: Callable[..., Any],
+    packet,
+    minute,
+    price,
+    quantity,
+):
     catalog = manifest["catalogId"]
     tag = "synthetic_operator_native_" + uuid4().hex
     point = str(uuid4())
@@ -84,7 +111,7 @@ def _seed(query, manifest, record, packet, minute, price, quantity):
         },
     )["id"]
 
-    def body(quantity, observation=point):
+    def body(quantity, observation: str = point):
         return {
             "positionId": claim,
             "quantity": quantity,
@@ -100,7 +127,16 @@ def _seed(query, manifest, record, packet, minute, price, quantity):
     return point, claim, body
 
 
-def _zero_cash(query, manifest, call, capture, read, record, amend, packet):
+def _zero_cash(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[Any], Any],
+    capture,
+    read: Callable[..., Any],
+    record: Callable[..., Any],
+    amend,
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     point, claim, body = _seed(query, manifest, record, packet, "10", "0", "1")
     original = record("operator_settle", body("1"), "gas.operator.settle")
@@ -158,7 +194,16 @@ def _zero_cash(query, manifest, call, capture, read, record, amend, packet):
     )
 
 
-def _ambiguous(query, manifest, call, capture, read, record, amend, packet):
+def _ambiguous(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[Any], Any],
+    capture,
+    read: Callable[..., Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     point, claim, body = _seed(query, manifest, record, packet, "09", "1.005", "3")
     originals = [
@@ -190,7 +235,15 @@ def _ambiguous(query, manifest, call, capture, read, record, amend, packet):
     )
 
 
-def _physical(query, manifest, call, capture, read, record, packet):
+def _physical(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[Any], Any],
+    capture,
+    read: Callable[..., Any],
+    record: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     case = next(
         row for row in packet["counterpartCases"] if row["consumptionId"] is not None

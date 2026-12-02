@@ -1,7 +1,12 @@
 """Model-provider qualification: confirmed mappings, terms, attestation, Enable and Disable; owned synthetic preview only."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.assistant_context import (
@@ -14,6 +19,9 @@ from tools.assistant_context import (
     state,
     waiting,
 )
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 PROVIDERS = "settings/ai/providers"
 COMMANDS = ("attest", "enable", "disable")
@@ -29,7 +37,7 @@ SQL_TERMS = (
 )
 
 
-def check_upgrade(query, migration):
+def check_upgrade(query: Callable[[str], Any], migration: str):
     check_guard(
         query,
         migration,
@@ -48,7 +56,7 @@ def check_upgrade(query, migration):
     )
 
 
-def terms(vendor, expected, **changes):
+def terms(vendor: str, expected, **changes):
     """A complete, synthetic terms request; each source is an explicitly invalid domain."""
     return {
         "operationId": str(uuid4()),
@@ -68,16 +76,24 @@ def terms(vendor, expected, **changes):
     }
 
 
-def command(vendor, expected):
+def command(vendor: str, expected):
     return {"operationId": str(uuid4()), "vendor": vendor, "expectedVersion": expected}
 
 
-def run_checks(query, psql, manifest, environment, admin, viewer, again):
+def run_checks(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    admin: PreviewClient,
+    viewer: PreviewClient,
+    again,
+):
     """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules."""
     contexts = Contexts(query, manifest)
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -86,10 +102,10 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
     def providers():
         return {p["vendor"]: p for p in admin.call(PROVIDERS)["providers"]}
 
-    def refusal(path, body, status, code):
+    def refusal(path: str, body: dict[str, Any], status: int, code: str):
         return admin.call(f"{PROVIDERS}/{path}", body, expected=status)["code"] == code
 
-    def provider_id(vendor):
+    def provider_id(vendor: str):
         return query(
             f"SELECT id FROM assistant.providers WHERE vendor='{vendor}' AND workspace_id='{contexts.workspace}';"
         )
@@ -577,7 +593,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
 
     provider = provider_id("anthropic")
 
-    def audit_entry(action, target, digest="NULL"):
+    def audit_entry(action: str, target: str, digest: str = "NULL"):
         return (
             "INSERT INTO assistant.administration_audit(tenant_id,workspace_id,operation_id,actor_id,action,provider_id,request,key_digest,"
             f"after_state,recorded_at) VALUES('{contexts.tenant}','{contexts.workspace}',gen_random_uuid(),'{contexts.administrator}',"
@@ -593,9 +609,9 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
     check("even for the owner, a qualification change names its provider and no key")
 
     def terms_row(
-        account="'Synthetic account'",
-        source="'https://example.invalid/r'",
-        checked_on="'2026-10-01'",
+        account: str = "'Synthetic account'",
+        source: str = "'https://example.invalid/r'",
+        checked_on: str = "'2026-10-01'",
     ):
         return (
             f"INSERT INTO assistant.provider_terms VALUES('{provider}',99,{account},'Synthetic retention',{source},{checked_on},"
@@ -642,7 +658,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
     # the second waits for the first and replays its outcome.
     with ThreadPoolExecutor(2) as pool:
 
-        def overlapping(path, body, operation, table):
+        def overlapping(path: str, body: dict[str, str], operation: str, table: str):
             def overlap():
                 original = pool.submit(admin.call, f"{PROVIDERS}/{path}", body)
                 waiting(query, 1, operation)

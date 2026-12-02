@@ -1,8 +1,12 @@
 """Side observation authoring through the same real draft and booking operations."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import date, timedelta
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -10,7 +14,7 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, query, manifest, psql=None, environment=None):
+def run_checks(url, query: Callable[[str], Any], manifest, psql=None, environment=None):
     if psql is not None:
         from tools.check_side_observation_upgrade import run_checks as check_upgrade
 
@@ -432,11 +436,20 @@ def run_checks(url, query, manifest, psql=None, environment=None):
 
 
 def _weighted_actuals_and_risk(
-    client, query, context, draft, floating, booking, original, projected
+    client: PreviewClient,
+    query: Callable[..., Any],
+    context: dict[str, str],
+    draft: dict[str, Any],
+    floating: dict[str, dict[str, Any] | str],
+    booking: dict[str, Any],
+    original: dict[str, Any],
+    projected,
 ):
     """Pinned final facts replace only due resets; exact scenario PVs price the remaining quotes."""
 
-    def risk(terms, price, first_unfixed, pv):
+    def risk(
+        terms: dict[str, Any], price: dict[str, Any], first_unfixed: int, pv: Fraction
+    ):
         retained = {
             **terms,
             "context": {
@@ -487,7 +500,7 @@ def _weighted_actuals_and_risk(
     workspace = client.call("workspace")
     initial_ids = set(workspace["initialFrameIds"])
 
-    def frame(at):
+    def frame(at: str):
         matches = [
             row
             for row in workspace["frames"]
@@ -594,7 +607,12 @@ def _weighted_actuals_and_risk(
     )
 
 
-def _unknown_reference_fields(client, query, draft, booking):
+def _unknown_reference_fields(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    draft: dict[str, Any],
+    booking: dict[str, Any],
+):
     """A submitted reference policy cannot disappear during JSON materialization."""
     before = query("SELECT count(*) FROM trading.publications;")
     for location in (

@@ -1,16 +1,29 @@
 """Read-only progressive position facts in an owned synthetic preview."""
 
+from __future__ import annotations
+
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(client, context, view, expected, query, psql, environment, owned_root):
+def run_checks(
+    client: PreviewClient,
+    context: dict[str, str],
+    view: dict[str, Any],
+    expected,
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    owned_root: Path,
+):
     root = Path(owned_root)
     assert (root / ".openetrm-preview").is_file() and (
         root / "data/postmaster.pid"
@@ -142,7 +155,7 @@ def run_checks(client, context, view, expected, query, psql, environment, owned_
         env={**environment, "PGAPPNAME": label},
     )
 
-    def until(predicate, seconds=5):
+    def until(predicate: Callable[[], Any], seconds: int = 5):
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             if predicate():
@@ -235,7 +248,13 @@ def run_checks(client, context, view, expected, query, psql, environment, owned_
     _publication_authority(client, context, view, query, psql, environment, root)
 
 
-def _ppa_reference_visibility(client, context, view, expected, query):
+def _ppa_reference_visibility(
+    client: PreviewClient,
+    context: dict[str, str],
+    view: dict[str, Any],
+    expected,
+    query: Callable[[Any], Any],
+):
     """A missing exact PPA alias refuses the whole result before dictionary use."""
     ppa = next(row for row in expected if row["instrumentType"] == "ppa")
     for table, key, value in (
@@ -281,7 +300,12 @@ def _ppa_reference_visibility(client, context, view, expected, query):
     )
 
 
-def _directory_authority(client, context, query, root):
+def _directory_authority(
+    client: PreviewClient,
+    context: dict[str, str],
+    query: Callable[[Any], Any],
+    root: Path,
+):
     """Retained metadata never confers current source or trading authority."""
     manifest = json.loads((root / "manifest.json").read_text())
     catalog, tenant, workspace = (
@@ -335,7 +359,15 @@ def _directory_authority(client, context, query, root):
     )
 
 
-def _publication_authority(client, context, view, query, psql, environment, root):
+def _publication_authority(
+    client: PreviewClient,
+    context: dict[str, str],
+    view: dict[str, Any],
+    query: Callable[[Any], Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    root: Path,
+):
     """Expire authority after valuation commits but before its final gate opens."""
     manifest = json.loads((root / "manifest.json").read_text())
     tenant, workspace = (manifest[k] for k in ("tenantId", "workspaceId"))
@@ -365,7 +397,7 @@ def _publication_authority(client, context, view, query, psql, environment, root
         for row in holdings
     )
 
-    def until(predicate, message, seconds=5):
+    def until(predicate: Callable[..., Any], message: str, seconds: int = 5):
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             if predicate():
@@ -373,7 +405,7 @@ def _publication_authority(client, context, view, query, psql, environment, root
             time.sleep(0.02)
         raise AssertionError(message)
 
-    def lock(table):
+    def lock(table: str):
         label = "synthetic_publication_" + uuid4().hex
         process = subprocess.Popen(
             psql,
@@ -538,7 +570,9 @@ def _publication_authority(client, context, view, query, psql, environment, root
     )
 
 
-def check_exact_position_curves(client, context, query):
+def check_exact_position_curves(
+    client: PreviewClient, context: dict[str, str], query: Callable[[Any], Any]
+):
     request = {
         "context": context,
         "bookIds": [],

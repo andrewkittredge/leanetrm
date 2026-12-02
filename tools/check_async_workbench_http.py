@@ -1,10 +1,15 @@
 """Shared asynchronous workbench reads in the launcher-owned synthetic database."""
 
+from __future__ import annotations
+
 import http.client
 import json
 import threading
 import time
+from collections.abc import Callable
 from copy import deepcopy
+from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -14,7 +19,7 @@ from tools.preview_client import PreviewClient, initial_frame
 PROTOCOL = "async_reads_v1"
 
 
-def financial_response(operation, value):
+def financial_response(operation: str, value):
     """Graph execution counts measure this run; retained financial results do not."""
     if operation != "portfolio.risk.calculate.v1":
         return value
@@ -52,7 +57,7 @@ class Stream:
         )
         self.response = self.connection.getresponse()
 
-    def event(self, kind):
+    def event(self, kind: str):
         while True:
             fields = {}
             while True:
@@ -73,10 +78,16 @@ class Stream:
         self.connection.close()
 
 
-def run_checks(url, query, psql, environment, manifest):
+def run_checks(
+    url: str,
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    manifest: dict[str, Any],
+):
     passed = 0
 
-    def check(name, condition=True, detail=None):
+    def check(name: str, condition: bool = True, detail=None):
         nonlocal passed
         assert condition, (name, detail) if detail is not None else name
         passed += 1
@@ -304,7 +315,7 @@ def run_checks(url, query, psql, environment, manifest):
         },
     )
 
-    def json_bytes(value):
+    def json_bytes(value: dict):
         return len(
             json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         )
@@ -424,7 +435,11 @@ def run_checks(url, query, psql, environment, manifest):
             and stream.event("ready") == {"protocol": PROTOCOL, "channelId": channel},
         )
 
-        def submit(operation, body, channel_id=None):
+        def submit(
+            operation: str,
+            body: dict[str, Any] | None,
+            channel_id: PreviewClient | None = None,
+        ):
             request = {
                 "channelId": channel_id or channel,
                 "requestId": str(uuid4()),
@@ -498,7 +513,9 @@ def run_checks(url, query, psql, environment, manifest):
                 )
                 continue
 
-            def differences(left, right, path="result"):
+            def differences(
+                left: dict[str, Any], right: dict[str, Any], path: str = "result"
+            ):
                 if type(left) is not type(right):
                     return [path + ": type differs"]
                 if isinstance(left, dict):
@@ -537,7 +554,7 @@ def run_checks(url, query, psql, environment, manifest):
             )
         assert not failures, "; ".join(failures)
 
-        def waiting(count):
+        def waiting(count: int):
             deadline = time.monotonic() + 6
             while (
                 int(
@@ -735,7 +752,7 @@ def run_checks(url, query, psql, environment, manifest):
     other.call("profile", {"profile": "risk"})
     other_frame = initial_frame(other.call("workspace/catalog"), "2020-12-18")
 
-    def at_work(selected, convention="trading_workspace_v1"):
+    def at_work(selected: dict[str, Any], convention: str = "trading_workspace_v1"):
         return {
             "snapshotId": selected["id"],
             "convention": convention,
@@ -748,7 +765,9 @@ def run_checks(url, query, psql, environment, manifest):
     observation_waiters = "SELECT count(DISTINCT pid) FROM pg_locks WHERE relation='market_data.observations'::regclass AND NOT granted AND mode='AccessShareLock';"
     publication_waiters = "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=730849102 AND NOT granted;"
 
-    def reading(client, path, body, expected=200):
+    def reading(
+        client: PreviewClient, path: str, body: dict[str, Any], expected: int = 200
+    ):
         result = {}
 
         def work():
@@ -761,7 +780,7 @@ def run_checks(url, query, psql, environment, manifest):
         thread.start()
         return thread, result
 
-    def valuing_together(path, body, expected=200):
+    def valuing_together(path: str, body: dict[str, Any], expected: int = 200):
         def held():
             first = reading(c, path, body, expected)
             waiting(1)
@@ -821,7 +840,7 @@ def run_checks(url, query, psql, environment, manifest):
         key=lambda f: f["at"],
     )
 
-    def dated(selected):
+    def dated(selected: dict[str, Any]):
         return {
             "snapshotId": selected["id"],
             "convention": "trading_workspace_v1",
@@ -890,7 +909,9 @@ def run_checks(url, query, psql, environment, manifest):
             other.jar.set_cookie(cookie)
         return other
 
-    def background(path, body, expected=200):
+    def background(
+        path: str, body: dict[str, Any] | None, expected: int | tuple[int, int] = 200
+    ):
         result = {}
 
         def work():
@@ -999,7 +1020,7 @@ def run_checks(url, query, psql, environment, manifest):
     gate_waiters = "SELECT count(*) FROM pg_locks WHERE relation='presentation.dashboard_layouts'::regclass AND NOT granted;"
     role_ended = f"SELECT bool_and(granted_to<clock_timestamp()) FROM security.role_grants WHERE principal_id={principal};"
 
-    def until(sql, value, message, seconds=4):
+    def until(sql: str, value: str, message: str, seconds: int = 4):
         deadline = time.monotonic() + seconds
         while query(sql) != value:
             assert time.monotonic() < deadline, message

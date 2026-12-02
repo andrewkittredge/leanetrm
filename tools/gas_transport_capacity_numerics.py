@@ -1,14 +1,20 @@
 """Exact independent rate oracles, including large cancelling denominators."""
 
+from __future__ import annotations
+
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from math import isqrt
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from tools.gas_transport_capacity_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.gas_transport_capacity_fixture import TransportCapacityFixture
 
-def cancelling_rates(f):
+
+def cancelling_rates(f: TransportCapacityFixture):
     primes = []
     candidate = 100003
     while len(primes) < 220:

@@ -5,7 +5,9 @@ and complete graph replay have separate managed/native qualifiers.
 """
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools import check_lifecycle_risk_jobs as economic
@@ -19,7 +21,7 @@ SIGNATURES = (
 )
 
 
-def before_migration(query, migration):
+def before_migration(query: Callable[..., Any], migration):
     economic.before_migration(query, migration)
     if migration.name != "0281_lifecycle_projection_final_scope.sql":
         return
@@ -36,13 +38,13 @@ def before_migration(query, migration):
     )
 
 
-def final_scope(query, manifest):
+def final_scope(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     literal = lambda value: "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def user(sql):
+    def user(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','risk','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -51,10 +53,10 @@ def final_scope(query, manifest):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def worker(sql):
+    def worker(sql: str):
         return query("SET SESSION AUTHORIZATION synthetic_final_scope_worker;" + sql)
 
-    def reject(work, code):
+    def reject(work: Callable[..., Any], code: str):
         try:
             work()
         except RuntimeError as error:
@@ -98,7 +100,7 @@ def final_scope(query, manifest):
             f"SELECT security.resolve_operation_context('{catalog}','2020-12-28',NULL);"
         )
 
-    def bind(context, clock=frame["at"], day="2020-12-28"):
+    def bind(context, clock=frame["at"], day: str = "2020-12-28"):
         return f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{clock}','{day}'::date);"
 
     def source(context):
@@ -146,7 +148,7 @@ def final_scope(query, manifest):
     assert actual["observation"]["id"] == final_id
     context = retained["contextId"]
 
-    def submit(body=payload, packet=retained):
+    def submit(body=payload, packet: dict[str, Any] = retained):
         return json.loads(
             user(
                 bind(packet["contextId"], packet["at"], packet["businessDate"])
@@ -157,7 +159,7 @@ def final_scope(query, manifest):
 
     provision_worker(query, manifest, "synthetic_final_scope_worker")
 
-    def claim(job):
+    def claim(job: dict[str, Any]):
         selected = json.loads(
             worker("SELECT risk.claim(60,'synthetic_final_scope_v1')::text;")
         )
@@ -165,11 +167,11 @@ def final_scope(query, manifest):
         return f"BEGIN;SELECT risk.bind('{job['jobId']}','{selected['leaseToken']}');"
 
     def read(
-        selected_contract=contract,
-        at=final_at,
+        selected_contract: str = contract,
+        at: str = final_at,
         selected_context=context,
-        clock=frame["at"],
-        day="2020-12-28",
+        clock: str = frame["at"],
+        day: str = "2020-12-28",
     ):
         return f"SELECT security.read_lifecycle_projection_final('{catalog}','{revision}','future','future','{selected_contract}','{at}','{selected_context}','{clock}','{day}')::text;"
 
@@ -227,7 +229,7 @@ def final_scope(query, manifest):
 
     # An explicit frozen source retains final-settlement role and original
     # use; expiry alone does not turn an ordinary daily quote into a fixed fact.
-    def frozen_packet(selected_pin, selected_context):
+    def frozen_packet(selected_pin: str, selected_context):
         packet = deepcopy(retained)
         packet["id"] = str(uuid4())
         packet["contextId"] = selected_context
@@ -308,7 +310,7 @@ def final_scope(query, manifest):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     economic.checks(query, manifest)
     final_scope(query, manifest)
 

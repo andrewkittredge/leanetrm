@@ -5,17 +5,28 @@ check proves that an otherwise valid raw booking cannot commit without schedules
 """
 
 import subprocess
+from collections.abc import Callable
 from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
 @contextmanager
-def database(query, psql, environment, root, statements, *, before=125):
+def database(
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    root: Path,
+    statements: list,
+    *,
+    before: int = 125,
+):
     name = "openetrm_before_retention_" + uuid4().hex
     target = [str(value) for value in psql]
     target[target.index("-d") + 1] = name
 
-    def sql(statement):
+    def sql(statement: str):
         result = subprocess.run(
             target,
             input=statement,
@@ -30,7 +41,7 @@ def database(query, psql, environment, root, statements, *, before=125):
             raise RuntimeError(result.stderr)
         return result.stdout.strip()
 
-    def without_roles(statement):
+    def without_roles(statement: str):
         return "\n".join(
             line
             for line in statement.splitlines()
@@ -58,7 +69,14 @@ def database(query, psql, environment, root, statements, *, before=125):
         query("DROP DATABASE " + name + " WITH(FORCE);")
 
 
-def ppa(query, psql, environment, root, statements, manifest):
+def ppa(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    root: Path,
+    statements: list,
+    manifest: dict[str, Any],
+):
     from tools.check_ppa_bookings_storage import run_checks as booking_checks
     from tools.check_ppa_temporal_storage import run_checks as temporal_checks
 
@@ -67,7 +85,14 @@ def ppa(query, psql, environment, root, statements, manifest):
         temporal_checks(native, manifest)
 
 
-def swaps(query, psql, environment, root, statements, manifest):
+def swaps(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    root: Path,
+    statements: list,
+    manifest: dict[str, Any],
+):
     from tools.check_whole_term_swap_schema import run_storage_checks
 
     with database(query, psql, environment, root, statements) as (native, _):
@@ -101,7 +126,14 @@ def swaps(query, psql, environment, root, statements, manifest):
         )
 
 
-def ordinary_swaps(query, psql, environment, root, statements, manifest):
+def ordinary_swaps(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    root: Path,
+    statements: list,
+    manifest: dict[str, Any],
+):
     from tools.check_swaps_storage import run_checks
 
     # This historical scalar writer has no explicit settlement contract. Its

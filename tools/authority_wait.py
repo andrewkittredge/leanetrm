@@ -1,7 +1,7 @@
 """A lock holder for checks of authority that ends while an operation waits; owned disposable clusters only."""
 
 
-def lock_holder(application, lock, ended, released=None):
+def lock_holder(application: str, lock: str, ended: str, released: str | None = None):
     """The statements of a session named `application` that takes `lock` and keeps it until some other session has
     waited for a lock it holds while `ended`, an SQL condition, was false, and `released`, by default the same
     condition, is true. It fails if the authority has ended with no session waiting, if a session first waits when

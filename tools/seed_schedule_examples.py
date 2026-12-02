@@ -1,5 +1,7 @@
 """Publish explicit synthetic date examples only in a verified owned preview."""
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
 from uuid import uuid5
@@ -9,7 +11,9 @@ from tools.preview_client import PreviewClient
 from tools.preview_fixture import CAT, RCAT, REV, RREV, WORKSPACE
 
 
-def seed_schedule_examples(url, run_id, owned_root, client=None):
+def seed_schedule_examples(
+    url: str, run_id: str, owned_root: Path, client: PreviewClient | None = None
+):
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()
@@ -88,7 +92,7 @@ def seed_schedule_examples(url, run_id, owned_root, client=None):
     return published
 
 
-def seed_date_plan(client, root):
+def seed_date_plan(client: PreviewClient, root: Path):
     """Publish the exact mappings used by the offline instrument compiler."""
     source = json.loads((root / "date-seed-input.json").read_text())
     compiled = json.loads((root / "date-seed.json").read_text())

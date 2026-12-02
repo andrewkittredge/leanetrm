@@ -1,9 +1,13 @@
 """Physical gas swing booking through HTTP and the authenticated native writer."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import check_guard
@@ -27,7 +31,13 @@ TABLES = (
 )
 
 
-def overload_guard(query, migration, number, guard, signatures):
+def overload_guard(
+    query: Callable[..., Any],
+    migration: Path,
+    number: str,
+    guard: str,
+    signatures: list[str],
+):
     changes = [
         (
             f"CREATE FUNCTION {signature.split('(')[0]}(boolean) RETURNS boolean LANGUAGE sql AS 'SELECT $1';",
@@ -38,14 +48,14 @@ def overload_guard(query, migration, number, guard, signatures):
     check_guard(query, migration.read_text(), number, guard, changes)
 
 
-def predecessor(query, migration):
+def predecessor(query: Callable[..., Any], migration):
     overload_guard(query, migration, "0403", "gas_swing_upgrade", [WRITER])
     check_upgrade_guard(
         query, migration, number="0403", guard="gas_swing_upgrade", signatures=[WRITER]
     )
 
 
-def period_predecessor(query, migration):
+def period_predecessor(query: Callable[..., Any], migration: Path):
     activated = [
         WRITER,
         SHAPE,
@@ -101,7 +111,15 @@ def period_predecessor(query, migration):
     return query(f"SELECT pg_get_functiondef('{SHAPE}'::regprocedure)")
 
 
-def overlapping_upgrade(client, query, manifest, prior, context, base, right):
+def overlapping_upgrade(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    prior,
+    context,
+    base,
+    right: dict[str, Any],
+):
     from tools.check_gas_exercise import amend_rights
     from tools.check_gas_swing_routes import upgraded_book_checks
 
@@ -157,14 +175,14 @@ def overlapping_upgrade(client, query, manifest, prior, context, base, right):
 
 
 def run_checks(
-    url,
-    query,
-    manifest,
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
     period_prior,
-    run_worker,
-    browse=None,
+    run_worker: Callable[[], None],
+    browse: Callable[[Any], Any] | None = None,
     *,
-    check_prefix,
+    check_prefix: Callable[[Any], None],
     book_native,
 ):
     client = PreviewClient(url)
@@ -233,14 +251,14 @@ def run_checks(
     signed_parcel(client, query, manifest, context, base)
     earned_cash_and_amendment(client, query, manifest, context, base)
 
-    def terms(trade):
+    def terms(trade: dict[str, Any]):
         return json.loads(
             query(
                 f"SELECT trading.gas_swing_terms('{manifest['catalogId']}','{trade['instrumentId']}')"
             )
         )
 
-    def book(body):
+    def book(body: dict[str, Any]):
         saved = client.call("gas/composition/book", body)
         assert client.call("gas/composition/book", body) == saved
         return saved
@@ -253,7 +271,7 @@ def run_checks(
             == []
         )
 
-    def cut(trade):
+    def cut(trade: dict[str, Any]):
         return client.call(
             "gas/quantities/read",
             {
@@ -436,7 +454,7 @@ def run_checks(
     binding = another["instrumentId"]
     original = saved["instrumentId"]
 
-    def incomplete_booking(overrides, pricing, expected):
+    def incomplete_booking(overrides: str, pricing: bool, expected: str):
         row = f"to_jsonb(r)||jsonb_build_object('instrument_id','{binding}'::uuid){overrides}"
         copy_pricing = (
             f"""INSERT INTO trading.gas_swing_pricing SELECT
@@ -460,7 +478,7 @@ def run_checks(
         WHERE instrument_id='{binding}' AND slot=0))"""
     incomplete_booking(exact_schedule, False, "swing_required_pricing")
 
-    def reject(original, rights, code):
+    def reject(original: dict[str, Any], rights: list[dict[str, Any]], code: str):
         invalid = {**original, "operationId": str(uuid4()), "swingRights": rights}
         assert (
             client.call("gas/composition/book", invalid, expected=422)["code"] == code
@@ -526,7 +544,7 @@ def run_checks(
         flush=True,
     )
 
-    def source_case(physical, code="swing_right"):
+    def source_case(physical: list[Any], code: str = "swing_right"):
         original = {**base, "operationId": str(uuid4()), "physicalSides": physical}
         book(original)
         reject(original, [right], code)
@@ -797,7 +815,7 @@ def run_checks(
         raise browser_failure
 
 
-def observed_operation(operation, read):
+def observed_operation(operation: Callable[[], Any], read: Callable[[], Any]):
     """Sample only the disposable fixture's own evidence while an ordinary operation is in flight."""
     from concurrent.futures import ThreadPoolExecutor
     from time import monotonic, sleep
@@ -868,7 +886,7 @@ def workload_routes(url, query, manifest, run_worker, api_pid, length):
     )
 
 
-def cancellation_elapsed(start, observed):
+def cancellation_elapsed(start: float, observed: float):
     elapsed = observed - start
     if elapsed > 1:
         raise AssertionError(
@@ -877,7 +895,7 @@ def cancellation_elapsed(start, observed):
     return elapsed
 
 
-def require_host_memory(api_kib, workers_kib):
+def require_host_memory(api_kib: int, workers_kib: dict[str, Any]):
     if api_kib > 2 * 1024**2:
         raise AssertionError(
             f"API RSS {api_kib} KiB exceeded the 2 GiB qualification threshold"
@@ -1315,7 +1333,7 @@ def workload_values(url, query, manifest, run_worker, samples, lengths):
     return values_to_verify, worker_peaks
 
 
-def kernel_workloads(root, dotnet, no_build):
+def kernel_workloads(root: Path, dotnet: str, no_build):
     import os
     import platform
     import subprocess

@@ -1,6 +1,8 @@
 """Independent mixed-portfolio crude risk oracles in an owned disposable database."""
 
+from collections.abc import Callable
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -8,7 +10,7 @@ from tools.preview_fixture import futures_brokers, trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def run_checks(url, receipt, *, run_worker):
+def run_checks(url: str, receipt: dict[str, Any], *, run_worker: Callable[..., Any]):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

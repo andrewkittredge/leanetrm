@@ -4,9 +4,11 @@ import json
 import os
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_margin_adoption import successor_grants
@@ -28,7 +30,7 @@ from tools.preview_fixture import fixture as baseline
 from tools.synthetic_side_calendars import all_dates_policy, side_calendar_policy
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     action_upgrade_checks(query, migration)
     if migration.name != "0289_lifecycle_swap_task_sources.sql":
         return
@@ -65,17 +67,32 @@ def upgrade_checks(query, migration):
         )
 
 
-def fixture(root):
+def fixture(root: Path):
     return baseline(root, fixing_frames=True)
 
 
 def checks(
-    query,
-    manifest,
-    economic_worker=None,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    economic_worker: Callable[[Any, dict[str, Any], Path, Any, dict[str, Any]], Any]
+    | None = None,
     *,
-    schedule_only=False,
-    cross_trade_checks=None,
+    schedule_only: bool = False,
+    cross_trade_checks: Callable[
+        [
+            Any,
+            dict[str, Any],
+            Any,
+            Any,
+            dict[str, Any],
+            dict[str, Any],
+            dict[str, Any],
+            Any,
+            Any,
+        ],
+        Any,
+    ]
+    | None = None,
 ):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -85,10 +102,10 @@ def checks(
     issuer = "https://preview.invalid"
     query(catalogue_fixture(manifest, issuer))
 
-    def lit(value):
+    def lit(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -97,7 +114,7 @@ def checks(
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def reject(body, code):
+    def reject(body: dict[str, int | str], code: str):
         try:
             call(f"SELECT lifecycle.save_swap_profile('{catalog}',{lit(body)});")
         except RuntimeError as error:
@@ -148,7 +165,7 @@ def checks(
     host = query("SHOW unix_socket_directories;")
     path = Path(host) / "lifecycle-swap-check.json"
 
-    def managed(packet):
+    def managed(packet: dict[str, Any]):
         path.write_text(json.dumps(dict(manifest=manifest, host=host, **packet)))
         path.chmod(0o600)
         checked = subprocess.run(
@@ -759,11 +776,18 @@ def checks(
 
 
 def scheduled_checks(
-    query, manifest, call, managed, booking, profile, policy, snapshot
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    managed: Callable[[dict[str, Any]], dict[str, Any]],
+    booking: dict[str, Any],
+    profile: dict[str, int | str],
+    policy: dict[str, int | str],
+    snapshot: str,
 ):
     catalog = manifest["catalogId"]
 
-    def lit(value):
+    def lit(value: dict[str, Any] | list):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     query(
@@ -779,7 +803,7 @@ def scheduled_checks(
         ["trader"],
     )
 
-    def close_inputs(frame_at):
+    def close_inputs(frame_at: str):
         """The exact retained frame's observations and curve members, as a close pins them."""
         frame = next(f for f in manifest["frames"] if f["at"] == frame_at)
         pinned = ",".join(repr(v) + "::uuid" for v in frame["observationIds"])
@@ -800,7 +824,7 @@ def scheduled_checks(
         ]
         return pins, members
 
-    def record_close(name, frame_at, day):
+    def record_close(name: str, frame_at: str, day: str):
         """Record the session's close for `day` at its 08:00 cutoff, pinning the frame observed by then."""
         inputs = close_inputs(frame_at)
         return call(
@@ -965,7 +989,7 @@ def scheduled_checks(
         "scope": "root",
     }
 
-    def register_complete(complete):
+    def register_complete(complete: bool):
         return call(
             f"SELECT security.register_market_close('{catalog}','{other}','{uuid4()}','Synthetic selected source matrix','synthetic_swap_second_source','2021-01-15','2021-01-15T08:00:00Z',"
             f"{lit([anchor_pin] + (pins if complete else []))},{lit([anchor_member] + ([{**m, 'scope': 'retained'} for m in members] if complete else []))});"
@@ -976,7 +1000,7 @@ def scheduled_checks(
         {"snapshotId": snapshot, "booking": {**booking, "operationId": str(uuid4())}}
     )["LIFECYCLE_SWAP_BOOKED"]
 
-    def configure(trade, membership=1):
+    def configure(trade: dict[str, Any], membership: int = 1):
         saved_period = {
             **saved,
             "operationId": str(uuid4()),
@@ -1065,7 +1089,7 @@ def scheduled_checks(
         "code": "test_gas_quantity",
     }
 
-    def fixed(price):
+    def fixed(price: str):
         return {
             "calendarPolicy": all_dates_policy(observation=False),
             "basis": "period_total",

@@ -1,17 +1,28 @@
 """Independent cashout fixing, prefix rounding and immutable-bank examples."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 PRESERVE = "preserve_unallocated_source_quantity_v1"
 
 
-def _literal(value):
+def _literal(value: dict[str, int | str]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[str], Any],
+    capture: Callable[..., Any],
+    read: Callable[[Any, Any], Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     account = packet["accountId"]
     terms = packet["cashoutTerms"]
@@ -96,7 +107,18 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
     return results
 
 
-def _cohort(query, capture, read, record, amend, catalog, account, terms, packet, case):
+def _cohort(
+    query: Callable[..., Any],
+    capture: Callable[..., Any],
+    read,
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    catalog: str,
+    account,
+    terms: dict[str, Any],
+    packet,
+    case: dict[str, Any],
+):
     tag = "synthetic_operator_fixing_" + case["tag"]
     point = str(uuid4())
     query(
@@ -312,7 +334,7 @@ def _cohort(query, capture, read, record, amend, catalog, account, terms, packet
     }
 
 
-def _body(source, observation):
+def _body(source: dict[str, Any], observation: str):
     claim = source["claim"]
     return {
         "implementation": "gas_operator_quantity_reconciliation_v1",
@@ -350,7 +372,14 @@ def _body(source, observation):
     }
 
 
-def _heads(source, ids, amounts, totals, observation, revision):
+def _heads(
+    source: dict[str, Any],
+    ids: list,
+    amounts: list[Any] | str,
+    totals: list[str] | str | None,
+    observation: str,
+    revision: int,
+):
     rows = source["settlements"]
     assert [row["id"] for row in rows] == ids
     assert [row["expectedRevision"] for row in rows] == [revision, revision]
@@ -372,7 +401,17 @@ def _heads(source, ids, amounts, totals, observation, revision):
     )
 
 
-def reverse_order(query, capture, read, record, amend, catalog, account, terms, packet):
+def reverse_order(
+    query: Callable[..., Any],
+    capture: Callable[..., Any],
+    read,
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    catalog: str,
+    account,
+    terms: dict[str, Any],
+    packet,
+):
     tag = "synthetic_operator_native_prefix_order"
     point = str(uuid4())
     query(

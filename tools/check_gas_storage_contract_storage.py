@@ -2,7 +2,9 @@
 """Independent native gas storage contract booking, plan revision and position-read checks."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -15,7 +17,7 @@ BOOKED_AT, LATER = "2020-12-15T16:00:00Z", "2020-12-16T16:00:00Z"
 GAS = identity("5", 8)
 
 
-def gas_day(day):
+def gas_day(day: int):
     return {
         "gasDay": f"2021-02-0{day}",
         "startsAt": f"2021-02-0{day}T00:00:00.000000Z",
@@ -26,10 +28,10 @@ def gas_day(day):
     }
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
 
-    def runtime(sql, actor="trader"):
+    def runtime(sql: str, actor: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{actor}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',120);"
@@ -41,7 +43,7 @@ def run_checks(query, manifest):
             + "COMMIT;"
         )
 
-    def reject(sql, code, actor="trader"):
+    def reject(sql: str, code: str, actor: str = "trader"):
         try:
             runtime(sql, actor)
         except RuntimeError as error:
@@ -53,7 +55,7 @@ def run_checks(query, manifest):
 
     literal = lambda value: json.dumps(value).replace("'", "''")
 
-    def book(body, prepared):
+    def book(body: dict[str, dict[str, Any] | str], prepared: dict[str, Any]):
         return f"SELECT security.book_gas_storage('{catalog}','{literal(body)}'::jsonb,'{literal(prepared)}'::jsonb,'{BOOKED_AT}');"
 
     record = lambda body, at=BOOKED_AT: (
@@ -154,7 +156,7 @@ def run_checks(query, manifest):
     }
     before = counts()
 
-    def refuse(code, change, target="body"):
+    def refuse(code: str, change: Callable[[Any], Any], target: str = "body"):
         changed_body, changed_prepared = deepcopy(body), deepcopy(prepared)
         change(changed_body if target == "body" else changed_prepared)
         reject(book(changed_body, changed_prepared), code)
@@ -357,7 +359,7 @@ def run_checks(query, manifest):
     }
     held = counts()
 
-    def refuse_plan(code, change):
+    def refuse_plan(code: str, change: Callable[[Any], Any]):
         changed_plan = deepcopy(plan)
         change(changed_plan)
         reject(record(changed_plan), code)
@@ -450,7 +452,7 @@ def run_checks(query, manifest):
                 "A retained gas storage fact was rewritten: " + statement
             )
 
-    def read(day, trades="NULL", actor="trader"):
+    def read(day: str, trades: str = "NULL", actor: str = "trader"):
         context = runtime(
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )

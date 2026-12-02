@@ -1,9 +1,10 @@
 """Project-authored certificate reference rows for the named inventory checks."""
 
 from datetime import UTC
+from typing import Any
 
 
-def extend(reference, market, security, manifest):
+def extend(reference: str, market, security, manifest: dict[str, Any]):
     catalog = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]
     key = f"'{catalog}','{revision}'"

@@ -3,11 +3,20 @@
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest, psql, environment, claim):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    claim: dict[str, Any],
+):
     service = query(
         "SELECT principal_id FROM automation.workers WHERE login='pilot_fixture_scheduler';"
     )

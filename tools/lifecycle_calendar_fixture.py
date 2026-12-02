@@ -1,9 +1,11 @@
 """Independent synthetic calendar publication and lifecycle authority probes."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def independent_calendar(query, manifest):
+def independent_calendar(query: Callable[..., Any], manifest: dict[str, Any]):
     reference = manifest["referenceCatalogId"]
     source, definition, revision = (str(uuid4()) for _ in range(3))
     query(f"""BEGIN;
@@ -23,7 +25,12 @@ def independent_calendar(query, manifest):
     }
 
 
-def check_calendar_authority(query, manifest, source, statements):
+def check_calendar_authority(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    source,
+    statements: list[tuple[str, str]],
+):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

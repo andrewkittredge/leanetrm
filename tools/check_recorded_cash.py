@@ -5,10 +5,12 @@ import math
 import re
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
 from fractions import Fraction
 from statistics import NormalDist
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -22,18 +24,18 @@ GREEKS = {
 }
 
 
-def value(money):
+def value(money: dict[str, Any]):
     """An exact report amount; the report states no display text of its own."""
     assert set(money) == {"amount", "currency"}, money
     return Fraction(money["amount"])
 
 
-def exact(estimate):
+def exact(estimate: dict[str, Any]):
     """One exact step of a finite-difference estimate."""
     return Fraction(int(estimate["numerator"]), int(estimate["denominator"]))
 
 
-def effect_matches(effect, terms):
+def effect_matches(effect: dict[str, Any], terms: list):
     """A Greek effect over these estimates: no amount when none is available, otherwise the sum of the available ones."""
     missing = [k for k in terms if k["amount"] is None]
     assert effect["unavailableEstimates"] == len(missing) and all(
@@ -48,7 +50,14 @@ def effect_matches(effect, terms):
     return len(missing)
 
 
-def check_option_strip(report, opening, closing, months, options, selection):
+def check_option_strip(
+    report: dict[str, Any],
+    opening: dict[str, Any],
+    closing,
+    months: list,
+    options: dict,
+    selection: dict[str, Any],
+):
     """One call on each of a few underlying futures months of two curves, held across both closes, under one bump selection.
     Each option is at the money, where its tree value bends. Two price steps put its half, nominal and double steps on one,
     two and four whole steps. Four put its double step eight steps out, where its gamma estimate lies more than 2% below its nominal."""
@@ -273,7 +282,7 @@ def check_option_strip(report, opening, closing, months, options, selection):
         ), evidence["payments"][:1]
 
 
-def working_frame_at(workspace, at):
+def working_frame_at(workspace: dict[str, Any], at: str):
     """Recorded closes can share the cash fixture's valuation instant but carry different market inputs."""
     instant = datetime.fromisoformat(at)
     matches = [
@@ -289,7 +298,12 @@ def working_frame_at(workspace, at):
     return matches[0]
 
 
-def run_checks(url, query, manifest, verify_persistence=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest,
+    verify_persistence: Callable[[Any], None] | None = None,
+):
     base = PreviewClient(url)
     base.bootstrap()
     c = PreviewClient(url, "exchange")
@@ -337,7 +351,9 @@ def run_checks(url, query, manifest, verify_persistence=None):
     booked = c.call("options/book", terms)
     owed = -Decimal(option["multiplier"]) * 2
 
-    def premium(trade=booked, knowledge=None):
+    def premium(
+        trade: dict[str, Any] = booked, knowledge: dict[str, str] | None = None
+    ):
         view = {
             "mode": "trades",
             "bookIds": [book],
@@ -485,10 +501,10 @@ def run_checks(url, query, manifest, verify_persistence=None):
         flush=True,
     )
 
-    def quote(value):
+    def quote(value: str):
         return "'" + str(value).replace("'", "''") + "'"
 
-    def token(seconds):
+    def token(seconds: int):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://exchange-preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',{seconds});"
@@ -523,7 +539,7 @@ def run_checks(url, query, manifest, verify_persistence=None):
         "policy",
     ]
 
-    def expiry_check(body, label):
+    def expiry_check(body: dict[str, int | str], label: str):
         owner_name = "cash_owner_" + uuid4().hex
         waiter_name = "cash_waiter_" + uuid4().hex
         failures = []
@@ -661,7 +677,7 @@ def run_checks(url, query, manifest, verify_persistence=None):
     assert report["engineVersion"] and report["valuationPolicy"]
 
     # The report states each date's recorded close, or none for a working snapshot, and that the request named the clock.
-    def states(stated, listed):
+    def states(stated: dict[str, Any], listed: dict[str, Any]):
         close = listed.get("close")
         return (
             stated is None
@@ -972,12 +988,18 @@ def run_checks(url, query, manifest, verify_persistence=None):
         "WHERE r.permission='AmendTrade' AND p.code IN('ReadGasOwnedHoldings','RecordGasOwnedHoldings','ConfigureGasOwnedHoldings') ON CONFLICT DO NOTHING;"
     )
 
-    def native(sql):
+    def native(sql: str):
         return query(
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token(60)}');{sql}COMMIT;"
         )
 
-    def owned(account, action, body, at, policy="NULL,NULL"):
+    def owned(
+        account: str,
+        action: str,
+        body: dict[str, Any],
+        at: str,
+        policy: str = "NULL,NULL",
+    ):
         return json.loads(
             native(
                 f"SELECT security.record_gas_owned('{cat}','{uuid4()}','{action}','{account}',{quote(json.dumps(body))}::jsonb,'{at}',"
@@ -1069,7 +1091,7 @@ def run_checks(url, query, manifest, verify_persistence=None):
         policy=f"'{title_policy}',1",
     )
 
-    def whole_books(opening, closing, books):
+    def whole_books(opening, closing, books: list[str]):
         return {
             **request,
             "knownAt": c.call("options/catalog", context)["context"]["knownAt"],

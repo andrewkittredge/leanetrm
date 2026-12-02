@@ -98,7 +98,7 @@ class SwingOracleChecks(unittest.TestCase):
 
                 process.poll.side_effect = lambda: None if readings else 0
 
-                def wait(timeout=None):
+                def wait(timeout: int | None = None):
                     if timeout is not None:
                         raise subprocess.TimeoutExpired(["worker"], timeout)
                     return process.returncode
@@ -248,7 +248,7 @@ class SwingOracleChecks(unittest.TestCase):
                 ]
                 process.poll.side_effect = lambda: process.returncode
 
-                def finish(timeout=None):
+                def finish(timeout: int | None = None):
                     if timeout is not None:
                         self.assertGreater(timeout, 0)
                         self.assertLessEqual(timeout, 1)

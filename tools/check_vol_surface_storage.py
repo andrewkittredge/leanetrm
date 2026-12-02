@@ -6,7 +6,9 @@ import hashlib
 import json
 import threading
 import time
-from uuid import uuid4
+from collections.abc import Callable
+from typing import Any
+from uuid import UUID, uuid4
 
 MODEL = "smile_quadratic_log_moneyness_v1"
 POLICY = "american_futures_option_crr_v1"
@@ -14,7 +16,7 @@ FORMULA = "european_futures_option_black76_v1"
 RECORD = "trading.record_vol_surface_revision(uuid,uuid,uuid,jsonb,date,text,text,uuid,uuid,timestamptz,uuid[],jsonb,text)"
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
     frame_at = manifest["frames"][0]["at"]
     day = frame_at[:10]
@@ -43,25 +45,25 @@ def run_checks(query, manifest):
     )
     first_frame = str(uuid4())
 
-    def check(name, condition, actual=None):
+    def check(name: str, condition: bool, actual: tuple | None = None):
         assert condition, f"{name}: {actual}"
         print("PASS " + name, flush=True)
 
-    def digest(surface):
+    def digest(surface: dict[str, Any]):
         return hashlib.sha256(json.dumps(surface, sort_keys=True).encode()).hexdigest()
 
     def record(
-        request,
-        inputs,
-        surface,
-        sha=None,
-        frame=first_frame,
-        close=None,
-        valuation=frame_at,
-        model=MODEL,
-        null=None,
-        policy=POLICY,
-        key=None,
+        request: UUID | str,
+        inputs: list[str],
+        surface: dict[str, Any],
+        sha: str | None = None,
+        frame: UUID | str = first_frame,
+        close: UUID | None = None,
+        valuation: str = frame_at,
+        model: str = MODEL,
+        null: str | None = None,
+        policy: str = POLICY,
+        key: str | None = None,
     ):
         """The internal recording a risk worker's finish path makes, run here as the owning connection, at a working
         snapshot unless a close is named; `null` names one argument passed as SQL NULL."""
@@ -84,12 +86,12 @@ def run_checks(query, manifest):
             arguments[null] = "NULL"
         return f"SELECT trading.record_vol_surface_revision({','.join(arguments.values())})"
 
-    def rejection(body, code, state="P0001"):
+    def rejection(body: str, code: str | None, state: str = "P0001"):
         """A block that fails unless body raises this SQLSTATE (and message)."""
         guard = "" if code is None else f"IF SQLERRM<>'{code}' THEN RAISE;END IF;"
         return f"DO $$ BEGIN {body};RAISE EXCEPTION 'Expected rejection';EXCEPTION WHEN SQLSTATE '{state}' THEN {guard}END $$;"
 
-    def refused(statement, code, state="P0001"):
+    def refused(statement: str, code: str, state: str = "P0001"):
         return (
             query(
                 f"BEGIN;{rejection('PERFORM ' + statement.removeprefix('SELECT '), code, state)}ROLLBACK;"
@@ -109,7 +111,7 @@ def run_checks(query, manifest):
             f"'{manifest['identityIssuer']}','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
         )
 
-    def trader(statements, end="COMMIT"):
+    def trader(statements: str, end: str = "COMMIT"):
         return query(
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token()}');{statements}{end};"
         )
@@ -123,9 +125,9 @@ def run_checks(query, manifest):
         return f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{frame_at}');"
 
     def reading(
-        key=None,
+        key: str | None = None,
         date=None,
-        model=MODEL,
+        model: str = MODEL,
         close=None,
         valuation=frame_at,
         pins=observations,
@@ -138,7 +140,9 @@ def run_checks(query, manifest):
     def read(context, **key):
         return trader(bound(context) + f"SELECT {reading(**key)};", "ROLLBACK")
 
-    def read_refused(context, code, state="P0001", setup="", **key):
+    def read_refused(
+        context, code: str | None, state: str = "P0001", setup: str = "", **key
+    ):
         return (
             trader(
                 bound(context)
@@ -154,7 +158,7 @@ def run_checks(query, manifest):
     # A revision is recorded under the numerical policy of its product's exercise style, and under no other (D449). The
     # example's products are American and its reference rows are sealed, so the second product is stated as European for
     # one rolled-back transaction, with the sealed rows' guards set aside for that one change only.
-    def as_european(statement):
+    def as_european(statement: str):
         return (
             "SET LOCAL session_replication_role=replica;UPDATE ref_data.futures_option_products SET exercise_style='european' "
             f"WHERE(catalog_id,revision_id,code)=('{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','nymex_lo');"
@@ -215,7 +219,7 @@ def run_checks(query, manifest):
     # Two connections fit the same key from the same pinned inputs: the publication lock serializes them on the key.
     results = {}
 
-    def session(name, request, hold):
+    def session(name: str, request: str, hold: str):
         results[name] = json.loads(
             query(
                 f"BEGIN;{record(request, first_inputs, first_surface)};{hold}COMMIT;"
@@ -516,7 +520,7 @@ def run_checks(query, manifest):
         is not None,
     )
 
-    def withdrawn(table):
+    def withdrawn(table: str):
         return f"RESET SESSION AUTHORIZATION;DELETE FROM security.{table};SET SESSION AUTHORIZATION preview_runtime;"
 
     check(

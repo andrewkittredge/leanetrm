@@ -1,18 +1,25 @@
 """Owned full-reference comparisons, consent custody and complete measured work."""
 
+from __future__ import annotations
+
 import json
 import os
 import platform
 import statistics
 import time
+from collections.abc import Callable
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.native_read_transport import select_owned_inputs
 from tools.preview_fixture import futures_brokers
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def upgrade_checks(query, migration):
+
+def upgrade_checks(query: Callable[[str], Any], migration: str):
     guard = migration[: migration.index("CREATE OR REPLACE FUNCTION")]
     for name in ("retain_monte_carlo", "summary"):
         signature = f"risk.{name}(risk.jobs)"
@@ -48,7 +55,13 @@ def upgrade_checks(query, migration):
     )
 
 
-def selected(profile, request, *, validation=64, fallback=False):
+def selected(
+    profile,
+    request: dict[str, dict[str, int | str]],
+    *,
+    validation: int | str = 64,
+    fallback: bool = False,
+):
     h = profile["hybrid"]
     return {
         **request,
@@ -75,7 +88,7 @@ def economic(study):
     return result
 
 
-def admission_checks(query, manifest, job_id):
+def admission_checks(query: Callable[[Any], Any], manifest: dict[str, Any], job_id):
     row = json.loads(
         query(
             f"SELECT jsonb_build_object('request',request,'frame',frame,'context',context_id,'revision',revision_id,'at',valuation_at,'input',jsonb_build_object('id',context_id,'effective_on',input_business_on,'known_at',input_known_at,'system_id',input_system_id,'timeline',input_timeline)) FROM risk.jobs WHERE id='{job_id}';"
@@ -143,7 +156,15 @@ def admission_checks(query, manifest, job_id):
     )
 
 
-def run_checks(c, profile, request, reference, query, manifest, run_worker):
+def run_checks(
+    c: PreviewClient,
+    profile,
+    request,
+    reference: dict[str, Any],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    run_worker: Callable[..., Any],
+):
     spec = selected(profile, request)
     direct = c.call("portfolio/risk/monte-carlo", spec)
     v = direct["monteCarlo"]
@@ -287,7 +308,7 @@ def run_checks(c, profile, request, reference, query, manifest, run_worker):
     )
 
 
-def option_checks(url, manifest, run_worker):
+def option_checks(url: str, manifest, run_worker: Callable[..., Any]):
     """Exact zero-error policy on a nonlinear option must refuse unless opted in."""
     from tools.check_futures_option_lifecycle import side_lots
     from tools.preview_client import PreviewClient

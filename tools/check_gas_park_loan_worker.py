@@ -4,7 +4,9 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -14,7 +16,7 @@ from tools.gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejec
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def differences(expected, actual, path="$"):
+def differences(expected, actual, path: str = "$"):
     if isinstance(expected, dict) and isinstance(actual, dict):
         return [
             item
@@ -38,7 +40,7 @@ def differences(expected, actual, path="$"):
     return [] if expected == actual else [path]
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     f = ParkLoanFixture(query, manifest)
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory.name.startswith("oetrm-ref-")
@@ -79,7 +81,7 @@ def checks(query, manifest):
     )
     config.chmod(0o600)
 
-    def managed(path, verify=False):
+    def managed(path: Path, verify: bool = False):
         result = subprocess.run(
             [
                 dotnet,
@@ -101,14 +103,14 @@ def checks(query, manifest):
         return json.loads(path.with_suffix(".price-worker.json").read_text())
 
     def submit(
-        booked,
+        booked: dict[str, Any],
         book,
-        exposure,
-        fee,
-        components,
-        label,
-        native=True,
-        selected_trade=False,
+        exposure: int,
+        fee: int,
+        components: int,
+        label: str,
+        native: bool = True,
+        selected_trade: bool = False,
     ):
         packet = {
             "host": str(directory),
@@ -173,7 +175,7 @@ def checks(query, manifest):
                 ), "Service discovery escaped its source-known book/trade scope."
         return path, saved
 
-    def run(path, saved):
+    def run(path, saved: dict[str, Any]):
         counts = query(
             "SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM market_data.observations),"
             "(SELECT count(*) FROM trading.gas_park_loan_commands),(SELECT count(*) FROM trading.gas_owned_commands))::text;"
@@ -206,7 +208,7 @@ def checks(query, manifest):
             "(SELECT count(*) FROM trading.gas_park_loan_commands),(SELECT count(*) FROM trading.gas_owned_commands))::text;"
         )
 
-    def scope_probes(path, saved):
+    def scope_probes(path: Path, saved: dict[str, Any]):
         packet = json.loads(path.read_text())
         args = [
             f"'{f.catalog}'",
@@ -219,14 +221,14 @@ def checks(query, manifest):
             else "ARRAY[]::uuid[]",
         ]
 
-        def probe_call(sql):
+        def probe_call(sql: str):
             query(
                 f"SET SESSION AUTHORIZATION {login};BEGIN;DO $probe$ DECLARE j jsonb;BEGIN "
                 f"j=risk.claim(30,'{saved['engineVersion']}');PERFORM risk.bind(coalesce(j->>'id',j->>'jobId')::uuid,(j->>'leaseToken')::uuid);"
                 f"PERFORM {sql};END$probe$;ROLLBACK;"
             )
 
-        def probe(arguments):
+        def probe(arguments: list[str]):
             probe_call(f"security.gas_park_loan_directory({','.join(arguments)})")
 
         probe(args)
@@ -352,7 +354,7 @@ def checks(query, manifest):
         )
         return alternate, deadline
 
-    def expired_authority(path, saved, alternate, deadline):
+    def expired_authority(path: Path, saved: dict[str, Any], alternate, deadline):
         packet = json.loads(path.read_text())
         generation = query("SELECT generation FROM security.epoch;")
         query(
@@ -389,7 +391,7 @@ def checks(query, manifest):
             flush=True,
         )
 
-    def actor_authority(saved):
+    def actor_authority(saved: dict[str, Any]):
         original = query(
             "SELECT principal_id FROM security.identity_bindings WHERE subject='trader';"
         )

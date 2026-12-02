@@ -1,20 +1,29 @@
 """Behavior checks for the authenticated custom-curve operations in an owned preview."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from decimal import Decimal
+from pathlib import Path
 from statistics import median
 from time import perf_counter
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def check_generation_savers(query, catalog, curve, generation, token):
+def check_generation_savers(
+    query: Callable[[Any], Any],
+    catalog: str,
+    curve,
+    generation,
+    token: Callable[..., Any],
+):
     """Each draft generation names who saved it (D260): a person, or the assistant with the turn and step that saved it.
     `curve` has a published version 1 and a draft version 2 at `generation`, each generation saved by the editor through the
     API; `token(profile)` issues a request context."""
 
-    def refused(sql, errcode, profile=None):
+    def refused(sql: str, errcode: str, profile: str | None = None):
         bind = (
             f"SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token(profile)}');"
             if profile
@@ -31,7 +40,14 @@ def check_generation_savers(query, catalog, curve, generation, token):
         for subject in ("editor", "approver")
     )
 
-    def row(version, generation, saved_by, turn="NULL", step="NULL", actor=editor):
+    def row(
+        version: int,
+        generation: int,
+        saved_by: str,
+        turn: str = "NULL",
+        step: str = "NULL",
+        actor: str = editor,
+    ):
         return (
             f"INSERT INTO market_data.custom_curve_generation_savers VALUES('{catalog}','{curve}',{version},{generation},'{saved_by}',"
             f"'{actor}',{turn},{step})"
@@ -95,7 +111,14 @@ def check_generation_savers(query, catalog, curve, generation, token):
     )
 
 
-def run_checks(url, query=None, manifest=None, pg_log=None, *, check_budget=False):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any] | None = None,
+    manifest: dict[str, Any] | None = None,
+    pg_log: Path | None = None,
+    *,
+    check_budget: bool = False,
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})
@@ -712,7 +735,7 @@ def run_checks(url, query=None, manifest=None, pg_log=None, *, check_budget=Fals
             == "1"
         )
 
-        def token(profile="editor"):
+        def token(profile: str = "editor"):
             return query(
                 f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
             )
@@ -754,7 +777,7 @@ def run_checks(url, query=None, manifest=None, pg_log=None, *, check_budget=Fals
             "panel_weights",
         ]
 
-        def copied(table):
+        def copied(table: str):
             columns = query(
                 f"SELECT string_agg(column_name,',' ORDER BY ordinal_position) FROM information_schema.columns "
                 f"WHERE table_schema='market_data' AND table_name='custom_curve_{table}';"

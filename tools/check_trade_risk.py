@@ -1,12 +1,26 @@
 """Selected-trade scope checks for the owned product fixtures; no production target."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 
 def selected_scope(
-    client, request, trade, whole, *, run_worker=None, bindings=None, timeout=60
+    client: PreviewClient,
+    request: dict[str, Any],
+    trade,
+    whole: dict[str, Any],
+    *,
+    run_worker: Callable[..., Any] | None = None,
+    bindings: list | None = None,
+    timeout: int = 60,
 ):
     catalog = client.call(
         "portfolio/risk/catalog",
@@ -69,7 +83,14 @@ def selected_scope(
     )
 
 
-def joint_scope(client, selected, oracle, *, run_worker=None, timeout=60):
+def joint_scope(
+    client: PreviewClient,
+    selected: dict[str, Any],
+    oracle: dict[str, Any],
+    *,
+    run_worker: Callable[..., Any] | None = None,
+    timeout: int = 60,
+):
     """Shared named/FD PV oracles exercise every selected product, including nonlinear options."""
     bump = selected["bumps"][0]
     shifts = [

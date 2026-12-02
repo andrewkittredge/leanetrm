@@ -4,8 +4,10 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_park_loan_worker import differences
@@ -20,7 +22,7 @@ from tools.gas_park_loan_fixture import literal
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     print("Loaded custody migrations into the owned disposable cluster.", flush=True)
     f = CustodyFixture(query, manifest)
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
@@ -67,7 +69,7 @@ def checks(query, manifest):
     )
     config.chmod(0o600)
 
-    def managed(path, verify=False, native=False):
+    def managed(path: Path, verify: bool = False, native: bool = False):
         result = subprocess.run(
             [
                 dotnet,
@@ -93,16 +95,16 @@ def checks(query, manifest):
         return json.loads(path.with_suffix(".custody-price-worker.json").read_text())
 
     def submit(
-        booked,
-        book,
-        fee,
-        label,
+        booked: dict[str, Any],
+        book: str,
+        fee: str,
+        label: str,
         *,
-        selected=True,
+        selected: bool = True,
         opening_context=None,
         close_id=None,
-        native_ownership=False,
-        exposure=0,
+        native_ownership: bool = False,
+        exposure: int = 0,
     ):
         packet = {
             "host": str(directory),
@@ -144,7 +146,7 @@ def checks(query, manifest):
         path.chmod(0o600)
         return path, managed(path)
 
-    def pnl(booked, book, label):
+    def pnl(booked: dict[str, Any], book: str, label: str):
         packet = {
             "host": str(directory),
             "manifest": manifest,
@@ -165,7 +167,7 @@ def checks(query, manifest):
         path.chmod(0o600)
         managed(path, native=True)
 
-    def run(path, saved):
+    def run(path, saved: dict[str, Any]):
         before = query(
             "SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM market_data.observations),"
             "(SELECT count(*) FROM trading.gas_park_custody_commands),(SELECT count(*) FROM settlement_data.cash_payment_commands))::text;"

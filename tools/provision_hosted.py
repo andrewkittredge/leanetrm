@@ -11,13 +11,14 @@ import secrets
 import subprocess
 from datetime import date
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
 KEY_FILES = ("credential.key", "credential-retry.key")
 
 
-def credential_keys(directory, uid, gid):
+def credential_keys(directory, uid: int, gid: int):
     """Writes the page assistant's two 32-byte credential key files into a private directory, owned by the account the API
     runs as and readable by it alone (docs/ai-assistant.md §5.2, §11). Each appears only once complete: written to a
     temporary file, flushed to disk and linked into place, which never replaces a file. Neither may exist already, and no
@@ -61,7 +62,13 @@ def credential_keys(directory, uid, gid):
 
 
 def prepare(
-    origin, installation, tzdb, directory, collection=None, *, clock_publication=None
+    origin: str,
+    installation: str,
+    tzdb: str,
+    directory: Path,
+    collection: dict[str, Any] | None = None,
+    *,
+    clock_publication: tuple | None = None,
 ):
     parsed = urlparse(origin)
     if (

@@ -1,10 +1,12 @@
 """Raw publication rechecks exact clock/calendar scope; replay creates no new fact."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, ref, revision, tenant, workspace = (
         manifest[k]
         for k in (

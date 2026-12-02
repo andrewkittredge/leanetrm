@@ -1,17 +1,21 @@
 """Publish D334 close sessions and grants for owned synthetic checks."""
 
+from __future__ import annotations
+
 import hashlib
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
 def draft(
-    code,
-    calendar,
-    cutoff="17:30",
-    curves=("future",),
-    effective=("2020-12-01", "2021-12-01"),
+    code: str,
+    calendar: str,
+    cutoff: str = "17:30",
+    curves: list[str] | tuple = ("future",),
+    effective: tuple[str, str] = ("2020-12-01", "2021-12-01"),
 ):
     return {
         "code": code,
@@ -24,7 +28,9 @@ def draft(
     }
 
 
-def publish(editor, approver, body):
+def publish(
+    editor: PreviewClient, approver: PreviewClient, body: dict[str, list[str] | str]
+):
     """Save a draft and publish it; returns the published version."""
     saved = editor.call(
         "close-sessions/save", {"requestId": str(uuid4()), "draft": body}
@@ -38,13 +44,19 @@ def publish(editor, approver, body):
     )
 
 
-def principal(query, manifest, login):
+def principal(query: Callable[[Any], Any], manifest: dict[str, Any], login: str):
     return query(
         f"SELECT principal_id FROM security.workspace_memberships WHERE(tenant_id,workspace_id,login_handle)=('{manifest['tenantId']}','{manifest['workspaceId']}','{login}');"
     )
 
 
-def grant(admin, query, manifest, login, session):
+def grant(
+    admin: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    login: str,
+    session: str,
+):
     return admin.call(
         "close-sessions/grants",
         {
@@ -58,16 +70,16 @@ def grant(admin, query, manifest, login, session):
 
 
 def sql_session(
-    query,
-    manifest,
-    code,
-    calendar,
-    cutoff,
-    curves,
-    logins,
-    revision=None,
-    effective=("2020-12-01", "2021-12-01"),
-    curve_sources=None,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    code: str,
+    calendar: str,
+    cutoff: str,
+    curves: list[str],
+    logins: list[str],
+    revision: str | None = None,
+    effective: tuple[str, str] = ("2020-12-01", "2021-12-01"),
+    curve_sources: dict[str, Any] | None = None,
 ):
     """Publish a session over an exact definition revision directly, with grants, for checks that build their own bundle."""
     catalog, revision = manifest["catalogId"], revision or manifest["revisionId"]
@@ -92,7 +104,14 @@ def sql_session(
 _published, _granted, _clients = set(), set(), {}
 
 
-def record(who, frame, name, login="approver", request_id=None, expected=200):
+def record(
+    who: PreviewClient,
+    frame: dict[str, Any],
+    name: str,
+    login: str = "approver",
+    request_id: str | None = None,
+    expected: int = 200,
+):
     """Record a close of a frame for its business day in a synthetic UTC session at the frame's time of day and curves,
     publishing that session and granting the recorder once per preview. Built-in closes keep their own sessions. A check
     expecting a refusal passes its status, so the recording reaches the refusal past the session grant."""
@@ -100,7 +119,7 @@ def record(who, frame, name, login="approver", request_id=None, expected=200):
     cutoff = frame["at"][11:16]
     code = f"test_close_{cutoff.replace(':', '')}_{hashlib.sha256(','.join(curves).encode()).hexdigest()[:8]}"
 
-    def client(profile):
+    def client(profile: str):
         # One helper session per preview, switched between profiles: the preview caps the sessions a run may open.
         if who.url not in _clients:
             value = PreviewClient(who.url)
@@ -148,7 +167,7 @@ def record(who, frame, name, login="approver", request_id=None, expected=200):
     )
 
 
-def grant_member(admin, login, session):
+def grant_member(admin: PreviewClient, login: str, session: str):
     """Grant a workspace member, found by login in the access directory, a session's recording authority."""
     member = next(m for m in admin.call("admin")["members"] if m["login"] == login)
     return admin.call(

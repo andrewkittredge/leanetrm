@@ -2,14 +2,16 @@
 
 import base64
 import json
-from uuid import uuid4
+from collections.abc import Callable
+from typing import Any
+from uuid import UUID, uuid4
 
 from tools.check_booked_side_programs import runtime_query
 from tools.check_reference_editing import main
 from tools.preview_fixture import blank_agreement_pdf, trade_booking, trading_fixture
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
     query(trading_fixture(catalog, bilateral_products=[]))
     party = trade_booking()
@@ -23,7 +25,7 @@ def checks(query, manifest):
             )
         )
 
-    def save(body, who, request=None):
+    def save(body: dict[str, Any], who: str, request: UUID | None = None):
         value = json.dumps(body).replace("'", "''")
         return json.loads(
             run(
@@ -32,7 +34,7 @@ def checks(query, manifest):
             )
         )
 
-    def refused(work, code):
+    def refused(work: Callable[[], Any], code: str):
         try:
             work()
         except RuntimeError as error:
@@ -185,7 +187,7 @@ def checks(query, manifest):
         "effective_at": "2020-12-02T00:00:00+00:00",
     }
 
-    def commercial(before, after):
+    def commercial(before: dict[str, Any], after: dict[str, Any]):
         answer = query(
             f"SELECT desk.commercial_change('{json.dumps(before)}'::jsonb,'{json.dumps(after)}'::jsonb);"
         )

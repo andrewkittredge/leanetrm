@@ -1,12 +1,22 @@
 """EOD typed-price and DST custody checks in the caller's owned disposable database."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import datetime
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(c, query, scope, catalog, original_history, statistical, run_worker):
+def run_checks(
+    c,
+    query,
+    scope,
+    catalog: dict[str, Any],
+    original_history: dict[str, Any],
+    statistical: dict[str, Any],
+    run_worker: Callable[..., Any],
+):
     factor = original_history["manifest"]["columns"][0]["mapping"]["factor"]
     series, refs = factor["input"]["series"], factor["source"]["revision"]
     for date, at, value in [

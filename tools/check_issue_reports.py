@@ -2,6 +2,8 @@
 
 import json
 import time
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -9,14 +11,14 @@ from tools.check_reference_editing import main
 REPOSITORY = "synthetic-owner/synthetic-tracker"
 
 
-def link(number, repository=REPOSITORY):
+def link(number: int, repository: str = REPOSITORY):
     return f"https://github.com/{repository}/issues/{number}"
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
 
-    def call(profile, sql, kind="human_interactive"):
+    def call(profile: str, sql: str, kind: str = "human_interactive"):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','{kind}','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -24,14 +26,14 @@ def run_checks(query, manifest):
             f"\\set VERBOSITY verbose\nSET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql};COMMIT;"
         )
 
-    def read(profile, sql):
+    def read(profile: str, sql: str):
         return json.loads(call(profile, sql))
 
-    def optional(profile, sql):
+    def optional(profile: str, sql: str):
         value = call(profile, sql)
         return json.loads(value) if value else None
 
-    def refused(work, code):
+    def refused(work: Callable[..., Any], code: str):
         try:
             work()
         except RuntimeError as error:
@@ -43,7 +45,11 @@ def run_checks(query, manifest):
         return "'" + value.replace("'", "''") + "'"
 
     def principal(
-        login, permissions, seconds=3600, kind="human", binding="human_interactive"
+        login: str,
+        permissions: list[str],
+        seconds: int = 3600,
+        kind: str = "human",
+        binding: str = "human_interactive",
     ):
         identity, role = str(uuid4()), str(uuid4())
         grants = "".join(
@@ -73,23 +79,29 @@ def run_checks(query, manifest):
     }
     assert holders("ManageIssueReporting") == {"access_administrator"}
 
-    def policy(profile="admin"):
+    def policy(profile: str = "admin"):
         return read(profile, "SELECT assistant.issue_report_policy_directory()::text")
 
-    def save(mode, limit, expected, op=None, profile="admin"):
+    def save(
+        mode: str,
+        limit: int | None,
+        expected: int,
+        op: str | None = None,
+        profile: str = "admin",
+    ):
         return read(
             profile,
             f"SELECT assistant.save_issue_report_policy('{op or uuid4()}',{expected},{text(mode)},{'NULL' if limit is None else limit})::text",
         )
 
     def request(
-        profile="viewer",
-        op=None,
-        kind="bug",
-        title="Synthetic totals differ after an amendment",
-        body="Steps: open a synthetic trade, amend it, compare the totals.",
-        repository=REPOSITORY,
-        binding="human_interactive",
+        profile: str = "viewer",
+        op: str | None = None,
+        kind: str = "bug",
+        title: str = "Synthetic totals differ after an amendment",
+        body: str = "Steps: open a synthetic trade, amend it, compare the totals.",
+        repository: str = REPOSITORY,
+        binding: str = "human_interactive",
     ):
         return json.loads(
             call(
@@ -99,24 +111,30 @@ def run_checks(query, manifest):
             )
         )
 
-    def admit(report, profile="viewer"):
+    def admit(report, profile: str = "viewer"):
         return optional(
             profile, f"SELECT assistant.admit_issue_report_dispatch('{report}')::text"
         )
 
-    def resend(report, attempt, profile="viewer"):
+    def resend(report, attempt: int, profile: str = "viewer"):
         return optional(
             profile,
             f"SELECT assistant.admit_issue_report_resend('{report}',{attempt})::text",
         )
 
-    def lookup(report, profile="viewer"):
+    def lookup(report, profile: str = "viewer"):
         return optional(
             profile, f"SELECT assistant.admit_issue_report_lookup('{report}')::text"
         )
 
     def complete(
-        report, attempt, outcome, number=None, url=None, error=None, profile="viewer"
+        report,
+        attempt: int,
+        outcome: str,
+        number: int | None = None,
+        url: str | None = None,
+        error: str | None = None,
+        profile: str = "viewer",
     ):
         nullable = lambda v: (
             "NULL" if v is None else (str(v) if isinstance(v, int) else text(v))
@@ -126,16 +144,16 @@ def run_checks(query, manifest):
             f"SELECT assistant.complete_issue_report('{report}',{attempt},{text(outcome)},{nullable(number)},{nullable(url)},{nullable(error)})::text",
         )
 
-    def status(report, profile="viewer"):
+    def status(report, profile: str = "viewer"):
         return read(profile, f"SELECT assistant.issue_report_status('{report}')::text")
 
-    def abandon(report, attempt, profile="viewer"):
+    def abandon(report, attempt: int, profile: str = "viewer"):
         return read(
             profile,
             f"SELECT assistant.abandon_issue_report('{report}',{attempt})::text",
         )
 
-    def age(report, minutes):
+    def age(report, minutes: int):
         query(
             f"UPDATE assistant.issue_reports SET dispatch_admitted_at=dispatch_admitted_at-interval '{minutes} minutes',"
             f"lookup_admitted_at=lookup_admitted_at-interval '{minutes} minutes' WHERE id='{report}';"

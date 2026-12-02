@@ -1,9 +1,11 @@
 """Mapped collected-price checks against the launcher's disposable stock database."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.exact_values import fraction, instant, rounded
@@ -11,7 +13,7 @@ from tools.power_collection_fixture import Collector
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     """Fixture writes are confined to the runner-owned database and synthetic IDs."""
     client = PreviewClient(url)
     client.bootstrap()
@@ -35,7 +37,14 @@ def run_checks(url, query, manifest):
     jobs, publish = collector.jobs, collector.publish
 
     def request(
-        key, day, start, count, minutes, cutoff, basis="interval_energy", block="all"
+        key: str,
+        day: str,
+        start: datetime,
+        count: int,
+        minutes: int,
+        cutoff: str,
+        basis: str = "interval_energy",
+        block: str = "all",
     ):
         curve = next(v for v in catalog["curves"] if v["code"] == config[key]["curve"])
         contract = next(v for v in curve["contracts"] if v["from"] <= day < v["to"])
@@ -80,7 +89,12 @@ def run_checks(url, query, manifest):
             "quantities": quantities,
         }
 
-    def verify(body, prices, receipt, revision):
+    def verify(
+        body: dict[str, Any],
+        prices: list[str],
+        receipt: dict[str, Any],
+        revision: int | None,
+    ):
         result = client.call("power/settlement", body)
         assert result["saved"] is False and result["publicationStatus"] == "collected"
         assert result["historyContextId"] and instant(result["knownAt"]) == instant(

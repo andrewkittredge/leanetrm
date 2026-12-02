@@ -7,7 +7,9 @@ import shutil
 import socket
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from urllib.request import urlopen
 from uuid import uuid4
 
@@ -22,7 +24,7 @@ from tools.check_reference_editing import main
 from tools.owned_process import stop_owned_groups
 
 
-def browser_checks(query, manifest, fixture):
+def browser_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture: Path):
     worker_checks(query, manifest, fixture)
     directory = fixture.parent.resolve()
     f = json.loads(fixture.read_text())
@@ -165,7 +167,7 @@ def browser_checks(query, manifest, fixture):
             stop_owned_groups(children)
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     gas_checks(query, manifest, economic_worker=browser_checks)
 
 

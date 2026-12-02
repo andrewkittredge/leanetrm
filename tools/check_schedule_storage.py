@@ -2,37 +2,45 @@
 
 import subprocess
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.preview_fixture import RCAT, RREV
 
 
-def run_checks(query, psql, environment, manifest):
+def run_checks(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    manifest: dict[str, Any],
+):
     catalog = str(UUID(manifest["catalogId"]))
     tenant = str(UUID(manifest["tenantId"]))
     workspace = str(UUID(manifest["workspaceId"]))
     passed = 0
     children = []
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS " + name, flush=True)
 
-    def issue(profile="approver", seconds=60):
+    def issue(profile: str = "approver", seconds: int = 60):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',{seconds});"
         )
 
-    def runtime(token, statement):
+    def runtime(token, statement: str):
         return f"SET SESSION AUTHORIZATION preview_runtime; BEGIN; SELECT security.use_context('{token}'); {statement} COMMIT;"
 
-    def expect(sql, code):
+    def expect(sql: str, code: str):
         return f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; EXCEPTION WHEN SQLSTATE '{code}' THEN NULL; END $$;"
 
-    def connection(sql, name):
+    def connection(sql: str, name: str):
         process = subprocess.Popen(
             psql,
             env={**environment, "PGAPPNAME": name},
@@ -49,7 +57,7 @@ def run_checks(query, psql, environment, manifest):
                 raise AssertionError(process.stderr.read())
         return process
 
-    def wait_for_lock(name):
+    def wait_for_lock(name: str):
         for _ in range(100):
             if (
                 query(

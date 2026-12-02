@@ -2,8 +2,11 @@
 
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -61,7 +64,7 @@ READERS += (
 )
 
 
-def helper_metadata(query):
+def helper_metadata(query: Callable[..., Any]):
     result = {}
     for signature in HELPERS + READERS:
         result[signature] = json.loads(
@@ -76,7 +79,7 @@ def helper_metadata(query):
 _before = {}
 
 
-def before_migration(query, migration):
+def before_migration(query: Callable[..., Any], migration: Path):
     if migration.name != "0278_economic_lifecycle_risk_jobs.sql":
         return
     _before.update(helper_metadata(query))
@@ -97,7 +100,11 @@ def before_migration(query, migration):
     )
 
 
-def checks(query, manifest, read_policy_checks=None):
+def checks(
+    query: Callable[..., Any],
+    manifest,
+    read_policy_checks: Callable[..., Any] | None = None,
+):
     after = helper_metadata(query)
     for signature, previous in _before.items():
         assert after[signature]["oid"] == previous["oid"], (
@@ -139,10 +146,10 @@ def checks(query, manifest, read_policy_checks=None):
         "ReadGasOwnedHoldings",
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any] | list[Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def user(sql, profile="risk"):
+    def user(sql: str, profile: str = "risk"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -281,7 +288,11 @@ def checks(query, manifest, read_policy_checks=None):
         "inputFinals": [],
     }
 
-    def submit(payload=None, retained=None, operation=None):
+    def submit(
+        payload: dict[str, Any] | None = None,
+        retained: dict[str, Any] | None = None,
+        operation: str | None = None,
+    ):
         return json.loads(
             user(
                 scope()
@@ -289,7 +300,7 @@ def checks(query, manifest, read_policy_checks=None):
             )
         )
 
-    def reject(action, expected):
+    def reject(action: Callable[[], Any], expected: str):
         try:
             action()
         except RuntimeError as error:
@@ -349,7 +360,7 @@ def checks(query, manifest, read_policy_checks=None):
     bad.pop("economic")
     reject(lambda: submit(bad), "risk_economic_input")
 
-    def worker(sql):
+    def worker(sql: str):
         return query("SET SESSION AUTHORIZATION synthetic_lifecycle_worker;" + sql)
 
     claimed = json.loads(

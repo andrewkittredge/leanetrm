@@ -1,12 +1,23 @@
 """Qualify the reader-only commission upgrade over real paid cash, rolling back every probe."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from tools.assistant_context import migration_body
 from tools.native_read_transport import select_context_inputs
 
 
-def run_checks(query, manifest, context, at, book, trade, fee, premium):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    at: str,
+    book,
+    trade,
+    fee,
+    premium,
+):
     migrations = Path(__file__).resolve().parents[1] / "db/migrations"
     predecessor = next(migrations.glob("0250_*.sql")).read_text()
     start = predecessor.index("CREATE FUNCTION security.read_cash_payment_ledger(")

@@ -1,13 +1,22 @@
 """An exact older schedule whose calendar is absent from the selected schedule view."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def prepare(url, query, manifest, client=None):
+def prepare(
+    url: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    client: PreviewClient | None = None,
+):
     if client is None:
         client = PreviewClient(url)
         client.bootstrap()

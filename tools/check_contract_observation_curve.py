@@ -3,11 +3,15 @@
 The output for 2027-01 is the business-day average of the prompt future over January, plus the 2:1 weighted December
 roll spreads of F against G and H, plus the 2027-01 differential. Each context's price is stated literally."""
 
+from __future__ import annotations
+
 import json
 import subprocess
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.crude_formula_fixture import (
@@ -129,11 +133,18 @@ DEFINITION = {
 }
 
 
-def observed(definition):
+def observed(definition: dict[str, Any]):
     return next(node for node in definition["nodes"] if node["id"] == "crude")
 
 
-def run_checks(url, query, manifest, dotnet, owned_root, environment):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    dotnet,
+    owned_root: Path,
+    environment: dict[str, str],
+):
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -168,7 +179,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment):
 
     client.call("profile", {"profile": "editor"})
 
-    def frame(day):
+    def frame(day: str | None):
         return initial_frame(client.call("workspace"), day)
 
     saved = client.call(
@@ -207,7 +218,12 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment):
 
     client.call("profile", {"profile": "viewer"})
 
-    def preview(day, definition=None, expected=200, snapshot=None):
+    def preview(
+        day: str | None,
+        definition: dict[str, Any] | None = None,
+        expected: int = 200,
+        snapshot=None,
+    ):
         body = {
             "definition": definition or published["definition"],
             "snapshotId": snapshot or frame(day)["id"],
@@ -216,7 +232,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment):
             body |= {"id": curve, "version": 1}
         return client.call("custom-curves/preview", body, expected=expected)
 
-    def price(result, expected):
+    def price(result: dict[str, Any], expected: str):
         # The point's exact rational is the stated decimal; the row presents the same value.
         point = result["points"][0]["price"]
         assert len(result["rows"]) == 1 and Fraction(
@@ -224,7 +240,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment):
         ) == Fraction(expected), (point, result["rows"])
         assert Fraction(result["rows"][0][1]) == Fraction(expected), result["rows"]
 
-    def live(result):
+    def live(result: dict[str, Any]):
         return {d["contract"]["id"] for d in result["dependencies"]}
 
     def known():
@@ -486,7 +502,14 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment):
 
 
 def projections(
-    client, manifest, working, formula, consumer, dotnet, owned_root, environment
+    client: PreviewClient,
+    manifest: dict[str, Any],
+    working: dict[str, Any],
+    formula,
+    consumer: dict[str, list[Any] | str],
+    dotnet,
+    owned_root: Path,
+    environment: dict[str, str],
 ):
     """D391: a published curve that reads contract observation terms, directly or through a published source, is no trade
     projection. The consumer and an ordinary differential curve are published beside the formula curve; the managed check
@@ -534,7 +557,7 @@ def projections(
         ],
     }
 
-    def publish(definition, prior=None):
+    def publish(definition: dict[str, Any], prior: dict[str, Any] | None = None):
         client.call("profile", {"profile": "editor"})
         saved = client.call(
             "custom-curves/save",
@@ -634,7 +657,7 @@ def projections(
         "message": "A curve that reads contract observation terms has no qualified trade projection.",
     }
 
-    def attempt(route, body):
+    def attempt(route: str, body: dict[str, Any]):
         try:
             return client.call(route, body, expected=422)
         except AssertionError as error:

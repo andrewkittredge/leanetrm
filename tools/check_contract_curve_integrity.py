@@ -1,9 +1,11 @@
 """Native sealing checks through ordinary Editor writes and Approver admission authority."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     cat, original, rcat, rrev, tenant, workspace = [
         manifest[key]
         for key in (
@@ -16,7 +18,7 @@ def run_checks(query, manifest):
         )
     ]
 
-    def runtime(sql, actor="editor"):
+    def runtime(sql: str, actor: str = "editor"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{actor}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);"
@@ -25,7 +27,7 @@ def run_checks(query, manifest):
             f"BEGIN;SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def draft(*, wrong_window=False, reversed_positions=False):
+    def draft(*, wrong_window: bool = False, reversed_positions: bool = False):
         revision = str(uuid4())
         selection = (
             "futures_series_code BETWEEN 'test_gas_202103' AND 'test_gas_202105'"
@@ -48,7 +50,7 @@ INSERT INTO market_data.revision_periods VALUES('{cat}','{revision}','2020-01-01
 """)
         return revision
 
-    def admissions(revision):
+    def admissions(revision: str):
         # Identical absolute-list occurrences may already have been verified on different days. Reuse their evidence.
         for predicate, day in (
             ("a.ordinal=0", "2021-01-14"),
@@ -66,7 +68,7 @@ INSERT INTO market_data.revision_periods VALUES('{cat}','{revision}','2020-01-01
  WHERE(a.catalog_id,a.revision_id,a.mapping_id,a.mapping_version)=(c.catalog_id,c.revision_id,v.mapping_definition_id,v.mapping_version)
  AND {predicate};""")
 
-    def refused(revision):
+    def refused(revision: str):
         runtime(
             f"""DO $$BEGIN BEGIN
  PERFORM security.seal_market_revision('{cat}','{revision}');

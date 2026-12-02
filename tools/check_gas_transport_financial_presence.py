@@ -1,7 +1,11 @@
 """Scoped absence does not impose Transport pricing law on unrelated positions."""
 
+from __future__ import annotations
+
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 from tools.check_fact_anchor_upgrade import run_checks as guard_checks
@@ -17,7 +21,7 @@ SIGNATURES = (
 )
 
 
-def before_migration(query, migration):
+def before_migration(query: Callable[..., Any], migration):
     if migration.name == "0357_scoped_transport_financial_presence.sql":
         guard_checks(
             query,
@@ -28,7 +32,7 @@ def before_migration(query, migration):
         )
 
 
-def rejected(work, code):
+def rejected(work: Callable[..., Any], code: str):
     try:
         work()
     except RuntimeError as error:
@@ -37,7 +41,7 @@ def rejected(work, code):
         raise AssertionError("Expected " + code)
 
 
-def array(values):
+def array(values: list[str] | None):
     return (
         "NULL"
         if values is None
@@ -45,14 +49,22 @@ def array(values):
     )
 
 
-def bind(f, context, at):
+def bind(f, context, at: str):
     return (
         f"SELECT security.use_market_context('{f.catalog}','{context}');"
         f"SELECT security.use_trading_context('{f.catalog}','{at}','{at[:10]}');"
     )
 
 
-def scope(f, context, at, books, trades=None, *, profile="trader"):
+def scope(
+    f: FinancialTransportFixture,
+    context,
+    at: str,
+    books: list | None,
+    trades: list | None = None,
+    *,
+    profile: str = "trader",
+):
     return f.call(
         bind(f, context, at)
         + f"SELECT security.require_gas_transport_financial_scope('{f.catalog}',"
@@ -61,7 +73,9 @@ def scope(f, context, at, books, trades=None, *, profile="trader"):
     )
 
 
-def absence_commit(f, context, at, books, trades=None, *, marker=None):
+def absence_commit(
+    f, context, at, books: list[str], trades: list[str] | None = None, *, marker=None
+):
     captured = (
         ""
         if marker is None
@@ -78,7 +92,7 @@ def absence_commit(f, context, at, books, trades=None, *, marker=None):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     f = TransportCapacityFixture(query, manifest)
     seed = f.capture()
     from datetime import datetime, timedelta
@@ -189,7 +203,7 @@ def checks(query, manifest):
     original_authority(f, known, at, other_book)
 
 
-def future_birth(f):
+def future_birth(f: FinancialTransportFixture):
     hidden = f.capture()
     original = f.book, f.entitlement, f.capacity_version, f.at, f.valuation_at
     try:
@@ -208,7 +222,7 @@ def future_birth(f):
         opening = "2020-12-19T16:00:00Z"
         assert scope(f, known, opening, [f.book], [saved["tradeId"]]) == "f"
 
-        def fence(context, horizon):
+        def fence(context, horizon: str):
             return f.call(
                 f"SELECT security.gas_transport_financial_projection_fence('{f.catalog}','{context}','{opening}','{horizon}',"
                 f"{array([f.book])},{array([saved['tradeId']])});"
@@ -225,7 +239,7 @@ def future_birth(f):
     )
 
 
-def original_authority(f, context, at, book):
+def original_authority(f: FinancialTransportFixture, context, at: str, book: str):
     q = f.query
     role = q("SELECT id FROM security.roles WHERE code='trader';")
     actor = q(

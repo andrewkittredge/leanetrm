@@ -1,9 +1,12 @@
 """Independent storage guard check: a plan header cannot omit accepted-target revisions."""
 
+from collections.abc import Callable
+from typing import Any
+
 from tools.check_booked_side_programs import runtime_query
 
 
-def check(query, manifest, ledger, plan):
+def check(query: Callable[..., Any], manifest: dict[str, Any], ledger, plan):
     catalog = manifest["catalogId"]
     query("""CREATE FUNCTION security.synthetic_incomplete_adoption(cat uuid,ledger uuid,plan uuid) RETURNS void
       LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $test$

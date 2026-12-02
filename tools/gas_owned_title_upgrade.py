@@ -1,6 +1,9 @@
 """Title/principal acknowledgements retain the qualified native command boundary."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 from tools.gas_operator_native_upgrade import _changes, _view
 
@@ -23,7 +26,7 @@ PRESERVED = SIGNATURES + (
 retained = None
 
 
-def _identities(query):
+def _identities(query: Callable[..., Any]):
     selected = ",".join("('" + name + "')" for name in PRESERVED)
     return json.loads(
         query(
@@ -34,7 +37,7 @@ def _identities(query):
     )
 
 
-def checks(query, migration):
+def checks(query: Callable[..., Any], migration: Path):
     global retained
     if migration.name != MIGRATION:
         return
@@ -79,7 +82,7 @@ def checks(query, migration):
     )
 
 
-def verify(query):
+def verify(query: Callable[..., Any]):
     assert retained is not None, (
         "Capture title/principal predecessor identities before its actual migration."
     )

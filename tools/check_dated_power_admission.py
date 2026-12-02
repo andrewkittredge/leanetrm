@@ -1,13 +1,20 @@
 """Native power admission uses exact selected cells, not just endpoint offsets."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from hashlib import sha256
+from typing import Any
 
 from tools.check_booked_side_programs import runtime_query
 
 
-def run_checks(query, manifest, request, receipt):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    request: dict[str, Any],
+    receipt: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     trade = receipt["tradeId"]
     reference = manifest["referenceCatalogId"]

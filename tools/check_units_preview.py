@@ -1,9 +1,11 @@
 """Independent unit/amount oracles on the owned synthetic preview."""
 
+from __future__ import annotations
+
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, previous_known_at=None, client=None):
+def run_checks(url: str, previous_known_at=None, client: PreviewClient | None = None):
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "viewer"})
@@ -39,7 +41,7 @@ def run_checks(url, previous_known_at=None, client=None):
     assert units["mmbtu_it"]["symbol"] == "MMBtu (IT)"
     specs = refs["quantity_specifications"]
 
-    def spec(commodity, unit, basis=None):
+    def spec(commodity: str, unit: str, basis: str | None = None):
         rows = [
             q
             for q in specs
@@ -50,7 +52,14 @@ def run_checks(url, previous_known_at=None, client=None):
         assert len(rows) == 1, (commodity, unit)
         return rows[0]["code"]
 
-    def convert(value, commodity, source, target, decimals=None, expected=200):
+    def convert(
+        value: str,
+        commodity: str,
+        source: str,
+        target: str,
+        decimals: int | None = None,
+        expected: int = 200,
+    ):
         return c.call(
             "units/convert",
             {

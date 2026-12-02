@@ -6,14 +6,16 @@ documents are authored here, rather than obtained from storage reconstruction.
 
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.preview_fixture import trade_booking
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, definition, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (
@@ -27,36 +29,36 @@ def run_checks(query, manifest):
     ]
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS PPA bookings storage: " + name, flush=True)
 
-    def encoded(value):
+    def encoded(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def issue(profile="trader", lifetime=120):
+    def issue(profile: str = "trader", lifetime: int = 120):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',{lifetime});"
         )
 
-    def runtime(sql, token=None):
+    def runtime(sql: str, token=None):
         return (
             f"SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token or issue()}');"
             + sql
         )
 
-    def command(payload, operation=None):
+    def command(payload: dict[str, Any], operation: str | None = None):
         return f"SELECT security.save_ppa_booking('{catalog}','{operation or uuid4()}',{encoded(payload)});"
 
-    def save(payload, operation=None):
+    def save(payload: dict[str, Any], operation: str | None = None):
         return json.loads(
             query("BEGIN;" + runtime(command(payload, operation)) + "COMMIT;")
         )
 
-    def reject(sql, code):
+    def reject(sql: str, code: str):
         try:
             query("\\set VERBOSITY verbose\n" + sql)
         except RuntimeError as error:
@@ -215,7 +217,7 @@ def run_checks(query, manifest):
         + "COMMIT;"
     )
 
-    def historical(context, sql):
+    def historical(context, sql: str):
         return runtime(
             f"SELECT security.use_market_context('{catalog}','{context}');"
             f"SELECT security.use_trading_context('{catalog}','2020-12-15T16:00:00Z');"
@@ -268,7 +270,7 @@ def run_checks(query, manifest):
         == json.loads(availability_result[1])["bindings"][0]["instrumentId"],
     )
 
-    def roundtrip(label, variant):
+    def roundtrip(label: str, variant: dict[str, Any]):
         payload = {**request, "terms": variant}
         sql = (
             f"WITH saved AS(SELECT security.save_ppa_booking('{catalog}','{uuid4()}',{encoded(payload)}) r) "
@@ -486,7 +488,7 @@ def run_checks(query, manifest):
     reject("BEGIN;" + runtime(command(malformed)) + "ROLLBACK;", "ppa_composition")
     check("storage refuses missing explicit prices and unsupported compositions", True)
 
-    def amendment(head, boundary="2031-07-01T04:00:00Z", **patch):
+    def amendment(head: int, boundary: str = "2031-07-01T04:00:00Z", **patch):
         return {
             **deepcopy(request),
             "action": "amended",
@@ -547,7 +549,7 @@ def run_checks(query, manifest):
     check("stale expected revision cannot fork history", True)
 
     # Two competing successors deliberately share expected head two.
-    def compete(amount):
+    def compete(amount: str):
         try:
             return save(amendment(2, "2031-10-01T04:00:00Z", quantity=amount))
         except RuntimeError as error:

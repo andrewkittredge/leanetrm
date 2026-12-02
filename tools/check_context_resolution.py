@@ -8,8 +8,10 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.close_session_fixture import sql_session
@@ -48,7 +50,7 @@ def main():
     env["PGTZ"] = "UTC"
     started = False
 
-    def run(command, *, include_diagnostics=False, **kwargs):
+    def run(command: list[Path | str], *, include_diagnostics: bool = False, **kwargs):
         result = subprocess.run(
             [str(c) for c in command],
             cwd=ROOT,
@@ -126,10 +128,10 @@ def main():
 
         transport = None
 
-        def raw_query(sql):
+        def raw_query(sql: str):
             return run(psql, input=sql)
 
-        def query(sql):
+        def query(sql: str):
             value = raw_query(transport.prepare(sql) if transport else sql)
             return transport.receive(value) if transport else value
 
@@ -180,7 +182,7 @@ def main():
         )
         revision = manifest["revisionId"]
 
-        def runtime(sql, login="trader"):
+        def runtime(sql: str, login: str = "trader"):
             token = query(
                 "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                 f"'https://preview.invalid','{login}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);"
@@ -189,7 +191,7 @@ def main():
                 f"BEGIN;SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{sql}COMMIT;"
             )
 
-        def literal(value):
+        def literal(value: dict[str, Any] | list[Any] | str):
             return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
         if upgrade:
@@ -281,7 +283,7 @@ def main():
             {"reference:" + table: pin for table in reference_tables}
         )
 
-        def publish(body, expected=None, request=None):
+        def publish(body: dict[str, Any], expected=None, request: str | None = None):
             expect = "NULL" if expected is None else "'" + expected + "'::uuid"
             return json.loads(
                 runtime(
@@ -289,7 +291,7 @@ def main():
                 )
             )
 
-        def context(day="2020-12-18", known=None):
+        def context(day: str = "2020-12-18", known=None):
             at = "NULL" if known is None else "'" + known + "'::timestamptz"
             capture = (
                 "security.capture_date_context"
@@ -298,14 +300,14 @@ def main():
             )
             return runtime(f"SELECT {capture}('{catalog}','{day}',{at});")
 
-        def read(ctx):
+        def read(ctx: dict[str, str]):
             return json.loads(
                 runtime(
                     f"SELECT security.use_market_context('{catalog}','{ctx}');SELECT security.read_catalogue('{catalog}','{ctx}')::text;"
                 )
             )
 
-        def reject(code, action):
+        def reject(code: str, action: Callable[[], Any]):
             try:
                 action()
             except RuntimeError as error:
@@ -520,7 +522,7 @@ def main():
         ]
         close_request = str(uuid4())
 
-        def record(pins, members):
+        def record(pins: list, members: list[dict[str, int | str]]):
             return runtime(
                 f"SELECT security.register_market_close('{catalog}','{revision}','{close_request}','Synthetic exact sources','test_source_inputs','2020-12-18','{frame['at']}',{literal(pins)},{literal(members)});"
             )

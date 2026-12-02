@@ -12,8 +12,10 @@ import ssl
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import (
@@ -34,15 +36,15 @@ from tools.fake_model_provider import FakeProvider, Trap
 
 
 def run_checks(
-    root,
+    root: Path,
     manifest,
-    query,
+    query: Callable[[str], Any],
     dotnet,
-    dll,
-    environment,
+    dll: Path,
+    environment: dict[str, str],
     browser=None,
-    control_url=None,
-    run_id=None,
+    control_url: str | None = None,
+    run_id: str | None = None,
     psql=None,
     psql_environment=None,
 ):
@@ -237,7 +239,14 @@ def run_checks(
                 NoRedirect(),
             )
 
-        def call(self, path, body=None, form=False, headers=None, expected=200):
+        def call(
+            self,
+            path: str,
+            body: dict[str, Any] | None = None,
+            form: bool = False,
+            headers=None,
+            expected: int = 200,
+        ):
             chosen = dict(headers or {})
             if body is not None:
                 chosen.setdefault("Origin", origin)
@@ -274,7 +283,7 @@ def run_checks(
                 r'name="__RequestVerificationToken" value="([^"]+)"', html
             )[1]
 
-        def login(self, login, password, expected="/"):
+        def login(self, login: str, password, expected: str = "/"):
             _, headers = self.call(
                 "/auth/login",
                 {
@@ -318,7 +327,7 @@ def run_checks(
 
     password = "Synthetic private account password 42!"
 
-    def provision(login, roles):
+    def provision(login: str, roles: list[str]):
         account, token = str(uuid4()), secrets.token_hex(32)
         digest = hashlib.sha256(token.encode()).hexdigest()
         tenant, workspace = manifest["tenantId"], manifest["workspaceId"]

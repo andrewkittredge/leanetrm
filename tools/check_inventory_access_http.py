@@ -4,6 +4,8 @@ The owned gas account, its action rules and the park and loan agreement are made
 by the demo operator and the demo Trader. Each role is then run as one person against the routes."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_park_loan_fixture import ParkLoanFixture, literal, rejected
@@ -54,16 +56,16 @@ ACCESS["risk_analyst"] |= {"gas_pricing"}
 ACCESS.update(viewer=set(), market_data_editor=set(), market_data_approver=set())
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     client = PreviewClient(url)
     client.bootstrap()
 
-    def check(label, condition=True):
+    def check(label: str, condition: bool = True):
         assert condition, label
 
     created = set()
 
-    def become(role):
+    def become(role: str):
         if role not in BUILT_IN and role not in created:
             client.call("profile", {"profile": "admin"})
             client.call(
@@ -82,7 +84,7 @@ def run_checks(url, query, manifest):
         )
         return initial_frame(client.call("workspace"), "2020-12-18")["id"]
 
-    def refused(path, body, code="access_denied"):
+    def refused(path: str, body: dict[str, Any], code: str = "access_denied"):
         return client.call(path, body, expected=403)["code"] == code
 
     # The two demo users make the owned gas fixture as installed: the operator sets up the account and its action
@@ -169,7 +171,7 @@ def run_checks(url, query, manifest):
             "limit": 64,
         }
 
-    def receipt(owner):
+    def receipt(owner: str):
         return {
             "context": dates,
             "requestId": str(uuid4()),
@@ -192,7 +194,7 @@ def run_checks(url, query, manifest):
             ),
         }
 
-    def certificates(role, frame, may):
+    def certificates(role: str, frame, may):
         directory = None
         if "certificates" in may:
             directory = client.call("rec/directory", {"context": dates})
@@ -313,7 +315,7 @@ def run_checks(url, query, manifest):
                 refused("rec/read", read) and refused("rec/status", status),
             )
 
-    def gas(role, frame, may):
+    def gas(role: str, frame, may):
         view = {
             "snapshotId": frame,
             "convention": "trading_workspace_v1",

@@ -1,17 +1,26 @@
 """Clearing and executing brokers and the position effect belong to each futures revision (D494)."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest, client=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    client: PreviewClient | None = None,
+):
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -57,10 +66,10 @@ def run_checks(url, query, manifest, client=None):
         "executionPrice": "3",
     }
 
-    def without(values, *prefixes):
+    def without(values: dict[str, Any], *prefixes):
         return {k: v for k, v in values.items() if not k.startswith(prefixes)}
 
-    def refused(path, values, code, status=422):
+    def refused(path: str, values: dict[str, Any], code: str, status: int = 422):
         return (
             c.call(path, {**values, "operationId": str(uuid4())}, expected=status)[
                 "code"
@@ -112,13 +121,13 @@ def run_checks(url, query, manifest, client=None):
         == "futures_conflict",
     )
 
-    def detail(trade, revision=None, selected=context):
+    def detail(trade, revision: int | None = None, selected: dict[str, str] = context):
         return c.call(
             "futures/editor",
             {"context": selected, "tradeId": trade, "revision": revision},
         )
 
-    def named(p):
+    def named(p: dict[str, Any]):
         return {
             "id": p["id"],
             "revision": p["revision"],

@@ -1,4 +1,8 @@
+from __future__ import annotations
+
+from collections.abc import Callable
 from fractions import Fraction
+from typing import Any
 
 from tools.check_physical_operations import january_delivery_frame
 
@@ -11,7 +15,12 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def check_confirmation_agreements(client, query, manifest, booking):
+def check_confirmation_agreements(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    booking: dict[str, Any],
+):
     import base64
     import json
     from copy import deepcopy
@@ -105,7 +114,7 @@ def check_confirmation_agreements(client, query, manifest, booking):
 
 
 @contextmanager
-def counted_revision_reads(query):
+def counted_revision_reads(query: Callable[..., Any]):
     """Counts the gas trade revisions on which runtime reads evaluate row security, across sessions."""
     query("""CREATE SEQUENCE public.synthetic_gas_revision_reads;
         CREATE FUNCTION public.synthetic_gas_revision_read() RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -123,7 +132,12 @@ def counted_revision_reads(query):
             DROP FUNCTION public.synthetic_gas_revision_read();DROP SEQUENCE public.synthetic_gas_revision_reads;""")
 
 
-def run_checks(url, query, manifest, probe_database=True):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    probe_database: bool = True,
+):
     """Records the synthetic gas operations history and checks it. `probe_database` adds the checks that alter schema or
     authority, or count reads across sessions. They need the database to themselves, so the interactive demo, which an
     open page may be reading, records the history without them."""
@@ -391,12 +405,17 @@ def run_checks(url, query, manifest, probe_database=True):
         for t in trades
     ]
 
-    def state(trade=trades[0], context=after):
+    def state(trade=trades[0], context: dict[str, str] = after):
         return c.call(
             "gas/operations/read", {"context": context, "tradeId": trade, "day": day}
         )
 
-    def request(kind, details, trade=trades[0], context=after):
+    def request(
+        kind: str,
+        details: dict[str, Any],
+        trade=trades[0],
+        context: dict[str, str] = after,
+    ):
         return {
             "context": context,
             "tradeId": trade,
@@ -406,7 +425,7 @@ def run_checks(url, query, manifest, probe_database=True):
             "details": details,
         }
 
-    def reviewed(p):
+    def reviewed(p: dict[str, Any]):
         review = c.call("gas/operations/preview", p)
         return {
             "preview": p,
@@ -414,7 +433,7 @@ def run_checks(url, query, manifest, probe_database=True):
             "previewHash": review["previewHash"],
         }
 
-    def write(p):
+    def write(p: dict[str, Any]):
         body = reviewed(p)
         path = (
             "gas/operations/configure"
@@ -453,7 +472,9 @@ def run_checks(url, query, manifest, probe_database=True):
             )
         )
 
-    def nomination(ref, quantity="100", submitted="2020-12-31T12:00:00Z"):
+    def nomination(
+        ref: str, quantity: str = "100", submitted: str = "2020-12-31T12:00:00Z"
+    ):
         return request(
             "nomination",
             {
@@ -511,7 +532,14 @@ def run_checks(url, query, manifest, probe_database=True):
         c.call("gas/operations/status", {"operationId": ncommand["operationId"]}) == n
     )
 
-    def response(parent, kind, side, quantity, decision="approved", previous=None):
+    def response(
+        parent,
+        kind: str,
+        side: str,
+        quantity: str | None,
+        decision: str = "approved",
+        previous=None,
+    ):
         return request(
             "response",
             {
@@ -557,7 +585,7 @@ def run_checks(url, query, manifest, probe_database=True):
         "convention": "facility_business_date_end_utc_v1",
     }
 
-    def report(client=c, context=None):
+    def report(client: PreviewClient = c, context: dict[str, str | None] | None = None):
         return client.call(
             "gas/pipeline-outlook",
             {
@@ -788,7 +816,7 @@ def run_checks(url, query, manifest, probe_database=True):
     assert not any(s["tradeId"] in trades for s in before_booking["sources"])
     statements = []
 
-    def statement(i, balance, previous=None, included=None):
+    def statement(i: int, balance: str, previous=None, included=None):
         return request(
             "statement",
             {

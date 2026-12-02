@@ -4,11 +4,13 @@ import json
 import os
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -21,7 +23,7 @@ from tools.preview_fixture import (
 )
 
 
-def margin_fixture(root):
+def margin_fixture(root: Path):
     reference, market, security, manifest = fixture(root)
     marker = "UPDATE market_data.revisions SET state='sealed'"
     assert market.count(marker) == 1
@@ -39,13 +41,13 @@ INSERT INTO market_data.curve_members SELECT catalog_id,revision_id,'future_alte
 
 @contextmanager
 def successor_grants(
-    query,
-    manifest,
-    profile,
-    permission,
-    issuer="https://preview.invalid",
-    from_entry=False,
-    lapsed=False,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    profile: str,
+    permission: str,
+    issuer: str = "https://preview.invalid",
+    from_entry: bool = False,
+    lapsed: bool = False,
 ):
     """Gives `profile` `permission` through an original grant that ends three seconds into its term, or with `lapsed`
     has already ended, and a successor grant that starts three seconds into it. The term starts once any other
@@ -126,14 +128,14 @@ def successor_grants(
             )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     query(trading_fixture(catalog))
     query(f"SELECT security.initialize_operating_policies('{tenant}','{workspace}');")
     query(catalogue_fixture(manifest, "https://preview.invalid"))
 
-    def clone_profile(source, target):
+    def clone_profile(source: str, target: str):
         original = query(
             f"SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='{source}';"
         )
@@ -149,13 +151,13 @@ def checks(query, manifest):
     clone_profile("editor", "secondary_editor")
     clone_profile("trader", "secondary_trader")
 
-    def issue(profile):
+    def issue(profile: str):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def call(sql, profile="trader", application=None):
+    def call(sql: str, profile: str = "trader", application: str | None = None):
         token = issue(profile)
         return query(
             (f"SET application_name='{application}';" if application else "")
@@ -168,10 +170,10 @@ def checks(query, manifest):
             f"SELECT security.resolve_operation_context('{catalog}','2020-12-18',NULL);"
         )
 
-    def literal(body):
+    def literal(body: dict[str, Any]):
         return "'" + json.dumps(body).replace("'", "''") + "'::jsonb"
 
-    def rejected(sql, code, profile="trader"):
+    def rejected(sql: str, code: str, profile: str = "trader"):
         try:
             call(sql, profile)
         except RuntimeError as error:
@@ -230,7 +232,7 @@ def checks(query, manifest):
         "policy": policy,
     }
 
-    def save_policy(body):
+    def save_policy(body: dict[str, Any]):
         return json.loads(
             call(
                 f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(body)})::text;",
@@ -280,7 +282,7 @@ def checks(query, manifest):
         "adoption": "native_execution_inception_v1",
     }
 
-    def adopt(body):
+    def adopt(body: dict[str, int | str]):
         return json.loads(
             call(
                 f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(body)})::text;"
@@ -314,7 +316,7 @@ def checks(query, manifest):
         == "1"
     )
 
-    def visible(context, at="2020-12-18T16:00:00Z", selected_trade=trade):
+    def visible(context, at: str = "2020-12-18T16:00:00Z", selected_trade=trade):
         return call(
             f"SELECT security.use_market_context('{catalog}','{context}');"
             f"SELECT security.use_trading_context('{catalog}','{at}');"
@@ -367,7 +369,7 @@ def checks(query, manifest):
         flush=True,
     )
 
-    def amend(lots=2, curve="future", memo="Synthetic amendment"):
+    def amend(lots: int = 2, curve: str = "future", memo: str = "Synthetic amendment"):
         return (
             f"SELECT security.amend_futures_with_brokers('{catalog}','{uuid4()}','{trade}',1,'{book}','{manifest['revisionId']}',"
             f"'{curve}','{contract}','2020-12-18T16:30:00Z','2020-12-18T16:30:00Z',NULL,{lots},3,'Synthetic continuity check',"
@@ -555,7 +557,7 @@ def checks(query, manifest):
     path.write_text(json.dumps(packet))
     path.chmod(0o600)
 
-    def managed_check(packet):
+    def managed_check(packet: dict[str, Any]):
         path.write_text(json.dumps(packet))
         result = subprocess.run(
             [
@@ -585,7 +587,7 @@ def checks(query, manifest):
     except RuntimeError as error:
         managed_failures.append(str(error))
 
-    def native_rejected(sql, code):
+    def native_rejected(sql: str, code: str):
         try:
             query(sql)
         except RuntimeError as error:
@@ -635,7 +637,7 @@ def checks(query, manifest):
         flush=True,
     )
 
-    def wait_for(sql, expected="1", seconds=2):
+    def wait_for(sql: str, expected: str = "1", seconds: int = 2):
         deadline = time.monotonic() + seconds
         while query(sql) != expected:
             assert time.monotonic() < deadline, (
@@ -668,7 +670,7 @@ def checks(query, manifest):
             f"'contract_lot_execution_pnl_v2','unprocessed_futures_booking_amendment_v1',NULL,NULL,NULL,{parties},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;",
         }
 
-        def competing(kind):
+        def competing(kind: str):
             try:
                 return call(statements[kind], application=app + "_" + kind), None
             except RuntimeError as error:

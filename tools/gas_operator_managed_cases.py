@@ -4,11 +4,22 @@ import copy
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call,
+    capture: Callable[..., Any],
+    read: Callable[..., Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     context = capture()
     selection = copy.deepcopy(packet["body"])
     for claim in selection["claims"]:

@@ -1,11 +1,14 @@
 """Explicit trading business dates in an owned, unmodified PostgreSQL cluster."""
 
+from collections.abc import Callable
+from typing import Any
+
 from tools.check_futures_margin_adoption import successor_grants
 from tools.check_reference_editing import main
 from tools.preview_fixture import catalogue_fixture, trading_fixture
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -22,13 +25,13 @@ def checks(query, manifest):
         "GRANT EXECUTE ON FUNCTION public.synthetic_business_source(uuid,uuid,timestamptz,uuid) TO openetrm_runtime;"
     )
 
-    def issue(profile="risk"):
+    def issue(profile: str = "risk"):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def call(sql, profile="risk"):
+    def call(sql: str, profile: str = "risk"):
         return query(
             "SET SESSION AUTHORIZATION preview_runtime;BEGIN;"
             f"SELECT security.use_context('{issue(profile)}');{sql}COMMIT;"
@@ -40,7 +43,7 @@ def checks(query, manifest):
     bind = f"SELECT security.use_market_context('{catalog}','{context}');"
     at = "2020-12-21T01:00:00Z"
 
-    def reject(sql, code):
+    def reject(sql: str, code: str):
         try:
             call(bind + sql)
         except RuntimeError as error:

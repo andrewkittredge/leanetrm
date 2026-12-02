@@ -1,10 +1,16 @@
 """Check backend-owned examples and a real publication in an owned preview."""
 
+from __future__ import annotations
+
+from pathlib import Path
+
 from tools.preview_client import PreviewClient
 from tools.seed_schedule_examples import seed_schedule_examples
 
 
-def run_checks(url, run_id, owned_root, client=None):
+def run_checks(
+    url: str, run_id: str, owned_root: Path, client: PreviewClient | None = None
+):
     client = client or PreviewClient(url)
     client.bootstrap()
     first = seed_schedule_examples(url, run_id, owned_root, client)

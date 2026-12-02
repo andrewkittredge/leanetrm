@@ -5,11 +5,12 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def validate(stack):
+def validate(stack: dict[str, Any]):
     services = stack["services"]
     if set(services) != {"scheduler", "controller"}:
         raise ValueError("The worker stack must contain only its two trusted services.")

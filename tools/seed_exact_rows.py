@@ -7,13 +7,18 @@ Publication and validation remain the native library operations.
 
 import json
 import re
+from collections.abc import Callable
+from typing import Any
+from uuid import UUID
 
 
-def literal(value):
+def literal(value: UUID | list[Any] | str):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def hosted_write(query, sql, catalog, reference_catalog, identity):
+def hosted_write(
+    query: Callable[..., Any], sql, catalog, reference_catalog: str, identity
+):
     """An owner's source-load capability, fenced by the real hosted actor.
 
     Runtime callers never receive table-owner rights or a durable helper. Both
@@ -71,7 +76,9 @@ SELECT pg_temp.regional_seed_source();SELECT security.finish_operation_read();
 DO $seed_commit$ BEGIN {check} END $seed_commit$;COMMIT;""")
 
 
-def rows_sql(table, rows, keys, *, compare=None):
+def rows_sql(
+    table: str, rows: list[Any], keys: tuple, *, compare: tuple[str, ...] | None = None
+):
     if not re.fullmatch(r"(ref_data|market_data)\.[a-z][a-z0-9_]*", table):
         raise ValueError("Select an explicit seed source table")
     if not rows:

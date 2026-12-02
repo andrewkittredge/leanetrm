@@ -1,16 +1,23 @@
 """Authority and selector checks over a real retained custody PRICE job."""
 
+from __future__ import annotations
+
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.check_risk_jobs_db import provision_worker
 from tools.gas_park_loan_fixture import literal, rejected
 
+if TYPE_CHECKING:
+    from tools.gas_park_custody_fixture import CustodyFixture
+
 
 class CustodyWorkerProbes:
-    def __init__(self, f, login):
+    def __init__(self, f: CustodyFixture, login: str):
         self.f, self.query, self.login = f, f.query, login
         self.tenant, self.workspace = (
             f.manifest[key] for key in ("tenantId", "workspaceId")
@@ -19,7 +26,7 @@ class CustodyWorkerProbes:
             "SELECT principal_id FROM security.identity_bindings WHERE subject='trader';"
         )
 
-    def bound(self, saved, sql, login=None):
+    def bound(self, saved: dict[str, Any], sql: str, login: str | None = None):
         return self.query(
             f"SET SESSION AUTHORIZATION {login or self.login};BEGIN;DO $probe$ DECLARE j jsonb;BEGIN "
             f"j=risk.claim(30,'{saved['engineVersion']}');"
@@ -28,7 +35,9 @@ class CustodyWorkerProbes:
             f"{sql};END$probe$;ROLLBACK;"
         )
 
-    def scopes(self, path, saved, before_context, customer=False):
+    def scopes(
+        self, path: Path, saved: dict[str, Any], before_context, customer: bool = False
+    ):
         packet = json.loads(path.read_text())
         catalog, context, at, book, trade = (
             packet[key] for key in ("manifest", "contextId", "at", "bookId", "tradeId")
@@ -125,7 +134,9 @@ class CustodyWorkerProbes:
             flush=True,
         )
 
-    def actor_authority(self, saved, permission="ReadGasOperations"):
+    def actor_authority(
+        self, saved: dict[str, Any], permission: str = "ReadGasOperations"
+    ):
         role = str(uuid4())
         baseline = self.query(
             f"SELECT risk.authorized(j) FROM risk.jobs j WHERE id='{saved['id']}';"
@@ -163,7 +174,7 @@ class CustodyWorkerProbes:
             flush=True,
         )
 
-    def future_customer(self, path, saved):
+    def future_customer(self, path: Path, saved: dict[str, Any]):
         packet = json.loads(path.read_text())
         change = {"valuation_at": "2020-12-19T16:00:00Z"}
         assert (
@@ -193,7 +204,7 @@ class CustodyWorkerProbes:
             flush=True,
         )
 
-    def delegator_authority(self, saved):
+    def delegator_authority(self, saved: dict[str, Any]):
         agent, delegator, delegation, delegator_role = (str(uuid4()) for _ in range(4))
         agent_role = "a0000000-0000-0000-0000-000000000007"
         job = f"jsonb_populate_record(NULL::risk.jobs,to_jsonb(j)||{literal({'actor_id': agent, 'delegation_id': delegation})})"
@@ -245,7 +256,7 @@ class CustodyWorkerProbes:
         )
         return login, deadline
 
-    def expired_worker(self, path, saved, login, deadline):
+    def expired_worker(self, path: Path, saved: dict[str, Any], login: str, deadline):
         packet = json.loads(path.read_text())
         generation = self.query("SELECT generation FROM security.epoch;")
         exact = f"security.gas_park_custody_directory('{self.f.catalog}','{packet['contextId']}','{packet['at']}',ARRAY['{packet['bookId']}']::uuid[],ARRAY[]::uuid[],ARRAY['{packet['tradeId']}']::uuid[])"
@@ -296,7 +307,7 @@ class CustodyWorkerProbes:
             )
         )
 
-    def original_deadline(self, saved, deadline):
+    def original_deadline(self, saved: dict[str, Any], deadline: dict[str, Any]):
         claim = json.loads(
             self.query(
                 f"SET SESSION AUTHORIZATION {self.login};SELECT risk.claim(30,'{saved['engineVersion']}')::text;"

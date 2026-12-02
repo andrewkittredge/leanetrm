@@ -2,10 +2,17 @@
 It answers each request with the next scripted response and records every request it receives. A trap listener
 stands for anything a request must never reach, such as a proxy named in the environment or a redirect target."""
 
+from __future__ import annotations
+
 import json
 import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Event
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tools.gas_balance_fee_fixture import BalanceFeeService
 
 USAGE = {
     "input_tokens": 21,
@@ -16,16 +23,21 @@ USAGE = {
 }
 
 
-def event(name, data):
+def event(name: str, data: dict[str, Any]):
     return f"event: {name}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
 
 
-def recording(model, stop="end_turn", usage=None, text="ready"):
+def recording(
+    model,
+    stop="end_turn",
+    usage: dict[str, int | str] | None = None,
+    text: str | None = "ready",
+):
     """A synthetic Messages stream in the documented event flow, ending at message_stop."""
     return _message(model, "" if text is None else _text(0, text), stop, usage)
 
 
-def tool_use(model, requests, text=None, usage=None):
+def tool_use(model: str, requests, text: str | None = None, usage=None):
     """A synthetic stream that stops to use tools: optional text, then a tool_use block for each (id, name, input)
     request, its input arriving as partial JSON split in two."""
     blocks = "" if text is None else _text(0, text)
@@ -65,7 +77,7 @@ def tool_use(model, requests, text=None, usage=None):
     return _message(model, blocks, "tool_use", usage)
 
 
-def _text(index, text):
+def _text(index: int, text: str):
     return (
         event(
             "content_block_start",
@@ -87,7 +99,7 @@ def _text(index, text):
     )
 
 
-def _message(model, blocks, stop, usage):
+def _message(model: str, blocks: str, stop: str, usage: dict[str, int | str] | None):
     final = USAGE if usage is None else usage
     start = {k: v for k, v in final.items() if k != "output_tokens_details"} | {
         "output_tokens": 1,
@@ -124,7 +136,7 @@ def _message(model, blocks, stop, usage):
     )
 
 
-def stream(body, release=None, rest=""):
+def stream(body: str, release: Event | None = None, rest: str = ""):
     """A 200 event stream: `body`, then, once `release` is set, `rest`."""
 
     def respond(handler):
@@ -149,13 +161,15 @@ def stream(body, release=None, rest=""):
 def echo():
     """A synthetic recording served as the model the request names, for checks that cannot script the identifier."""
 
-    def respond(handler):
+    def respond(handler: BalanceFeeService):
         stream(recording(json.loads(handler.body)["model"]))(handler)
 
     return respond
 
 
-def status(code, body=None, headers=()):
+def status(
+    code: int, body: dict[str, dict[str, str] | str] | None = None, headers: tuple = ()
+):
     def respond(handler):
         payload = b"" if body is None else json.dumps(body).encode()
         handler.send_response(code)
@@ -169,7 +183,7 @@ def status(code, body=None, headers=()):
     return respond
 
 
-def scripted(spec, releases):
+def scripted(spec: dict[str, Any], releases: dict[str, Any]):
     """A response a browser check names in JSON, served as the model the request names: `text`, a call for `tools` after
     optional text, or either held after its first content block until the release `hold` names is set."""
     if (
@@ -182,7 +196,7 @@ def scripted(spec, releases):
             "A scripted response names text, tools as [id, name, input] and an optional hold, and nothing else."
         )
 
-    def respond(handler):
+    def respond(handler: BalanceFeeService):
         model = json.loads(handler.body)["model"]
         requests = [tuple(r) for r in spec.get("tools", [])]
         recorded = (
@@ -275,7 +289,7 @@ class _Control(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def answer(self, code, body):
+    def answer(self, code: int, body: dict[str, Any]):
         payload = json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")

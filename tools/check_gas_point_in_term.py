@@ -1,15 +1,22 @@
 """Location-derived daily and monthly cash in an owned in-term fixture."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_in_term_fixture import ADMINISTRATOR, LOCATION, POINT, trade
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest, admin_load):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    admin_load: Callable[..., Any],
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

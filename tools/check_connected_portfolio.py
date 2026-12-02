@@ -1,7 +1,9 @@
 """Published custom projections through booked PV and retained risk jobs."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -9,7 +11,12 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, manifest, query, run_worker):
+def run_checks(
+    url: str,
+    manifest: dict[str, Any],
+    query: Callable[[str], Any],
+    run_worker: Callable[[], None],
+):
     assert query("SELECT to_regclass('risk.job_custom_curves') IS NOT NULL") == "t", (
         "Connected job retention is missing"
     )

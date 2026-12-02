@@ -1,9 +1,13 @@
 """Synthetic end-to-end scheduled swap contracts; independent cash oracles."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.check_blotter_desk_fields import check_money_totals, exact, total, unvalued
@@ -32,7 +36,7 @@ from tools.synthetic_side_calendars import all_dates_policy
 UNPRICED_FEBRUARY = "2021-01-16T08:00:00"
 
 
-def prepare(market, manifest):
+def prepare(market, manifest: dict[str, Any]):
     for frame in manifest["frames"]:
         frame["observationIds"] = list(frame["observationIds"])
     base = next(
@@ -108,14 +112,16 @@ def prepare(market, manifest):
     return prepare_contract_observations(market, manifest)
 
 
-def check_unvalued_lifecycle(c, workspace, trade, run_worker):
+def check_unvalued_lifecycle(
+    c, workspace: dict[str, Any], trade, run_worker: Callable[[], None]
+):
     """A swap whose settlement lifecycle is under way, at a close that cannot value what remains of it (D220).
 
     Its row states why, with no PV, mark or lifecycle measures, and every other fact it states where the close values it; totals leave
     it out, and a risk run, the same run queued and the risk catalog list it with that reason.
     """
 
-    def frame(at):
+    def frame(at: str):
         return next(f for f in workspace["frames"] if f["at"].startswith(at))
 
     valued, valued_context = blotter(c, frame("2021-01-15T08:00:00"))
@@ -154,7 +160,7 @@ def check_unvalued_lifecycle(c, workspace, trade, run_worker):
     ) == total(held, "presentValue"), group
     assert late["unvaluedPositions"] == unvalued(rows)
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         assert condition, name
 
     # The desk's money totals (D223) add the valued positions across quantity units and count those they leave out, this one among them.
@@ -225,7 +231,15 @@ def check_unvalued_lifecycle(c, workspace, trade, run_worker):
     )
 
 
-def check_running_amendment(c, w, context, body, composed, currency, query):
+def check_running_amendment(
+    c: LifecycleSwapClient,
+    w: dict[str, Any],
+    context: dict[str, str],
+    body: dict[str, Any],
+    composed: dict[str, Any],
+    currency,
+    query: Callable[[Any], Any] | None,
+):
     """A swap whose January is settled is amended from February forward at mid-January.
 
     January keeps its terms, its determination and its run settings; February is repriced and March is added. Cash is an
@@ -272,7 +286,7 @@ def check_running_amendment(c, w, context, body, composed, currency, query):
     inspect = dict(context=at, tradeId=trade, revision=None, **policies)
     opening = c.call("swaps/settlement/inspect", inspect)
 
-    def remaining(read):
+    def remaining(read: dict[str, Any]):
         return {
             (p["membershipOrdinal"], p["ordinal"]): Fraction(p["remainingValue"])
             for p in read["valuation"]["payments"]
@@ -294,7 +308,7 @@ def check_running_amendment(c, w, context, body, composed, currency, query):
         scheduled=deepcopy(detail["state"]["terms"]["scheduled"]),
     )
 
-    def refused(change, code, *words):
+    def refused(change: Callable[..., Any], code: str, *words):
         request = deepcopy(amend)
         change(request["scheduled"])
         for path in ("swaps/preview", "swaps/amend"):
@@ -315,7 +329,7 @@ def check_running_amendment(c, w, context, body, composed, currency, query):
         "January 2021",
     )
 
-    def shorten(s):
+    def shorten(s: dict[str, Any]):
         for side in (s["first"], s["second"]):
             side["periods"] = side["periods"][:1]
 
@@ -327,7 +341,7 @@ def check_running_amendment(c, w, context, body, composed, currency, query):
             and "direction and the discounting" in refusal["message"]
         ), refusal
 
-    def reindexed(s):
+    def reindexed(s: dict[str, Any]):
         s["second"]["periods"][1]["floating"]["settlement"] = {
             "mode": "override",
             "index": "synthetic_other_index",
@@ -449,7 +463,7 @@ def check_running_amendment(c, w, context, body, composed, currency, query):
     )
 
     # A swap that has not started cannot gain a month that has: February and March, then January in mid-January.
-    def shifted(body, months):
+    def shifted(body: dict[str, Any], months: list[tuple[str, str]]):
         for kind, side in (
             ("fixed", body["scheduled"]["first"]),
             ("floating", body["scheduled"]["second"]),
@@ -481,7 +495,7 @@ def check_running_amendment(c, w, context, body, composed, currency, query):
         "PASS a running swap keeps its direction, discounting and index; a swap that has not started cannot gain a month that has"
     )
 
-    def allocated(body):
+    def allocated(body: dict[str, Any]):
         for side in (body["scheduled"]["first"], body["scheduled"]["second"]):
             side.update(
                 basis="contract_total", amount="590", allocation="calendar_days"
@@ -527,7 +541,7 @@ def check_running_amendment(c, w, context, body, composed, currency, query):
     first, second = amend["scheduled"]["first"], amend["scheduled"]["second"]
     march = ("2021-03-01", "2021-04-01")
 
-    def moved(period, kind):
+    def moved(period, kind: str):
         value = deepcopy(period)
         value[kind].update(deliveryFrom=march[0], deliveryTo=march[1])
         return value
@@ -692,7 +706,7 @@ def check_running_amendment(c, w, context, body, composed, currency, query):
         )
         print("PASS both revisions hold January under one period identity per side")
 
-        def started(delivery, fixing, at):
+        def started(delivery: str, fixing: str, at: str):
             return (
                 query(
                     f"SELECT trading.swap_period_started('{delivery}',{fixing},'{at}');"
@@ -717,10 +731,10 @@ def check_running_amendment(c, w, context, body, composed, currency, query):
             for n in (1, 2)
         )
 
-        def proof(booked, kept, month):
+        def proof(booked, kept: tuple[Any, str], month: str):
             return f"SELECT settlement_data.require_retained_swap_periods(catalog_id,'{booked[0]}',{booked[1]},'{kept[0]}',{kept[1]},ARRAY[DATE '{month}']) FROM trading.swap_trade_revisions WHERE trade_id='{trade}' AND revision=1;"
 
-        def breaks(sql, code):
+        def breaks(sql: str, code: str):
             try:
                 query(sql)
             except RuntimeError as error:
@@ -852,7 +866,7 @@ def run_checks(url, query=None, manifest=None, *, run_worker):
         == "price_settlement_selection"
     )
 
-    def preview(b):
+    def preview(b: dict[str, Any]):
         return c.call("swaps/preview", b)["valuation"]
 
     value = preview(body)
@@ -1041,7 +1055,7 @@ def run_checks(url, query=None, manifest=None, *, run_worker):
             )
         )
 
-        def decide(revision, status):
+        def decide(revision: int, status: str):
             query(
                 f"INSERT INTO desk.clearances SELECT catalog_id,gen_random_uuid(),{revision},legal_entity_id,legal_entity_revision,counterparty_id,counterparty_revision,product,"
                 f"clock_timestamp(),NULL,'{status}','Synthetic credit review',actor_id,publication_order,sha256(convert_to('{status}{revision}','UTF8')) "
@@ -1845,7 +1859,9 @@ def run_checks(url, query=None, manifest=None, *, run_worker):
     negative = c.call("swaps/settlement/preview", gross)
     assert negative["calculation"]["amount"] == "-525"
 
-    def accept_gross(request, calculation, version):
+    def accept_gross(
+        request: dict[str, Any], calculation: dict[str, Any], version: int
+    ):
         return c.call(
             "swaps/settlement/determine",
             {

@@ -1,14 +1,21 @@
 """Synthetic collected interval prices published through the collection worker's own entry points."""
 
 import json
+from collections.abc import Callable
 from datetime import timedelta
+from typing import Any
 from uuid import uuid4
 
 
 class Collector:
     """One synthetic collector login with one job per source, in the launcher's owned database."""
 
-    def __init__(self, query, manifest, sources):
+    def __init__(
+        self,
+        query: Callable[..., Any],
+        manifest: dict[str, Any],
+        sources: dict[str, Any],
+    ):
         """sources maps a key to {'provider', 'sourceId', 'clock'}."""
         self.query, self.sources = query, sources
         c, self.reference, self.revision, tenant, scope = [
@@ -38,7 +45,16 @@ class Collector:
               '0 8 * * *','UTC',-7,-1);
               INSERT INTO power_data.job_sources VALUES('{self.jobs[key]}','{source["sourceId"]}','{c}');""")
 
-    def publish(self, key, day, start, count, minutes, prices, revision):
+    def publish(
+        self,
+        key: str,
+        day: str,
+        start,
+        count,
+        minutes,
+        prices: list[Any],
+        revision: int | None,
+    ):
         """Publish and certify one day's collection; returns the batch id and knowledge time of the
         intervals it changed, or None when every price was already recorded (D238)."""
         source = self.sources[key]

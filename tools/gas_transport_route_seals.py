@@ -1,12 +1,19 @@
 """Deferred route counterparts reject incomplete authorized-definer writes."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.gas_transport_capacity_fixture import identity, literal
 
+if TYPE_CHECKING:
+    from tools.gas_transport_route_fixture import RouteFixture
 
-def seals(f, refuses, facts):
+
+def seals(f: RouteFixture, refuses: Callable[[Any, str], None], facts: dict[str, Any]):
     q = f.query
     route = facts["route"]["id"]
     head = next(p for p in facts["plans"] if p["kind"] == "plan")

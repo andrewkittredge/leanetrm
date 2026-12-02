@@ -3,16 +3,18 @@
 import json
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 PRODUCER = "security.amend_gas_loan_fee_terms(uuid,uuid,uuid,jsonb,timestamptz,uuid,uuid,integer,boolean)"
 SEAL = "trading.check_gas_loan_fee_change()"
 
 
-def _literal(value):
+def _literal(value: dict[str, Any]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
@@ -24,7 +26,7 @@ def _utc(value):
     return instant.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
-def _state(query, catalog):
+def _state(query: Callable[..., Any], catalog: str):
     tables = [
         "gas_loan_fee_terms",
         "gas_loan_fee_changes",
@@ -51,7 +53,9 @@ def _state(query, catalog):
     )
 
 
-def _refused(call, statement, expected, *, immediate=False):
+def _refused(
+    call: Callable[..., Any], statement: str, expected: str, *, immediate: bool = False
+):
     try:
         call(
             statement
@@ -77,7 +81,9 @@ def _refused(call, statement, expected, *, immediate=False):
         )
 
 
-def _wait(query, predicate, label, worker=None):
+def _wait(
+    query: Callable[..., Any], predicate: str, label: str, worker: Future | None = None
+):
     deadline = time.monotonic() + 3
     while query(predicate) != "t":
         assert time.monotonic() < deadline and (worker is None or not worker.done()), (
@@ -86,7 +92,16 @@ def _wait(query, predicate, label, worker=None):
         time.sleep(0.01)
 
 
-def checks(query, call, command, body, capture, manifest, fee, at):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[[Any], Any],
+    command: Callable[..., str],
+    body: dict[str, int | str],
+    capture: Callable[[], Any],
+    manifest: dict[str, Any],
+    fee: dict[str, Any],
+    at: str,
+):
     catalog = manifest["catalogId"]
     loan = fee["loan_id"]
     candidate = {
@@ -374,7 +389,14 @@ def checks(query, call, command, body, capture, manifest, fee, at):
     _authority(query, call, command, candidate, capture, manifest)
 
 
-def _unrelated_stock(query, call, capture, manifest, fee, at):
+def _unrelated_stock(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    capture: Callable[[], Any],
+    manifest: dict[str, Any],
+    fee: dict[str, Any],
+    at: str,
+):
     """Create the same independent resource fixture on fresh and upgrade runs."""
     catalog = manifest["catalogId"]
     account = str(uuid4())
@@ -384,7 +406,9 @@ def _unrelated_stock(query, call, capture, manifest, fee, at):
         )
     )
 
-    def record(action, body, policy=None, revision=None):
+    def record(
+        action: str, body: dict[str, Any], policy: str | None = None, revision=None
+    ):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{_literal(body)},'{at}','{capture()}',"
@@ -488,7 +512,16 @@ def _unrelated_stock(query, call, capture, manifest, fee, at):
     return {"stock": stock, "reservation": reservation}
 
 
-def _policy_source(query, call, command, candidate, capture, manifest, fee, at):
+def _policy_source(
+    query: Callable[..., Any],
+    call,
+    command: Callable[..., Any],
+    candidate,
+    capture: Callable[[], Any],
+    manifest: dict[str, Any],
+    fee: dict[str, Any],
+    at: str,
+):
     catalog = manifest["catalogId"]
     account = fee["accountId"]
     original = json.loads(
@@ -510,7 +543,7 @@ def _policy_source(query, call, command, candidate, capture, manifest, fee, at):
     }
     call(f"SELECT lifecycle.save_policy('{catalog}',{_literal(draft)});")
 
-    def bind(identity, revision, effective):
+    def bind(identity: str, revision: int, effective: str):
         body = {
             "action": "gas.loan.amend_fee",
             "policyId": identity,
@@ -545,7 +578,14 @@ def _policy_source(query, call, command, candidate, capture, manifest, fee, at):
     )
 
 
-def _authority(query, call, command, candidate, capture, manifest):
+def _authority(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    command: Callable[..., Any],
+    candidate,
+    capture: Callable[[], Any],
+    manifest: dict[str, Any],
+):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

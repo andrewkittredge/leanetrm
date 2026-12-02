@@ -1,7 +1,9 @@
 """Independent mixed-instrument acceptance in an owned disposable preview."""
 
+from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -11,7 +13,15 @@ from tools.seed_preview_ppa import seed_ppa
 
 
 def run_checks(
-    url, manifest, query, *, run_worker, owned_root, run_id, psql, environment
+    url: str,
+    manifest: dict[str, Any],
+    query: Callable[[str], Any],
+    *,
+    run_worker: Callable[..., Any],
+    owned_root: Path,
+    run_id: str,
+    psql: list[Path | str],
+    environment: dict[str, str],
 ):
     seed_ppa(url, manifest)
     c = PreviewClient(url)

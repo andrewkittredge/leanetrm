@@ -1,10 +1,13 @@
 """Apply gas migrations over populated prior-schema catalogs in a rolled-back fixture."""
 
 import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 
-def run_checks(query, root, retained):
-    def body(sql):
+def run_checks(query: Callable[[str], Any], root: Path, retained: list):
+    def body(sql: str):
         return re.sub(r"(?m)^(BEGIN|COMMIT);\s*$", "", sql)
 
     tables = (

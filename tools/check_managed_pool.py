@@ -2,11 +2,16 @@
 The controller inventory and service observations in this fixture are synthetic.
 """
 
+from __future__ import annotations
+
 import json
 import select
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.owned_process import stop_owned_group
@@ -14,7 +19,7 @@ from tools.preview_client import PreviewClient
 
 
 class ReadBarrier:
-    def __init__(self, psql, environment):
+    def __init__(self, psql: list[Path | str], environment: dict[str, str]):
         self.psql, self.environment = psql, environment
 
     def __enter__(self):
@@ -47,7 +52,7 @@ class ReadBarrier:
             raise AssertionError("Owned read barrier failed: " + out + error)
 
 
-def selected_request(client):
+def selected_request(client: PreviewClient):
     workspace = client.call("workspace")
     frame = next(f for f in workspace["frames"] if f["at"].startswith("2020-12-18"))
     context = {
@@ -91,7 +96,7 @@ TASK = "synthetictask000000000001"
 NODE = "syntheticnode0000000000001"
 
 
-def check_scoped_access(query):
+def check_scoped_access(query: Callable[..., Any]):
     # Bind a disposable runtime context to a finished run. Its actor retains
     # operator registration, while the run grants no current scale authority.
     token, run = uuid4(), uuid4()
@@ -118,7 +123,13 @@ def check_scoped_access(query):
         ROLLBACK;""")
 
 
-def check(url, query, worker, controller, read_barrier):
+def check(
+    url: str,
+    query: Callable[[str], Any],
+    worker: Callable[[], None],
+    controller: Callable[[], None],
+    read_barrier: Callable[[], ReadBarrier],
+):
     query(f"""INSERT INTO automation.risk_pools(cluster_id,worker_login,service_id,approved_spec,maximum)
         VALUES('{CLUSTER}','preview_risk_worker','{SERVICE}','{{"Labels":{{}},"Mode":{{"Replicated":{{}}}}}}',2);
         INSERT INTO security.role_permissions SELECT id,permission FROM security.roles
@@ -134,10 +145,10 @@ def check(url, query, worker, controller, read_barrier):
     risk.call("profile", {"profile": "risk"})
     check_scoped_access(query)
 
-    def directory(client=admin):
+    def directory(client: PreviewClient = admin):
         return client.call("jobs")["workerPool"]
 
-    def request(replicas):
+    def request(replicas: int):
         return {
             "clusterId": CLUSTER,
             "replicas": replicas,
@@ -145,7 +156,7 @@ def check(url, query, worker, controller, read_barrier):
             "requestId": str(uuid4()),
         }
 
-    def inspect(desired, generation, tasks):
+    def inspect(desired: int, generation: int | str, tasks: bool):
         rows = json.dumps(
             [{"id": TASK, "node": NODE, "slot": 1, "state": "running"}] if tasks else []
         )

@@ -1,9 +1,13 @@
 """Original committed observation receipts require authority, not regeneration."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 
 
-def run_checks(query, manifest, receipt):
+def run_checks(
+    query: Callable[..., Any], manifest: dict[str, Any], receipt: dict[str, Any]
+):
     catalog = manifest["catalogId"]
     operation = receipt["operationId"]
     original = json.loads(

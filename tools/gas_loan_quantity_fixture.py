@@ -3,21 +3,28 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_owned_holdings import checks as baseline
 from tools.preview_fixture import fixture as base_fixture
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = base_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
 
 
-def configure(query, manifest, *, form_source_counterexamples=True):
+def configure(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    *,
+    form_source_counterexamples: bool = True,
+):
     baseline(query, manifest, form_source_counterexamples=form_source_counterexamples)
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
@@ -25,10 +32,10 @@ def configure(query, manifest, *, form_source_counterexamples=True):
     at = "2020-12-20T16:00:00Z"
     issuer = manifest["identityIssuer"]
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, rollback=False):
+    def call(sql: str, rollback: bool = False):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -45,7 +52,7 @@ def configure(query, manifest, *, form_source_counterexamples=True):
 
     account = str(uuid4())
 
-    def record(action, body, policy=None):
+    def record(action: str, body: dict[str, Any], policy: str | None = None):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',"
@@ -119,7 +126,7 @@ def configure(query, manifest, *, form_source_counterexamples=True):
             },
         )
 
-    def evidence(key, kind, quantity, when, revision=0):
+    def evidence(key: str, kind: str, quantity: str, when: str, revision: int = 0):
         return record(
             "evidence",
             {
@@ -340,7 +347,7 @@ def configure(query, manifest, *, form_source_counterexamples=True):
     )
     after = capture()
 
-    def state(cutoff):
+    def state(cutoff: str):
         bind = f"SELECT security.use_market_context('{catalog}','{cutoff}');SELECT security.use_trading_context('{catalog}','{at}');"
         return json.loads(
             call(

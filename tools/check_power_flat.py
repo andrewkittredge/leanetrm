@@ -1,12 +1,20 @@
 """Flat power graph checks against an owned synthetic database."""
 
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest, *, booked_roll=False):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    *,
+    booked_roll: bool = False,
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})
@@ -65,7 +73,12 @@ def run_checks(url, query, manifest, *, booked_roll=False):
         == "0"
     )
 
-    def node(id, kind, parameters=None, inputs=None):
+    def node(
+        id: str,
+        kind: str,
+        parameters: dict[str, Any] | None = None,
+        inputs: dict[str, Any] | None = None,
+    ):
         return {
             "id": id,
             "kind": kind,
@@ -257,7 +270,7 @@ def run_checks(url, query, manifest, *, booked_roll=False):
         "custom-curves/save", dict(daily_body, requestId=str(uuid4()), layout={})
     )
 
-    def retained_sources(peak, daily):
+    def retained_sources(peak: str, daily: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','editor','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
         )
@@ -300,7 +313,7 @@ def run_checks(url, query, manifest, *, booked_roll=False):
         ("off", "test_power_offpeak_daily", "test_power_offpeak_product_monthly"),
     ]:
 
-        def identity_map(id, source, contracts):
+        def identity_map(id: str, source: str, contracts: list):
             return dict(
                 node(
                     id,

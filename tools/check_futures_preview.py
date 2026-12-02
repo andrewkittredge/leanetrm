@@ -1,5 +1,6 @@
 """Futures booking/holdings checks in the owned synthetic preview only."""
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from uuid import uuid4
@@ -7,7 +8,7 @@ from uuid import uuid4
 from tools.preview_fixture import futures_brokers, trade_booking
 
 
-def run_checks(Client, check):
+def run_checks(Client: type, check: Callable[..., None]):
     convention = "contract_lot_execution_pnl_v2"
     trader = Client()
     trader.bootstrap()

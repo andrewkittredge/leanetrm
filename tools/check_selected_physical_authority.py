@@ -4,8 +4,10 @@ import json
 import os
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_margin_adoption import successor_grants
@@ -16,7 +18,9 @@ from tools.check_reference_editing import main
 from tools.preview_fixture import futures_brokers_sql
 
 
-def configured(query, manifest, setup):
+def configured(
+    query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]
+):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -28,10 +32,10 @@ def configured(query, manifest, setup):
         == "0"
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -159,7 +163,13 @@ def configured(query, manifest, setup):
     host = query("SHOW unix_socket_directories;")
     path = Path(host) / "selected-physical-authority.json"
 
-    def managed(mode, body, deny, delay, expected_gas=False):
+    def managed(
+        mode: str,
+        body: dict[str, Any],
+        deny: bool,
+        delay: bool,
+        expected_gas: bool = False,
+    ):
         application = "synthetic_physical_authority_" + uuid4().hex
         path.write_text(
             json.dumps(
@@ -320,7 +330,7 @@ def configured(query, manifest, setup):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     physical_checks(query, manifest, configuration_checks=configured)
 
 

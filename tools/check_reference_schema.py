@@ -54,7 +54,7 @@ def main():
     environment["PGTZ"] = "UTC"
     passed = 0
 
-    def run(command, **kwargs):
+    def run(command: list[str], **kwargs):
         return subprocess.run(
             command,
             env=environment,
@@ -131,7 +131,7 @@ def main():
                 "VERBOSITY=verbose",
             ]
 
-            def query(sql, expected_state=None, label=None):
+            def query(sql: str, expected_state=None, label=None):
                 nonlocal passed
                 result = run(psql, input=sql)
                 if expected_state is None:
@@ -336,7 +336,7 @@ def main():
             passed += 1
             print("PASS UTC offset normalization", flush=True)
 
-            def connection(sql, name):
+            def connection(sql: str, name: str):
                 process = subprocess.Popen(
                     psql,
                     env={**environment, "PGAPPNAME": name},
@@ -357,7 +357,7 @@ def main():
                     )
                 return process
 
-            def wait_for_lock(name):
+            def wait_for_lock(name: str):
                 deadline = time.monotonic() + 10
                 while time.monotonic() < deadline:
                     if (

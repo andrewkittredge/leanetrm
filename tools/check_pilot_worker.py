@@ -3,11 +3,13 @@
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, localcontext
 from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -15,7 +17,15 @@ from tools.preview_fixture import futures_brokers, trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    dotnet,
+    owned_root: Path,
+    environment: dict[str, str],
+    psql: list[Path | str],
+):
     root = Path(owned_root).resolve()
     repository = Path(__file__).resolve().parents[1]
     if (
@@ -76,7 +86,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
     catalog = trader.call("swaps/catalog", swap_context)
     books = [b["id"] for b in catalog["books"][:2]]
 
-    def payment(days):
+    def payment(days: int):
         return {
             "frequency": "monthly",
             "rule": "days_after_period_end",
@@ -350,7 +360,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
       WHERE a.close_id='{anchor["id"]}' AND a.curve_code='local_power' AND k.expiry_at>'{due}')x));""")
     )
 
-    def publish_probe(candidate, expected_error):
+    def publish_probe(candidate: dict[str, Any], expected_error: str | None):
         parts = {
             **candidate,
             "marks": [

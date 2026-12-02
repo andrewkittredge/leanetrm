@@ -9,8 +9,13 @@ are made through Settings › AI. The access administrator then reads the year g
 and exports it; each answer is checked against the counts the workload declares, and a refusal, a timeout or a wrong
 count fails the run naming its step. The launcher prints the report as JSON (docs/verification.md, "Usage at volume")."""
 
+from __future__ import annotations
+
 import json
 import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import Contexts
@@ -37,7 +42,15 @@ SEED_TIMEOUT_SECONDS = 600
 NO_CACHE_WRITE = "1.234,0.0123,NULL,9.87"
 
 
-def seed(client, query, psql, psql_env, manifest, contexts, stamp):
+def seed(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    psql_env: dict[str, str],
+    manifest: dict[str, Any],
+    contexts: Contexts,
+    stamp: str,
+):
     """Users, agents, turns and calls as the workload declares them; returns what the report must count."""
     fixture = Fixture(
         client, query, manifest, contexts.administrator, stamp, "usage benchmark"
@@ -162,14 +175,14 @@ COMMIT;""",
     }
 
 
-def sql_seconds(contexts, statement):
+def sql_seconds(contexts: Contexts, statement: str):
     """The executor's own time for `statement`, as EXPLAIN ANALYZE reports it, in the administrator's request context."""
     output = contexts.runtime("admin", f"EXPLAIN (ANALYZE, TIMING OFF) {statement}")
     line = next(line for line in output.splitlines() if "Execution Time:" in line)
     return float(line.split("Execution Time:")[1].split()[0]) / 1000
 
 
-def verify(label, answer, declared):
+def verify(label: str, answer: dict[str, Any], declared: dict[str, Any]):
     """The report holds every declared call on the year's days, grouped by each user with provider tests apart."""
     require(
         answer["reportFormat"] == "usage_report_v1" and len(answer["days"]) == DAYS,
@@ -198,7 +211,15 @@ def verify(label, answer, declared):
     return rows
 
 
-def run_benchmark(url, query, psql, manifest, psql_env, dotnet, api_pid):
+def run_benchmark(
+    url: str,
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    psql_env: dict[str, str],
+    dotnet,
+    api_pid: int,
+):
     """The report of measurements; api_pid is the launcher-owned API process whose memory is sampled."""
     contexts = Contexts(query, manifest)
     client = PreviewClient(url)

@@ -1,7 +1,10 @@
 """Independent monthly gross preview acceptance through the authorized HTTP API."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_ppa_bookings_http import profile_terms
@@ -23,7 +26,7 @@ BOOK_AT = "2020-10-01T00:00:00Z"
 AMEND_AT = "2020-12-16T00:00:00Z"
 
 
-def prepare(manifest):
+def prepare(manifest: dict[str, Any]):
     """Explicit unpriced authoring frames retain this fixture's business dates.
 
     Booking consumes sealed definitions/reference terms, not a price snapshot.
@@ -52,13 +55,20 @@ def prepare(manifest):
 
 
 def run_checks(
-    url, query, manifest, dotnet, temporary, environment, *, quarter_only=False
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    dotnet,
+    temporary: Path,
+    environment: dict[str, str],
+    *,
+    quarter_only: bool = False,
 ):
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]
 
-    def runtime(sql, profile="trader"):
+    def runtime(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);"
@@ -69,7 +79,7 @@ def run_checks(
             + "COMMIT;"
         )
 
-    def encoded(value):
+    def encoded(value: dict[str, Any] | int | list[dict[str, int | str]]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     client = PreviewClient(url)
@@ -78,7 +88,7 @@ def run_checks(
     client.bootstrap()
     workspace_frames = client.call("workspace")
 
-    def authoring_frame(at):
+    def authoring_frame(at: str):
         frames = [
             frame
             for frame in workspace_frames["frames"]
@@ -98,7 +108,7 @@ def run_checks(
             qualified["authoringContext"]
         )
 
-    def save(action, change):
+    def save(action: str, change: dict[str, Any]):
         request = {**change, "operationId": str(uuid4())}
         result = client.call("ppa/" + action, request)
         assert client.call("ppa/" + action, request) == result, (
@@ -287,7 +297,7 @@ def run_checks(
 
     count = 2
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal count
         assert condition, name
         count += 1
@@ -299,7 +309,7 @@ def run_checks(
     lineage = planned["lineage"]["id"]
     before_meters = cutoff()
 
-    def preview(expected=200, known=None, **changes):
+    def preview(expected: int = 200, known=None, **changes):
         request = {
             "snapshotId": frame,
             "lineageId": lineage,
@@ -354,7 +364,7 @@ def run_checks(
     series = manifest["ppa"]["series"][source]["meter"]
     grid = native_month(2020, 11, zone, cadence)
 
-    def revise(values, start=None):
+    def revise(values: list[str], start=None):
         start = start or payload["coverageFrom"]
         rev = int(
             query(
@@ -372,7 +382,12 @@ def run_checks(
             },
         )["revision"]
 
-    def publish(revision, indices=None, state="final", at=None):
+    def publish(
+        revision,
+        indices: list[int] | None = None,
+        state: str = "final",
+        at: str | None = None,
+    ):
         statements = []
         previous_heads = json.loads(
             query(
@@ -614,7 +629,7 @@ def run_checks(
     check("repeated plan retains canonical lineage", replay["lineage"]["id"] == lineage)
     from copy import deepcopy
 
-    def mapping_for(b, revision):
+    def mapping_for(b: dict[str, Any], revision: int):
         e = json.loads(
             runtime(
                 f"SELECT security.read_ppa_terms('{catalog}','{b['instrumentId']}');"

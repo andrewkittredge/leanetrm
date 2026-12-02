@@ -4,6 +4,9 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_economic_worker import ROOT
@@ -13,7 +16,13 @@ from tools.check_reference_editing import main
 from tools.check_risk_jobs_db import provision_worker
 
 
-def workers(query, manifest, path, managed, packet):
+def workers(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    path: Path,
+    managed: Callable[..., Any],
+    packet: dict[str, Any],
+):
     directory = path.parent.resolve()
     assert directory.name.startswith("oetrm-ref-")
     query(
@@ -64,7 +73,7 @@ def workers(query, manifest, path, managed, packet):
     env = {**os.environ, "OPENETRM_RISK_WORKER_CONFIG": str(config)}
     dotnet = os.environ.get("DOTNET", "dotnet")
 
-    def context(day):
+    def context(day: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
         )
@@ -111,7 +120,7 @@ def workers(query, manifest, path, managed, packet):
             "until_at",
         ]
 
-        def probe(args):
+        def probe(args: list[str]):
             return query(
                 f"SET SESSION AUTHORIZATION {login};BEGIN;DO $probe$ DECLARE j jsonb;until_at timestamptz;rows jsonb;BEGIN "
                 f"j=risk.claim(30,'{receipts['engineVersion']}');PERFORM risk.bind((j->>'jobId')::uuid,(j->>'leaseToken')::uuid);until_at=security.admit_trading_business_source('{catalog}','{source_context}','{at}','{day}');"
@@ -188,7 +197,7 @@ def workers(query, manifest, path, managed, packet):
         )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     swap_checks(query, manifest, economic_worker=workers)
 
 

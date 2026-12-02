@@ -1,11 +1,21 @@
 """A complete withdrawal keeps native proof and surviving fixed fee/bank facts."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 
-def checks(query, call, record, evidence, capture, state, manifest):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    record: Callable[[str, dict[str, str]], Any],
+    evidence: Callable[[str, str, Any, str, Any], Any],
+    capture: Callable[[], Any],
+    state,
+    manifest,
+):
     catalog, account, loan, at = (
         manifest["catalogId"],
         state["account"],
@@ -13,7 +23,7 @@ def checks(query, call, record, evidence, capture, state, manifest):
         state["at"],
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     before = capture()
@@ -30,7 +40,7 @@ def checks(query, call, record, evidence, capture, state, manifest):
     )
     sources = {row["id"]: row for row in original["evidence"]}
 
-    def withdraw(source):
+    def withdraw(source: dict[str, Any]):
         head = max(
             (
                 row

@@ -3,7 +3,9 @@
 The recipe is saved and published through the API; every database rule is then checked by direct SQL under the
 runtime role, independently of the API's own validation."""
 
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -72,13 +74,13 @@ DEFINITION = {
 }
 
 
-def stored_terms(version):
+def stored_terms(version: dict[str, Any]):
     return next(
         node for node in version["definition"]["nodes"] if node["id"] == "observed"
     )["observationTerms"]
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -208,13 +210,18 @@ def run_checks(url, query, manifest):
         flush=True,
     )
 
-    def token(profile):
+    def token(profile: str):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
     def refused(
-        statement, sqlstate, message=None, setup="", profile="editor", grant=False
+        statement: str,
+        sqlstate: str,
+        message: str | None = None,
+        setup: str = "",
+        profile: str = "editor",
+        grant: bool = False,
     ):
         """Run `statement` under the runtime role after `setup`, in a rolled-back transaction; it must fail with `sqlstate`
         and, when given, the exact exception name or a message containing the table name."""
@@ -236,14 +243,14 @@ def run_checks(url, query, manifest):
     key = f"'{catalog}','{curve}',2,'observed'"
 
     def term(
-        ordinal="3",
-        group="'extra'",
-        weight="1",
-        position="1",
-        less="NULL",
-        period="'calendar_month_of_delivery_v1'",
-        node="'observed'",
-        version="2",
+        ordinal: str = "3",
+        group: str = "'extra'",
+        weight: str = "1",
+        position: str = "1",
+        less: str = "NULL",
+        period: str = "'calendar_month_of_delivery_v1'",
+        node: str = "'observed'",
+        version: str = "2",
     ):
         return (
             f"INSERT INTO market_data.custom_curve_observation_terms(catalog_id,curve_id,version,node_id,ordinal,term_group,weight,position,less_position,period) "
@@ -345,7 +352,7 @@ def run_checks(url, query, manifest):
     calendar = f"INSERT INTO market_data.custom_curve_node_calendars VALUES({key},'{reference[0]}','{reference[1]}','{reference[2]}');"
     business = node('parameters||\'{"days":"business_days_v1"}\'')
 
-    def unpublished(setup, message):
+    def unpublished(setup: str, message: str):
         refused(publish, "P0001", message, setup=setup, profile="approver", grant=True)
 
     unpublished(

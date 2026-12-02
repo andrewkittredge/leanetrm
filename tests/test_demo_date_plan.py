@@ -53,8 +53,8 @@ UNMAPPED = {
 }
 
 
-def verify(rows, *outside_plan):
-    def query(sql):
+def verify(rows: list[dict[str, str]], *outside_plan):
+    def query(sql: str):
         return json.dumps(rows if "market_data.contracts" in sql else PILLARS)
 
     return verify_instrument_dates(query, PLAN, "catalog", "revision", *outside_plan)

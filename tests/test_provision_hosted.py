@@ -15,7 +15,7 @@ KEYS = ("credential.key", "credential-retry.key")
 
 
 class CredentialKeyChecks(unittest.TestCase):
-    def assert_private_keys(self, directory):
+    def assert_private_keys(self, directory: Path):
         written = [(directory / name).read_bytes() for name in KEYS]
         self.assertEqual([len(key) for key in written], [32, 32])
         self.assertNotEqual(written[0], written[1])
@@ -35,7 +35,7 @@ class CredentialKeyChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             output = Path(root) / "pilot"
 
-            def render(request, target):
+            def render(request: Path, target: Path):
                 body = json.loads(request.read_text())
                 self.assertEqual(
                     (body["from"], body["to"]), ("2026-01-01", "2028-01-01")

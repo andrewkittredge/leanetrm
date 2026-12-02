@@ -1,5 +1,6 @@
 """Render explicitly supplied private feed mappings into a fresh pilot seed."""
 
+from typing import Any
 from uuid import UUID, uuid4
 
 
@@ -9,7 +10,7 @@ def literal(value):
     return "'" + value.replace("'", "''") + "'"
 
 
-def prepare(collection, ids, login):
+def prepare(collection: dict[str, Any], ids: dict[str, str], login: str):
     if login != "openetrm_collection_login":
         raise ValueError("Use the dedicated collection login.")
     t, w, c, r, rr = [

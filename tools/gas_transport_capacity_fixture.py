@@ -6,7 +6,9 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -14,14 +16,14 @@ from tools.gas_park_loan_fixture import literal
 from tools.preview_fixture import catalogue_fixture, trading_fixture
 
 
-def identity(domain, scope, ordinal=0):
+def identity(domain: str, scope: str, ordinal: int = 0):
     return str(
         UUID(hashlib.sha256(f"{domain}:{scope}:{ordinal}".encode()).hexdigest()[:32])
     )
 
 
 class TransportCapacityFixture:
-    def __init__(self, query, manifest):
+    def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
         self.query, self.manifest = query, manifest
         self.context_operation = (
             "security.resolve_operation_context"
@@ -45,12 +47,12 @@ class TransportCapacityFixture:
             "unnest(ARRAY['ReadGasOperations','RecordGasOperations','ConfigureGasServices'])p WHERE code='trader' ON CONFLICT DO NOTHING;"
         )
 
-    def call(self, sql, *, profile="trader", commit=True):
+    def call(self, sql: str, *, profile: str = "trader", commit: bool = True):
         return runtime_query(
             self.query, self.manifest, sql, profile=profile, commit=commit
         )
 
-    def capture(self, *, day=None, cutoff=None):
+    def capture(self, *, day: str | None = None, cutoff: str | None = None):
         cut = "NULL" if cutoff is None else "'" + cutoff + "'"
         return self.call(
             f"SELECT {self.context_operation}('{self.catalog}','{day or self.at[:10]}',{cut});"
@@ -66,7 +68,13 @@ class TransportCapacityFixture:
         )
 
     def record(
-        self, body, witness=None, *, operation=None, context=None, effective=None
+        self,
+        body: dict[str, Any],
+        witness: dict[str, Any] | None = None,
+        *,
+        operation: str | None = None,
+        context=None,
+        effective: str | None = None,
     ):
         return json.loads(
             self.call(
@@ -75,7 +83,7 @@ class TransportCapacityFixture:
             )
         )
 
-    def normalize(self, commands):
+    def normalize(self, commands: list[Any]):
         """Run the real managed command ingress from a coherent artifact copy."""
         root = Path(__file__).resolve().parents[1]
         source = Path(
@@ -109,7 +117,7 @@ class TransportCapacityFixture:
                 raise RuntimeError(result.stdout + result.stderr)
             return json.loads(response.read_text())["commands"]
 
-    def definition(self, key="synthetic_direct_capacity"):
+    def definition(self, key: str = "synthetic_direct_capacity"):
         entitlement = identity("gas_transport_entitlement_v1:" + key, self.book)
         limit = [
             dict(
@@ -119,7 +127,7 @@ class TransportCapacityFixture:
             )
         ]
 
-        def path(key, receipt, zone, maximum):
+        def path(key: str, receipt: str, zone: str, maximum: str):
             return {
                 "pathKey": key,
                 "pathId": identity("gas_transport_path_v1:" + key, entitlement),
@@ -182,14 +190,14 @@ class TransportCapacityFixture:
 
     def plan(
         self,
-        facts,
-        key,
-        quantity,
+        facts: dict[str, Any],
+        key: str,
+        quantity: int,
         *,
-        operation=None,
-        path_key="synthetic_path_a",
-        empty=False,
-        admission_policy="complete_feasible_replacement_v1",
+        operation: str | None = None,
+        path_key: str = "synthetic_path_a",
+        empty: bool = False,
+        admission_policy: str = "complete_feasible_replacement_v1",
     ):
         operation = operation or str(uuid4())
         path = next(p for p in facts["paths"] if p["path_key"] == path_key)
@@ -224,17 +232,17 @@ class TransportCapacityFixture:
 
     def hourly_witness(
         self,
-        facts,
-        claims,
+        facts: dict[str, Any],
+        claims: list[Any],
         *,
-        agreement=100,
-        delivery=100,
-        admission_policy="complete_feasible_replacement_v1",
+        agreement: int = 100,
+        delivery: int = 100,
+        admission_policy: str = "complete_feasible_replacement_v1",
     ):
         """Literal one-hour qualification grid, independent of production math."""
         paths = {p["path_key"]: p["id"] for p in facts["paths"]}
 
-        def ratio(n):
+        def ratio(n: int):
             return {"n": str(n), "d": "1"}
 
         scopes = [

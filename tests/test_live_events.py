@@ -8,7 +8,7 @@ from tools.check_live_calculation import Events
 
 
 class LiveEventTests(unittest.TestCase):
-    def read(self, payload):
+    def read(self, payload: bytes):
         stream = Events.__new__(Events)
         stream.response = io.BytesIO(payload)
         stream.events = queue.Queue()

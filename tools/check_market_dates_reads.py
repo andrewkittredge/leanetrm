@@ -1,5 +1,7 @@
 """Statement scaling and disclosure boundaries in the launcher's disposable database."""
 
+from __future__ import annotations
+
 import hashlib
 import json
 import os
@@ -8,10 +10,12 @@ import re
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import holding
@@ -32,7 +36,7 @@ EXPECTED = {
 }
 
 
-def require_constant_statements(counts):
+def require_constant_statements(counts: dict):
     assert len(set(counts.values())) == 1 and min(counts.values()) > 0, (
         f"Statements grow with unselected closes: {counts}"
     )
@@ -53,7 +57,7 @@ def projection(answer):
 
 
 @contextmanager
-def original_read_probe(query):
+def original_read_probe(query: Callable[[Any], Any]):
     """Identify the materializing identity transaction from its native point reads."""
     signature = "security.read_observation_pins(uuid,uuid,uuid[])"
     pins = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -86,7 +90,13 @@ def original_read_probe(query):
         )
 
 
-def mixed_source_checks(client, query, manifest, source, publication_check=True):
+def mixed_source_checks(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    source: dict[str, Any],
+    publication_check: bool = True,
+):
     """Independent evaluate oracle for the same exact mixed close under a metadata fault."""
     session = "synthetic_calendar_mixed"
     publish_session(
@@ -219,7 +229,7 @@ def mixed_source_checks(client, query, manifest, source, publication_check=True)
     )
 
 
-def limited_matrix_check(client, query, older):
+def limited_matrix_check(client: PreviewClient, query: Callable[..., Any], older):
     """Discovery attests all frames; a successful newest read attests only its candidate again."""
     signature = "security.read_market_close_parts(uuid,uuid[],uuid)"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -257,7 +267,9 @@ def limited_matrix_check(client, query, older):
     )
 
 
-def discovery_work_check(client, query, request):
+def discovery_work_check(
+    client: PreviewClient, query: Callable[..., Any], request: dict[str, str]
+):
     """Warm readers reauthorize headers without rebuilding unchanged discovery payloads."""
     signature = "security.read_market_close_parts(uuid,uuid[],uuid)"
     native = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -298,7 +310,9 @@ def discovery_work_check(client, query, request):
     )
 
 
-def native_source_work_check(client, query, request):
+def native_source_work_check(
+    client: PreviewClient, query: Callable[..., Any], request: dict[str, str]
+):
     """One-source matrix admission must not repeat source authority for every close."""
     signatures = [
         "security.read_market_close_parts(uuid,uuid[],uuid)",
@@ -381,7 +395,9 @@ def native_source_work_check(client, query, request):
     )
 
 
-def native_hidden_work_check(client, query, request):
+def native_hidden_work_check(
+    client: PreviewClient, query: Callable[..., Any], request: dict[str, str]
+):
     """A fully visible session needs source admission, not one admission per day."""
     signature = "security.market_fact_visible(uuid,uuid,uuid)"
     fact = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -440,7 +456,12 @@ def native_hidden_work_check(client, query, request):
     )
 
 
-def hidden_boundaries_check(client, query, manifest, request):
+def hidden_boundaries_check(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    request: dict[str, str],
+):
     """Hidden metadata remains exact for empty, wide, replaced and null projections."""
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
@@ -449,7 +470,7 @@ def hidden_boundaries_check(client, query, manifest, request):
         f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','viewer','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);"
     )
 
-    def read(session):
+    def read(session: str):
         return json.loads(
             query(
                 f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');SELECT array_to_json(security.close_session_hidden_days('{catalog}','{session}'));ROLLBACK;"
@@ -528,7 +549,7 @@ def hidden_boundaries_check(client, query, manifest, request):
     )
 
 
-def batch_authority_check(query, manifest):
+def batch_authority_check(query: Callable[..., Any], manifest: dict[str, Any]):
     """A prepublished successor grant cannot extend a native batch's initial authority."""
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
@@ -635,11 +656,16 @@ def batch_authority_check(query, manifest):
     )
 
 
-def failed_build_check(client, query, manifest, measure):
+def failed_build_check(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    measure: Callable[[str, dict[str, Any] | None], Any],
+):
     """Selected roots with independently invalid future pins must not restore a per-close SQL loop."""
     session = "synthetic_calendar_failed_builds"
 
-    def listing(code, listed):
+    def listing(code: str, listed: bool):
         query(f"""INSERT INTO presentation.close_session_listings
           SELECT s.catalog_id,s.code,coalesce((SELECT max(l.version) FROM presentation.close_session_listings l WHERE(l.catalog_id,l.code)=(s.catalog_id,s.code)),0)+1,
            max(s.version),'Synthetic calendar workload',{str(listed).lower()},pg_current_xact_id()
@@ -804,7 +830,7 @@ def failed_build_check(client, query, manifest, measure):
     )
 
 
-def native_missing_close_check(query, manifest):
+def native_missing_close_check(query: Callable[..., Any], manifest: dict[str, Any]):
     """Scalar drift cannot remove the reader's independent missing-ID refusal."""
     scalar = query(
         "SELECT pg_get_functiondef('security.market_close_visible(uuid,uuid)'::regprocedure);"
@@ -832,7 +858,7 @@ def native_missing_close_check(query, manifest):
     )
 
 
-def native_admission_parity(query, manifest):
+def native_admission_parity(query: Callable[..., Any], manifest: dict[str, Any]):
     """Compare private set admission with the independently retained scalar oracle."""
     signature = "security.market_close_batch_visible(uuid,uuid[])"
     if query(f"SELECT to_regprocedure('{signature}') IS NULL;") == "t":
@@ -888,7 +914,17 @@ def native_admission_parity(query, manifest):
         query("DROP FUNCTION public.synthetic_close_batch_compare(uuid,uuid[]);")
 
 
-def run_checks(url, query, manifest, psql, environment, log, api_pid, *, verify=True):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    log: Path,
+    api_pid: int,
+    *,
+    verify: bool = True,
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})
@@ -1046,7 +1082,7 @@ def run_checks(url, query, manifest, psql, environment, log, api_pid, *, verify=
     )
     counts, report = {}, []
 
-    def measure(path, request):
+    def measure(path: str, request: dict[str, Any] | None):
         offset = log.stat().st_size
 
         def cpu():
@@ -1225,7 +1261,7 @@ def run_checks(url, query, manifest, psql, environment, log, api_pid, *, verify=
     # Hold only observation reads: frame discovery can finish under the gate before execution blocks.
     waiting_sql = "SELECT count(DISTINCT pid) FROM pg_locks WHERE relation='market_data.observations'::regclass AND NOT granted AND mode='AccessShareLock';"
 
-    def start_read(expected=200, relation="observations"):
+    def start_read(expected: int = 200, relation: str = "observations"):
         outcome = {}
 
         def work():

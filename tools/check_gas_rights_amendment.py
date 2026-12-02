@@ -3,18 +3,21 @@
 Each binding keeps the swing days and exercise groups its coverage holds and records elections only for them. Its value
 is that of a separately booked twin with the same terms over only its days."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from decimal import Decimal
 from fractions import Fraction
-from typing import ClassVar
+from typing import Any, ClassVar
 from uuid import uuid4
 
 from tools.check_gas_running_amendment import RUNNING
 from tools.preview_client import PreviewClient
 
 
-def restate(draft, day, price=None):
+def restate(draft, day: str, price: str | None = None):
     """The booked terms from a gas day forward, optionally at another fixed price."""
     draft = deepcopy(draft)
     for side in draft["sides"]:
@@ -27,16 +30,16 @@ def restate(draft, day, price=None):
 
 
 class Trades:
-    def __init__(self, client, context):
+    def __init__(self, client: PreviewClient, context: dict[str, Any]):
         self.c, self.context = client, context
         self.shared = {**context, "convention": "trading_workspace_v1"}
 
-    def book(self, body):
+    def book(self, body: dict[str, Any]):
         return self.c.call(
             "gas/composition/book", {**body, "operationId": str(uuid4())}
         )
 
-    def ticket(self, trade, binding, revision):
+    def ticket(self, trade, binding, revision: int):
         return self.c.call(
             "tickets/trade",
             {
@@ -49,10 +52,10 @@ class Trades:
 
     def amendment(
         self,
-        saved,
-        effective,
-        price=None,
-        reason="Synthetic terms from a gas day forward",
+        saved: dict[str, Any],
+        effective: str,
+        price: str | None = None,
+        reason: str = "Synthetic terms from a gas day forward",
     ):
         ticket = self.ticket(saved["tradeId"], saved["instrumentId"], 1)
         return {
@@ -67,16 +70,16 @@ class Trades:
             "effectiveDay": effective,
         }
 
-    def amend(self, request, expected=200):
+    def amend(self, request: dict[str, Any], expected: int = 200):
         return self.c.call(
             "tickets/amend", {**request, "operationId": str(uuid4())}, expected=expected
         )
 
-    def refused(self, request, code):
+    def refused(self, request: dict[str, int | str], code: str):
         got = self.amend(request, expected=422)
         assert got["code"] == code, (code, got)
 
-    def holding(self, trade, binding, revision):
+    def holding(self, trade, binding, revision: int):
         return self.c.call(
             "trading/position",
             {
@@ -88,17 +91,17 @@ class Trades:
             },
         )["holding"]
 
-    def value(self, trade, binding, revision):
+    def value(self, trade, binding, revision: int):
         holding = self.holding(trade, binding, revision)
         assert holding["presentValue"] is not None, holding
         return Fraction(holding["presentValue"])
 
-    def swing(self, trade, binding, revision):
+    def swing(self, trade, binding, revision: int):
         """The binding's valued swing right, as its position reports it."""
         return self.holding(trade, binding, revision)["swingRights"][0]
 
 
-def swing_body(base, first, last, price="3", daily=True):
+def swing_body(base, first: str, last: str, price: str = "3", daily: bool = True):
     """The January swing terms over the given gas days, with daily limits only unless coupled terms are kept."""
     from tools.check_gas_swing_activation import january
 
@@ -113,12 +116,12 @@ def swing_body(base, first, last, price="3", daily=True):
 
 def coupled_january(
     base,
-    first="2021-01-01",
-    last="2021-02-01",
-    price="3",
-    minimum="29000",
-    maximum="32000",
-    count=10,
+    first: str = "2021-01-01",
+    last: str = "2021-02-01",
+    price: str = "3",
+    minimum: str = "29000",
+    maximum: str = "32000",
+    count: int = 10,
 ):
     """A swing right whose delivery months are coupled by per-period totals and a changed-day count."""
     booked = swing_body(base, first, last, price, daily=False)
@@ -131,7 +134,7 @@ def coupled_january(
     return booked
 
 
-def split_trade(url, context, base):
+def split_trade(url: str, context: dict[str, Any], base):
     """A coupled January with one recorded election, which the ticket offers to amend from a gas day (D503)."""
     c = PreviewClient(url)
     c.bootstrap()
@@ -176,20 +179,25 @@ def split_trade(url, context, base):
     return {**ids, "tradeReference": holding["tradeReference"]}
 
 
-def swing_checks(url, context, base, run_worker, query):
+def swing_checks(url: str, context, base, run_worker: Callable[[], None], query):
     """A daily-only swing right is cut at 16 January; a coupled January is cut by the limits each binding states."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
     t = Trades(c, context)
 
-    def body(first, last, price="3", daily=True):
+    def body(first: str, last: str, price: str = "3", daily: bool = True):
         return swing_body(base, first, last, price, daily)
 
-    def read(ids):
+    def read(ids: dict[str, Any]):
         return c.call("gas/swing/read", dict(context=context, **ids))
 
-    def command(ids, revision, *days, effective="2020-12-17T16:00:00Z"):
+    def command(
+        ids: dict[str, Any],
+        revision: int,
+        *days,
+        effective: str = "2020-12-17T16:00:00Z",
+    ):
         heads = [
             {"day": h["day"], "revisionId": h["revisionId"]} for h in read(ids)["heads"]
         ]
@@ -213,14 +221,20 @@ def swing_checks(url, context, base, run_worker, query):
             ],
         )
 
-    def elect(ids, revision, *days, expected=200, effective="2020-12-17T16:00:00Z"):
+    def elect(
+        ids: dict[str, Any],
+        revision: int,
+        *days,
+        expected: int = 200,
+        effective: str = "2020-12-17T16:00:00Z",
+    ):
         return c.call(
             "gas/swing/record",
             command(ids, revision, *days, effective=effective),
             expected=expected,
         )
 
-    def ids(saved, binding=None):
+    def ids(saved: dict[str, Any], binding=None):
         return {
             "tradeId": saved["tradeId"],
             "instrumentId": binding or saved["instrumentId"],
@@ -369,7 +383,7 @@ def swing_checks(url, context, base, run_worker, query):
     volatile_checks(c, t, base, context, run_worker)
 
 
-def half_even(value):
+def half_even(value: Fraction):
     """The exact decimal text of a fraction rounded half-even at 18 places."""
     scaled = value * 10**18
     whole, rest = divmod(scaled.numerator, scaled.denominator)
@@ -380,14 +394,23 @@ def half_even(value):
     return digits[:-18] + ("." + fraction if fraction else "")
 
 
-def split_checks(c, t, base, body, elect, ids, context, run_worker):
+def split_checks(
+    c: PreviewClient,
+    t: Trades,
+    base,
+    body: Callable[..., Any],
+    elect: Callable[..., Any],
+    ids: Callable[..., dict[str, Any]],
+    context,
+    run_worker: Callable[[], None],
+):
     """D503: a January coupled by per-period totals and a changed-day count is cut at 16 January. The amendment states each
     binding's own limits for it; each binding then elects and is valued under them, as its twin booked with those limits."""
 
-    def coupled(first, last, price="3", **limits):
+    def coupled(first: str, last: str, price: str = "3", **limits):
         return coupled_january(base, first, last, price, **limits)
 
-    def refused(request, code, field=None):
+    def refused(request: dict[str, Any], code: str, field: str | None = None):
         got = t.amend(request, expected=422)
         assert (got["code"], got.get("field") if field else None) == (code, field), (
             code,
@@ -439,7 +462,11 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
     kept_share = {"totalMinimum": "14000", "totalMaximum": "16500", "changeCount": "3"}
     first_share = {"totalMinimum": "15000", "totalMaximum": "16000", "changeCount": "7"}
 
-    def stated(kept=kept_share, first=first_share, period="2021-01-01"):
+    def stated(
+        kept: dict[str, str] = kept_share,
+        first: dict[str, str] | None = first_share,
+        period: str = "2021-01-01",
+    ):
         return {
             **request,
             "swingSplit": {"periodFrom": period, "kept": kept, "successor": first},
@@ -582,18 +609,28 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
     )
 
 
-def shared(request, period="2021-01-01", **statements):
+def shared(request: dict[str, Any], period: str = "2021-01-01", **statements):
     """The amendment keeps the cut period's own limits as one budget across the bindings (D508)."""
     return {**request, "swingSplit": dict(periodFrom=period, shared=True, **statements)}
 
 
-def shared_checks(c, t, base, command, elect, ids, context, run_worker, query):
+def shared_checks(
+    c: PreviewClient,
+    t: Trades,
+    base,
+    command: Callable[..., Any],
+    elect: Callable[..., Any],
+    ids: Callable[..., Any],
+    context,
+    run_worker: Callable[[], None],
+    query,
+):
     """D508: a January coupled by per-period totals and a changed-day count is cut at 16 January and kept as one budget
     across both bindings. The shared right is valued once over every January day, as an uncut twin is, and each binding is
     attributed the share of that value its gas days bear to January's 31, in base, up and down risk alike. Elections on
     either binding draw on the one budget."""
 
-    def refused(request, code, field=None):
+    def refused(request: dict[str, Any], code: str, field: str | None = None):
         got = t.amend(request, expected=422)
         assert (got["code"], got.get("field") if field else None) == (code, field), (
             code,
@@ -601,13 +638,13 @@ def shared_checks(c, t, base, command, elect, ids, context, run_worker, query):
             got,
         )
 
-    def read(saved, binding, at=context):
+    def read(saved: dict[str, Any], binding, at=context):
         return c.call(
             "gas/swing/read",
             {"context": at, "tradeId": saved["tradeId"], "instrumentId": binding},
         )
 
-    def periods(saved, binding, revision=2):
+    def periods(saved: dict[str, Any], binding, revision: int = 2):
         return [
             (
                 p["from"],
@@ -622,7 +659,7 @@ def shared_checks(c, t, base, command, elect, ids, context, run_worker, query):
             ]["periods"]
         ]
 
-    def right(saved, binding, revision=2):
+    def right(saved: dict[str, Any], binding, revision: int = 2):
         return t.swing(saved["tradeId"], binding, revision)
 
     saved = t.book(coupled_january(base))
@@ -789,7 +826,9 @@ def shared_checks(c, t, base, command, elect, ids, context, run_worker, query):
     )
 
 
-def volatile_checks(c, t, base, context, run_worker):
+def volatile_checks(
+    c: PreviewClient, t: Trades, base, context, run_worker: Callable[[], None]
+):
     """D508 with a nonzero January volatility, so the joint lattice prices the optionality of every binding's open days:
     each binding is worth exactly its days' share of an uncut twin, and the two add up to the twin in base, up and down."""
     writer = PreviewClient(c.url)
@@ -864,7 +903,14 @@ def volatile_checks(c, t, base, context, run_worker):
     )
 
 
-def blocked_checks(c, t, base, elect, ids, run_worker):
+def blocked_checks(
+    c: PreviewClient,
+    t: Trades,
+    base,
+    elect: Callable[..., Any],
+    ids: Callable[..., Any],
+    run_worker: Callable[[], None],
+):
     """A shared January is unassessed on every binding once one of its days misses its deadline, as an uncut January is: at
     the 31 January frame the kept binding, whose own days are all elected, counts no value and reports unassessed days."""
     from tools.preview_client import initial_frame
@@ -874,7 +920,7 @@ def blocked_checks(c, t, base, elect, ids, run_worker):
         "snapshotId": initial_frame(c.call("workspace"), "2021-01-31")["id"],
     }
 
-    def holding(saved, binding, revision):
+    def holding(saved: dict[str, Any], binding, revision: int):
         return c.call(
             "trading/position",
             {
@@ -946,12 +992,12 @@ def blocked_checks(c, t, base, elect, ids, run_worker):
     ), on
 
 
-def shared_review_checks(c, t, base, query):
+def shared_review_checks(c: PreviewClient, t: Trades, base, query):
     """D508 edges: a shared January cut again stays shared across three bindings; a period divided by statements is not
     shared later; a successor sharing the budget restates the right over the rest of the period; a new booking and a term
     extension refuse as for a split."""
 
-    def refused(request, code, field=None):
+    def refused(request: dict[str, Any], code: str, field: str | None = None):
         got = t.amend(request, expected=422)
         assert (got["code"], got.get("field") if field else None) == (code, field), (
             code,
@@ -959,7 +1005,7 @@ def shared_review_checks(c, t, base, query):
             got,
         )
 
-    def again(saved, binding, revision, day):
+    def again(saved: dict[str, Any], binding, revision: int, day: str):
         ticket = t.ticket(saved["tradeId"], binding, revision)
         return {
             "context": t.context,
@@ -973,7 +1019,7 @@ def shared_review_checks(c, t, base, query):
             "effectiveDay": day,
         }
 
-    def counted(saved, binding, revision):
+    def counted(saved: dict[str, Any], binding, revision: int):
         return Fraction(t.swing(saved["tradeId"], binding, revision)["counted"])
 
     kept_share = {"totalMinimum": "14000", "totalMaximum": "16500", "changeCount": "3"}
@@ -1032,7 +1078,7 @@ def shared_review_checks(c, t, base, query):
 
     # A successor at another fixed price prices its own days with its own Sides. With no changed day allowed, January is
     # forced at the reference quantity, so its one valuation is the sum of twins of each binding's days at its own price.
-    def forced(first, last, price, alone=False):
+    def forced(first: str, last: str, price: str, alone: bool = False):
         booked = coupled_january(base, first, last, price, count=0)
         if alone:
             for key in ("totalMinimum", "totalMaximum", "totalBasis"):
@@ -1042,7 +1088,7 @@ def shared_review_checks(c, t, base, query):
     priced = t.book(forced("2021-01-01", "2021-02-01", "3"))
     repriced = t.amend(shared(t.amendment(priced, "2021-01-16", "3.05")))
 
-    def alone(first, last, price):
+    def alone(first: str, last: str, price: str):
         booked = t.book(forced(first, last, price, alone=True))
         return counted(booked, booked["instrumentId"], 1)
 
@@ -1120,7 +1166,9 @@ def shared_review_checks(c, t, base, query):
         ), route
 
 
-def native_amendment(booked, saved, effective="2021-01-16"):
+def native_amendment(
+    booked: dict[str, Any], saved: dict[str, Any], effective: str = "2021-01-16"
+):
     """The terms of a running amendment of a booked coupled January from the effective day, sharing the cut January, as
     the native gas preview reads them."""
     return {
@@ -1140,15 +1188,15 @@ def native_amendment(booked, saved, effective="2021-01-16"):
     }
 
 
-def restatement_input_checks(t, base, held, query):
+def restatement_input_checks(t: Trades, base, held: dict[str, Any], query):
     """D508: the restatement check refuses by the field that differs, and leaves a malformed swing quantity to the
     right's own refusal, which an amendment gets alike with or without a shared budget."""
 
-    def code(route, body):
+    def code(route: str, body: dict[str, Any]):
         got = t.c.call(route, {**body, "operationId": str(uuid4())}, expected=422)
         return got["code"], got.get("field")
 
-    def native_refusal(body):
+    def native_refusal(body: dict[str, Any]):
         """The refusal the native writer takes from the amendment's terms before it admits them, or None."""
         terms = json.dumps(body).replace("'", "''")
         found = query(f"""SELECT trading.gas_swing_amendment_refusal(r.catalog_id,'{held["tradeId"]}','2021-01-16',
@@ -1268,7 +1316,7 @@ def restatement_input_checks(t, base, held, query):
     )
 
 
-def worker_rows(c, context, run_worker, *trades):
+def worker_rows(c: PreviewClient, context, run_worker: Callable[[], None], *trades):
     """The risk worker's base, up and down values of every binding of the given trades."""
     return {
         key: tuple(Fraction(p["values"][k]) for k in ("base", "up", "down"))
@@ -1276,7 +1324,7 @@ def worker_rows(c, context, run_worker, *trades):
     }
 
 
-def risk_positions(c, context, run_worker, *trades):
+def risk_positions(c: PreviewClient, context, run_worker: Callable[[], None], *trades):
     """The risk worker's holdings rows of every binding of the given trades."""
     risk = PreviewClient(c.url)
     risk.bootstrap()
@@ -1321,11 +1369,13 @@ def risk_positions(c, context, run_worker, *trades):
     }
 
 
-def split_review_checks(c, t, base):
+def split_review_checks(c: PreviewClient, t: Trades, base):
     """D503 edges: re-amendments, the chain of periods in question, a share no completion can meet and statements on a
     new booking."""
 
-    def refused(request, code, field=None):
+    def refused(
+        request: dict[str, dict[str, str | None]], code: str, field: str | None = None
+    ):
         got = t.amend(request, expected=422)
         assert (got["code"], got.get("field") if field else None) == (code, field), (
             code,
@@ -1333,7 +1383,11 @@ def split_review_checks(c, t, base):
             got,
         )
 
-    def split(request, kept=None, first=None):
+    def split(
+        request: dict[str, int | str],
+        kept: dict[str, str] | None = None,
+        first: dict[str, str] | None = None,
+    ):
         return {
             **request,
             "swingSplit": {
@@ -1400,12 +1454,17 @@ def split_review_checks(c, t, base):
     )
 
 
-def reamendment_checks(t, base, split, first_share):
+def reamendment_checks(
+    t: Trades,
+    base,
+    split: Callable[..., dict[str, dict[str, str | None]]],
+    first_share: dict[str, str],
+):
     """A second amendment from the same 16 January drops the first successor before it starts. The kept binding keeps its
     share; the new successor starts inside the cut January and states its own first period. One from 20 January cuts the
     first successor's January, whose own stated limits it divides."""
 
-    def refused(request, code, field=None):
+    def refused(request: dict[str, Any], code: str, field: str | None = None):
         got = t.amend(request, expected=422)
         assert (got["code"], got.get("field") if field else None) == (code, field), (
             code,
@@ -1422,7 +1481,7 @@ def reamendment_checks(t, base, split, first_share):
         )
     )
 
-    def again(day, revision=2, binding=first["instrumentId"]):
+    def again(day: str, revision: int = 2, binding=first["instrumentId"]):
         ticket = t.ticket(saved["tradeId"], binding, revision)
         return {
             "context": t.context,
@@ -1511,17 +1570,22 @@ class Chain:
         "changeCount": "7",
     }
 
-    def __init__(self, t, base):
+    def __init__(self, t: Trades, base):
         self.t, self.base = t, base
 
     @staticmethod
-    def split(request, kept=None, first=None, period="2021-01-01"):
+    def split(
+        request: dict[str, Any],
+        kept: dict[str, Any] | None = None,
+        first: dict[str, Any] | None = None,
+        period: str = "2021-01-01",
+    ):
         return {
             **request,
             "swingSplit": {"periodFrom": period, "kept": kept, "successor": first},
         }
 
-    def refused(self, request, code, field=None):
+    def refused(self, request: dict[str, Any], code: str, field: str | None = None):
         got = self.t.amend(request, expected=422)
         assert (got["code"], got.get("field") if field else None) == (code, field), (
             code,
@@ -1529,7 +1593,7 @@ class Chain:
             got,
         )
 
-    def again(self, saved, binding, revision, day):
+    def again(self, saved: dict[str, Any], binding, revision: int, day: str):
         ticket = self.t.ticket(saved["tradeId"], binding, revision)
         return {
             "context": self.t.context,
@@ -1543,7 +1607,7 @@ class Chain:
             "effectiveDay": day,
         }
 
-    def periods(self, saved, binding, revision):
+    def periods(self, saved: dict[str, Any], binding, revision: int):
         return [
             (
                 p["from"],
@@ -1557,7 +1621,9 @@ class Chain:
             ]["periods"]
         ]
 
-    def restated_from_20th(self, saved, first, label):
+    def restated_from_20th(
+        self, saved: dict[str, Any], first: dict[str, Any], label: str
+    ):
         """A second amendment from 20 January restates the right on the gas side: only its first period is stated."""
         t = self.t
         request = self.again(saved, first["instrumentId"], 2, "2021-01-20")
@@ -1722,7 +1788,7 @@ class Chain:
         )
 
     @staticmethod
-    def side_from(draft, code, day, until=None):
+    def side_from(draft: dict[str, Any], code, day: str, until: str | None = None):
         """A swing source and its fixed payment, copied from the gas side and its strike, from a gas day."""
         sides = {side["code"]: side for side in draft["sides"]}
         source, strike = deepcopy(sides["gas"]), deepcopy(sides["strike"])
@@ -1797,7 +1863,7 @@ class Chain:
         ]
 
     @staticmethod
-    def past_january(draft):
+    def past_january(draft: dict[str, Any]):
         """The new terms' sides run on to 15 February."""
         for side in draft["sides"]:
             for name in ("delivery_to", "cash_end"):
@@ -2026,14 +2092,21 @@ class Chain:
             check()
 
 
-def split_text(expected):
+def split_text(expected: dict[str, tuple]):
     return ", ".join(
         f"{key} {kept} kept and {successor} successor"
         for key, (kept, successor) in expected.items()
     )
 
 
-def unshared_source(c, t, context, base, body, run_worker):
+def unshared_source(
+    c: PreviewClient,
+    t: Trades,
+    context,
+    base,
+    body: Callable[..., Any],
+    run_worker: Callable[[], None],
+):
     """The swing right is on a second source that starts on the effective day: the kept binding governs none of its days."""
     two = body("2021-01-01", "2021-02-01")
     gas, strike = two["physicalSides"][0], two["cashSides"][0]
@@ -2065,7 +2138,9 @@ def unshared_source(c, t, context, base, body, run_worker):
     )
 
 
-def worker_values(c, context, run_worker, *pairs):
+def worker_values(
+    c: PreviewClient, context: dict[str, Any], run_worker: Callable[..., Any], *pairs
+):
     """The risk worker values each binding of an amended trade, base, up and down, as it values the binding's twin."""
     rows = worker_rows(
         c, context, run_worker, *({p[0] for p in pairs} | {p[2] for p in pairs})
@@ -2080,7 +2155,7 @@ def worker_values(c, context, run_worker, *pairs):
         ]
 
 
-def exercise_checks(c, context, fixed, cash, cross):
+def exercise_checks(c: PreviewClient, context, fixed, cash, cross):
     """A daily physical right is cut at 14 January; a monthly group refuses inside it and carries at a month boundary."""
     t = Trades(c, context)
     path = next(
@@ -2089,7 +2164,7 @@ def exercise_checks(c, context, fixed, cash, cross):
         if p["deliveryPoint"] == "synthetic_exercise_point"
     )
 
-    def body(first, last, price="3"):
+    def body(first: str, last: str, price: str = "3"):
         booked = deepcopy(fixed)
         booked["physicalSides"][0].update(
             {k: path[k] for k in ("pipeline", "zone", "deliveryPoint", "product")},
@@ -2108,16 +2183,22 @@ def exercise_checks(c, context, fixed, cash, cross):
         ]
         return booked
 
-    def ids(saved, binding=None):
+    def ids(saved: dict[str, Any], binding=None):
         return {
             "tradeId": saved["tradeId"],
             "instrumentId": binding or saved["instrumentId"],
         }
 
-    def read(ids):
+    def read(ids: dict[str, Any]):
         return c.call("gas/exercise/read", dict(context=context, **ids))
 
-    def elect(ids, revision, *groups, expected=200, effective="2020-12-18T16:00:00Z"):
+    def elect(
+        ids: dict[str, Any],
+        revision: int,
+        *groups,
+        expected: int = 200,
+        effective: str = "2020-12-18T16:00:00Z",
+    ):
         heads = {e["fromDate"]: e["revisionId"] for e in read(ids)["elections"]}
         return c.call(
             "gas/exercise/record",
@@ -2201,7 +2282,15 @@ def exercise_checks(c, context, fixed, cash, cross):
     retired = t.book(body("2021-01-13", "2021-01-16"))
     elect(ids(retired), 1, ("2021-01-15", "exercised"))
 
-    def change(saved, binding, revision, day, price, policy, effective=None):
+    def change(
+        saved: dict[str, Any],
+        binding,
+        revision: int,
+        day: str,
+        price: str,
+        policy: str,
+        effective: str | None = None,
+    ):
         ticket = t.ticket(saved["tradeId"], binding, revision)
         return dict(
             context=context,

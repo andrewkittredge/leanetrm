@@ -1,12 +1,14 @@
 """Native context application and close calendar must not enumerate unrelated observations."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.close_session_fixture import grant
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     admin = PreviewClient(url)
     admin.bootstrap()
     admin.call("profile", {"profile": "admin"})

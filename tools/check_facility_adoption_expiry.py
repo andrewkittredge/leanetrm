@@ -1,10 +1,12 @@
 """An actual storage wait must not preserve an expired adoption replay authority."""
 
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 
-def check(query, manifest, operation):
+def check(query: Callable[..., Any], manifest: dict[str, Any], operation: str):
     catalog = manifest["catalogId"]
 
     def token():

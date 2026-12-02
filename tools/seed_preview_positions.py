@@ -1,7 +1,10 @@
 """Book original weekday examples only into a verified owned standard preview."""
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid5
 
 from tools.preview_client import PreviewClient
@@ -26,7 +29,7 @@ NAMESPACE = UUID("e1000000-0000-0000-0000-000000000001")
 CONVENTION = "contract_lot_execution_pnl_v2"
 
 
-def execution_frames(workspace):
+def execution_frames(workspace: dict[str, Any]):
     days = {row[0] for row in EXECUTIONS}
     frames = [
         frame
@@ -44,7 +47,9 @@ def execution_frames(workspace):
     return frames
 
 
-def seed_positions(url, run_id, owned_root, client=None):
+def seed_positions(
+    url: str, run_id: str, owned_root: Path, client: PreviewClient | None = None
+):
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()

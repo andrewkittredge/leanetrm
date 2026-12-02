@@ -1,11 +1,14 @@
 """Presentation runtime upgrade predecessors, inside an owned preview only."""
 
 import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 from tools.assistant_context import check_guard
 
 
-def run_checks(query, migration):
+def run_checks(query: Callable[[str], Any], migration: Path):
     text = migration.read_text()
     signatures = re.findall(r"^\s*\('([^']+)','[a-f0-9]{64}'", text, re.MULTILINE)
     assert len(signatures) == 3

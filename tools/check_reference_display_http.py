@@ -1,12 +1,14 @@
 """Qualify display authoring through the same authorized operations as the UI."""
 
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlencode
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query):
+def run_checks(url: str, query: Callable[..., Any]):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})
@@ -329,7 +331,7 @@ def run_checks(url, query):
         client.call("market/current", {})
         assert edits() == recorded
 
-        def commit_metadata(table, code, values):
+        def commit_metadata(table: str, code: str, values: dict[str, Any]):
             client.call("profile", {"profile": "approver"})
             draft = client.call("reference/editor?table=" + table)
             return client.call(
@@ -455,7 +457,7 @@ def run_checks(url, query):
             {"code": product["code"], "name": relabelled}
         ], "The product read must show its committed display label"
 
-        def search_labels(text):
+        def search_labels(text: str):
             return [
                 h["label"]
                 for h in client.call("reference/search?" + urlencode({"q": text}))[

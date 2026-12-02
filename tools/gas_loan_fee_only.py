@@ -1,15 +1,17 @@
 """Retired principal can leave a fee-only account without a quantity profile."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 
-def checks(query, call, state, manifest):
+def checks(query: Callable[..., Any], call: Callable[..., Any], state, manifest):
     catalog, account = manifest["catalogId"], state["account"]
     at = "2020-12-21T16:00:00Z"
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     def capture():
@@ -17,7 +19,7 @@ def checks(query, call, state, manifest):
             f"SELECT security.resolve_operation_context('{catalog}','2020-12-21',NULL);"
         )
 
-    def record(action, body, policy=None):
+    def record(action: str, body: dict[str, Any], policy: str | None = None):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',"
@@ -44,7 +46,7 @@ def checks(query, call, state, manifest):
     )
     evidence = {row["id"]: row for row in source["evidence"]}
 
-    def withdraw(identifier):
+    def withdraw(identifier: str):
         original = evidence[identifier]
         head = max(
             (

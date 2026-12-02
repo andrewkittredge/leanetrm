@@ -1,10 +1,14 @@
 """Commercial swing facts, both clocks and whole-right concurrency."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from threading import Barrier
 from time import monotonic, sleep
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -16,11 +20,13 @@ BETWEEN = "2020-12-18T16:01:00Z"
 DAYS = ["2021-01-31", "2021-02-01", "2021-02-02"]
 
 
-def denied(call):
+def denied(call: str):
     return f"DO $proof$ BEGIN BEGIN PERFORM {call};RAISE EXCEPTION 'Unexpected election authority';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END$proof$;"
 
 
-def read_grant_transition(query, manifest, reader):
+def read_grant_transition(
+    query: Callable[..., Any], manifest: dict[str, Any], reader: str
+):
     """Delay the reader's first schedule access until a disjoint successor grant begins."""
     cat = manifest["catalogId"]
     role, initial, successor = uuid4(), uuid4(), uuid4()
@@ -94,7 +100,13 @@ def read_grant_transition(query, manifest, reader):
 
 
 @contextmanager
-def amend_grants(query, manifest, *, successor=True, seconds=5):
+def amend_grants(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    *,
+    successor: bool = True,
+    seconds: int = 5,
+):
     """Give this disposable fixture a bounded trader grant and restore its roles on exit."""
     role, grant = uuid4(), uuid4()
     name = "swing_amend_" + role.hex
@@ -126,7 +138,14 @@ def amend_grants(query, manifest, *, successor=True, seconds=5):
 
 
 def action_grant_transition(
-    client, query, manifest, path, body, table, *, successor=True
+    client: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    path: str,
+    body: dict[str, Any],
+    table: str,
+    *,
+    successor: bool = True,
 ):
     """Hold the requested bound read across expiry, then check the selected ticket or action."""
     with amend_grants(query, manifest, successor=successor) as (name, boundary):
@@ -183,7 +202,7 @@ def action_grant_transition(
             assert fresh["schedule"] and not fresh["actions"]["record"]["allowed"]
 
 
-def ticket_source_lookups(client, context, draft):
+def ticket_source_lookups(client: PreviewClient, context: dict[str, Any], draft):
     from copy import deepcopy
     from decimal import Decimal
 
@@ -237,7 +256,13 @@ def ticket_source_lookups(client, context, draft):
                 assert Decimal(value["value"]) == Decimal("3.20"), value
 
 
-def native_authority_fences(query, manifest, reader, replay, target):
+def native_authority_fences(
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    reader: str,
+    replay: str,
+    target: dict[str, Any],
+):
     read_grant_transition(query, manifest, reader)
     cat = manifest["catalogId"]
     assert (
@@ -291,7 +316,15 @@ def native_authority_fences(query, manifest, reader, replay, target):
     )
 
 
-def election_checks(client, query, manifest, context, booking, plain, run_worker):
+def election_checks(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    booking: dict[str, Any],
+    plain: dict[str, Any],
+    run_worker: Callable[[], None],
+):
     cat = manifest["catalogId"]
     right = {
         **booking["swingRights"][0],
@@ -309,13 +342,13 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
 
     selected = book()
 
-    def read(ctx=context, target=selected):
+    def read(ctx: dict[str, str] = context, target: dict[str, Any] = selected):
         return client.call("gas/swing/read", dict(context=ctx, **target))
 
-    def heads(view):
+    def heads(view: dict[str, Any]):
         return [{"day": h["day"], "revisionId": h["revisionId"]} for h in view["heads"]]
 
-    def row(i, quantity, effective=AT):
+    def row(i: int, quantity: str | None, effective: str = AT):
         return {
             "day": DAYS[i],
             "quantity": quantity,
@@ -325,7 +358,7 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
             "evidence": "Synthetic accepted election",
         }
 
-    def command(expected, *rows, target=selected):
+    def command(expected: list[Any], *rows, target: dict[str, Any] = selected):
         return dict(
             context=context,
             **target,
@@ -336,14 +369,14 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
             elections=list(rows),
         )
 
-    def record(body, **kwargs):
+    def record(body: dict[str, Any], **kwargs):
         return client.call("gas/swing/record", body, **kwargs)
 
     def state():
         return query(f"""SELECT (SELECT count(*) FROM trading.gas_swing_elections WHERE trade_id='{selected["tradeId"]}'),
             (SELECT count(*) FROM trading.gas_swing_commands WHERE trade_id='{selected["tradeId"]}');""")
 
-    def reject(body, code, status=422):
+    def reject(body: dict[str, Any], code: str, status: int = 422):
         before = state()
         assert record(body, expected=status)["code"] == code, body
         assert state() == before, body
@@ -575,10 +608,10 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
     assert record(batch) == saved
     cutoff = {**old, "contextId": now["context"]["contextId"]}
 
-    def native(target):
+    def native(target: dict[str, Any]):
         return f"security.read_gas_swing_elections('{cat}','{target['tradeId']}','{target['instrumentId']}')"
 
-    def read_at(at):
+    def read_at(at: str):
         result = runtime_query(
             query,
             manifest,
@@ -739,11 +772,11 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
         writer.call("profile", {"profile": "trader"})
         clients.append(writer)
 
-    def compete(target):
+    def compete(target: dict[str, Any]):
         entrants = [command(empty, row(i, "700"), target=target) for i in (0, 1)]
         barrier = Barrier(2)
 
-        def race(writer, entry):
+        def race(writer: PreviewClient, entry):
             barrier.wait(timeout=20)
             return writer.call("gas/swing/record", entry, expected=(200, 409))
 
@@ -874,11 +907,18 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
 
 
 def check_worker(
-    client, query, manifest, context, selected, other, accepted, run_worker
+    client: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    selected: dict[str, Any],
+    other: dict[str, Any],
+    accepted: dict[str, Any],
+    run_worker: Callable[..., Any],
 ):
     cat = manifest["catalogId"]
 
-    def reader(catalog, trade, binding):
+    def reader(catalog: str, trade, binding):
         return f"security.read_gas_swing_elections('{catalog}','{trade}','{binding}')"
 
     call = reader(cat, selected["tradeId"], selected["instrumentId"])
@@ -927,7 +967,7 @@ def check_worker(
         IF lease->>'jobId' IS DISTINCT FROM '{job["id"]}' THEN RAISE EXCEPTION 'Unexpected lease';END IF;
         PERFORM risk.bind((lease->>'jobId')::uuid,(lease->>'leaseToken')::uuid);END$bind$;"""
 
-    def worker(sql):
+    def worker(sql: str):
         return query(
             "BEGIN;SET LOCAL SESSION AUTHORIZATION preview_risk_worker;"
             + bind
@@ -967,7 +1007,9 @@ def check_worker(
     )
 
 
-def finalized_election_receipt(query, manifest, command, *, replay):
+def finalized_election_receipt(
+    query: Callable[..., Any], manifest: dict[str, Any], command, *, replay: bool
+):
     """An authorized transaction retains a receipt check beyond read finalization."""
     call = native_election(manifest["catalogId"], command)
     guard = "security.require_gas_swing_receipt(uuid,uuid,timestamptz)"
@@ -1001,7 +1043,9 @@ def finalized_election_receipt(query, manifest, command, *, replay):
 
 
 class ElectionFixture:
-    def __init__(self, client, context, booking):
+    def __init__(
+        self, client: PreviewClient, context: dict[str, Any], booking: dict[str, Any]
+    ):
         self.client = client
         self.context = context
         saved = client.call(
@@ -1009,7 +1053,7 @@ class ElectionFixture:
         )
         self.ids = {k: saved[k] for k in ("tradeId", "instrumentId")}
 
-    def read(self, context=None):
+    def read(self, context: dict[str, Any] | None = None):
         return self.client.call(
             "gas/swing/read", dict(context=context or self.context, **self.ids)
         )
@@ -1036,10 +1080,10 @@ class ElectionFixture:
             elections=list(rows),
         )
 
-    def record(self, command, **kwargs):
+    def record(self, command: dict[str, Any], **kwargs):
         return self.client.call("gas/swing/record", command, **kwargs)
 
-    def prepare(self, view, row):
+    def prepare(self, view: dict[str, Any], row: dict[str, Any]):
         decision = "withdraw" if row["quantity"] is None else "elect"
         return self.client.call(
             "gas/swing/prepare",
@@ -1057,7 +1101,7 @@ class ElectionFixture:
             ),
         )["command"]
 
-    def periods(self, context=None):
+    def periods(self, context: dict[str, str] | None = None):
         ticket = self.client.call(
             "tickets/trade",
             {
@@ -1070,7 +1114,7 @@ class ElectionFixture:
         return ticket["actions"]["recordSwing"]["periods"]
 
 
-def acceptance(day, amount, at):
+def acceptance(day: str, amount: str | None, at: str):
     return {
         "day": day,
         "quantity": amount,
@@ -1081,7 +1125,9 @@ def acceptance(day, amount, at):
     }
 
 
-def period_history(client, context, booking):
+def period_history(
+    client: PreviewClient, context: dict[str, Any], booking: dict[str, Any]
+):
     from tools.check_gas_swing_activation import january
 
     january_trade = ElectionFixture(client, context, january(booking))
@@ -1168,7 +1214,9 @@ def period_history(client, context, booking):
     )
 
 
-def monthly_count_history(client, context, booking):
+def monthly_count_history(
+    client: PreviewClient, context: dict[str, Any], booking: dict[str, Any]
+):
     terms = dict(
         booking["swingRights"][0],
         limitPeriod="delivery_month",
@@ -1209,7 +1257,14 @@ def monthly_count_history(client, context, booking):
     )
 
 
-def late_booking_history(client, query, manifest, context, booking, before_booking):
+def late_booking_history(
+    client: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    booking: dict[str, Any],
+    before_booking: dict[str, str],
+):
     from datetime import datetime
 
     terms = dict(booking["swingRights"][0], leadHours=1080)
@@ -1293,14 +1348,20 @@ def late_booking_history(client, query, manifest, context, booking, before_booki
     )
 
 
-def native_election(catalog, command):
+def native_election(catalog: str, command: dict[str, Any]):
     wire = json.dumps({k: v for k, v in command.items() if k != "context"}).replace(
         "'", "''"
     )
     return f"security.record_gas_swing_elections('{catalog}','{wire}'::jsonb,'{AT}')"
 
 
-def amendment_orderings(client, query, manifest, context, booking):
+def amendment_orderings(
+    client: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    booking: dict[str, Any],
+):
     from tools.check_gas_exercise import amend_rights
 
     cat = manifest["catalogId"]
@@ -1320,7 +1381,7 @@ def amendment_orderings(client, query, manifest, context, booking):
               PERFORM pg_sleep(0.03);
             END LOOP;END$wait$;"""
 
-        def amend(tail=""):
+        def amend(tail: str = ""):
             return amend_rights(
                 query,
                 manifest,
@@ -1331,7 +1392,7 @@ def amendment_orderings(client, query, manifest, context, booking):
                 before_commit=tail,
             )
 
-        def elect(tail=""):
+        def elect(tail: str = ""):
             result = runtime_query(
                 query, manifest, f"SELECT {native_election(cat, command)};" + tail
             )
@@ -1383,7 +1444,13 @@ def amendment_orderings(client, query, manifest, context, booking):
     )
 
 
-def receipt_authority(client, query, manifest, context, booking):
+def receipt_authority(
+    client: PreviewClient,
+    query,
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    booking: dict[str, Any],
+):
     cat = manifest["catalogId"]
     trade = ElectionFixture(client, context, booking)
     draft = trade.prepare(trade.read(), acceptance(DAYS[0], "1000", AT))

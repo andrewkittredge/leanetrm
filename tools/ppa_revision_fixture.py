@@ -1,6 +1,8 @@
 """Synthetic independently published second bundle for exact-pin HTTP admission."""
 
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import CAT, RCAT, REV, RREV, TENANT, WORKSPACE
@@ -10,7 +12,7 @@ VERSION = "20000000-0000-0000-0000-000000000074"
 DEFINITION = "60000000-0000-0000-0000-000000000074"
 
 
-def install(query, manifest):
+def install(query: Callable[[str], Any], manifest: dict[str, Any]):
     # Clone the public synthetic reference vocabulary into an independently
     # authorized catalog. Identical codes deliberately do not imply compatible pins.
     query(f"""BEGIN;
@@ -38,7 +40,7 @@ def install(query, manifest):
             f"INSERT INTO market_data.interval_series SELECT(jsonb_populate_record(NULL::market_data.interval_series,to_jsonb(r)||jsonb_build_object('id','{new}','code','synthetic_r3_{new.replace('-', '')}','reference_catalog_id','{REFERENCE}','reference_revision_id','{VERSION}'))).* FROM market_data.interval_series r WHERE id='{old}';"
         )
 
-    def clone(table, where, extra=""):
+    def clone(table: str, where: str, extra: str = ""):
         return f"INSERT INTO market_data.{table} SELECT(jsonb_populate_record(NULL::market_data.{table},to_jsonb(r)||jsonb_build_object('revision_id','{DEFINITION}','reference_catalog_id','{REFERENCE}','reference_revision_id','{VERSION}'){extra})).* FROM market_data.{table} r WHERE(r.catalog_id,r.revision_id)=('{CAT}','{REV}') AND {where};"
 
     # A small, valid period curve retains the exact old certificate vintage. The

@@ -1,8 +1,10 @@
 """Independent synthetic draft break-even checks through the authorized API."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import date
 from fractions import Fraction as F
+from typing import Any
 from uuid import uuid4
 
 from tools.check_ppa_bookings_http import profile_terms
@@ -11,7 +13,7 @@ from tools.preview_client import PreviewClient, initial_frame
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -68,13 +70,13 @@ def run_checks(url, query, manifest):
     )
     count = 1
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal count
         assert condition, name
         count += 1
         print("PASS break-even HTTP: " + name, flush=True)
 
-    def solve(expected=200, **changes):
+    def solve(expected: int = 200, **changes):
         return client.call("ppa/break-even", {**body, **changes}, expected=expected)
 
     check(

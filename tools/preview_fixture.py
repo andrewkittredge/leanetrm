@@ -3,12 +3,14 @@
 import json
 import os
 import re
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -39,7 +41,7 @@ CURVE_NAMES = {
 }
 
 
-def commodity(key, code, name, dimension, icon):
+def commodity(key: str, code: str, name: str, dimension: str, icon: str):
     """One commodity row that names its icon. An upgrade check loads fixtures before the icon column exists, so the row is
     built from named fields: an earlier schema ignores the icon, and the migration that adds the column then assigns one."""
     return (
@@ -49,7 +51,7 @@ def commodity(key, code, name, dimension, icon):
     )
 
 
-def named_curves(sql):
+def named_curves(sql: str):
     """Append each curve's display name to its positional insert; unknown codes fail."""
     return re.sub(
         r"(INSERT INTO market_data\.(?:rate_)?curves VALUES \('[^']*','[^']*','([a-z0-9_]+)'[^;]*)\);",
@@ -90,7 +92,14 @@ TOU_PRODUCTS = [
 ]
 
 
-def tou_products(catalog, reference, clocks, published_at, product_id, calendar):
+def tou_products(
+    catalog: str,
+    reference: str,
+    clocks: dict[str, str],
+    published_at: str,
+    product_id: Callable[[Any], str],
+    calendar: dict[str, str] | str,
+):
     """Published TOU product rows for one market catalog, bound to that catalog's clock rules."""
     rows = []
     for n, (code, name, clock, start, end, saturday) in enumerate(
@@ -117,11 +126,11 @@ END $tou_fixture$;""".replace("\n", " ")
     return rows
 
 
-def identity(prefix, n):
+def identity(prefix: str, n: int):
     return f"{prefix}0000000-0000-0000-0000-{n:012d}"
 
 
-def monthly_value(kind, month, distance=0):
+def monthly_value(kind: int, month: int, distance: int = 0):
     m = Decimal(month)
     d = Decimal(distance)
     return {
@@ -139,17 +148,17 @@ def monthly_value(kind, month, distance=0):
 
 
 def fixture(
-    root,
-    current_schema=True,
-    fixing_frames=False,
-    date_plan=None,
-    window_frames=False,
-    publish_clocks=True,
-    market_effective_to="2022-01-01",
+    root: Path,
+    current_schema: bool = True,
+    fixing_frames: bool = False,
+    date_plan: dict[str, Any] | None = None,
+    window_frames: bool = False,
+    publish_clocks: bool = True,
+    market_effective_to: str = "2022-01-01",
 ):
     """current_schema=False omits rows that need migrations 0026+ (curve names, TOU products)."""
 
-    def historical(text):
+    def historical(text: str):
         for old, new in [
             ("2039", "2019"),
             ("2040", "2020"),
@@ -824,13 +833,13 @@ def fixture(
 
 
 def catalogue_fixture(
-    manifest,
-    issuer,
+    manifest: dict[str, Any],
+    issuer: str,
     *,
-    curve_sources=(),
-    role_revisions=None,
+    curve_sources: list[str] | tuple = (),
+    role_revisions: dict[str, Any] | None = None,
     expected_head=None,
-    request_id="ebc5e695-c5c3-413f-9533-cba165b4d626",
+    request_id: str = "ebc5e695-c5c3-413f-9533-cba165b4d626",
 ):
     """Publish the explicitly selected baseline through the ordinary native command."""
     catalog, revision, _reference_catalog, _reference_revision, tenant, workspace = (
@@ -873,7 +882,7 @@ COMMIT;
 """
 
 
-def security_fixture(catalog, reference_catalog):
+def security_fixture(catalog: str, reference_catalog: str):
     security = [
         f"INSERT INTO security.tenants VALUES ('{TENANT}','preview');",
         f"INSERT INTO security.workspaces VALUES ('{TENANT}','{WORKSPACE}','synthetic_market');",
@@ -942,7 +951,7 @@ def blank_agreement_pdf():
     return bytes(pdf)
 
 
-def example_products(example, *, gas, regional, ppa):
+def example_products(example: str, *, gas: bool, regional: bool, ppa: bool):
     if example != "standard":
         return []
     products = ["physical_gas"] if gas else ["financial_swap"]
@@ -954,7 +963,10 @@ def example_products(example, *, gas, regional, ppa):
 
 
 def trading_fixture(
-    catalog, swap_defaults=False, annotations=True, bilateral_products=None
+    catalog: str,
+    swap_defaults: bool = False,
+    annotations: bool = True,
+    bilateral_products: list | None = None,
 ):
     """Immutable synthetic books used by the local futures booking operation."""
     from tools.rate_curve_fixture import discount_default
@@ -1034,7 +1046,7 @@ INSERT INTO trading.books VALUES ('{catalog}','d1000000-0000-0000-0000-000000000
 COMMIT;"""
 
 
-def held_gas_measures(read, preview):
+def held_gas_measures(read, preview: dict[str, Any]):
     """A held gas read also reports its started-delivery measures; an unbooked preview has no recorded cash and reports none.
     Before delivery nothing is realized unsettled and the labelled sum is the contractual PV. Returns the read without them."""
     held = dict(read)
@@ -1057,7 +1069,7 @@ def trade_booking():
     }
 
 
-def futures_brokers(parties):
+def futures_brokers(parties: dict[str, Any] | str):
     """Broker choices for a futures or futures-option booking or amendment (D494): the booking's own counterparty version
     clears it, with no executing broker and no stated position effect. `parties` holds counterpartyId and
     counterpartyRevision, as a mapping or its JSON text, so the choice exists in every fixture's own party ids."""
@@ -1074,14 +1086,19 @@ def futures_brokers(parties):
     }
 
 
-def futures_brokers_sql(parties):
+def futures_brokers_sql(parties: dict[str, Any] | str):
     """The same broker choices as a SQL string literal body, for direct native booking calls."""
     import json
 
     return json.dumps(futures_brokers(parties)).replace("'", "''")
 
 
-def gas_purchase(context, catalog, point="synthetic_gas_point_a", fee="0.1"):
+def gas_purchase(
+    context: dict[str, Any],
+    catalog: dict[str, Any],
+    point: str = "synthetic_gas_point_a",
+    fee: str | None = "0.1",
+):
     """One gas side received at a synthetic point through January 2021, paid at 3 with a manual usage fee on its delivered quantity.
 
     It is the composition of one physical side that a single-point gas trade maps to; `fee=None` leaves the fee out.
@@ -1144,7 +1161,7 @@ def gas_purchase(context, catalog, point="synthetic_gas_point_a", fee="0.1"):
     }
 
 
-def clock_capture_request(manifest):
+def clock_capture_request(manifest: dict[str, Any]):
     """Explicit reusable power-clock publication for this synthetic reference."""
     clocks = [
         {
@@ -1194,7 +1211,9 @@ def clock_capture_request(manifest):
 
 
 @lru_cache(maxsize=32)
-def fixture_clock_payload(code, kind, seconds, zone, release, start, end):
+def fixture_clock_payload(
+    code: str, kind: str, seconds: int, zone, release, start, end
+):
     """Synthetic publication input, not an expected-date/quantity oracle.
 
     Read the exact TZif source whose release the fixture declares. Production
@@ -1236,7 +1255,7 @@ def fixture_clock_payload(code, kind, seconds, zone, release, start, end):
     )
 
 
-def fixture_clock_publications(request):
+def fixture_clock_publications(request: dict[str, Any]):
     """Publish only on the new schema, before the synthetic reference is sealed."""
     rows = []
     literal = lambda value: (

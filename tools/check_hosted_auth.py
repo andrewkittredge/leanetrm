@@ -1,11 +1,13 @@
 """Local-account contracts exercised only inside the caller's disposable database."""
 
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     account = str(uuid4())
     issuer = "https://identity.synthetic.invalid/local"
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
@@ -16,7 +18,7 @@ def run_checks(query, manifest):
       INSERT INTO security.hosted_accounts(principal_id,issuer,tenant_id,workspace_id) VALUES('{account}','{issuer}','{tenant}','{workspace}');
       INSERT INTO security.hosted_invitations(token_digest,principal_id,purpose,expires_at) VALUES('{invite}','{account}','claim',clock_timestamp()+interval '1 hour');""")
 
-    def auth(sql):
+    def auth(sql: str):
         return query("SET SESSION AUTHORIZATION preview_authenticator;" + sql)
 
     assert (
@@ -207,7 +209,7 @@ def run_checks(query, manifest):
     )
     barrier = uuid4().int % 2**30
 
-    def wait_for(sql):
+    def wait_for(sql: str):
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             if query(sql) == "t":

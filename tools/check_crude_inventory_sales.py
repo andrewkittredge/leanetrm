@@ -1,6 +1,8 @@
 """Independent owned-lot disposal and sales cash oracles for the disposable preview."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -8,7 +10,12 @@ from tools.native_read_transport import select_context_inputs
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest, booked):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    booked: dict[str, Any],
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -44,10 +51,10 @@ def run_checks(url, query, manifest, booked):
         },
     )["tradeId"]
 
-    def read(trade=purchase, ctx=context):
+    def read(trade=purchase, ctx: dict[str, str] = context):
         return c.call("crude/operations/read", {"context": ctx, "tradeId": trade})
 
-    def command(key, trade=purchase, **extra):
+    def command(key: str, trade=purchase, **extra):
         return dict(
             context=context,
             tradeId=trade,
@@ -461,7 +468,7 @@ def run_checks(url, query, manifest, booked):
         },
     )["tradeId"]
 
-    def small_command(key, trade, **extra):
+    def small_command(key: str, trade, **extra):
         body = command(key, trade=trade, **extra)
         body["profile"] = (
             "physical_crude_sale_cash_v1"
@@ -636,7 +643,7 @@ def run_checks(url, query, manifest, booked):
         for _ in range(2)
     ]
 
-    def multi_command(key, trade, **extra):
+    def multi_command(key: str, trade, **extra):
         body = command(key, trade=trade, **extra)
         body["profile"] = (
             "physical_crude_sale_cash_v1"
@@ -962,7 +969,7 @@ def run_checks(url, query, manifest, booked):
         commit=False,
     )
 
-    def bound_prefix(count):
+    def bound_prefix(count: int):
         return f"""
       CREATE FUNCTION pg_temp.seed_crude_dispatch_bound() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fixture$ BEGIN
       CREATE TEMP TABLE generated_dispatches AS SELECT n,md5('synthetic-dispatch-bound-'||n)::uuid id,

@@ -4,8 +4,12 @@ The trade receives 100 a day on 1 and 2 January 2021, pays a fixed 3.00 and rece
 are summed by hand from the determinations: see the worked example of the monthly bill design.
 """
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.check_physical_operations import january_delivery_frame
@@ -16,7 +20,15 @@ MONTH = "2021-01-01"
 PAYMENT, FEE = 1, 2
 
 
-def bill_checks(c, query, manifest, terms, before, after, url):
+def bill_checks(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest,
+    terms,
+    before: dict[str, str],
+    after: dict[str, str],
+    url: str,
+):
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 
@@ -35,7 +47,7 @@ def bill_checks(c, query, manifest, terms, before, after, url):
         },
     )["rows"][0]["obligationId"]
 
-    def final(day, value, previous=None):
+    def final(day: str, value: str, previous=None):
         return c.call(
             "gas/quantities/record",
             {
@@ -53,7 +65,7 @@ def bill_checks(c, query, manifest, terms, before, after, url):
             },
         )
 
-    def determine(slot, day, reason=None):
+    def determine(slot: int, day: str, reason: str | None = None):
         p = {
             "context": after,
             "tradeId": trade,
@@ -80,15 +92,15 @@ def bill_checks(c, query, manifest, terms, before, after, url):
             },
         )
 
-    def read(view=after):
+    def read(view: dict[str, str] = after):
         return c.call("gas/bills/read", {"context": view, "tradeId": trade})
 
-    def month(view=after):
+    def month(view: dict[str, str] = after):
         (only,) = read(view)["months"]
         assert only["month"] == MONTH, only
         return only
 
-    def reviewed(view=after):
+    def reviewed(view: dict[str, str] = after):
         return {
             "context": view,
             "tradeId": trade,
@@ -97,7 +109,11 @@ def bill_checks(c, query, manifest, terms, before, after, url):
             "scopePolicy": POLICY,
         }
 
-    def accept(value, evidence="Synthetic monthly bill review", **changes):
+    def accept(
+        value: dict[str, Any],
+        evidence: str = "Synthetic monthly bill review",
+        **changes,
+    ):
         return {
             "preview": reviewed(),
             "operationId": str(uuid4()),
@@ -108,7 +124,7 @@ def bill_checks(c, query, manifest, terms, before, after, url):
             **changes,
         }
 
-    def lines(document):
+    def lines(document: dict[str, Any]):
         return [
             (line["cashSlot"], line["day"], line["amount"])
             for line in document["lines"]

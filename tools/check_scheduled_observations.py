@@ -1,15 +1,21 @@
 """Qualified scheduled price authoring, using independent synthetic cash oracles."""
 
+from __future__ import annotations
+
 from copy import deepcopy
 from datetime import date, timedelta
 from fractions import Fraction as F
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
+if TYPE_CHECKING:
+    from tools.lifecycle_swap_client import LifecycleSwapClient
 
-def run(c, context, manifest):
+
+def run(c: LifecycleSwapClient, context: dict[str, str], manifest):
     catalog = c.call("swaps/catalog", context)
     daily = next(i for i in catalog["indices"] if i["curve"] == "daily_gas")
     monthly = next(i for i in catalog["indices"] if i["curve"] == "base_forward")
@@ -25,7 +31,12 @@ def run(c, context, manifest):
         "implementation": "monthly_payment_date_rules_v1",
     }
 
-    def body(index, frequency, method, schedule):
+    def body(
+        index: dict[str, Any],
+        frequency: str,
+        method: str,
+        schedule: dict[str, Any] | None,
+    ):
         quantity = next(
             q["specification"]
             for q in index["quantityChoices"]
@@ -58,7 +69,7 @@ def run(c, context, manifest):
             else {**schedule, "calendar": None},
         }
 
-        def side(fixed_side):
+        def side(fixed_side: bool):
             policy = all_dates_policy(observation=not fixed_side)
             if not fixed_side and schedule and schedule.get("calendar") is not None:
                 policy["observation"]["calendar"] = deepcopy(schedule["calendar"])

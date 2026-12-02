@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from tools import deploy_release as deploy
 from tools import release_bundle as bundle
@@ -20,11 +20,11 @@ COMMIT = "a" * 40
 REPOSITORY = "sample/pilot"
 
 
-def digest(data):
+def digest(data: bytes):
     return hashlib.sha256(data).hexdigest()
 
 
-def applied(memory, cpus, pids):
+def applied(memory: float | str, cpus: float | str, pids: float | str):
     """The limits as Docker records them in a container's HostConfig."""
     return {
         "Memory": int(memory),
@@ -33,7 +33,7 @@ def applied(memory, cpus, pids):
     }
 
 
-def archive(path, entries):
+def archive(path: Path, entries: list[Any]):
     with tarfile.open(path, "w:gz", format=tarfile.USTAR_FORMAT) as output:
         for name, value in entries:
             item = tarfile.TarInfo(name)
@@ -46,7 +46,7 @@ def archive(path, entries):
                 output.addfile(item)
 
 
-def release_entries(migration_count=1):
+def release_entries(migration_count: int = 1):
     files = {
         "compose.yaml": b"name: synthetic\n",
         "LICENSE": b"Synthetic fixture\n",
@@ -82,7 +82,7 @@ class BundleChecks(unittest.TestCase):
     def tearDown(self):
         self.directory.cleanup()
 
-    def unpack(self, entries):
+    def unpack(self, entries: list[tuple[str, bytes]]):
         archive(self.artifact, entries)
         return bundle.unpack(self.artifact, self.destination, REPOSITORY, COMMIT, 17, 1)
 
@@ -213,7 +213,7 @@ class BundleChecks(unittest.TestCase):
         }
         image = self.root / "image.tar"
 
-        def write(tags):
+        def write(tags: list[str]):
             raw = json.dumps(config).encode()
             name = digest(raw) + ".json"
             with tarfile.open(image, "w", format=tarfile.USTAR_FORMAT) as output:
@@ -329,7 +329,9 @@ class AdmissionChecks(unittest.TestCase):
     def test_schema_fingerprint_ignores_only_the_dump_restrict_key_and_header_versions(
         self,
     ):
-        def dump(key, version, body=b"CREATE TABLE t(id int);\n"):
+        def dump(
+            key: bytes, version: bytes, body: bytes = b"CREATE TABLE t(id int);\n"
+        ):
             return (
                 b"--\n-- PostgreSQL database dump\n--\n\n\\restrict " + key + b"\n\n"
                 b"-- Dumped from database version " + version + b"\n"
@@ -675,7 +677,7 @@ class StateMachineChecks(unittest.TestCase):
     def state(self):
         return json.loads((self.root / "state.json").read_text())
 
-    def download(self, url, target, maximum):
+    def download(self, url: str, target, maximum):
         if self.transient_download:
             raise urllib.error.URLError("synthetic temporary outage")
         if str(target).endswith(".sigstore.json"):
@@ -683,7 +685,7 @@ class StateMachineChecks(unittest.TestCase):
         else:
             shutil.copyfile(self.artifact, target)
 
-    def api(self, repository, suffix):
+    def api(self, repository, suffix: str):
         self.assertEqual(repository, REPOSITORY)
         if suffix.startswith("commits/"):
             self.head_reads += 1
@@ -1131,7 +1133,7 @@ class StateMachineChecks(unittest.TestCase):
                     self.env, {**self.values, "API_IMAGE": self.new_image}
                 )
 
-                def drifted(name):
+                def drifted(name: str):
                     value = original(name)
                     if boundary == "port":
                         value["HostConfig"]["PortBindings"]["8080/tcp"][0]["HostIp"] = (

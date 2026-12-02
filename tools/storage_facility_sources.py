@@ -1,13 +1,26 @@
 """A physical activity and contract allocation share one exact reported flow."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
 from tools.storage_facility_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.storage_facility_fixture import StorageFacilityFixture
 
-def checks(fixture, facility, version, port, rejected):
+
+def checks(
+    fixture: StorageFacilityFixture,
+    facility: str,
+    version,
+    port: str,
+    rejected: Callable[[Any, str], None],
+):
     initial_at = fixture.at
     before_link = fixture.capture()
     source = fixture.source()
@@ -19,7 +32,7 @@ def checks(fixture, facility, version, port, rejected):
     )
     assert any(c["sourceRevisionId"] == source["sourceRevisionId"] for c in choices)
 
-    def search(text, context=None):
+    def search(text: str, context=None):
         return json.loads(
             fixture.call(
                 f"SELECT security.storage_facility_flow_choices('{catalog}','{facility}',({literal(text)}#>>'{{}}'))::text;",

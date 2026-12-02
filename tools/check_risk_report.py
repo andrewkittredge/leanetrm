@@ -1,18 +1,23 @@
 """Bounded artifact custody and a previously over-limit full-PV report in an owned fixture."""
 
+from __future__ import annotations
+
 import json
 import select
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_managed_pool import selected_request
 from tools.preview_client import PreviewClient
 
 
-def verify_samples(report, paths):
+def verify_samples(report: dict[str, Any], paths: int):
     study = report["monteCarlo"]
     matrix = study["matrix"]
     exposures = {e["id"]: e for e in study["exposures"]}
@@ -24,7 +29,7 @@ def verify_samples(report, paths):
         exposures
     )
 
-    def partition_key(entry):
+    def partition_key(entry: dict[str, Any]):
         return entry["measure"], json.dumps(entry["currency"], sort_keys=True)
 
     partitions = study["result"]["partitions"]
@@ -73,7 +78,9 @@ def verify_samples(report, paths):
         assert Fraction(partition["expectedShortfall"]) == integral / mass
 
 
-def request(client, manifest, paths, seed="42"):
+def request(
+    client: PreviewClient, manifest: dict[str, Any], paths: int, seed: str = "42"
+):
     _, base = selected_request(client)
     scope = {key: base[key] for key in ("context", "bookIds", "portfolioIds")}
     catalog = client.call("portfolio/risk/catalog", scope, timeout=300)
@@ -110,7 +117,12 @@ def request(client, manifest, paths, seed="42"):
     }
 
 
-def storage_checks(client, query, psql, environment):
+def storage_checks(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     _, base = selected_request(client)
     submitted = client.call(
         "portfolio/risk/jobs", {"requestId": str(uuid4()), "request": base}
@@ -251,7 +263,7 @@ def storage_checks(client, query, psql, environment):
     )
 
 
-def check_summary_dependency(query, migration):
+def check_summary_dependency(query: Callable[[str], Any], migration: Path):
     from tools.assistant_context import migration_body
 
     sample = json.dumps(
@@ -286,7 +298,14 @@ def check_summary_dependency(query, migration):
     )
 
 
-def run_checks(url, manifest, query, run_worker, psql, environment):
+def run_checks(
+    url: str,
+    manifest: dict[str, Any],
+    query: Callable[[str], Any],
+    run_worker: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "risk"})

@@ -1,7 +1,10 @@
 """A complete synthetic physical book for corrected operator value and risk."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import fixture as base_fixture
@@ -10,7 +13,7 @@ CALENDAR = "synthetic_operator_loss_horizon"
 SESSION = "synthetic_operator_physical_value"
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = base_fixture(root)
     catalog, revision = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
     # This consumer crosses the known Tuesday loss at the next stated close.
@@ -29,7 +32,16 @@ def fixture(root):
     return reference, market, security, manifest
 
 
-def configure(query, manifest, call, capture, read, record, *, name="operator_value"):
+def configure(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    read: Callable[[Any, Any], Any],
+    record: Callable[..., Any],
+    *,
+    name: str = "operator_value",
+):
     """Use ordinary native operations, then the shared paired-correction checks."""
     catalog = manifest["catalogId"]
     at = "2020-12-20T16:00:00Z"
@@ -127,7 +139,7 @@ def configure(query, manifest, call, capture, read, record, *, name="operator_va
             )
             policies[target, action] = policy
 
-    def evidence(target, key, kind, quantity, when):
+    def evidence(target: str, key: str, kind: str, quantity: str, when: str):
         return record(
             "evidence",
             {
@@ -141,7 +153,7 @@ def configure(query, manifest, call, capture, read, record, *, name="operator_va
             target=target,
         )["id"]
 
-    def claim(quantity, suffix):
+    def claim(quantity: str, suffix: str):
         document = evidence(
             operator,
             "synthetic_value_" + suffix,
@@ -280,7 +292,7 @@ def configure(query, manifest, call, capture, read, record, *, name="operator_va
     original_context = capture()
     policy = policies[operator, "gas.operator.reconcile_quantity"]
 
-    def amend(body, operation, context, receipt_only=False):
+    def amend(body, operation: str, context, receipt_only: bool = False):
         return json.loads(
             call(
                 f"SELECT security.reconcile_gas_operator_quantities('{catalog}','{operation}','{operator}',"

@@ -5,7 +5,9 @@ import argparse
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECK_PROJECTS = (
@@ -115,7 +117,14 @@ SHARED_GROUPS = ("repository", "frontend", "managed", "database")
 ALL_GROUPS = (*SHARED_GROUPS, *GROUPS)
 
 
-def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
+def run_checks(
+    pg_bin: Path,
+    dotnet: Path,
+    browser: Path,
+    *,
+    group: str = "all",
+    run: Callable[..., Any] = subprocess.run,
+):
     if group not in ("all", *ALL_GROUPS):
         raise ValueError(f"Unknown verification group: {group}")
     if not __debug__ or os.environ.get("PYTHONOPTIMIZE") not in (None, "", "0"):
@@ -129,7 +138,7 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "DOTNET": str(dotnet),
     }
 
-    def check(label, command, *, suite="repository"):
+    def check(label: str, command: list[str], *, suite: str = "repository"):
         if group != "all" and suite != group:
             return
         print(f"CHECK {label}", flush=True)
@@ -1248,7 +1257,7 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "--check",
     ]
 
-    def preview_check(label, command, *, suite="workspace"):
+    def preview_check(label: str, command: list[str], *, suite: str = "workspace"):
         check(label, command, suite=suite)
 
     preview_check(

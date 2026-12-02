@@ -1,11 +1,21 @@
 """Original read authority at the final native financial-quantity boundary."""
 
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 
 def read_check(
-    query, manifest, holding, performance, context, at, call, *, phase="result"
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    holding,
+    performance: str,
+    context,
+    at: str,
+    call: Callable[[str], Any],
+    *,
+    phase: str = "result",
 ):
     catalog = manifest["catalogId"]
     principal = query(

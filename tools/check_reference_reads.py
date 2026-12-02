@@ -1,7 +1,14 @@
 """Exact-version reference projection and bounded inspector checks."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 SEARCH_TABLES = {
     "futures_products",
@@ -27,7 +34,7 @@ SEARCH_TABLES = {
 }
 
 
-def run_checks(c, check):
+def run_checks(c: PreviewClient, check: Callable[..., None]):
     c.call("profile", {"profile": "viewer"})
     full = c.call("workspace")
     catalog = c.call("workspace/catalog")
@@ -68,7 +75,7 @@ def run_checks(c, check):
             r for r in references[table] if r["product_code"] in products
         ]
 
-    def canonical(rows):
+    def canonical(rows: list):
         return sorted((tuple(sorted(r.items())) for r in rows), key=repr)
 
     check(
@@ -323,7 +330,7 @@ def run_checks(c, check):
         named("currencies"),
     )
 
-    def summary(p):
+    def summary(p: dict[str, Any]):
         basis = {
             "fixed_total": "",
             "per_delivery_day": " per delivery day",
@@ -379,7 +386,7 @@ def run_checks(c, check):
         == c.call("reference/search?" + urlencode({"q": product["name"]}))["hits"],
     )
 
-    def matches(hit, text):
+    def matches(hit: dict[str, Any], text: str):
         return (
             text.lower() in hit["code"].lower() or text.lower() in hit["label"].lower()
         )
@@ -555,7 +562,12 @@ def run_checks(c, check):
     check("reference page, search and product read recheck current read authority")
 
 
-def run_scope_checks(c, check, query, manifest):
+def run_scope_checks(
+    c: PreviewClient,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+):
     """Revoke only the explicitly owned fixture's reference mapping, then restore it."""
     catalog, tenant, workspace = [
         str(UUID(manifest[k]))

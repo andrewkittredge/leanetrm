@@ -1,6 +1,8 @@
 """Qualify exact facility pricing, separate ratchets, and typed activity on an isolated database."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -8,7 +10,7 @@ from tools.check_reference_editing import main
 from tools.storage_facility_fixture import StorageFacilityFixture
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     f = StorageFacilityFixture(query, manifest)
     cat, point = f.catalog, f.point
     facility, inp, outp = [str(uuid4()) for _ in range(3)]
@@ -96,7 +98,7 @@ def checks(query, manifest):
         ],
     }
 
-    def write(b, op):
+    def write(b: dict[str, Any], op: str):
         return json.loads(
             runtime_query(
                 query,

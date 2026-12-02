@@ -17,6 +17,7 @@ target-version = "py312"
 [tool.ruff.lint]
 # The checks build closures inside loops and call them within the same
 # iteration, which B023 cannot tell apart from a late-binding bug.
+extend-select = ["ANN001"]
 extend-ignore = ["B023"]
 
 [tool.ty.environment]

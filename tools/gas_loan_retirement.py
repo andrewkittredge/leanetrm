@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_loan_fee_only import checks as fee_only
@@ -12,7 +14,7 @@ from tools.gas_loan_quantity_fixture import configure as loan_checks
 from tools.gas_loan_withdrawal import checks as withdraw
 
 
-def checks(query, manifest, *, state=None):
+def checks(query: Callable[..., Any], manifest, *, state=None):
     state = loan_checks(query, manifest) if state is None else state
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -20,10 +22,10 @@ def checks(query, manifest, *, state=None):
     account, at = state["account"], state["at"]
     issuer = manifest["identityIssuer"]
 
-    def literal(value):
+    def literal(value: dict[str, str]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, rollback=False):
+    def call(sql: str, rollback: bool = False):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -38,14 +40,14 @@ def checks(query, manifest, *, state=None):
             f"SELECT security.resolve_operation_context('{catalog}','2020-12-20',NULL);"
         )
 
-    def record(action, body):
+    def record(action: str, body: dict[str, str]):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',NULL,NULL,false)::text;"
             )
         )
 
-    def evidence(key, kind, quantity, when, revision):
+    def evidence(key: str, kind: str, quantity, when: str, revision):
         return record(
             "evidence",
             {

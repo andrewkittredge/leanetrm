@@ -1,17 +1,26 @@
 """Current scope and original-deadline controls for financial Transport."""
 
+from __future__ import annotations
+
 import json
 import os
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.authority_wait import lock_holder
 from tools.gas_transport_financial_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
-def worker_validation(f, rejected):
+
+def worker_validation(
+    f: FinancialTransportFixture, rejected: Callable[[Any, str], None]
+):
     signature = (
         "security.require_gas_transport_financial_commit(uuid,uuid,text,timestamptz)"
     )
@@ -150,7 +159,7 @@ def entry_authority(f):
     )
 
 
-def authority(f, trade, rejected):
+def authority(f, trade, rejected: Callable[[Any, str], None]):
     q, manifest = f.query, f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")
     actor = q(
@@ -249,7 +258,9 @@ def authority(f, trade, rejected):
                 f"INSERT INTO security.reference_catalog_scopes SELECT(jsonb_populate_record(NULL::security.reference_catalog_scopes,{literal(scope)})).*;"
             )
 
-    def install(permission, *, missing=False, ids=None):
+    def install(
+        permission: str, *, missing: bool = False, ids: list[str] | None = None
+    ):
         temporary, first, successor = ids or [str(uuid4()) for _ in range(3)]
         original = (
             ""
@@ -265,14 +276,14 @@ def authority(f, trade, rejected):
         )
         return temporary, first, successor
 
-    def restore(permission, ids):
+    def restore(permission: str, ids: list[Any]):
         temporary, first, successor = ids
         q(
             f"BEGIN;DELETE FROM security.role_grants WHERE id IN('{first}','{successor}');DELETE FROM security.role_permissions WHERE role_id='{temporary}';"
             f"DELETE FROM security.roles WHERE id='{temporary}';INSERT INTO security.role_permissions VALUES('{role}','{permission}');COMMIT;"
         )
 
-    def proposal(evidence):
+    def proposal(evidence: str):
         current = f.read_financial(trade)
         return {
             **f.mark(trade, current["financialState"]["id"]),

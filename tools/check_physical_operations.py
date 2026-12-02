@@ -1,7 +1,21 @@
 """Metadata-only physical selection must not erase an authorized held instrument."""
 
+from __future__ import annotations
 
-def directory_checks(client, context, query, expected_trade, manifest):
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
+
+
+def directory_checks(
+    client: PreviewClient,
+    context: dict[str, str],
+    query: Callable[..., Any],
+    expected_trade,
+    manifest: dict[str, Any],
+):
     request = {
         "context": {**context, "convention": "trading_workspace_v1"},
         "bookIds": [],
@@ -137,7 +151,15 @@ def directory_checks(client, context, query, expected_trade, manifest):
 
 
 def contract_delivery_checks(
-    client, path, request, quantity, start, end, capability, query, manifest
+    client: PreviewClient,
+    path: str,
+    request: dict[str, Any],
+    quantity: str,
+    start: str,
+    end: str,
+    capability: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
 ):
     """Whole-window products expose their retained total, never a fabricated daily split."""
     from datetime import datetime
@@ -206,7 +228,7 @@ def contract_delivery_checks(
     )
 
 
-def january_delivery_frame(workspace):
+def january_delivery_frame(workspace: dict[str, Any]):
     """The scenarios explicitly operate at the original January 15 08:00 input."""
     frames = [
         f
@@ -218,7 +240,7 @@ def january_delivery_frame(workspace):
     return frames[0]["id"]
 
 
-def mixed_directory_checks(client, query):
+def mixed_directory_checks(client: PreviewClient, query: Callable[..., Any]):
     """A mixed book keeps every holding, but this delivery page lists only its native consumers."""
     from tools.preview_client import initial_frame
     from tools.preview_fixture import gas_purchase

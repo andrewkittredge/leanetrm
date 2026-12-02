@@ -1,9 +1,13 @@
 """Executable acceptance specification for PROPOSED policies, not production tests."""
 
+from __future__ import annotations
+
 import unittest
 from dataclasses import replace
 from datetime import timedelta
+from fractions import Fraction
 from fractions import Fraction as F
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from reference_model import (
@@ -26,6 +30,9 @@ from reference_model import (
     round_cash,
     value_partition,
 )
+
+if TYPE_CHECKING:
+    from specs.settlement.reference_model import Proposal
 
 ROUND = "cash_2dp_half_even_per_occurrence_v1"
 
@@ -111,7 +118,7 @@ class ContractCases(unittest.TestCase):
         )
         self.p = self.make_preview()
 
-    def make_plan(self, bindings, **kw):
+    def make_plan(self, bindings: tuple, **kw):
         args = {
             "family": self.family,
             "year": 2031,
@@ -144,7 +151,9 @@ class ContractCases(unittest.TestCase):
         args.update(kw)
         return preview(**args)
 
-    def command(self, p=None, expected=0, ident="command", **kw):
+    def command(
+        self, p: Proposal | None = None, expected: int = 0, ident: str = "command", **kw
+    ):
         p = p or self.p
         a = approve(
             "approval-" + ident,
@@ -171,7 +180,9 @@ class ContractCases(unittest.TestCase):
         args.update(kw)
         return accept(state, command, **args)
 
-    def correction(self, energy=F(51), seq=2, prior="h0", **kw):
+    def correction(
+        self, energy: Fraction = F(51), seq: int = 2, prior: str = "h0", **kw
+    ):
         r = Reading(self.readings[0].target, "r" + str(seq), energy, self.now)
         h = Finality(
             r.target,

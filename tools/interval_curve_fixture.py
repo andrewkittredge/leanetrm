@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from tools.demo_date_plan import declare_outside_plan
@@ -39,7 +40,7 @@ BLOCK_MARKS = {PEAK: [55, 60, 70, 58], OFF: [35, 40, 45, 38]}
 EDITOR = identity("c", 2)  # The synthetic editor defines the shape series.
 
 
-def tou_product(code):
+def tou_product(code: str):
     return identity(
         "d",
         next(
@@ -73,7 +74,7 @@ def marked_hours():
     return hours
 
 
-def mark(ordinal):
+def mark(ordinal: int):
     return Decimal(40) + Decimal(ordinal) / 4
 
 
@@ -94,11 +95,11 @@ def block_contracts():
     return blocks
 
 
-def next_month(day):
+def next_month(day: date):
     return date(day.year + day.month // 12, day.month % 12 + 1, 1)
 
 
-def moved(security):
+def moved(security: str):
     """Split the security fixture: the tenant, workspace and editor identity the shape series need, and the rest."""
     first = (
         f"INSERT INTO security.tenants VALUES ('{TENANT}'",
@@ -116,7 +117,7 @@ def moved(security):
     return "\n".join(early), "\n".join(line for line in lines if line not in early)
 
 
-def prepare(reference, market, security, manifest):
+def prepare(reference: str, market, security, manifest: dict[str, Any]):
     manifest = deepcopy(manifest)
     refs = [
         f"INSERT INTO ref_data.calendars VALUES({R},'{HOLIDAYS}','synthetic_eastern',96,'2020-01-01','2032-01-01');",

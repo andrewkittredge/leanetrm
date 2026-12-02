@@ -1,13 +1,21 @@
 """Final risk publication authority checks in the caller's disposable preview."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import initial_frame
 
 
-def run_checks(Client, query, check, manifest, temporary):
+def run_checks(
+    Client: type,
+    query: Callable[[str], Any],
+    check: Callable[..., None],
+    manifest: dict[str, Any],
+    temporary: Path,
+):
     risk = Client()
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})

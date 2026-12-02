@@ -3,7 +3,9 @@
 import json
 import re
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_loan_source_authority import _state
@@ -11,7 +13,7 @@ from tools.gas_loan_source_authority import _state
 SIGNATURE = "security.require_gas_owned_read(uuid,uuid,timestamptz,timestamptz)"
 
 
-def checks(query, manifest, state):
+def checks(query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -23,7 +25,7 @@ def checks(query, manifest, state):
     def literal(value):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"

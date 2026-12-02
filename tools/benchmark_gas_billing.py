@@ -1,5 +1,7 @@
 """Measured synthetic scope discovery and a separate, real child-execution sample."""
 
+from __future__ import annotations
+
 import json
 import os
 import platform
@@ -7,10 +9,12 @@ import statistics
 import subprocess
 import time
 from collections import Counter
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -18,7 +22,7 @@ from tools.native_read_transport import select_context_inputs
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def measurement_client(url):
+def measurement_client(url: str):
     # Fixture preparation may use most of the preview's 30-minute login. Each
     # measured phase gets ordinary fresh authority before selecting its inputs.
     client = PreviewClient(url)
@@ -27,7 +31,7 @@ def measurement_client(url):
     return client
 
 
-def measure_claim(query, manifest, dotnet):
+def measure_claim(query: Callable[..., Any], manifest: dict[str, Any], dotnet):
     host = Path(query("SHOW unix_socket_directories;"))
     assert (host / ".openetrm-preview").is_file()
     claim = json.loads(
@@ -79,7 +83,14 @@ def measure_claim(query, manifest, dotnet):
     return claim, elapsed, processing
 
 
-def measure_discovery_page(c, query, manifest, source, *, dotnet):
+def measure_discovery_page(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    source: dict[str, Any],
+    *,
+    dotnet,
+):
     """Execute one maximum-sized page, then cancel its unexecuted sample jobs."""
     assert source["pageLimit"] == 8 and source["dispatchLimit"] == 4
     now = datetime.now(UTC)
@@ -150,7 +161,7 @@ def measure_discovery_page(c, query, manifest, source, *, dotnet):
     }
 
 
-def run(c, query, manifest, terms, *, dotnet, api_pid):
+def run(c, query: Callable[..., Any], manifest, terms, *, dotnet, api_pid):
     catalog = manifest["catalogId"]
     owned = Path(query("SHOW unix_socket_directories;"))
     if not (owned / ".openetrm-preview").is_file():
@@ -178,7 +189,7 @@ def run(c, query, manifest, terms, *, dotnet, api_pid):
             )
         )
 
-    def measure_scan(book, days):
+    def measure_scan(book: str, days: int):
         reader = measurement_client(c.url)
         body = dict(
             context=operating,

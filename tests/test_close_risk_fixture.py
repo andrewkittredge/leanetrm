@@ -18,7 +18,7 @@ from tools import (
 
 
 class CloseRiskFixtureTests(unittest.TestCase):
-    def inputs(self, clock):
+    def inputs(self, clock: datetime):
         class FrozenDateTime(datetime):
             @classmethod
             def now(cls, tz=None):

@@ -1,15 +1,17 @@
 """Versioned operating policies and personal presentation in an owned synthetic database."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
 
-    def call(profile, sql, permission=None):
+    def call(profile: str, sql: str, permission: str | None = None):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -22,7 +24,7 @@ def run_checks(query, manifest):
             f"\\set VERBOSITY verbose\nSET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT {admission};{sql};COMMIT;"
         )
 
-    def refused(work, code):
+    def refused(work: Callable[..., Any], code: str):
         try:
             work()
         except RuntimeError as error:
@@ -44,11 +46,11 @@ def run_checks(query, manifest):
     changed = {**original["values"], "workspaceTurns": 2}
 
     def save(
-        op=operation,
+        op: str = operation,
         expected=original["version"],
-        values=changed,
-        profile="admin",
-        kind="assistant",
+        values: dict[str, int] = changed,
+        profile: str = "admin",
+        kind: str = "assistant",
     ):
         payload = json.dumps(values).replace("'", "''")
         return json.loads(
@@ -129,7 +131,10 @@ def run_checks(query, manifest):
     preference_operation = str(uuid4())
 
     def prefer(
-        profile="admin", op=preference_operation, expected=0, values=preferences
+        profile: str = "admin",
+        op: str = preference_operation,
+        expected: int = 0,
+        values: dict[str, Any] = preferences,
     ):
         payload = json.dumps(values).replace("'", "''")
         return json.loads(
@@ -291,7 +296,7 @@ def run_checks(query, manifest):
         f"INSERT INTO security.principals VALUES('{account}','human',true);INSERT INTO security.identity_bindings VALUES('https://preview.invalid','{account}','{account}','human_interactive');INSERT INTO security.workspace_memberships VALUES('{tenant}','{workspace}','{account}','policy_human','Synthetic policy human',true,1);INSERT INTO security.hosted_accounts(principal_id,issuer,tenant_id,workspace_id,login,password_hash,credential_version) VALUES('{account}','https://preview.invalid','{tenant}','{workspace}','policy_human','synthetic_policy_hash',1);"
     )
 
-    def authenticate(sql):
+    def authenticate(sql: str):
         return query("SET SESSION AUTHORIZATION preview_authenticator;" + sql)
 
     session = uuid4().hex + uuid4().hex

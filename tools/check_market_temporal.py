@@ -1,11 +1,13 @@
 """One certified cutoff for market definitions, exact references, rates and observations."""
 
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 
 from tools.close_session_fixture import record
 
 
-def run_checks(Client, check, after_browser):
+def run_checks(Client: type, check: Callable[..., None], after_browser: list[Any]):
     c = Client()
     c.bootstrap()
     c.call("profile", {"profile": "editor"})
@@ -300,7 +302,7 @@ def run_checks(Client, check, after_browser):
         # Revision policy (D237): the correction was recorded after `context['knownAt']`; the closes above record the original and the corrected frame.
         asknown = "as_known_at_cutoff_v1"
 
-        def context_history(ctx, **extra):
+        def context_history(ctx: dict[str, Any], **extra):
             frame = next(
                 f
                 for f in c.call("workspace")["frames"]
@@ -318,7 +320,7 @@ def run_checks(Client, check, after_browser):
                 },
             )
 
-        def at_seed_day(history):
+        def at_seed_day(history: dict[str, Any]):
             return [p for p in history["points"] if p["at"][:10] == "2020-12-17"]
 
         old_ctx = c.call(

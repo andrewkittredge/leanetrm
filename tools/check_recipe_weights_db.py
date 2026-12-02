@@ -1,9 +1,11 @@
 """Exact weighted recipe relationships in the owned synthetic preview."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest, curve_id):
+def run_checks(query: Callable[[Any], Any], manifest: dict[str, Any], curve_id):
     assert (
         query(
             "SELECT to_regclass('market_data.custom_curve_contract_weights') IS NOT NULL"
@@ -49,7 +51,9 @@ def run_checks(query, manifest, curve_id):
     """
 
     def copy_weights(
-        contract="contract_id", port="source_port", source="source_curve_code"
+        contract: str = "contract_id",
+        port: str = "source_port",
+        source: str = "source_curve_code",
     ):
         authentication = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','editor','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"

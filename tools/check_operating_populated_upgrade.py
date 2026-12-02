@@ -1,7 +1,9 @@
 """Replay the operating upgrade over real bookings in a caller-owned disposable fixture."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 from tools.assistant_context import migration_body
@@ -48,11 +50,11 @@ TABLES = (
 )
 
 
-def literal(value):
+def literal(value: str):
     return "'" + value.replace("'", "''") + "'"
 
 
-def history_sql(catalog):
+def history_sql(catalog: str):
     values = []
     for table in TABLES:
         rows = (
@@ -64,7 +66,7 @@ def history_sql(catalog):
     return "SELECT jsonb_build_object(" + ",".join(values) + ")::text;"
 
 
-def helper_definitions(query):
+def helper_definitions(query: Callable[..., Any]):
     """Read the operating upgrade's helpers at the current migration boundary."""
     return {
         signature: query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -72,7 +74,12 @@ def helper_definitions(query):
     }
 
 
-def run_checks(query, manifest, positions, predecessors):
+def run_checks(
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    positions: list[dict[str, Any]],
+    predecessors: dict[str, Any] | None,
+):
     """positions contain the actual legacy battery, thermal and solar bookings."""
     root = Path(__file__).resolve().parents[1]
     catalog = str(UUID(manifest["catalogId"]))
@@ -141,7 +148,7 @@ END$quantities$;"""
     assert before["power_operating_instruments"]["count"] == 3
     assert before["side_schedule_programs"]["count"] >= 5
 
-    def reject(sql, expected):
+    def reject(sql: str, expected: str):
         try:
             query(sql)
         except RuntimeError as error:

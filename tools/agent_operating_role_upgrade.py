@@ -1,7 +1,11 @@
 """0311 preserves exact qualified helper implementations and execution metadata."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
-def checks(query, migration):
+
+def checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0311_agent_operating_roles.sql":
         return
     body = (

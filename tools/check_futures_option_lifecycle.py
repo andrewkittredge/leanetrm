@@ -1,18 +1,25 @@
 """Independent behavior oracles for booking listed futures options with premium paid up front in the owned exchange
 example. Option facts are the public ON/LO specifications (multiplier, premium tick); amounts are computed here."""
 
+from __future__ import annotations
+
 import hashlib
 import json
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 from tools.preview_fixture import futures_brokers, futures_brokers_sql
+
+if TYPE_CHECKING:
+    from tools.fake_model_provider import FakeProvider
 
 CONVENTION = "futures_option_premium_v1"
 # Public specification facts: currency per option contract per unit of premium, and the premium tick.
@@ -22,12 +29,12 @@ SPECIFICATION = {
 }
 
 
-def side_lots(lots):
+def side_lots(lots: str):
     """A signed lot count as the booking states it: a side and an unsigned whole number of lots."""
     return {"side": "sell" if lots.startswith("-") else "buy", "lots": lots.lstrip("-")}
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest):
     base = PreviewClient(url)
     base.bootstrap()
     c = PreviewClient(url, "exchange")
@@ -43,7 +50,7 @@ def run_checks(url, query, manifest):
         "knowledgeMode": "current",
     }
 
-    def check(name, condition, actual=None):
+    def check(name: str, condition: bool, actual: tuple | None = None):
         assert condition, f"{name}: {actual}"
         print("PASS " + name, flush=True)
 
@@ -83,7 +90,7 @@ def run_checks(url, query, manifest):
     }
     book = catalog["books"][0]["id"]
 
-    def body(option, lots, premium, **changes):
+    def body(option: dict[str, Any], lots: str, premium: str, **changes):
         return {
             "operationId": str(uuid4()),
             **context,
@@ -117,13 +124,13 @@ def run_checks(url, query, manifest):
             f"(SELECT count(*) FROM trading.futures_option_trade_revisions WHERE catalog_id='{manifest['catalogId']}'));"
         )
 
-    def cash(premium, product, lots):
+    def cash(premium: str, product: str, lots: int):
         """The premium cash the trade holds, in currency units: premium × multiplier × lots, negative (paid) for a long holding."""
         return format(
             (-Decimal(premium) * SPECIFICATION[product][0] * lots).normalize(), "f"
         )
 
-    def cash_instrument(currency, day):
+    def cash_instrument(currency: str, day: str):
         return str(
             uuid.UUID(
                 hashlib.sha256(
@@ -196,7 +203,7 @@ def run_checks(url, query, manifest):
         and rows() == before,
     )
 
-    def refused(changes, code, expected=422):
+    def refused(changes: dict[str, Any], code: str, expected: int = 422):
         return (
             c.call(
                 "options/book", {**body(on, "1", "0.125"), **changes}, expected=expected
@@ -283,7 +290,7 @@ def run_checks(url, query, manifest):
 
     # The authorized operation itself refuses execution at or after the option's expiry instant, and premium paid up front on a
     # product whose own premium style is futures-style margin.
-    def raw(series, valuation, code, setup=""):
+    def raw(series, valuation, code: str, setup: str = ""):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'https://exchange-preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
@@ -317,7 +324,7 @@ def run_checks(url, query, manifest):
     )
 
     # Booking reads the option definition under the trader's own market and reference read authority.
-    def withdrawn(table, column, catalog, work):
+    def withdrawn(table: str, column: str, catalog: str, work: Callable[..., Any]):
         held = query(
             f"SELECT coalesce(json_agg(s),'[]')::text FROM security.{table} s WHERE {column}='{catalog}';"
         )
@@ -382,7 +389,9 @@ def run_checks(url, query, manifest):
 TOOL_RESULT_BYTES, MARGIN = 64 * 1024, Decimal("0.75")
 
 
-def check_agent_catalog(url, query, manifest, fake):
+def check_agent_catalog(
+    url: str, query: Callable[[str], Any], manifest, fake: FakeProvider
+):
     """The page assistant's futures option catalog in the exchange example: one turn that finds each option product's listed
     expiry dates in the futures_option_series reference table, then reads each product and expiry, each equal to that
     product's series of that expiry in the options/catalog route at the turn's frame and within the tool-result bound with a
@@ -517,7 +526,7 @@ def check_agent_catalog(url, query, manifest, fake):
     assert current["state"] == "completed", current
     found = {call: json.loads(contents[call]) for call in discovered}
 
-    def expiries(read, product):
+    def expiries(read: dict[str, Any], product: str):
         """The expiry dates a reference read lists for the product's series unexpired at the frame."""
         return sorted(
             {
@@ -653,7 +662,7 @@ def check_agent_catalog(url, query, manifest, fake):
     )
 
 
-def run_lifecycle_checks(url, query, manifest):
+def run_lifecycle_checks(url: str, query: Callable[[str], Any], manifest):
     """Qualified shared exercise/assignment and current authority over real booked ON rights.
 
     Historical expiry rules use separately labelled synthetic reference bundles in
@@ -721,11 +730,11 @@ def run_lifecycle_checks(url, query, manifest):
 
     output = []
 
-    def check(name, condition, actual=None):
+    def check(name: str, condition: bool, actual: list[Any] | tuple | None = None):
         assert condition, f"{name}: {actual if actual is not None else output}"
         print("PASS " + name, flush=True)
 
-    def booked(option, lots):
+    def booked(option: dict[str, Any], lots: str):
         return c.call(
             "options/book",
             {
@@ -743,7 +752,7 @@ def run_lifecycle_checks(url, query, manifest):
             },
         )["tradeId"]
 
-    def event(path, trade, expected=200, **fields):
+    def event(path: str, trade: str, expected: int = 200, **fields):
         return c.call(
             "options/" + path,
             {"operationId": str(uuid4()), **context, "tradeId": trade, **fields},
@@ -765,7 +774,7 @@ def run_lifecycle_checks(url, query, manifest):
             f"(SELECT count(*) FROM trading.futures_option_events WHERE catalog_id='{catalog_id}'));"
         )
 
-    def expected_future(lots, option):
+    def expected_future(lots: str, option: dict[str, Any]):
         return "|".join(
             [
                 lots,
@@ -779,7 +788,7 @@ def run_lifecycle_checks(url, query, manifest):
             ]
         )
 
-    def holding(trade, knowledge):
+    def holding(trade, knowledge: dict[str, Any]):
         return c.call(
             "options/holding", {"context": {**context, **knowledge}, "tradeId": trade}
         )
@@ -902,7 +911,7 @@ def run_lifecycle_checks(url, query, manifest):
         counts() == before,
     )
 
-    def withdrawn(table, column, catalog, work):
+    def withdrawn(table: str, column: str, catalog: str, work: Callable[[], Any]):
         held = query(
             f"SELECT coalesce(json_agg(s),'[]')::text FROM security.{table} s WHERE {column}='{catalog}';"
         )

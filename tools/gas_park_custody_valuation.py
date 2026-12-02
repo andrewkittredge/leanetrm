@@ -1,13 +1,19 @@
 """Independent native-service and complete-book valuation checkpoints."""
 
+from __future__ import annotations
+
 import json
 import os
 import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.gas_park_custody_fixture import CustodyFixture
 
-def opaque_keys(f, accept_policy, return_policy):
+
+def opaque_keys(f: CustodyFixture, accept_policy: str, return_policy: str):
     """Native scalar limits and managed readers retain the same opaque keys."""
     from tools.gas_park_loan_fixture import rejected
 
@@ -131,20 +137,20 @@ def opaque_keys(f, accept_policy, return_policy):
 
 
 def checkpoint(
-    f,
-    booked,
-    book,
+    f: CustodyFixture,
+    booked: dict[str, Any],
+    book: str,
     service_value,
     total_value,
-    lots,
-    name,
+    lots: list,
+    name: str,
     *,
-    provider=False,
-    omit_rates=False,
-    cash_bindings=1,
-    native_ownership=None,
-    omit_commodity_marks=None,
-    portfolio_refusal=None,
+    provider: bool = False,
+    omit_rates: bool = False,
+    cash_bindings: int = 1,
+    native_ownership: bool | None = None,
+    omit_commodity_marks: bool | None = None,
+    portfolio_refusal: str | None = None,
 ):
     dotnet = os.environ.get("DOTNET")
     if not dotnet:
@@ -180,7 +186,7 @@ def checkpoint(
     run_packet(f, packet, name)
 
 
-def fee_input_demand(f, accept_policy):
+def fee_input_demand(f: CustodyFixture, accept_policy: str):
     """Due, paid and zero cash need neither a gas mark nor an unused rate."""
     if not os.environ.get("DOTNET"):
         return
@@ -388,7 +394,7 @@ def fee_input_demand(f, accept_policy):
     )
 
 
-def directory_refusal(f):
+def directory_refusal(f: CustodyFixture):
     """A new supported origin must not hide an unrelated incomplete trade."""
     if not os.environ.get("DOTNET"):
         return
@@ -424,7 +430,7 @@ def directory_refusal(f):
     run_packet(f, packet, "unsupported_origin")
 
 
-def run_packet(f, packet, name):
+def run_packet(f: CustodyFixture, packet: dict[str, Any], name: str):
     dotnet = os.environ["DOTNET"]
     directory = Path(f.query("SHOW unix_socket_directories;")).resolve()
     path = directory / ("custody-valuation-" + name + ".json")

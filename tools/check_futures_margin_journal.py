@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_margin_adoption import successor_grants
@@ -17,7 +19,7 @@ from tools.preview_fixture import (
 )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -25,27 +27,27 @@ def checks(query, manifest):
     query(f"SELECT security.initialize_operating_policies('{tenant}','{workspace}');")
     query(catalogue_fixture(manifest, "https://preview.invalid"))
 
-    def literal(value):
+    def literal(value: dict[str, Any] | list[dict[str, Any]]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def issue(profile):
+    def issue(profile: str):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         return query(
             "SET SESSION AUTHORIZATION preview_runtime;BEGIN;"
             f"SELECT security.use_context('{issue(profile)}');{sql}COMMIT;"
         )
 
-    def capture(day="2020-12-20"):
+    def capture(day: str = "2020-12-20"):
         return call(
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )
 
-    def rejected(sql, code, profile="trader"):
+    def rejected(sql: str, code: str, profile: str = "trader"):
         try:
             call(sql, profile)
         except RuntimeError as error:
@@ -526,7 +528,7 @@ def checks(query, manifest):
     # their cash or settlement basis as already effective at its opening.
     early_known = capture("2020-12-18")
 
-    def known_history(context, at):
+    def known_history(context, at: str):
         return json.loads(
             call(
                 f"SELECT security.use_market_context('{catalog}','{context}');"

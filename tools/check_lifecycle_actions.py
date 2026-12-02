@@ -4,9 +4,12 @@ import json
 import os
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_futures_margin_adoption import successor_grants
@@ -16,7 +19,7 @@ from tools.preview_fixture import catalogue_fixture, futures_brokers_sql, trade_
 from tools.preview_fixture import fixture as baseline
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     from tools.assistant_context import check_guard
 
     if migration.name == "0262_option_lifecycle_actions.sql":
@@ -141,7 +144,7 @@ def upgrade_checks(query, migration):
         check_guard(query, migration.read_text(), migration.name[:4], guard, changes)
 
 
-def fixture(root, *, rate_inputs=None):
+def fixture(root: Path, *, rate_inputs: list[tuple[str, Decimal]] | None = None):
     reference, market, security, trading, manifest = (
         exchange(root)
         if rate_inputs is None
@@ -172,7 +175,7 @@ INSERT INTO market_data.curve_members SELECT catalog_id,revision_id,'nymex_ng_wr
     return reference, market, roles + "\n" + security + "\n" + trading, manifest
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -192,10 +195,10 @@ def checks(query, manifest):
         f"INSERT INTO security.role_grants SELECT gen_random_uuid(),principal_id,'a0000000-0000-0000-0000-000000000002','{tenant}','{workspace}',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 day',false FROM security.identity_bindings WHERE issuer='{issuer}' AND subject='editor';"
     )
 
-    def lit(body):
+    def lit(body: dict[str, Any]):
         return "'" + json.dumps(body).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{issuer}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -209,7 +212,7 @@ def checks(query, manifest):
             f"SELECT security.resolve_operation_context('{catalog}','2026-10-16',NULL);"
         )
 
-    def reject(sql, code, profile="trader"):
+    def reject(sql: str, code: str, profile: str = "trader"):
         try:
             call(sql, profile)
         except RuntimeError as error:

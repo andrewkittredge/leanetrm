@@ -18,6 +18,7 @@ import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "tests/OpenEtrm.MarketData.Checks"
@@ -164,10 +165,10 @@ def write_sql(document):
     return "\n".join(sql + ["COMMIT;"])
 
 
-def verify_roundtrip(original, loaded):
+def verify_roundtrip(original: dict[str, Any], loaded: dict[str, Any]):
     """Check storage before comparing two evaluators of the loaded inputs."""
 
-    def normalized(item, dates):
+    def normalized(item, dates: tuple):
         result = dict(item)
         for field in dates:
             result[field] = datetime.fromisoformat(result[field])
@@ -251,7 +252,7 @@ def main():
         "scope": "Entire managed evaluation process, including both kernels and all scenarios",
     }
 
-    def run(command, **kwargs):
+    def run(command: list[Any], **kwargs):
         return subprocess.run(
             [str(v) for v in command],
             cwd=ROOT,
@@ -263,7 +264,7 @@ def main():
             check=False,
         )
 
-    def required(command, **kwargs):
+    def required(command: list[Any], **kwargs):
         result = run(command, **kwargs)
         if result.returncode:
             raise RuntimeError(result.stderr or result.stdout)
@@ -345,7 +346,7 @@ def main():
             "ON_ERROR_STOP=1",
         ]
 
-        def query(sql):
+        def query(sql: str):
             return required(psql, input=sql)
 
         if Path(query("SHOW data_directory")).resolve() != data:

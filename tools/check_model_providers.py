@@ -1,12 +1,16 @@
 """Model-provider administration and write-only credential custody; owned synthetic preview only."""
 
+from __future__ import annotations
+
 import json
 import os
 import secrets
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.assistant_context import Contexts, expect, holding, refused, state, waiting
@@ -16,7 +20,13 @@ VENDORS = ["anthropic", "openai", "google", "xai", "meta"]
 REPLACE = "settings/ai/providers/key"
 
 
-def check_wait_authority(query, psql, environment, contexts, check):
+def check_wait_authority(
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    contexts: Contexts,
+    check: Callable[..., None],
+):
     # Exercise the granted SQL entry point directly: the API's final permission
     # check must not be the only thing preventing an expired database operation.
     provider = query("SELECT id FROM assistant.providers WHERE vendor='anthropic';")
@@ -68,13 +78,22 @@ def check_wait_authority(query, psql, environment, contexts, check):
         )
 
 
-def run_checks(url, query, psql, manifest, temporary, environment, dotnet, admin):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    temporary: Path,
+    environment: dict[str, str],
+    dotnet,
+    admin: PreviewClient,
+):
     """Runs in the administrator session `admin`; returns the viewer session and a second administrator session it opens,
     which the later page-assistant modules reuse."""
     contexts = Contexts(query, manifest)
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -305,7 +324,7 @@ def run_checks(url, query, psql, manifest, temporary, environment, dotnet, admin
     time.sleep(0.5)
     try:
 
-        def request(key, expected_version, vendor="anthropic"):
+        def request(key: str, expected_version: int, vendor: str = "anthropic"):
             return {
                 "operationId": str(uuid4()),
                 "vendor": vendor,
@@ -313,13 +332,13 @@ def run_checks(url, query, psql, manifest, temporary, environment, dotnet, admin
                 "key": key,
             }
 
-        def conflict(body):
+        def conflict(body: dict[str, Any]):
             return (
                 admin.call(REPLACE, body, expected=409)["code"]
                 == "model_admin_conflict"
             )
 
-        def credentials(vendor):
+        def credentials(vendor: str):
             return query(
                 f"SELECT count(*) FROM assistant.credentials c JOIN assistant.providers p ON p.id=c.provider_id WHERE p.vendor='{vendor}';"
             )
@@ -458,7 +477,7 @@ def run_checks(url, query, psql, manifest, temporary, environment, dotnet, admin
             )
         check("an unavailable key file writes nothing", counts() == before)
 
-        def holding_credentials(work):
+        def holding_credentials(work: Callable[[], Any]):
             # Another session holds credential storage, so a replacement waits after its slot was read.
             return holding(
                 psql,
@@ -467,7 +486,7 @@ def run_checks(url, query, psql, manifest, temporary, environment, dotnet, admin
                 work,
             )
 
-        def replacing(count):
+        def replacing(count: int):
             waiting(query, count, "assistant.replace_credential")
 
         colleague = PreviewClient(url)

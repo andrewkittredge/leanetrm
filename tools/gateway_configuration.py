@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 VARIABLES = {
     "PUBLIC_HOST",
@@ -22,7 +23,7 @@ STREAM_IDLE_FLOOR_SECONDS = 20
 BLOTTER_READ_SECONDS = 60
 
 
-def render_template(template, values):
+def render_template(template: str, values: dict[str, Any]):
     if set(values) != VARIABLES:
         raise ValueError("Supply every explicit gateway placeholder.")
     for name, value in values.items():
@@ -45,7 +46,7 @@ def render_template(template, values):
     return re.sub(r"\$\{([A-Z_]+)\}", replace, template)
 
 
-def render_gateway(template, values, limits):
+def render_gateway(template: str, values: dict[str, Any], limits: dict[str, int]):
     selected = {}
     for name, minimum, maximum in [
         ("requestBytes", 1024, 32768),

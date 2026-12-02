@@ -1,6 +1,8 @@
 """Bounded public identifiers from the owned preview's private application log."""
 
 import re
+from io import TextIOWrapper
+from pathlib import Path
 
 ERROR_TYPES = frozenset(
     (
@@ -57,7 +59,7 @@ CODE = re.compile(
 )
 
 
-def failure_identifiers(lines):
+def failure_identifiers(lines: TextIOWrapper | list[str]):
     latest = {}
     for raw in lines:
         line = raw.strip()
@@ -82,7 +84,7 @@ def failure_identifiers(lines):
     return tuple(latest)
 
 
-def print_failure_identifiers(path):
+def print_failure_identifiers(path: Path):
     try:
         with path.open(encoding="utf-8", errors="replace") as source:
             identifiers = failure_identifiers(source)

@@ -1,12 +1,19 @@
 """Mark-free unit qualification through ordinary and direct native publication."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest, regional):
+def run_checks(
+    url: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    regional: dict[str, Any],
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})
@@ -33,12 +40,18 @@ def run_checks(url, query, manifest, regional):
         choices
     )
 
-    def node(id, kind, parameters=None, inputs=None, **extra):
+    def node(
+        id: str,
+        kind: str,
+        parameters: dict[str, Any] | None = None,
+        inputs: dict[str, str] | None = None,
+        **extra,
+    ):
         return dict(
             id=id, kind=kind, parameters=parameters or {}, inputs=inputs or {}, **extra
         )
 
-    def graph(code, positions):
+    def graph(code: str, positions: tuple[int, int]):
         return {
             "code": code,
             "name": "Synthetic exact currency outputs",
@@ -86,7 +99,7 @@ def run_checks(url, query, manifest, regional):
             "output": "output",
         }
 
-    def save(definition):
+    def save(definition: dict[str, Any]):
         client.call("profile", {"profile": "editor"})
         return client.call(
             "custom-curves/save",
@@ -98,7 +111,7 @@ def run_checks(url, query, manifest, regional):
             },
         )
 
-    def publish(saved, expected=200):
+    def publish(saved: dict[str, Any], expected=200):
         client.call("profile", {"profile": "approver"})
         return client.call(
             "custom-curves/publish",

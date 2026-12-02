@@ -2,15 +2,17 @@
 
 import json
 import re
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 from tools.preview_fixture import futures_brokers, futures_brokers_sql
 
 
-def prepare(reference, market, manifest):
+def prepare(reference: str, market, manifest: dict[str, Any]):
     # This fixture supplies its own explicit candidate qualification below.
     market = re.sub(
         r"DO \$policy\$ BEGIN.*?END \$policy\$;", "", market, flags=re.DOTALL
@@ -47,7 +49,7 @@ INSERT INTO ref_data.futures_execution_policies(catalog_id,revision_id,series_co
     return reference, market, manifest
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -130,12 +132,12 @@ def run_checks(url, query, manifest):
         )
 
     def raw(
-        edit="",
-        role="trader_mark",
-        source="fixture",
-        historical=False,
-        reject=True,
-        implementation="contract_lot_execution_pnl_v2",
+        edit: str = "",
+        role: str = "trader_mark",
+        source: str = "fixture",
+        historical: bool = False,
+        reject: bool = True,
+        implementation: str = "contract_lot_execution_pnl_v2",
     ):
         bind = (
             f"PERFORM security.use_market_context('{market}',security.resolve_operation_context('{market}','2020-12-18','2000-01-01T00:00:00Z'));"

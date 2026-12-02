@@ -1,12 +1,15 @@
 """A normally published gas agent reviews independent loan and fixed-fee effects."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def financial_state(query, catalog):
+def financial_state(query: Callable[..., Any], catalog: str):
     tables = (
         "publications",
         "knowledge_receipts",
@@ -31,12 +34,19 @@ def financial_state(query, catalog):
     )
 
 
-def checks(query, manifest, base, invoke, call, capture):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    base: dict[str, Any],
+    invoke: Callable[[str, Any], Path],
+    call: Callable[[str], Any],
+    capture: Callable[[], Any],
+):
     catalog = manifest["catalogId"]
     at = base["at"]
     actor = base["principal"]
 
-    def literal(value):
+    def literal(value: dict[str, int | str]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     rows = json.loads(
@@ -61,14 +71,14 @@ def checks(query, manifest, base, invoke, call, capture):
         f"SELECT jsonb_agg(to_jsonb(p) ORDER BY id)::text FROM trading.gas_owned_fee_payments p WHERE p.catalog_id='{catalog}';"
     )
 
-    def record(action, body):
+    def record(action: str, body: dict[str, int | str]):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',NULL,NULL,false)::text;"
             )
         )
 
-    def policy(action):
+    def policy(action: str):
         identity = str(uuid4())
         call(
             f"SELECT lifecycle.save_policy('{catalog}',{

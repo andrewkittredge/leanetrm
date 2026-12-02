@@ -4,12 +4,14 @@ Uses Python's civil-time database and Fraction; consumes fixture definitions and
 input observations, never server prices, block assignments or calibration means.
 """
 
-from datetime import UTC, datetime, timedelta
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
+from typing import Any
 from zoneinfo import ZoneInfo
 
 
-def hours(first, last, zone="America/New_York"):
+def hours(first: date, last: date, zone: str = "America/New_York"):
     clock = ZoneInfo(zone)
     start = datetime.combine(first, datetime.min.time(), clock).astimezone(UTC)
     end = datetime.combine(last, datetime.min.time(), clock).astimezone(UTC)
@@ -18,7 +20,15 @@ def hours(first, last, zone="America/New_York"):
         start += timedelta(hours=1)
 
 
-def shaped_prices(first, last, marks, method, shape, holidays=(), bump=None):
+def shaped_prices(
+    first: date,
+    last: date,
+    marks: dict[str, int],
+    method: str,
+    shape: Callable[[Any, Any], Fraction],
+    holidays: list[date] | tuple = (),
+    bump: dict[str, int] | None = None,
+):
     """Each exact hour from whole-period peak/off-peak calibration.
 
     Synthetic peak is weekdays 07:00–23:00, excluding explicitly listed holidays.
@@ -46,7 +56,7 @@ def shaped_prices(first, last, marks, method, shape, holidays=(), bump=None):
     return result
 
 
-def compare(points, expected):
+def compare(points, expected: dict):
     """Compare every point's exact numerator and denominator, including coverage."""
     actual = {
         datetime.fromisoformat(p["interval"]["start"]): Fraction(

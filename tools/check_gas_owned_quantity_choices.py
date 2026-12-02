@@ -1,11 +1,14 @@
 """An authorized provider envelope must fit its encoded UTF-8 response budget."""
 
+from collections.abc import Callable
+from typing import Any
+
 from tools.check_gas_owned_reconciliation_writes import checks as baseline
 from tools.check_reference_editing import main
 from tools.gas_owned_reconciliation_seal import upgrade_checks
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     baseline(query, manifest)
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
@@ -35,7 +38,7 @@ def checks(query, manifest):
            RETURN jsonb_set(result,'{evidence}',(result->'evidence')||extra);
           END$fixture$;""")
 
-        def call(sql):
+        def call(sql: str):
             token = query(
                 "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                 f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"

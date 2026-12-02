@@ -4,7 +4,9 @@ import argparse
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_operator_physical_value import market_inputs
@@ -16,7 +18,16 @@ from tools.gas_operator_physical_value_fixture import fixture
 from tools.gas_operator_source_authority import _state
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[..., Any],
+    capture: Callable[..., Any],
+    read,
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet,
+):
     catalog = manifest["catalogId"]
     cases = []
     at = "2020-12-23T16:00:00Z"

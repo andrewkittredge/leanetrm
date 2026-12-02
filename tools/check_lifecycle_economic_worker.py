@@ -6,7 +6,9 @@ import select
 import shutil
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_owned_holdings import checks as gas_checks
@@ -18,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 children = []
 
 
-def label_checks(query, manifest, fixture):
+def label_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture: Path):
     selected = json.loads(fixture.read_text())
     catalog = manifest["catalogId"]
     context = selected["contextId"]
@@ -28,7 +30,7 @@ def label_checks(query, manifest, fixture):
 
     day = captured_input(query, context)["effective_on"]
 
-    def authenticated(sql):
+    def authenticated(sql: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
         )
@@ -107,12 +109,12 @@ def label_checks(query, manifest, fixture):
 
 
 def worker_checks(
-    query,
-    manifest,
-    fixture,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    fixture: Path,
     *,
-    submit_mode="--economic-worker-submit",
-    check_labels=True,
+    submit_mode: str = "--economic-worker-submit",
+    check_labels: bool = True,
 ):
     if check_labels:
         label_checks(query, manifest, fixture)
@@ -150,7 +152,7 @@ def worker_checks(
         == "t"
     ), "The read-only source consumer must not acquire interactive preview authority"
 
-    def managed(mode):
+    def managed(mode: str):
         result = subprocess.run(
             [dotnet, str(frozen / "OpenEtrm.Api.Checks.dll"), mode, str(fixture)],
             cwd=ROOT,
@@ -188,7 +190,7 @@ def worker_checks(
         "SELECT jsonb_build_object('observations',(SELECT count(*) FROM market_data.observations),'tradingPublications',(SELECT count(*) FROM trading.publications),'ownedPositions',(SELECT count(*) FROM trading.gas_owned_positions))::text;"
     )
 
-    def environment(worker):
+    def environment(worker: str):
         connection = directory / (worker + "-connection")
         connection.write_text(
             f"Host={directory};Port=55439;Database=postgres;Username={worker};SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2"
@@ -208,7 +210,7 @@ def worker_checks(
         config.chmod(0o600)
         return {**os.environ, "OPENETRM_RISK_WORKER_CONFIG": str(config)}
 
-    def run(worker=login):
+    def run(worker: str = login):
         result = subprocess.run(
             [dotnet, str(frozen / "OpenEtrm.Api.dll"), "--risk-worker", "once"],
             cwd=ROOT,
@@ -360,11 +362,11 @@ def worker_checks(
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     gas_checks(query, manifest, economic_worker=worker_checks)
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration):
     if migration.name == "0287_gas_owned_valuation_labels.sql":
         from tools.check_fact_anchor_upgrade import run_checks
 

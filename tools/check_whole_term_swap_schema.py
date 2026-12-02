@@ -1,7 +1,11 @@
 """Relational contracts for side-owned swap periods on an owned stock database."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
-def run_checks(query):
+
+def run_checks(query: Callable[[str], Any]):
     assert (
         query("SELECT to_regclass('trading.swap_side_periods') IS NOT NULL;") == "t"
     ), "Whole-term sides need owned period parameters"
@@ -66,7 +70,11 @@ def run_checks(query):
     )
 
 
-def run_storage_checks(query, manifest, require_retention=False):
+def run_storage_checks(
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    require_retention: bool = False,
+):
     """Use a caller-owned synthetic fixture after its other book assertions."""
     import json
     from copy import deepcopy
@@ -99,7 +107,7 @@ def run_storage_checks(query, manifest, require_retention=False):
     }
     windows = [("2021-01-01", "2021-02-01"), ("2021-02-01", "2021-03-01")]
 
-    def side(fixed):
+    def side(fixed: bool):
         return {
             "basis": "period_total",
             "quantity": exact,
@@ -179,10 +187,10 @@ def run_storage_checks(query, manifest, require_retention=False):
         for _ in range(2)
     ]
 
-    def literal(value):
+    def literal(value: dict[str, Any] | list[dict[str, Any]]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def runtime(statement):
+    def runtime(statement: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -190,7 +198,7 @@ def run_storage_checks(query, manifest, require_retention=False):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{statement} COMMIT;"
         )
 
-    def save(terms):
+    def save(terms: dict[str, Any]):
         return json.loads(
             runtime(
                 f"SELECT security.save_scheduled_swap('{catalog}',{literal(terms)},{literal(compiled)},300,'2020-12-18T16:00:00Z',{literal(trade_booking())},'{{}}'::uuid[]);"
@@ -322,7 +330,12 @@ def run_storage_checks(query, manifest, require_retention=False):
     )
 
 
-def check_rebooking_guard(query, psql, environment, root):
+def check_rebooking_guard(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    root: Path,
+):
     """Old definitions are refused without rewriting their retained economics."""
     import subprocess
     from uuid import uuid4
@@ -333,7 +346,7 @@ def check_rebooking_guard(query, psql, environment, root):
     target = list(psql)
     target[target.index("-d") + 1] = database
 
-    def sql(statement, expected=None):
+    def sql(statement: str, expected: str | None = None):
         result = subprocess.run(
             [str(x) for x in target],
             input=statement,
@@ -350,7 +363,7 @@ def check_rebooking_guard(query, psql, environment, root):
             raise AssertionError(result.stderr)
         return result.stdout.strip()
 
-    def without_roles(statement):
+    def without_roles(statement: str):
         return "\n".join(
             line
             for line in statement.splitlines()

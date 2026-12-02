@@ -1,7 +1,12 @@
 """Model and price administration for the page assistant; owned synthetic preview only."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import (
@@ -56,7 +61,7 @@ APPEND_PRICE = (
 )
 
 
-def check_upgrade(query, migration):
+def check_upgrade(query: Callable[[str], Any], migration: str):
     check_guard(
         query,
         migration,
@@ -75,7 +80,7 @@ def check_upgrade(query, migration):
     )
 
 
-def check_rule_upgrade(query, migration):
+def check_rule_upgrade(query: Callable[[str], Any], migration: str):
     check_guard(
         query,
         migration,
@@ -91,7 +96,7 @@ def check_rule_upgrade(query, migration):
     )
 
 
-def check_name_rule_upgrade(query, migration):
+def check_name_rule_upgrade(query: Callable[[str], Any], migration: str):
     check_guard(
         query,
         migration,
@@ -124,7 +129,7 @@ def check_name_rule_upgrade(query, migration):
         flush=True,
     )
 
-    def stored(names):
+    def stored(names: tuple):
         """Models stored under 0051's rule with these display names, in a workspace that rolls back with the check."""
         tenant, workspace, provider, models = (
             uuid4(),
@@ -186,12 +191,21 @@ def check_name_rule_upgrade(query, migration):
     )
 
 
-def run_checks(url, query, psql, manifest, environment, admin, viewer, again):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    admin: PreviewClient,
+    viewer: PreviewClient,
+    again,
+):
     """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules."""
     contexts = Contexts(query, manifest)
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -204,10 +218,10 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer, again):
         )
 
     def add_price(
-        model,
-        sequence,
-        terms="1,1,1,1,NULL,NULL,NULL,NULL,NULL",
-        currency="gen_random_uuid(),gen_random_uuid(),'usd'",
+        model: str,
+        sequence: int,
+        terms: str = "1,1,1,1,NULL,NULL,NULL,NULL,NULL",
+        currency: str = "gen_random_uuid(),gen_random_uuid(),'usd'",
     ):
         # `terms` lists the four rates, the tier threshold and the four tier rates.
         return f"PERFORM assistant.add_price(gen_random_uuid(),{model},{sequence},{currency},{terms},'2020-01-01',NULL);"
@@ -333,7 +347,7 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer, again):
     currency = {key: usd[key] for key in ("catalogId", "revisionId", "code")}
     usd_row = f"'{currency['catalogId']}','{currency['revisionId']}','usd'"
 
-    def model_request(vendor, identifier, name="Synthetic model"):
+    def model_request(vendor: str, identifier: str, name: str = "Synthetic model"):
         return {
             "operationId": str(uuid4()),
             "vendor": vendor,
@@ -341,7 +355,13 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer, again):
             "displayName": name,
         }
 
-    def refusal(path, body, status, code, client=admin):
+    def refusal(
+        path: str,
+        body: dict[str, Any],
+        status: int,
+        code: str,
+        client: PreviewClient = admin,
+    ):
         return client.call(path, body, expected=status)["code"] == code
 
     existing = admin.call("settings/ai/providers")["providers"]
@@ -587,7 +607,13 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer, again):
     )
 
     def price_request(
-        model, sequence, rates=RATES, tier=None, starts=PAST, ends=None, chosen=None
+        model: str,
+        sequence: int,
+        rates: dict[str, Any] = RATES,
+        tier: dict[str, dict[str, Any] | int] | None = None,
+        starts: str = PAST,
+        ends: str | None = None,
+        chosen: dict[str, str] | None = None,
     ):
         return {
             "operationId": str(uuid4()),
@@ -600,7 +626,7 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer, again):
             "effectiveTo": ends,
         }
 
-    def withdrawal(model, sequence, starts, ends=None):
+    def withdrawal(model: str, sequence: int, starts: str, ends: str | None = None):
         return {
             "operationId": str(uuid4()),
             "modelId": model,
@@ -609,10 +635,10 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer, again):
             "effectiveTo": ends,
         }
 
-    def without(body, member):
+    def without(body: dict[str, Any], member: str):
         return {key: value for key, value in body.items() if key != member}
 
-    def schedule(directory, model):
+    def schedule(directory: dict[str, Any], model: str):
         # The model's segments from the directory's instant, which shows as 'now'.
         return [
             (
@@ -1076,7 +1102,7 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer, again):
     ]
     with ThreadPoolExecutor(2) as pool:
 
-        def overlapping(path, body, operation):
+        def overlapping(path, body, operation: str):
             def overlap():
                 original = pool.submit(admin.call, path, body)
                 waiting(query, 1, operation)
@@ -1301,17 +1327,17 @@ def run_checks(url, query, psql, manifest, environment, admin, viewer, again):
             query(rows) == before,
         )
 
-    def audit_entry(action, provider, model, digest="NULL"):
+    def audit_entry(action: str, provider: str, model: str, digest: str = "NULL"):
         return (
             "INSERT INTO assistant.administration_audit(tenant_id,workspace_id,operation_id,actor_id,action,provider_id,request,key_digest,"
             f"after_state,recorded_at,model_id) VALUES('{contexts.tenant}','{contexts.workspace}',gen_random_uuid(),'{contexts.administrator}',"
             f"'{action}',{provider},'{{}}',{digest},'{{}}',now(),{model});"
         )
 
-    def provider(vendor):
+    def provider(vendor: str):
         return f"(SELECT id FROM assistant.providers WHERE vendor='{vendor}')"
 
-    def revision(kind, terms):
+    def revision(kind: str, terms):
         # `terms` lists the currency's catalog, revision and code, the four rates, the tier threshold and the four tier rates.
         return f"INSERT INTO assistant.price_revisions VALUES('{anthropic['id']}',99,'{kind}',{terms},'2020-01-01',NULL,'{contexts.administrator}',now());"
 

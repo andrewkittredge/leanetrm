@@ -1,8 +1,12 @@
 """Independent daily indexed payment booking, retained PV and generic risk oracles."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -10,7 +14,12 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def run_checks(url, query, manifest, run_worker):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    run_worker: Callable[..., Any],
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -153,7 +162,7 @@ def run_checks(url, query, manifest, run_worker):
     )
 
     # Entry hints remain visible, editable and separate from pricing validation.
-    def lookup(side, field, draft=None):
+    def lookup(side: str, field: str, draft=None):
         return c.call(
             "tickets/lookup",
             {
@@ -359,7 +368,13 @@ def run_checks(url, query, manifest, run_worker):
 
 
 def check_location_purchase_and_sale(
-    c, query, context, catalog, sale_point, calendar, indexed_ticket
+    c: PreviewClient,
+    query: Callable[..., Any],
+    context: dict[str, str],
+    catalog: dict[str, Any],
+    sale_point,
+    calendar,
+    indexed_ticket: dict[str, Any],
 ):
     selection = {
         "agreements": "one_agreement",
@@ -452,7 +467,12 @@ def check_location_purchase_and_sale(
     )
 
 
-def check_native(query, manifest, saved, body):
+def check_native(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    saved: dict[str, Any],
+    body: dict[str, Any],
+):
     catalog = manifest["catalogId"]
     instrument = saved["instrumentId"]
     schedule = query(

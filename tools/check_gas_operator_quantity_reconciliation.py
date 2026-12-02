@@ -4,15 +4,23 @@ import argparse
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_owned_holdings import checks as owned_checks
 from tools.check_reference_editing import main
 
 
-def checks(query, manifest, after_writer=None, *, after_counterparts=None):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    after_writer: Callable[..., Any] | None = None,
+    *,
+    after_counterparts: Callable[..., Any] | None = None,
+):
     # Preserve the original title, loan, cashout and ordinary valuation oracles
     # before introducing any correction to their source-known counterparts.
     owned_checks(query, manifest, form_source_counterexamples=False)
@@ -46,10 +54,10 @@ def checks(query, manifest, after_writer=None, *, after_counterparts=None):
         Decimal(2),
     ]
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -60,7 +68,7 @@ def checks(query, manifest, after_writer=None, *, after_counterparts=None):
 
     at = "2020-12-20T16:00:00Z"
 
-    def capture(day="2020-12-20"):
+    def capture(day: str = "2020-12-20"):
         return call(
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )
@@ -102,7 +110,12 @@ def checks(query, manifest, after_writer=None, *, after_counterparts=None):
         flush=True,
     )
 
-    def record(action, body, policy_action=None, target=account["id"]):
+    def record(
+        action: str,
+        body: dict[str, Any],
+        policy_action: str | None = None,
+        target=account["id"],
+    ):
         selected = capture("2020-12-22")
         policy = (
             None
@@ -123,7 +136,7 @@ def checks(query, manifest, after_writer=None, *, after_counterparts=None):
             )
         )
 
-    def evidence(key, kind, quantity, when, target=account["id"]):
+    def evidence(key: str, kind: str, quantity: str, when: str, target=account["id"]):
         return record(
             "evidence",
             {
@@ -480,7 +493,7 @@ def checks(query, manifest, after_writer=None, *, after_counterparts=None):
     )
     preserve = "preserve_unallocated_source_quantity_v1"
 
-    def member(row, quantity):
+    def member(row: dict[str, Any], quantity: str):
         return {
             "settlementId": row["id"],
             "expectedRevision": 1,
@@ -557,7 +570,12 @@ def checks(query, manifest, after_writer=None, *, after_counterparts=None):
     )
     operation = str(uuid4())
 
-    def amend(selected_body, selected_operation, selected_context, receipt_only=False):
+    def amend(
+        selected_body: dict[str, Any],
+        selected_operation: str,
+        selected_context,
+        receipt_only: bool = False,
+    ):
         return json.loads(
             call(
                 f"SELECT security.reconcile_gas_operator_quantities('{catalog}','{selected_operation}','{account['id']}',{literal(selected_body)},'{at}','{selected_context}','{policy}',1,{'true' if receipt_only else 'false'})::text;"

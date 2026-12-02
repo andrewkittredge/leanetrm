@@ -1,7 +1,10 @@
 """Close-triggered lifecycle sweeps (D493) on disposable native PostgreSQL."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_option_scheduling import fixture, prepare
@@ -28,7 +31,7 @@ GUARDED = (
 )
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0440_lifecycle_close_sweeps.sql":
         return
     from tools.assistant_context import check_guard, migration_body
@@ -61,15 +64,15 @@ def upgrade_checks(query, migration):
     print("PASS migration 0440 refuses a changed lifecycle profile shape", flush=True)
 
 
-def as_scheduler(query, sql):
+def as_scheduler(query: Callable[..., Any], sql: str):
     return query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;{sql}")
 
 
-def due_now(query, job):
+def due_now(query: Callable[..., Any], job):
     query(f"UPDATE automation.jobs SET next_due_at=clock_timestamp() WHERE id='{job}';")
 
 
-def next_lifecycle_job(query, manifest):
+def next_lifecycle_job(query: Callable[..., Any], manifest: dict[str, Any]):
     """The job `claim_lifecycle_next` takes next in this workspace, by its own ordering."""
     return query(
         f"SELECT id FROM automation.jobs WHERE(tenant_id,workspace_id)=('{manifest['tenantId']}','{manifest['workspaceId']}') AND operation='lifecycle_action_v1'"
@@ -77,7 +80,14 @@ def next_lifecycle_job(query, manifest):
     )
 
 
-def page(query, manifest, job, *, forge=None, after_admission=None):
+def page(
+    query,
+    manifest: dict[str, Any],
+    job,
+    *,
+    forge: dict[str, dict[str, Any]] | None = None,
+    after_admission: Callable[[], Any] | None = None,
+):
     """Run one page of this due sweep as the worker does: admitted inputs, then source, page and result in one transaction.
     `forge`, a child request, is first submitted directly under the same run and must be refused."""
     assert next_lifecycle_job(query, manifest) == job, (
@@ -144,11 +154,11 @@ def page(query, manifest, job, *, forge=None, after_admission=None):
     return source, outcome
 
 
-def literal(value):
+def literal(value: dict[str, Any]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def enrollment(source, **schedule):
+def enrollment(source: dict[str, Any], **schedule):
     """One explicit synthetic enrollment request; every source field is stated by the caller."""
     now = datetime.now(UTC)
     return {
@@ -182,7 +192,7 @@ def enrollment(source, **schedule):
     }
 
 
-def save(call, catalog, body):
+def save(call: Callable[..., Any], catalog: str, body: dict[str, Any]):
     return json.loads(
         call(
             f"SELECT automation.save_close_sweep_enrollment('{catalog}',{literal(body)})::text;"
@@ -191,7 +201,15 @@ def save(call, catalog, body):
 
 
 def swap_checks(
-    query, manifest, call, *, close, book_swap, profile, policy_id, record_close
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[Any], Any],
+    *,
+    close,
+    book_swap: Callable[[Any], Any],
+    profile: dict[str, int | str],
+    policy_id: str,
+    record_close: Callable[[Any], Any],
 ):
     """A swap-only sweep of its own book: a January period is not due at a mid-January close; at the first close on or
     after its end it is dispatched and determined; a later close does not list it again."""
@@ -250,7 +268,7 @@ def swap_checks(
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     prepared = prepare(query, manifest)
     call, lit, catalog, close, booked, policy, margin = (
         prepared[k]
@@ -317,7 +335,7 @@ def checks(query, manifest):
 
     enroll = lambda body: save(call, catalog, body)
 
-    def refused(body, code):
+    def refused(body: dict[str, Any], code: str):
         try:
             enroll(body)
         except RuntimeError as error:
@@ -695,7 +713,9 @@ def checks(query, manifest):
     )
 
 
-def regression_checks(query, manifest, case):
+def regression_checks(
+    query: Callable[..., Any], manifest: dict[str, Any], case: str | None
+):
     """Exercise cursor/revision races through ordinary enrollment and claimed native pages."""
     prepared = prepare(query, manifest)
     call, catalog, close, policy, margin = (
@@ -710,7 +730,7 @@ def regression_checks(query, manifest, case):
     )
     day = date.fromisoformat(prepared["day"])
 
-    def record(day, label):
+    def record(day: date, label: str):
         return call(
             f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','{label}','synthetic_option_task_close',"
             f"'{day.isoformat()}','{day.isoformat()}T{prepared['option_at'][11:]}',{literal(prepared['pins'])},{literal(prepared['members'])});"
@@ -746,7 +766,7 @@ def regression_checks(query, manifest, case):
             f"SELECT lifecycle.save_option_profile('{catalog}',{literal({'operationId': str(uuid4()), 'tradeId': held['tradeId'], 'action': 'option.expiry', 'expectedRevision': 0, 'policyId': policy['policyId'], 'policyRevision': 1, 'marginPolicyId': margin['id'], 'marginPolicyRevision': 1, 'futureMarkCurve': 'nymex_ng', 'expiryCurve': 'nymex_ng'})});"
         )
 
-    def control(job, action):
+    def control(job, action: str):
         version = int(query(f"SELECT version FROM automation.jobs WHERE id='{job}';"))
         return json.loads(
             call(

@@ -1,9 +1,11 @@
 """Indexed crude booking and cash checks in the runner's owned synthetic database."""
 
 import json
+from collections.abc import Callable
 from contextlib import contextmanager
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -12,7 +14,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 @contextmanager
-def browser_prices(query):
+def browser_prices(query: Callable[..., Any]):
     """Publish only the fixed synthetic assessment used by this owned browser run."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
@@ -55,7 +57,13 @@ def browser_prices(query):
 
 
 def run_checks(
-    url, query, manifest, *, run_worker, run_browser=None, run_assistant=None
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    *,
+    run_worker: Callable[..., Any],
+    run_browser: Callable[[Any], Any] | None = None,
+    run_assistant: Callable[[Any], Any] | None = None,
 ):
     c = PreviewClient(url)
     c.bootstrap()
@@ -69,7 +77,7 @@ def run_checks(
     catalog = c.call("crude/catalog", context)
     assignment = catalog["assignments"][0]
 
-    def source(name):
+    def source(name: str):
         row = next(s for s in catalog["assessment"]["sources"] if s["curve"] == name)
         return {k: row[k] for k in ("curve", "contractId", "seriesId")}
 
@@ -238,7 +246,7 @@ def run_checks(
         state["cash"]["payable"] == "0" and state["physical"]["remaining"] == "1000"
     ), state
 
-    def read(day="2021-02-01", target=None):
+    def read(day: str = "2021-02-01", target=None):
         return cash.call(
             "crude/indexed/read",
             {
@@ -247,7 +255,14 @@ def run_checks(
             },
         )
 
-    def command(kind, day, key, *, target=None, **fields):
+    def command(
+        kind: str,
+        day: str,
+        key: dict[str, str | None] | int | str,
+        *,
+        target=None,
+        **fields,
+    ):
         current = read(day, target)
         request = dict(
             context={**operating, "effectiveOn": day},
@@ -668,7 +683,7 @@ def run_checks(
         review = client.call("crude/indexed/document/preview", request)
         contenders.append((client, {**request, "previewHash": review["previewHash"]}))
 
-    def issue(contender, kind="document"):
+    def issue(contender, kind: str = "document"):
         client, request = contender
         try:
             return client.call("crude/indexed/" + kind, request), request
@@ -919,7 +934,13 @@ def run_checks(
     return booked
 
 
-def check_delivery_masters(url, query, manifest, context, booking):
+def check_delivery_masters(
+    url: str,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context: dict[str, str],
+    booking: dict[str, Any],
+):
     """The ordinary resolver's exact delivery masters survive receipt and cash."""
     c = PreviewClient(url)
     c.bootstrap()
@@ -1026,7 +1047,7 @@ def check_delivery_masters(url, query, manifest, context, booking):
     )
     assert state["physical"]["remaining"] == "1000"
 
-    def record(kind, **fields):
+    def record(kind: str, **fields):
         current = read()
         request = dict(
             context=operating,

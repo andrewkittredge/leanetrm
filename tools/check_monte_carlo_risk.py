@@ -1,13 +1,20 @@
 """Full-PV simulation, exact sample reduction and retained replay in an owned database."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, manifest, query, run_worker):
+def run_checks(
+    url: str,
+    manifest: dict[str, Any],
+    query: Callable[[str], Any],
+    run_worker: Callable[..., Any],
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})
@@ -95,7 +102,7 @@ def run_checks(url, manifest, query, run_worker):
     assert c.call("portfolio/risk/monte-carlo", request)["monteCarlo"] == v
     {e["id"]: e for e in v["exposures"]}
 
-    def oracle(study):
+    def oracle(study: dict[str, Any]):
         result = study["result"]
         alpha = Fraction(study["request"]["policy"]["confidence"])
         by_id = {e["id"]: e for e in study["exposures"]}
@@ -186,7 +193,7 @@ def run_checks(url, manifest, query, run_worker):
     qualified = c.call("portfolio/risk/jobs/" + qualified_job["jobId"])
     assert qualified["state"] == "completed", qualified
 
-    def differences(left, right, path=""):
+    def differences(left: dict[str, Any], right: dict[str, Any], path: str = ""):
         if type(left) is not type(right):
             return [path + ":type"]
         if isinstance(left, dict):

@@ -1,14 +1,16 @@
 """Original-operation acknowledgements and accepted-prefix continuation."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_operator_cashout_cases import _body
 from tools.gas_operator_source_authority import _state
 
 
-def _financial_state(query, catalog):
+def _financial_state(query: Callable[..., Any], catalog: str):
     state = json.loads(_state(query, catalog))
     del state["gas_owned_commands"]
     commands = int(
@@ -19,7 +21,16 @@ def _financial_state(query, catalog):
     return state, commands
 
 
-def checks(query, manifest, call, capture, read, record, amend, packet):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[str], Any],
+    capture: Callable[..., Any],
+    read: Callable[[Any, Any], Any],
+    record: Callable[..., Any],
+    amend: Callable[..., Any],
+    packet: dict[str, Any],
+):
     print(
         "Operator315 exact native predecessors: "
         + query(
@@ -42,7 +53,7 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
         f"FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{packet['originalObservationId']}');"
     )
 
-    def evidence(suffix, kind, quantity, revision=0):
+    def evidence(suffix: str, kind: str, quantity: str, revision: int = 0):
         return record(
             "evidence",
             {
@@ -85,7 +96,9 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
         )
     )
 
-    def execute(body, operation=None, context=None):
+    def execute(
+        body: dict[str, str | None], operation: str | None = None, context=None
+    ):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{operation or uuid4()}','operator_settle','{account}',"
@@ -96,7 +109,7 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
             )
         )
 
-    def body(quantity, selected_document=document):
+    def body(quantity: str, selected_document=document):
         return {
             "positionId": claim,
             "quantity": quantity,

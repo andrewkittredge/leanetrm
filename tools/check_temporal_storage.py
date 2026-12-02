@@ -4,40 +4,43 @@ import json
 import subprocess
 import time
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(query, psql, environment, manifest, url):
+def run_checks(query, psql, environment: dict[str, Any], manifest: dict[str, Any], url):
     catalog = str(UUID(manifest["catalogId"]))
     tenant = str(UUID(manifest["tenantId"]))
     workspace = str(UUID(manifest["workspaceId"]))
     passed = 0
     children = []
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS " + name, flush=True)
 
-    def issue(profile="approver", seconds=60, login="preview_runtime"):
+    def issue(
+        profile: str = "approver", seconds: int = 60, login: str = "preview_runtime"
+    ):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'{login}',{seconds});"
         )
 
-    def runtime(token, sql):
+    def runtime(token, sql: str):
         return f"SET SESSION AUTHORIZATION preview_runtime; BEGIN; SELECT security.use_context('{token}'); {sql} COMMIT;"
 
-    def expect(sql, code, message=None):
+    def expect(sql: str, code: str, message: str | None = None):
         guard = (
             "" if message is None else f"IF SQLERRM<>'{message}' THEN RAISE; END IF;"
         )
         return f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; EXCEPTION WHEN SQLSTATE '{code}' THEN {guard} END $$;"
 
-    def connect(sql, name):
+    def connect(sql: str, name: str):
         process = subprocess.Popen(
             psql,
             env={**environment, "PGAPPNAME": name},
@@ -54,7 +57,7 @@ def run_checks(query, psql, environment, manifest, url):
                 raise AssertionError(process.stderr.read())
         return process
 
-    def wait_lock(name):
+    def wait_lock(name: str):
         for _ in range(100):
             if (
                 query(
@@ -66,7 +69,7 @@ def run_checks(query, psql, environment, manifest, url):
             time.sleep(0.05)
         raise AssertionError("Expected waiter did not block: " + name)
 
-    def finish(process, sql="COMMIT;"):
+    def finish(process, sql: str = "COMMIT;"):
         process.stdin.write(sql + "\n")
         process.stdin.flush()
         output, error = process.communicate(timeout=10)
@@ -81,13 +84,13 @@ def run_checks(query, psql, environment, manifest, url):
             )
         )
 
-    def collect_capture(day, cutoff):
+    def collect_capture(day: str, cutoff: str):
         return (
             f"DO $$BEGIN PERFORM security.resolve_operation_context('{catalog}','{day}','{cutoff}');END$$;"
             "SELECT row_to_json(s) FROM security.operation_read_inputs s;SELECT security.finish_operation_read();"
         )
 
-    def receive_capture(output):
+    def receive_capture(output: str):
         source = json.loads(output.strip())
         query.read_sources[source["id"]] = source
         return source
@@ -303,7 +306,9 @@ def run_checks(query, psql, environment, manifest, url):
         # Current revocation blocks both HTTP replay and direct historical RLS.
         client = PreviewClient(url)
 
-        def call_api(path, body=None, expected=200):
+        def call_api(
+            path: str, body: dict[str, Any] | None = None, expected: int = 200
+        ):
             return client.call(path, body, expected=expected, timeout=10)
 
         client.bootstrap()
@@ -663,7 +668,7 @@ def run_checks(query, psql, environment, manifest, url):
             }
         )
 
-        def admin_sql(token, statement):
+        def admin_sql(token, statement: str):
             return f"SET SESSION AUTHORIZATION preview_runtime; BEGIN; SELECT security.use_administration_context('{token}'); {statement}"
 
         first = connect(
@@ -777,7 +782,7 @@ def run_checks(query, psql, environment, manifest, url):
             "an agent created through ManageAgents is refused any role but the agent reader"
         )
 
-        def agent_token(delegation="NULL"):
+        def agent_token(delegation: str = "NULL"):
             return query(
                 f"SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context('https://preview.invalid','{agent_actor}','agent_credential','{tenant}','{workspace}',{delegation},'preview_runtime',60);"
             )

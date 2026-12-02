@@ -1,7 +1,10 @@
 """Fixed loan fee corrections retain gross cash and recorded bank allocations."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_owned_holdings import checks as baseline
@@ -9,7 +12,7 @@ from tools.check_reference_editing import main
 from tools.preview_fixture import fixture as native_fixture
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = native_fixture(root)
     assert (
         reference.count("COMMIT;") == 1
@@ -30,7 +33,12 @@ def fixture(root):
     )
 
 
-def checks(query, manifest, after_amendments=None):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    after_amendments: Callable[[Any, dict[str, Any], dict[str, Any]], Any]
+    | None = None,
+):
     # Keep the shared native/managed financial baseline. Its separate ordinary
     # qualifier also tests a deliberately pending cashout source correction;
     # this consumer needs an uncontested whole-book source for ordinary fee PV.
@@ -40,10 +48,10 @@ def checks(query, manifest, after_amendments=None):
     )
     at = "2020-12-20T16:00:00Z"
 
-    def literal(body):
+    def literal(body: dict[str, Any]):
         return "'" + json.dumps(body).replace("'", "''") + "'::jsonb"
 
-    def call(statement, rollback=False):
+    def call(statement: str, rollback: bool = False):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -89,7 +97,9 @@ def checks(query, manifest, after_amendments=None):
         "-0.5"
     )
 
-    def record(action, body, policy=None, revision=None):
+    def record(
+        action: str, body: dict[str, Any], policy: str | None = None, revision=None
+    ):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',"
@@ -100,7 +110,7 @@ def checks(query, manifest, after_amendments=None):
 
     when = "2020-12-20T15:00:00Z"
 
-    def evidence(key, kind):
+    def evidence(key: str, kind: str):
         return record(
             "evidence",
             {

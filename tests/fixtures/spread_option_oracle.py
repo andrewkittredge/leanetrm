@@ -81,8 +81,8 @@ def integral(
     correlation,
     years,
     discount,
-    points=20000,
-    width=10.0,
+    points: int = 20000,
+    width: float = 10.0,
 ):
     f1, f2, k, s1, s2, rho, t, df = (
         float(v)
@@ -100,7 +100,7 @@ def integral(
     root = math.sqrt(t)
     residual = s1 * root * math.sqrt(1 - rho * rho)
 
-    def conditional(z):
+    def conditional(z: float):
         floor = f2 * math.exp(s2 * root * z - s2 * s2 * t / 2) + k
         forward = f1 * math.exp(rho * s1 * root * z - rho * rho * s1 * s1 * t / 2)
         if residual == 0:
@@ -120,7 +120,7 @@ def integral(
     return df * total * step / 3
 
 
-def row(case):
+def row(case: tuple):
     value = {
         "long": case[0],
         "short": case[1],

@@ -1,7 +1,9 @@
 """Qualify custody installation over retained loans, fees and ordinary cash."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import migration_body
@@ -17,7 +19,7 @@ def run():
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 
-    def digest(query, catalogs):
+    def digest(query: Callable[..., Any], catalogs):
         trading = [
             "trades",
             "instruments",
@@ -70,7 +72,7 @@ def run():
             + ")s;"
         )
 
-    def before(query, migration):
+    def before(query: Callable[..., Any], migration: Path):
         if migration.name != "0351_gas_park_custody.sql":
             return
         signatures = [
@@ -152,7 +154,13 @@ def run():
                 )
             )
 
-        def command(action, value, *, operation=None, context=None):
+        def command(
+            action: str,
+            value: dict[str, Any],
+            *,
+            operation: str | None = None,
+            context=None,
+        ):
             return json.loads(
                 f.call(
                     f"SELECT security.record_gas_park_loan('{f.catalog}','{operation or uuid4()}','{trade}','{action}',"
@@ -261,7 +269,7 @@ def run():
         )
         query(catalogue_fixture(other, other["identityIssuer"]))
 
-        def exchange_call(sql):
+        def exchange_call(sql: str):
             token = query(
                 "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                 f"'{other['identityIssuer']}','trader','human_interactive','{other['tenantId']}','{other['workspaceId']}',NULL,'preview_runtime',60);"
@@ -337,7 +345,7 @@ def run():
     def loaded(_):
         return "", "", "", prepared["manifest"]
 
-    def verify(query, _):
+    def verify(query: Callable[..., Any], _):
         f = prepared["f"]
         timed = prepared["timed"]
         read = prepared["fixed_read"]

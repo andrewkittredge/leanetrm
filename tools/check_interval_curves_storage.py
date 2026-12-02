@@ -1,10 +1,12 @@
 """Interval-curve storage checks in the launcher's owned synthetic database."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import UUID, uuid4
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog, revision, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (
@@ -26,13 +28,13 @@ def run_checks(query, manifest):
     first = curves["contracts"][0]
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS interval curves storage: " + name, flush=True)
 
-    def reject(sql, expected):
+    def reject(sql: str, expected: str):
         try:
             query("\\set VERBOSITY verbose\n" + sql)
         except RuntimeError as error:
@@ -42,27 +44,33 @@ def run_checks(query, manifest):
                 "Storage accepted an invalid interval curve operation: " + expected
             )
 
-    def issue(profile="viewer"):
+    def issue(profile: str = "viewer"):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def runtime(token, sql):
+    def runtime(token, sql: str):
         return f"SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{sql}"
 
-    def codes(values):
+    def codes(values: list | tuple):
         return ",".join(f"'{v}'" for v in values) or "NULL"
 
-    def members(selected):
+    def members(selected: list | tuple):
         return f"SELECT contract_id FROM market_data.curve_members WHERE(catalog_id,revision_id)=('{catalog}','{revision}') AND curve_code IN({codes(selected)})"
 
     count = f"SELECT count(*) FROM market_data.contract_intervals WHERE(catalog_id,revision_id)=('{catalog}','{revision}') AND contract_id IN({members([marked])});"
 
-    def clone(draft, selected=(marked,), shapes=(), terms=None, where=None):
+    def clone(
+        draft: str,
+        selected: tuple = (marked,),
+        shapes: list | tuple = (),
+        terms: dict[str, Any] | None = None,
+        where: dict[str, Any] | None = None,
+    ):
         """A draft copy of the selected curves and shaped curves; jsonb terms alter, and where terms omit, copied rows by table."""
         terms, where = terms or {}, where or {}
 
-        def copy(table, alias, condition):
+        def copy(table: str, alias: str, condition: str):
             return (
                 f"INSERT INTO market_data.{table} SELECT(jsonb_populate_record(NULL::market_data.{table},"
                 f"to_jsonb({alias})||jsonb_build_object('revision_id','{draft}'){terms.get(table, '')})).* FROM market_data.{table} {alias} "
@@ -93,10 +101,10 @@ def run_checks(query, manifest):
             )
         )
 
-    def seal(draft):
+    def seal(draft: str):
         return f"UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{catalog}','{draft}');"
 
-    def sealed(sql, draft):
+    def sealed(sql: str, draft: str):
         return (
             query(
                 "BEGIN;"
@@ -225,7 +233,7 @@ def run_checks(query, manifest):
         sealed(clone(draft, blocks, [shaped]), draft),
     )
 
-    def tou(product, version=1):
+    def tou(product: str, version: int = 1):
         return f"||jsonb_build_object('tou_product_id','{product}','tou_version',{version})"
 
     draft_version = (
@@ -364,7 +372,11 @@ def run_checks(query, manifest):
 
     # New source contracts are tested using independent draft copies. Existing marked-source
     # checks remain in check_power_actual_storage.py without changed expectations.
-    def shaped_rule(draft, source=curves["source"], reference_version=ref_revision):
+    def shaped_rule(
+        draft: str,
+        source: str = curves["source"],
+        reference_version: str = ref_revision,
+    ):
         return (
             f"INSERT INTO market_data.shaped_curve_actual_rules VALUES('{catalog}','{draft}','{shaped}',"
             f"'{reference}','{reference_version}','{source}','interval_end',60,'interval_actual_due_v1');"
@@ -443,7 +455,9 @@ def run_checks(query, manifest):
     # Exercise every representable C9 quote restriction against a fully independent reference
     # revision. FK-inconsistent commodity/quantity combinations are rejected by their exact keys.
     # The same predicate is exercised above through shaped seals and by the unchanged 0063 suite.
-    def compatibility_fixture(table="", item="", changes=None):
+    def compatibility_fixture(
+        table: str = "", item: str = "", changes: dict[str, Any] | None = None
+    ):
         version, draft, source = str(uuid4()), str(uuid4()), str(uuid4())
         changes = changes or {}
         payload = json.dumps(changes).replace("'", "''")
@@ -600,7 +614,7 @@ def run_checks(query, manifest):
         sealed(clone(draft, blocks, [shaped]) + same_statement, draft),
     )
 
-    def expiry_rule(draft, curve=peak):
+    def expiry_rule(draft: str, curve: str = peak):
         return f"INSERT INTO market_data.curve_expiry_rules VALUES('{catalog}','{draft}','{curve}','freeze_final_settlement_v1');"
 
     draft = str(uuid4())
@@ -626,9 +640,9 @@ def run_checks(query, manifest):
     # A balance block is another explicit curve, with its own complete pricing period.
     # Copy the period definitions, then give each balance contract an independent identity.
     def balance(
-        draft,
-        day_shift=9,
-        end_shift=0,
+        draft: str,
+        day_shift: int = 9,
+        end_shift: int = 0,
         membership="peak",
         product=None,
         curve_changes=None,

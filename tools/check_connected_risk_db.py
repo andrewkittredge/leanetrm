@@ -1,13 +1,15 @@
 """Qualify exact custom graph pins using a completed synthetic preview job."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.native_read_transport import select_owned_inputs
 
 
-def run_checks(query, manifest, job_id):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any], job_id):
     assert query("SELECT to_regclass('risk.job_custom_curves') IS NOT NULL") == "t", (
         "Connected risk retention is missing"
     )
@@ -72,7 +74,7 @@ def run_checks(query, manifest, job_id):
             SELECT risk.submit('{catalog}','{uuid4()}','{retained}','{job["revision_id"]}','{job["valuation_at"]}',
              {literal(request or job["request"])},{literal(selected)});ROLLBACK;""")
 
-    def reject(action, expected):
+    def reject(action: Callable[[], Any], expected: str):
         try:
             action()
         except RuntimeError as error:

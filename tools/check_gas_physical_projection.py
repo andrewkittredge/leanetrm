@@ -5,8 +5,10 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_principal_carrying import checks as principal_checks
@@ -17,7 +19,7 @@ from tools.economic_worker_fixture import provision, run_saved
 from tools.gas_physical_completion_fixture import complete
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = principal_fixture(root)
     calendar = "'source_business_days','test_utc',96,'2026-10-13','2026-10-17'"
     assert market.count(calendar) == 1
@@ -31,7 +33,13 @@ def fixture(root):
     )
 
 
-def checks(query, manifest, *, future_origin=False, closed=False):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    *,
+    future_origin: bool = False,
+    closed: bool = False,
+):
     principal_checks(query, manifest, carrying="nominal_mark_v1")
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -51,10 +59,10 @@ def checks(query, manifest, *, future_origin=False, closed=False):
         "INSERT INTO security.role_permissions SELECT role_id,'RunScenario' FROM security.role_permissions WHERE permission='AmendTrade' ON CONFLICT DO NOTHING;"
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -62,7 +70,7 @@ def checks(query, manifest, *, future_origin=False, closed=False):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def capture(day=None):
+    def capture(day: str | None = None):
         return call(
             f"SELECT security.resolve_operation_context('{catalog}','{day or at[:10]}',NULL);"
         )

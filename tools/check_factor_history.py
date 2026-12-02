@@ -1,14 +1,16 @@
 """Aligned history qualification in the harness-owned synthetic database only."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any
 
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, manifest, query):
+def run_checks(url, manifest, query: Callable[[str], Any]):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})

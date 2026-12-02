@@ -1,13 +1,15 @@
 """Exact curve/source storage checks in the launcher's owned synthetic database."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4
 
 from tools.power_collection_fixture import Collector
 
 
-def prepare_market(market, manifest):
+def prepare_market(market, manifest: dict[str, Any]):
     """Add explicit physical-price sources while the original model is still draft."""
     catalog, revision, reference, ref_revision = [
         str(UUID(manifest[k]))
@@ -59,7 +61,7 @@ def prepare_market(market, manifest):
     return market.replace(marker, "\n".join(statements) + "\n" + marker, 1)
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog, revision, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (
@@ -75,13 +77,13 @@ def run_checks(query, manifest):
     source, curve = str(UUID(selected["sourceId"])), selected["curve"]
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS power actual storage: " + name, flush=True)
 
-    def reject(sql, state):
+    def reject(sql: str, state: str):
         try:
             query("\\set VERBOSITY verbose\n" + sql)
         except RuntimeError as error:
@@ -89,12 +91,12 @@ def run_checks(query, manifest):
         else:
             raise AssertionError("Storage accepted invalid physical source terms")
 
-    def issue(profile="viewer"):
+    def issue(profile: str = "viewer"):
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def runtime(token, sql):
+    def runtime(token, sql: str):
         return f"SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');{sql}"
 
     count = f"SELECT count(*) FROM market_data.curve_physical_price_sources WHERE catalog_id='{catalog}' AND revision_id='{revision}';"
@@ -183,7 +185,7 @@ def run_checks(query, manifest):
         AND starts_at<'2021-03-02T00:00:00Z' AND ends_at<='2021-03-02T00:00:00Z';ROLLBACK;""")
     )
 
-    def bounded_index(node):
+    def bounded_index(node: dict[str, Any]):
         condition = node.get("Index Cond", "")
         return (
             node.get("Index Name") == "prices_source_interval"
@@ -257,7 +259,9 @@ def run_checks(query, manifest):
       INSERT INTO market_data.curves SELECT(jsonb_populate_record(NULL::market_data.curves,to_jsonb(c)||jsonb_build_object('revision_id','{draft}'))).*
       FROM market_data.curves c WHERE(c.catalog_id,c.revision_id,c.code)=('{catalog}','{revision}','{curve}');"""
 
-    def insert(source_id=source, ref_id=ref_revision, curve_code=curve):
+    def insert(
+        source_id: str = source, ref_id: str = ref_revision, curve_code: str = curve
+    ):
         return f"INSERT INTO market_data.curve_physical_price_sources VALUES('{catalog}','{draft}','{curve_code}','{reference}','{ref_id}','{source_id}');"
 
     check(

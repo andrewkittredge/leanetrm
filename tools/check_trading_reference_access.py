@@ -1,6 +1,10 @@
 """Raw business operations must obey current reference scope after catalog revocation."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -9,7 +13,12 @@ from tools.swap_fixture import REVISION
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(query, manifest, url, client=None):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    url: str,
+    client: PreviewClient | None = None,
+):
     catalog, ref, revision, tenant, workspace = (
         manifest[k]
         for k in (
@@ -34,7 +43,7 @@ def run_checks(query, manifest, url, client=None):
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
 
-    def runtime(sql):
+    def runtime(sql: str):
         return query(
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{issue()}');{sql}COMMIT;"
         )
@@ -42,7 +51,7 @@ def run_checks(query, manifest, url, client=None):
     future_op = str(uuid4())
     swap_op = str(uuid4())
 
-    def future(operation, trade=None):
+    def future(operation: str, trade=None):
         common = f"'{catalog}','{operation}'"
         terms = f"'{book}','{manifest['revisionId']}','future','{contract}','2020-12-18T16:00:00Z'"
         if trade is None:
@@ -63,7 +72,7 @@ def run_checks(query, manifest, url, client=None):
         "knowledgeMode": "current",
     }
 
-    def rule(days):
+    def rule(days: int):
         return {
             "frequency": "monthly",
             "rule": "days_after_period_end",
@@ -119,13 +128,13 @@ def run_checks(query, manifest, url, client=None):
     )
     assert retained["floating"]["settlement"] == selection
 
-    def literal(value):
+    def literal(value: str | None):
         return "NULL" if value is None else "'" + str(value).replace("'", "''") + "'"
 
     def json_argument(value):
         return "NULL" if value is None else literal(json.dumps(value)) + "::jsonb"
 
-    def swap(operation, trade=None):
+    def swap(operation: str, trade=None):
         args = [
             literal(catalog),
             literal(operation),

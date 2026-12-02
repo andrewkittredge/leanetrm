@@ -1,9 +1,10 @@
 """Synthetic TOU checks; only invoked against the runner's newly owned fixture."""
 
+from collections.abc import Callable
 from decimal import Decimal
 
 
-def run_checks(Client, check):
+def run_checks(Client: type, check: Callable[..., None]):
     c = Client()
     c.bootstrap()
     c.call(
@@ -50,7 +51,7 @@ def run_checks(Client, check):
         ),
     )
 
-    def request(product="pjm", block="all", minutes=60):
+    def request(product: str = "pjm", block: str = "all", minutes: int = 60):
         p = next(
             p
             for p in catalog["presets"]

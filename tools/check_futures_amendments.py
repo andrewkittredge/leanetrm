@@ -3,19 +3,28 @@
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import futures_brokers, futures_brokers_sql, trade_booking
 
 
-def run_checks(url, query, manifest, psql, environment):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     from tools.preview_client import PreviewClient
 
     Client = lambda: PreviewClient(url)
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1

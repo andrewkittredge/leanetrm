@@ -7,6 +7,8 @@ market data service, holiday calendar, FX model or regional gas product.
 """
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import UUID, uuid5
 
 from tools.rate_curve_fixture import _id as rate_id
@@ -25,7 +27,7 @@ CURRENCIES = (
 )
 
 
-def install(query, manifest, *, identity=None):
+def install(query: Callable[[str], Any], manifest: dict[str, Any], *, identity=None):
     """Append the selected source preset. Replays verify facts and reuse identities.
 
     query is the explicitly owned seed connection, never an application runtime
@@ -82,7 +84,12 @@ def install(query, manifest, *, identity=None):
     now = query("SELECT clock_timestamp()::text;")
     sql = ["BEGIN;SET LOCAL lock_timeout='5s';SELECT pg_advisory_xact_lock(730849102);"]
 
-    def add(table, rows, keys=("catalog_id", "revision_id", "code"), **options):
+    def add(
+        table: str,
+        rows: list[Any],
+        keys: tuple = ("catalog_id", "revision_id", "code"),
+        **options,
+    ):
         sql.append(rows_sql(table, rows, keys, **options))
 
     add(
@@ -92,11 +99,11 @@ def install(query, manifest, *, identity=None):
     )
 
     def copy(
-        table,
-        predicate,
-        keys=("catalog_id", "revision_id", "code"),
+        table: str,
+        predicate: str,
+        keys: tuple = ("catalog_id", "revision_id", "code"),
         *,
-        allow_empty=False,
+        allow_empty: bool = False,
     ):
         rows = read(
             f"SELECT coalesce(json_agg(r),'[]') FROM ref_data.{table} r WHERE catalog_id='{ref}' AND revision_id='{original}' AND ({predicate});"
@@ -501,7 +508,7 @@ END IF;"""
         "corrects_id",
     )
 
-    def observations(rows):
+    def observations(rows: list[dict[str, str | None]]):
         facts.append(
             rows_sql(
                 "market_data.observations",
@@ -511,7 +518,7 @@ END IF;"""
             )
         )
 
-    def summer(frame):
+    def summer(frame: dict[str, Any]):
         at = DAYS[0] + "T15:00:00Z"
         pins = ",".join(literal(pin) for pin in frame["observationIds"])
         if not pins:
@@ -662,7 +669,7 @@ END $default$;COMMIT;""")
 
 
 def plan(
-    query,
+    query: Callable[[str], Any],
     manifest,
     seed,
     *,
@@ -689,7 +696,7 @@ def plan(
     primary = source(manifest["revisionId"], manifest["referenceRevisionId"])
     regional = source(seed["definitionRevisionId"], seed["referenceRevisionId"])
 
-    def part(frame, selected):
+    def part(frame: dict[str, Any], selected: dict[str, Any]):
         return {
             "source": selected,
             "observationIds": frame["observationIds"],
@@ -756,7 +763,7 @@ def plan(
         ]
     ]
 
-    def listing_expected(code, request):
+    def listing_expected(code: list[Any] | str, request: list[Any] | str):
         prior = json.loads(
             query(
                 f"SELECT coalesce(json_agg(request),'[]') FROM presentation.close_session_listing_commands WHERE(catalog_id,request_id)=({literal(cat)},{literal(request)});"

@@ -1,12 +1,21 @@
 """Future membership blocks adoption while an independent own release remains usable."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.gas_transport_route_managed import checkpoint
 
+if TYPE_CHECKING:
+    from tools.gas_transport_route_fixture import RouteFixture
 
-def future_memberships(f, refuses, route, other):
-    def release(facts, key, evidence):
+
+def future_memberships(
+    f: RouteFixture, refuses: Callable[[Any, str], None], route, other
+):
+    def release(facts: dict[str, Any], key: str, evidence: str):
         previous = next(p for p in facts["plans"] if p["business_key"] == key)
         return {
             "kind": "release",

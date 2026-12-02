@@ -14,7 +14,7 @@ from tools.ci_impact import changed_paths, plan
 
 
 class ImpactTests(unittest.TestCase):
-    def groups(self, *paths, event="pull_request"):
+    def groups(self, *paths, event: str = "pull_request"):
         return plan(paths, event=event)["groups"]
 
     def test_documentation_and_site_only_need_repository_checks(self):
@@ -144,7 +144,7 @@ class GitChangesTests(unittest.TestCase):
             ["git", *args], cwd=self.repo, text=True, stderr=subprocess.PIPE
         )
 
-    def write(self, path, value):
+    def write(self, path: str, value: str):
         target = self.repo / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(value)

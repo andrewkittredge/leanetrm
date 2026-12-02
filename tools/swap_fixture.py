@@ -10,11 +10,11 @@ REVISION = "60000000-0000-0000-0000-000000000002"
 
 
 def fixture(
-    fixing_frames=False,
-    observation_guards=False,
-    scheduled_periods=False,
+    fixing_frames: bool = False,
+    observation_guards: bool = False,
+    scheduled_periods: bool = False,
     closes=(),
-    effective_from="2020-01-01",
+    effective_from: str = "2020-01-01",
 ):
     """closes: further instants at which the bundle publishes its prices and the fixings due by then."""
     m = f"'{CAT}','{REVISION}'"

@@ -1,7 +1,9 @@
 """Security/RLS checks in the runner's newly owned disposable cluster only."""
 
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CAT = "40000000-0000-0000-0000-000000000001"
@@ -15,15 +17,23 @@ WS2 = "b1000000-0000-0000-0000-000000000002"
 DELEGATION = "b4000000-0000-0000-0000-000000000001"
 
 
-def principal(n):
+def principal(n: int):
     return f"b2000000-0000-0000-0000-{n:012d}"
 
 
-def grant(n):
+def grant(n: int):
     return f"b3000000-0000-0000-0000-{n:012d}"
 
 
-def run_checks(query, reject, connection, wait_for_lock, psql, environment, children):
+def run_checks(
+    query,
+    reject: Callable[..., Any],
+    connection: Callable[..., Any],
+    wait_for_lock: Callable[..., Any],
+    psql,
+    environment: dict[str, Any],
+    children: list[Any],
+):
     query(
         (ROOT / "db/migrations/0003_security.sql").read_text(),
         label="security/RLS migration applies",
@@ -105,12 +115,12 @@ def run_checks(query, reject, connection, wait_for_lock, psql, environment, chil
     query("\n".join(sql), label="second-tenant graph uses isolated exact catalog keys")
 
     def issue(
-        n=3,
-        tenant=TENANT,
-        workspace=WS,
-        delegation=None,
-        login=None,
-        runtime_login="openetrm_runtime",
+        n: int = 3,
+        tenant: str = TENANT,
+        workspace: str = WS,
+        delegation: str | None = None,
+        login: str | None = None,
+        runtime_login: str = "openetrm_runtime",
     ):
         login = login or ("agent_credential" if n == 6 else "human_interactive")
         d = f"'{delegation}'" if delegation else "NULL"
@@ -119,7 +129,7 @@ def run_checks(query, reject, connection, wait_for_lock, psql, environment, chil
             f"'https://identity.invalid','subject_{n}','{login}','{tenant}','{workspace}',{d},'{runtime_login}',60);"
         )
 
-    def runtime(token, statement):
+    def runtime(token, statement: str):
         return f"SET SESSION AUTHORIZATION openetrm_runtime; BEGIN; SELECT security.use_context('{token}'); {statement} COMMIT;"
 
     count = f"SELECT count(*) FROM market_data.curves WHERE catalog_id='{CAT}' AND revision_id='{REV}';"
@@ -284,7 +294,7 @@ def run_checks(query, reject, connection, wait_for_lock, psql, environment, chil
     actual_psql = list(psql)
     actual_psql[actual_psql.index("-U") + 1] = "fixture_runtime"
 
-    def actual(sql, expected=None):
+    def actual(sql: str, expected: str | None = None):
         result = subprocess.run(
             actual_psql,
             input=sql,

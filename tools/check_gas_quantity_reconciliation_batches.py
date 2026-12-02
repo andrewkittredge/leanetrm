@@ -3,9 +3,11 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_quantity_reconciliation import checks as quantity_checks
@@ -14,17 +16,17 @@ from tools.check_reference_editing import main
 from tools.gas_quantity_fixture import principal_plan
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     quantity_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     at = "2026-11-06T16:00:00Z"
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -105,7 +107,7 @@ def checks(query, manifest):
         f"SELECT policy_id FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)=('{catalog}','{account}','gas.futures.reconcile_quantity') ORDER BY revision DESC LIMIT 1;"
     )
 
-    def evidence(key, quantity, when, revision, description):
+    def evidence(key: str, quantity: str, when: str, revision: int, description: str):
         return json.loads(
             call(
                 f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','evidence','{account}',"
@@ -327,7 +329,7 @@ def checks(query, manifest):
         )
     )
 
-    def oracle(plan):
+    def oracle(plan: dict[str, Any]):
         return {
             **plan,
             "steps": [

@@ -1,7 +1,9 @@
 """Working synthetic reference rows through exact-version discounted swap pricing."""
 
+from collections.abc import Callable
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -9,7 +11,13 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, manifest, demo, query, run_worker):
+def run_checks(
+    url: str,
+    manifest: dict[str, Any],
+    demo: dict[str, Any],
+    query: Callable[..., Any],
+    run_worker: Callable[..., Any],
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

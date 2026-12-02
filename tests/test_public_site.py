@@ -12,7 +12,7 @@ MEDIA = {"img", "video", "audio", "source", "track", "iframe", "object", "embed"
 
 
 class Page(HTMLParser):
-    def __init__(self, text):
+    def __init__(self, text: str):
         super().__init__()
         self.links, self.assets, self.headings, self.scripts = [], [], [], []
         self.media, self.inline_styles = [], []

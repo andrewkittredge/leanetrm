@@ -1,7 +1,9 @@
 """Independent schedule publication and context checks using owned test clients."""
 
+from collections.abc import Callable
 
-def run_checks(Client, check):
+
+def run_checks(Client: type, check: Callable[..., None]):
     editor = Client()
     editor.bootstrap()
     editor.call("profile", {"profile": "editor"})

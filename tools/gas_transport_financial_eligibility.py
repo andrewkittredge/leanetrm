@@ -1,9 +1,16 @@
 """Native source admission agrees with the pricer's strict live-point boundary."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
-def _source(f, customer_expiry, provider_expiry):
+
+def _source(f: FinancialTransportFixture, customer_expiry: str, provider_expiry: str):
     definition = str(uuid4())
     observations = [str(uuid4()), str(uuid4())]
     sql = [
@@ -56,7 +63,7 @@ def _source(f, customer_expiry, provider_expiry):
     return definition, observations
 
 
-def _booking(f, definition, key):
+def _booking(f: FinancialTransportFixture, definition, key: str):
     book, capacity, version = f.new_capacity(key + "_capacity")
     return {
         **f.booking(key=key, fee="0"),
@@ -68,7 +75,7 @@ def _booking(f, definition, key):
     }
 
 
-def booking_eligibility(f, rejected):
+def booking_eligibility(f: FinancialTransportFixture, rejected: Callable[..., None]):
     previous = f.at, f.valuation_at
     try:
         f.at, f.valuation_at = "2020-12-19T23:59:59.999999Z", "2020-12-19T16:00:00Z"
@@ -124,7 +131,7 @@ def booking_eligibility(f, rejected):
         f.at, f.valuation_at = previous
 
 
-def mark_eligibility(f, rejected):
+def mark_eligibility(f: FinancialTransportFixture, rejected: Callable[..., None]):
     previous = f.at, f.valuation_at
     try:
         f.at, f.valuation_at = "2020-12-19T23:59:59.999999Z", "2020-12-19T16:00:00Z"
@@ -159,6 +166,6 @@ def mark_eligibility(f, rejected):
         f.at, f.valuation_at = previous
 
 
-def eligibility(f, rejected):
+def eligibility(f: FinancialTransportFixture, rejected: Callable[[Any, str], None]):
     booking_eligibility(f, rejected)
     mark_eligibility(f, rejected)

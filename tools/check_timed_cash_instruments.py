@@ -1,11 +1,13 @@
 """Exact-instant cash identities and native header admission in owned PostgreSQL."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     reference = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]
     vectors = [
@@ -35,10 +37,10 @@ def checks(query, manifest):
         f"INSERT INTO trading.publications VALUES('{catalog}',1,pg_current_xact_id());"
     )
 
-    def parent(identifier):
+    def parent(identifier: str):
         return f"INSERT INTO trading.instruments VALUES('{catalog}','{identifier}',1,'2020-01-01T00:00:00Z');"
 
-    def header(identifier, date, instant):
+    def header(identifier: str, date: str, instant: str):
         return (
             "INSERT INTO trading.cash_payment_instruments(catalog_id,instrument_id,reference_catalog_id,reference_revision_id,currency_code,payment_date,publication_order,effective_at,payment_at) "
             f"VALUES('{catalog}','{identifier}','{reference}','{revision}','usd',{date},1,'2020-01-01T00:00:00Z',{instant});"

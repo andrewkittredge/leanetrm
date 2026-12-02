@@ -1,10 +1,14 @@
 """Direct storage checks for the exact reference item and activation links."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, manifest, target_revision):
+def run_checks(
+    query: Callable[..., Any], manifest: dict[str, Any], target_revision: str
+):
     catalog = manifest["referenceCatalogId"]
     source = manifest["referenceRevisionId"]
     actor = query(
@@ -29,7 +33,7 @@ def run_checks(query, manifest, target_revision):
         "SELECT string_agg(quote_ident(attname),',' ORDER BY attnum) FROM pg_attribute WHERE attrelid='ref_data.display_edits'::regclass AND attnum>0 AND NOT attisdropped AND attgenerated='';"
     )
 
-    def rejected(sql, state="23503"):
+    def rejected(sql: str, state: str = "23503"):
         try:
             query("\\set VERBOSITY verbose\nBEGIN;" + sql + ";ROLLBACK;")
         except RuntimeError as error:
@@ -39,7 +43,13 @@ def run_checks(query, manifest, target_revision):
                 "Storage accepted an invalid exact reference relationship"
             )
 
-    def receipt(revision, source_revision, table, code, extra=None):
+    def receipt(
+        revision: str,
+        source_revision: str,
+        table: str,
+        code: str,
+        extra: dict[str, Any] | None = None,
+    ):
         values = {
             "catalog_id": catalog,
             "revision_id": revision,

@@ -14,9 +14,13 @@ The risk catalog's held targets, which the risk report's presets shock, are comp
 a future's own contract and the contracts of a swap's projected resets, as the swap's own editor read states them.
 """
 
+from __future__ import annotations
+
 import json
 from collections import defaultdict
+from collections.abc import Callable
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -95,7 +99,7 @@ DIRECTIONS = {"-1": "pay_fixed", "1": "receive_fixed"}
 SEEDED_DIRECTION = DIRECTIONS[FIXED_COEFFICIENT]
 
 
-def partition(item):
+def partition(item: dict[str, Any]):
     """What a commodity pivot keeps apart: commodity, instrument type, quantity unit and currency."""
     return (
         item["commodity"]["code"],
@@ -109,17 +113,17 @@ def exact(value):
     return None if value is None else Fraction(value)
 
 
-def total(rows, field):
+def total(rows: list, field: str):
     """The exact sum of a measure over valued rows; None when none is valued or the measure does not apply."""
     values = [r[field] for r in rows if r["unavailableReason"] is None]
     return None if not values or None in values else sum(map(Fraction, values))
 
 
-def unvalued(rows):
+def unvalued(rows: list):
     return len({r["tradeId"] for r in rows if r["unavailableReason"] is not None})
 
 
-def money_key(item, fields=()):
+def money_key(item: dict[str, Any], fields: tuple = ()):
     """What a money group keeps apart: its dimension, instrument type and exact currency; never the quantity unit. A row's market is
     its curve, or the several curves its scheduled periods project from together, as the backend keys them (D214)."""
     return (
@@ -138,7 +142,9 @@ def added(amounts):
     return sum(known) if known else None
 
 
-def check_money_totals(read, check, rows, when):
+def check_money_totals(
+    read: Callable[[Any], Any], check: Callable[..., None], rows, when: str
+):
     """Money pivots add the valued positions of one instrument type and currency across quantity units, and nothing else (D223).
 
     `read` gives the report of a view at the close the rows were read at. The expectations come from the rows alone.
@@ -222,7 +228,9 @@ def check_money_totals(read, check, rows, when):
     )
 
 
-def check_market_revisions(read, check, rows, when):
+def check_market_revisions(
+    read: Callable[[Any], Any], check: Callable[[str, Any], None], rows, when: str
+):
     """A pivot by market keeps each definition revision of a market apart, and its groups say which revision they are (D223).
 
     The desk keys its market bars and group headers on market and revision, so two groups of one market never look alike.
@@ -253,7 +261,9 @@ def check_market_revisions(read, check, rows, when):
         )
 
 
-def check_money_example(read, check, rows):
+def check_money_example(
+    read: Callable[[Any], Any], check: Callable[[str, Any], None], rows
+):
     """The seeded example holds swaps in more than one quantity unit and futures, all in USD."""
     groups = read(money_view("instrumentType"))["groups"]
     check(
@@ -279,7 +289,9 @@ def check_money_example(read, check, rows):
     )
 
 
-def check_money_refusals(c, check, context):
+def check_money_refusals(
+    c: PreviewClient, check: Callable[[str, Any], None], context: dict[str, str]
+):
     """Under the money convention a view or a summary asks for money and trade counts only; the rest is refused (D223)."""
     asked = {
         "quantity": {},
@@ -301,7 +313,7 @@ def check_money_refusals(c, check, context):
         c.call("trading/blotter", {"context": context, "view": everything})["groups"],
     )
 
-    def refused(name, path, body):
+    def refused(name: str, path: str, body: dict[str, Any]):
         check(
             name,
             c.call(path, {"context": context, **body}, expected=422)["code"]
@@ -343,7 +355,9 @@ def check_money_refusals(c, check, context):
     )
 
 
-def check_summaries(c, check, context):
+def check_summaries(
+    c: PreviewClient, check: Callable[[str, Any], None], context: dict[str, str]
+):
     """The desk's groupings come from the valuation of its own read, and equal the same views read on their own."""
     request = {"context": context, "view": TRADES, "bookingCatalog": "directory"}
     plain = c.call("trading/workspace", request)
@@ -400,7 +414,9 @@ def check_summaries(c, check, context):
         and narrowed["summaries"] != desk["summaries"],
     )
 
-    def refused(name, summaries, view=TRADES):
+    def refused(
+        name: str, summaries: list[dict[str, Any]], view: dict[str, Any] = TRADES
+    ):
         error = c.call(
             "trading/workspace",
             {**request, "view": view, "summaries": summaries},
@@ -514,7 +530,7 @@ def check_summaries(c, check, context):
     )
 
 
-def check_historical_summaries(c, check):
+def check_historical_summaries(c: PreviewClient, check: Callable[[str, Any], None]):
     """Under a selected historical context the summaries are grouped from the rows read at that context."""
     selected = c.call(
         "market/context",
@@ -559,11 +575,17 @@ def check_historical_summaries(c, check):
         c.call("market/current", {})
 
 
-def check_curve_shapes(c, check, frame, context, held):
+def check_curve_shapes(
+    c: PreviewClient,
+    check: Callable[[str, Any], None],
+    frame: dict[str, Any],
+    context: dict[str, str],
+    held: list,
+):
     """One read prices every requested curve exactly as /evaluate does for it, at the same pin and under the same permission,
     and states each curve the pinned data cannot read with the code /evaluate raises for it."""
 
-    def shapes(body, **options):
+    def shapes(body: dict[str, Any], **options):
         return c.call(
             "market/curve-shapes", {"snapshotId": frame["id"], **body}, **options
         )
@@ -584,7 +606,7 @@ def check_curve_shapes(c, check, frame, context, held):
 
     read = shapes({"curves": held})
 
-    def front_of(shape):
+    def front_of(shape: dict[str, Any]):
         priced = [p for p in shape["points"] if p["price"] is not None]
         if not priced:
             return None
@@ -700,7 +722,7 @@ def check_curve_shapes(c, check, frame, context, held):
         ),
     )
 
-    def refused(name, body, code):
+    def refused(name: str, body: dict[str, Any], code: str):
         check(name, shapes(body, expected=422)["code"] == code)
 
     refused(
@@ -792,7 +814,7 @@ def check_curve_shapes(c, check, frame, context, held):
     )
 
 
-def held_contracts(c, swap_context, rows):
+def held_contracts(c: PreviewClient, swap_context: dict[str, str], rows):
     """What the valued positions are priced from at the close, as (definition revision, curve, contract): a future's own contract,
     and the contract of each reset of a swap that the close still projects, as the swap's own editor read states it."""
     held = set()
@@ -821,7 +843,14 @@ def held_contracts(c, swap_context, rows):
     return held
 
 
-def check_held_targets(c, check, desk_context, swap_context, rows, when):
+def check_held_targets(
+    c: PreviewClient,
+    check: Callable[..., None],
+    desk_context: dict[str, str],
+    swap_context: dict[str, str],
+    rows,
+    when: str,
+):
     """The risk catalog names the scenario targets of what the positions are priced from, for the presets Shock every held
     contract and Parallel shift: one contract target per distinct held contract and one whole-curve target per curve they are
     on, each one the catalog offers, so that the browser never matches identifiers. Returns the catalog."""
@@ -836,11 +865,11 @@ def check_held_targets(c, check, desk_context, swap_context, rows, when):
         c.call("profile", {"profile": "trader"})
     targets = {t["id"]: t for t in catalog["scenarioTargets"]}
 
-    def curve(target):
+    def curve(target: dict[str, Any]):
         place = target["factor"]["target"]["curve"]
         return place["revision"]["revisionId"], place["code"]
 
-    def contract(target):
+    def contract(target: dict[str, Any]):
         return (*curve(target), target["factor"]["target"]["contract"]["id"])
 
     offered = defaultdict(list)
@@ -888,7 +917,13 @@ def check_held_targets(c, check, desk_context, swap_context, rows, when):
     return catalog
 
 
-def check_held_run(c, check, catalog, desk_context, rows):
+def check_held_run(
+    c: PreviewClient,
+    check: Callable[[str, Any], None],
+    catalog: dict[str, Any],
+    desk_context: dict[str, str],
+    rows,
+):
     """Shock every held contract runs as parts of at most sixteen shocks, all at the catalog's one retained context, and every
     valued position moves under the target of a contract it is priced from: the preset leaves no position out."""
     targets = {t["id"]: t for t in catalog["scenarioTargets"]}
@@ -906,7 +941,7 @@ def check_held_run(c, check, catalog, desk_context, rows):
         for i in catalog["heldContractTargets"]
     ]
 
-    def request(part):
+    def request(part: list[dict[str, str]]):
         return {
             "context": retained,
             "bookIds": [],
@@ -962,10 +997,10 @@ def check_held_run(c, check, catalog, desk_context, rows):
     )
 
 
-def run_checks(url):
+def run_checks(url: str):
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -1014,7 +1049,7 @@ def run_checks(url):
             "holdings"
         ]
 
-    def booked_direction(row):
+    def booked_direction(row: dict[str, Any]):
         """The direction a swap revision was booked with, from the terms the swap editor reads from storage."""
         key = (row["tradeId"], row["revision"])
         if key not in stored:
@@ -1033,13 +1068,13 @@ def run_checks(url):
             else DIRECTIONS[terms["fixedCoefficient"]]
         )
 
-    def curve_commodity(row):
+    def curve_commodity(row: dict[str, Any]):
         """The commodity code of a row's curve, from the directory that lists the curve."""
         if row["definitionRevisionId"] == primary:
             return categories[row["curve"]]["code"]
         return swap_commodities[(row["definitionRevisionId"], row["curve"])]
 
-    def expected_difference(row):
+    def expected_difference(row: dict[str, Any]):
         """The exact mark less the executed or fixed price; None where a row has no such pair."""
         price = (
             row["executionPrice"]
@@ -1052,12 +1087,12 @@ def run_checks(url):
             else Fraction(row["mark"]) - Fraction(price)
         )
 
-    def stated_difference(row):
+    def stated_difference(row: dict[str, Any]):
         return (
             None if row["markMinusPrice"] is None else Fraction(row["markMinusPrice"])
         )
 
-    def field_checks(rows, when):
+    def field_checks(rows, when: str):
         futures = [r for r in rows if r["instrumentType"] == "future"]
         swaps = [r for r in rows if r["instrumentType"] == "financial_swap"]
         check(
@@ -1135,7 +1170,7 @@ def run_checks(url):
     base = next(i for i in catalog["indices"] if i["curve"] == "base_forward")
     local = next(i for i in catalog["indices"] if i["curve"] == "local_gas")
 
-    def floating(index):
+    def floating(index: dict[str, Any]):
         return {
             "calendarPolicy": all_dates_policy(observation=True),
             "spread": "0",

@@ -1,16 +1,30 @@
 """Managed-worker qualification with exact gas settlement quotes from the owned synthetic fixture."""
 
+from __future__ import annotations
+
 import json
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from fractions import Fraction
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from tools.check_managed_pool import CLUSTER, NODE, SERVICE, TASK, selected_request
 
+if TYPE_CHECKING:
+    from tools.check_managed_pool import ReadBarrier
+    from tools.preview_client import PreviewClient
 
-def historical_shifts(manifest, query, factors, day, convention):
+
+def historical_shifts(
+    manifest: dict[str, Any],
+    query: Callable[..., Any],
+    factors: list,
+    day: str,
+    convention: str,
+):
     # Only the fixture driver reads the synthetic observation pins. Workers use
     # ordinary authorized, pinned risk requests and never query a history by date.
     (frame,) = [f for f in manifest["frames"] if f["at"][:10] == day]
@@ -50,7 +64,14 @@ def historical_shifts(manifest, query, factors, day, convention):
     return shifts
 
 
-def run(manifest, query, admin, risk, worker, barrier):
+def run(
+    manifest: dict[str, Any],
+    query: Callable[[str], Any],
+    admin: PreviewClient,
+    risk: PreviewClient,
+    worker: Callable[[dict[str, Any]], None],
+    barrier: Callable[[], ReadBarrier],
+):
     _, base = selected_request(risk)
     catalog = risk.call(
         "portfolio/risk/catalog",
@@ -66,7 +87,7 @@ def run(manifest, query, admin, risk, worker, barrier):
     )
     original = risk.call("portfolio/risk", base)
 
-    def capacity(desired, tasks):
+    def capacity(desired: int, tasks: list[dict[str, int | str]]):
         generation = admin.call("jobs")["workerPool"]["generation"]
         receipt = admin.call(
             "infrastructure/pool/scale",
@@ -131,7 +152,7 @@ def run(manifest, query, admin, risk, worker, barrier):
             future.result()
     worker(tasks[0])
 
-    def totals(report):
+    def totals(report: dict[str, Any]):
         return {
             (
                 r["bookId"],

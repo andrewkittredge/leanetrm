@@ -1,6 +1,8 @@
 """Synthetic calendar authoring through managed preview and native retention."""
 
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -8,7 +10,7 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def run_checks(url, query, manifest):
+def run_checks(url, query: Callable[[str], Any], manifest):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -210,7 +212,7 @@ def run_checks(url, query, manifest):
 
     periods = [("2021-01-01", "2021-02-01", "100"), ("2021-02-01", "2021-03-01", "200")]
 
-    def scheduled_side(kind):
+    def scheduled_side(kind: str):
         entries = []
         for starts, ends, amount in periods:
             term = deepcopy(body[kind])

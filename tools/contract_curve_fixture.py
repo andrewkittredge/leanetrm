@@ -5,26 +5,27 @@ Editor context before the fixture revision is sealed.
 """
 
 import json
+from typing import Any
 from uuid import UUID, uuid5
 
 NAMESPACE = UUID("e1000000-0000-0000-0000-000000000362")
 
 
 def admitted_future_curve(
-    cat,
-    rev,
-    ref,
-    code,
-    name,
-    members,
+    cat: str,
+    rev: str,
+    ref: str,
+    code: str,
+    name: str,
+    members: list[tuple],
     *,
-    commodity,
-    location,
-    quote,
-    profile,
-    product,
-    target,
-    source,
+    commodity: str,
+    location: str,
+    quote: str,
+    profile: str,
+    product: str,
+    target: str,
+    source: str,
 ):
     """members: [(contract id, label, start, end, last trading date)], whose series the caller inserts. Returns definition SQL to
     run before the revision is sealed; upgrade checks load the fixture into earlier schemas, which get nothing."""
@@ -35,7 +36,7 @@ def admitted_future_curve(
     context = uuid5(UUID(cat), "contract-curve-fixture-context")
     first = "2020-01-02"  # the rate fixture retains a context on the first
 
-    def order(table):
+    def order(table: str):
         return f"(SELECT coalesce(max(publication_order),0)+1 FROM market_data.{table} WHERE catalog_id='{cat}')"
 
     rows = [
@@ -108,7 +109,7 @@ def admitted_future_curve(
     return f"DO $contract_curve$ BEGIN IF to_regclass('market_data.contract_curve_admission_requests') IS NOT NULL THEN\n{body}\nEND IF; END $contract_curve$;"
 
 
-def verify_admissions(cat, rev, tenant, workspace):
+def verify_admissions(cat: str, rev: str, tenant, workspace):
     """Run after the published fixture sources and security setup have committed, before sealing the draft revision."""
     return f"""BEGIN;
 DO $admit$ DECLARE capability uuid;context uuid;BEGIN
@@ -133,7 +134,7 @@ COMMIT;
 """
 
 
-def prepare_market(market, security, manifest):
+def prepare_market(market, security, manifest: dict[str, Any]):
     """Latest-schema load only: upgrades retain the original transaction-safe fixture for their rollback checks."""
     marker = "UPDATE market_data.revisions SET"
     assert market.count(marker) == 1

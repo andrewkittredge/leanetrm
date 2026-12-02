@@ -2,20 +2,26 @@
 
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_fixture import fixture, trade_booking, trading_fixture
 from tools.swap_fixture import fixture as swap_fixture
 
 
-def run_checks(query, psql, environment):
+def run_checks(
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str] | None,
+):
     root = Path(__file__).resolve().parents[1]
     name = "openetrm_observation_upgrade_" + uuid4().hex
     target = list(psql)
     target[target.index("-d") + 1] = name
 
-    def sql(text):
+    def sql(text: str):
         result = subprocess.run(
             target,
             input=text,
@@ -30,7 +36,7 @@ def run_checks(query, psql, environment):
             raise AssertionError(result.stderr)
         return result.stdout.strip()
 
-    def local_roles(text):
+    def local_roles(text: str):
         return "\n".join(
             line for line in text.splitlines() if not line.startswith("CREATE ROLE ")
         )
@@ -67,7 +73,7 @@ def run_checks(query, psql, environment):
             )
         )
 
-        def runtime(statement):
+        def runtime(statement: str):
             token = sql(
                 "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
                 f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -131,7 +137,7 @@ def run_checks(query, psql, environment):
             "trades",
         ]
 
-        def rows(table, added=False):
+        def rows(table: str, added: bool = False):
             expression = (
                 "to_jsonb(t)-'observation_schedule_id'"
                 if table == "swap_floating_sides" and added

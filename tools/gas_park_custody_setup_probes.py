@@ -1,14 +1,22 @@
 """Original-authority setup reads across an actual first-source lock wait."""
 
+from __future__ import annotations
+
 import json
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.gas_park_custody_fixture import CustodyFixture
 
-def qualify_setup_authority(f, binaries, dotnet, customer, provider):
+
+def qualify_setup_authority(
+    f: CustodyFixture, binaries: Path, dotnet: str, customer, provider
+):
     query = f.query
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     actor = query(

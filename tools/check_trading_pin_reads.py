@@ -1,11 +1,18 @@
 """Exact primary trading pins; supplemental markets resolve corrections only in certified contexts (D172)."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from tools.preview_client import initial_frame
+
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
 VIEW = {
     "mode": "trades",
@@ -17,7 +24,7 @@ VIEW = {
 }
 
 
-def trading_context(frame, retained=None):
+def trading_context(frame: dict[str, Any], retained: dict[str, Any] | None = None):
     return {
         "snapshotId": frame["id"],
         "convention": "trading_workspace_v1",
@@ -26,14 +33,16 @@ def trading_context(frame, retained=None):
     }
 
 
-def trading_workspace(c, context, catalog="priced_contracts"):
+def trading_workspace(
+    c: PreviewClient, context: dict[str, str], catalog: str = "priced_contracts"
+):
     return c.call(
         "trading/workspace",
         {"context": context, "view": VIEW, "bookingCatalog": catalog},
     )
 
 
-def legacy_trading_reads(c, context, convention):
+def legacy_trading_reads(c: PreviewClient, context: dict[str, str], convention: str):
     """What a trading workspace read that asks for no summaries combines."""
     return {
         "catalog": c.call("futures/catalog", {**context, "convention": convention}),
@@ -42,7 +51,7 @@ def legacy_trading_reads(c, context, convention):
     }
 
 
-def _changed_value(observation, quote):
+def _changed_value(observation: dict[str, Any], quote: dict[str, Any]):
     amount = Decimal(str(observation["value"]))
     step = Decimal(
         str(
@@ -57,7 +66,12 @@ def _changed_value(observation, quote):
     return format(changed, "f")
 
 
-def run_checks(c, check, query, manifest):
+def run_checks(
+    c: PreviewClient,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+):
     c.call("profile", {"profile": "editor"})
     c.call("market/current", {})
     data = c.call("workspace")
@@ -248,7 +262,12 @@ def run_checks(c, check, query, manifest):
         c.call("profile", {"profile": "viewer"})
 
 
-def run_supplemental_checks(c, check, query, manifest):
+def run_supplemental_checks(
+    c: PreviewClient,
+    check: Callable[..., None],
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+):
     """Invoke after the existing swap fixture has booked supplemental daily trades."""
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
@@ -307,7 +326,7 @@ def run_supplemental_checks(c, check, query, manifest):
         str(UUID(manifest["catalogId"])),
     )
 
-    def append(rows):
+    def append(rows: list[Any]):
         statements = []
         for identifier, predecessor, value in rows:
             identifier, predecessor = str(UUID(identifier)), str(UUID(predecessor))
@@ -324,7 +343,7 @@ def run_supplemental_checks(c, check, query, manifest):
         ]
     )
 
-    def held_value(read):
+    def held_value(read: dict[str, Any]):
         return next(
             h for h in read["blotter"]["holdings"] if h["tradeId"] == held["tradeId"]
         )["presentValue"]

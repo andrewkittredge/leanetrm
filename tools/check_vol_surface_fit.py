@@ -4,7 +4,9 @@ selects, in SQL, the option settlements a derived frame leaves out."""
 
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -16,7 +18,14 @@ AT_INTRINSIC = "nymex_on_20261201_c2.00"
 UNSETTLED = "nymex_lo"
 
 
-def run_checks(url, query, manifest, dotnet, owned_root, environment):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest,
+    dotnet,
+    owned_root: Path,
+    environment: dict[str, str],
+):
     base = PreviewClient(url)
     base.bootstrap()
     client = PreviewClient(url, "exchange")

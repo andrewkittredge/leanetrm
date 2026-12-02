@@ -3,12 +3,23 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 
-def execute(query, manifest, capture, position, body, *, at, business_date):
+def execute(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    capture: Callable[..., Any],
+    position: dict[str, Any],
+    body: dict[str, Any],
+    *,
+    at: str,
+    business_date: str,
+):
     root = Path(__file__).resolve().parents[1]
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory.name.startswith("oetrm-ref-")
@@ -52,11 +63,16 @@ def execute(query, manifest, capture, position, body, *, at, business_date):
     )
 
 
-def complete(query, manifest, call, capture):
+def complete(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    call: Callable[[str], Any],
+    capture: Callable[..., Any],
+):
     catalog = manifest["catalogId"]
     at = "2026-11-07T16:00:00Z"
 
-    def literal(value):
+    def literal(value: dict[str, int | str]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     rows = json.loads(
@@ -71,7 +87,7 @@ def complete(query, manifest, call, capture):
         rows[1]["quantity"]
     )
 
-    def evidence(account, kind, quantity, when, key):
+    def evidence(account, kind: str, quantity: Decimal, when: str, key: str):
         body = {
             "sourceKey": key,
             "kind": kind,
@@ -86,7 +102,7 @@ def complete(query, manifest, call, capture):
             )
         )["id"]
 
-    def remaining(position):
+    def remaining(position: dict[str, Any]):
         performed = Decimal(
             query(
                 f"SELECT coalesce(sum(quantity),0) FROM trading.gas_futures_delivery_performances WHERE(catalog_id,position_id)=('{catalog}','{position['id']}');"
@@ -94,7 +110,13 @@ def complete(query, manifest, call, capture):
         )
         return abs(Decimal(position["quantity"])) - performed
 
-    def perform(position, quantity, when, title, supply):
+    def perform(
+        position: dict[str, Any],
+        quantity: Decimal,
+        when: str,
+        title,
+        supply: list[dict[str, str | None]],
+    ):
         version = int(
             query(
                 f"SELECT max(revision) FROM trading.gas_futures_delivery_principal_runs WHERE(catalog_id,position_id)=('{catalog}','{position['id']}');"

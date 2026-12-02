@@ -1,10 +1,13 @@
 """Test-only observer for real publication workflows in runner-owned synthetic previews."""
 
+from collections.abc import Callable
+from typing import Any
+
 from tools.preview_client import PreviewClient
 
 
 class BlotterFreshnessProbe:
-    def __init__(self, url, query, manifest):
+    def __init__(self, url: str, query: Callable[..., Any], manifest: dict[str, Any]):
         self.client = PreviewClient(url)
         self.client.bootstrap()
         self.client.call("profile", {"profile": "trader"})
@@ -23,7 +26,7 @@ class BlotterFreshnessProbe:
         )
         return self.client.call("trading/freshness", self.request), prior
 
-    def changed(self, before, label):
+    def changed(self, before, label: str):
         after = self.read()
         assert after[0] != before[0] and after[1] == before[1], label
         print("PASS Blotter freshness: " + label, flush=True)

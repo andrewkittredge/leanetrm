@@ -3,12 +3,15 @@
 The drift checks run in every owned preview. The populated-database qualification runs once, under the contract
 observation curve check, on a minimal synthetic catalogue and real published combination on the prior schema."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import check_guard, migration_body
 
 
-def run_checks(query, migration):
+def run_checks(query: Callable[[str], Any], migration: Path):
     text = migration.read_text()
     signatures = (
         "market_data.guard_panel_weight()",
@@ -46,14 +49,16 @@ def run_checks(query, migration):
     )
 
 
-def populated_checks(query, migration, manifest):
+def populated_checks(
+    query: Callable[[str], Any], migration: Path, manifest: dict[str, Any]
+):
     text = migration.read_text()
     # A populated database from the prior schema: the fixtures and one published computed-curve combination, then a
     # draft successor on which each panel guard is probed before and after the migration. Everything is rolled back.
     catalog, curve = manifest["catalogId"], str(uuid4())
     loaded = f"INSERT INTO market_data.catalogs VALUES('{catalog}','synthetic_panel_upgrade');"
 
-    def graph(version, panel_kind, panel_parameters, weighted):
+    def graph(version: int, panel_kind: str, panel_parameters: str, weighted: bool):
         return f"""
         INSERT INTO market_data.custom_curve_versions(catalog_id,curve_id,version,generation,state,name,output_node,engine_version,layout)
          VALUES('{catalog}','{curve}',{version},1,'draft','Synthetic retained combination','output','custom_curve_recipe_v2','{{}}');

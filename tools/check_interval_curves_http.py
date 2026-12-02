@@ -1,9 +1,11 @@
 """Interval-curve HTTP checks against the launcher's disposable synthetic database."""
 
 import json
+from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -36,11 +38,11 @@ DELIVERED_FROM, DELIVERED_TO = "2020-12-14T05:00:00Z", "2020-12-15T05:00:00Z"
 ENDING_FROM, ENDING_TO = "2020-12-15T15:00:00Z", "2020-12-16T05:00:00Z"
 
 
-def display(value):
+def display(value: Fraction):
     return str(rounded(value, 6))
 
 
-def price(point):
+def price(point: dict[str, Any]):
     return fraction(point["price"])
 
 
@@ -60,7 +62,7 @@ def mean(points):
     return sum(h * price(p) for h, p in zip(hours, points)) / sum(hours)
 
 
-def segments(value):
+def segments(value: Callable[[Any], str]):
     """One value per local hour of the shaped months, from its New York hour of day."""
     zone, result = ZoneInfo("America/New_York"), []
     for start, end in SHAPE_RANGES:
@@ -78,24 +80,24 @@ def segments(value):
     return result
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     curves = manifest["intervalCurves"]
     marked, observations = curves["marked"], curves["observations"]
     ordinals = {start: n for n, (start, *_) in enumerate(marked_hours())}
     passed = 0
     oracle_counts = []
 
-    def compare_oracle(points, expected):
+    def compare_oracle(points, expected: dict):
         assert_oracle(points, expected)
         oracle_counts.append(len(points))
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS interval curves http: " + name, flush=True)
 
-    def marks(start, end):
+    def marks(start: str, end: str):
         """The fixture marks and mark observations of the marked curve's hours in [start, end)."""
         hours = [
             n
@@ -120,15 +122,15 @@ def run_checks(url, query, manifest):
     frame = first_frame["id"]
 
     def values(
-        start=DAY_FROM,
-        end=DAY_TO,
-        code=marked,
+        start: str = DAY_FROM,
+        end: str = DAY_TO,
+        code: str = marked,
         known_at=None,
-        resolve=False,
-        aggregate=None,
+        resolve: bool = False,
+        aggregate: str | None = None,
         snapshot=None,
-        expected=200,
-        shock=None,
+        expected: int = 200,
+        shock: dict[str, Any] | None = None,
     ):
         return client.call(
             "interval-curves/values",
@@ -145,7 +147,7 @@ def run_checks(url, query, manifest):
             expected=expected,
         )
 
-    def refused(error, **request):
+    def refused(error: str, **request):
         actual = values(expected=422, **request)["code"]
         assert actual == error, f"HTTP422 refusal: expected {error}, received {actual}"
         return True
@@ -345,7 +347,7 @@ def run_checks(url, query, manifest):
     blocks = curves["blocks"]
     client.call("profile", {"profile": "editor"})
 
-    def revise(series_id, expected, parts, reason):
+    def revise(series_id, expected: int, parts: list[Any], reason: str):
         return client.call(
             "interval-series/revise",
             {
@@ -371,7 +373,7 @@ def run_checks(url, query, manifest):
     )
     first_cut = client.call("interval-series")["knownAt"]
 
-    def curve(code, start, end, known_at, expected=200):
+    def curve(code: str, start: str, end: str, known_at, expected: int = 200):
         return values(start, end, code, known_at, expected=expected)
 
     def months(points):
@@ -714,7 +716,14 @@ def run_checks(url, query, manifest):
     )
     collected = client.call("interval-series")["knownAt"]
 
-    def resolved(start, end, known_at, aggregate=None, code=marked, expected=200):
+    def resolved(
+        start: str,
+        end: str,
+        known_at,
+        aggregate: str | None = None,
+        code: str = marked,
+        expected: int = 200,
+    ):
         return values(start, end, code, known_at, True, aggregate, expected=expected)
 
     ahead = resolved(DAY_FROM, DAYS_TO, collected)["points"]

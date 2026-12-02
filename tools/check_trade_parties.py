@@ -1,6 +1,10 @@
 """Exact party versions belong to retained trades, never reusable instruments."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -8,7 +12,12 @@ from tools.preview_fixture import futures_brokers
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def run_checks(url, query, manifest, client=None):
+def run_checks(
+    url,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    client: PreviewClient | None = None,
+):
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -30,7 +39,7 @@ def run_checks(url, query, manifest, client=None):
         for code in ("party_1", "party_2")
     ]
 
-    def booking(e=entity, p=party):
+    def booking(e: dict[str, Any] = entity, p: dict[str, Any] = party):
         return {
             "legalEntityId": e["id"],
             "legalEntityRevision": e["revision"],
@@ -263,7 +272,7 @@ def run_checks(url, query, manifest, client=None):
             expected=422,
         )
 
-    def runtime(sql):
+    def runtime(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"

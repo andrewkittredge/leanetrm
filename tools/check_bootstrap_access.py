@@ -1,9 +1,16 @@
 """Startup metadata is a fresh projection, never business-read authority."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(c, check, query):
+
+def run_checks(c: PreviewClient, check: Callable[..., None], query: Callable[..., Any]):
     legacy = c.call("bootstrap?includeFrames=false")
     check(
         "legacy bootstrap keeps its response shape without an access projection",

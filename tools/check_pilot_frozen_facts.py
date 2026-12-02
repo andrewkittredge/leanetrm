@@ -1,13 +1,17 @@
 """Qualify exact frozen actual carry using only the caller's owned fixture."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 from tools.close_session_fixture import sql_session
 
 
-def run_checks(query, manifest, choices):
+def run_checks(
+    query: Callable[..., Any], manifest: dict[str, Any], choices: dict[str, Any]
+):
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
 
     def human_token():
@@ -62,7 +66,10 @@ def run_checks(query, manifest, choices):
     )
 
     def register(
-        candidate, expected=None, day="2021-01-01", name="Synthetic exact frozen facts"
+        candidate: list[dict[str, str]],
+        expected: str | None = None,
+        day: str = "2021-01-01",
+        name: str = "Synthetic exact frozen facts",
     ):
         token = human_token()
         registered_pins = [
@@ -136,7 +143,12 @@ def run_checks(query, manifest, choices):
             f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_pilot_context('{claim['id']}',{claim['fence']},'{claim['workerId']}');"
         )
 
-    def publish(carried, marks=None, expected=None, context=None):
+    def publish(
+        carried: list[Any],
+        marks: list[dict[str, int | str]] | None = None,
+        expected: str | None = None,
+        context: str | None = None,
+    ):
         values = [marks if marks is not None else [native], carried, members]
         args = ",".join(
             "'" + json.dumps(value).replace("'", "''") + "'::jsonb" for value in values

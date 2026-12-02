@@ -4,10 +4,15 @@ provider; owned synthetic preview only. It opens no session: it streams in the a
 turn checks hand it, acts as other people by switching the administrator's profile, and sends the rest without a
 cookie."""
 
+from __future__ import annotations
+
 import http.client
 import json
 import threading
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor
 from uuid import uuid4
@@ -18,6 +23,10 @@ from tools.check_agent_turn_http import closing, delta, opening
 from tools.check_provider_tests import Worker
 from tools.fake_model_provider import recording, stream, tool_use
 from tools.preview_client import initial_frame
+
+if TYPE_CHECKING:
+    from tools.fake_model_provider import FakeProvider, Trap
+    from tools.preview_client import PreviewClient
 
 ASK, STOP, GRANTS = "assistant/turns/ask", "assistant/turns/stop", "assistant/grants"
 REPORT = {"page": "curves", "selection": {"view": "curve", "curve": "future"}}
@@ -37,7 +46,7 @@ def jar(client):
     ).cookiejar
 
 
-def cookies(client):
+def cookies(client: PreviewClient):
     return "; ".join(f"{c.name}={c.value}" for c in jar(client))
 
 
@@ -105,7 +114,7 @@ class Stream:
             assert name in ("id", "event", "data") and name not in fields, line
             fields[name] = value.removeprefix(" ")
 
-    def until(self, predicate):
+    def until(self, predicate: Callable[[Any], Any]):
         """The frames up to and including the first that `predicate` accepts."""
         frames = []
         while True:
@@ -127,12 +136,22 @@ class Stream:
         self.connection.close()
 
 
-def events(frames):
+def events(frames: list[Any]):
     """The frames that are events, without comments."""
     return [f for f in frames if "event" in f]
 
 
-def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trader):
+def run_checks(
+    url,
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    fake: FakeProvider,
+    trap: Trap,
+    admin: PreviewClient,
+    trader: PreviewClient,
+):
     assert not fake.script, "An earlier suite left responses scripted."
     contexts = Contexts(query, manifest)
     passed = 0
@@ -141,7 +160,11 @@ def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trade
         client: {c.name: c.value for c in jar(client)} for client in (admin, trader)
     }
 
-    def check(name, condition=True, observed=None):
+    def check(
+        name: str,
+        condition: bool = True,
+        observed: dict[str, tuple[int, Any, bool]] | list | tuple | None = None,
+    ):
         nonlocal passed
         assert condition, name if observed is None else f"{name}: observed {observed}"
         passed += 1
@@ -153,12 +176,12 @@ def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trade
     model_name = f"model-stream-{stamp}"
     model = fixture.model(model_name)
 
-    def agent(name, **limits):
+    def agent(name: str, **limits):
         return fixture.publish(
             fixture.save(fixture.create(f"stream {name}"), model, tools=(), **limits)
         )
 
-    def grant(session, agent_state):
+    def grant(session: PreviewClient, agent_state: dict[str, Any]):
         return session.call(
             f"{GRANTS}/grant",
             {"operationId": str(uuid4()), "agentId": agent_state["id"], "version": 1},
@@ -168,14 +191,14 @@ def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trade
     for agent_state in (guide, hasty):
         grant(trader, agent_state)
 
-    def frame_of(session):
+    def frame_of(session: PreviewClient):
         return initial_frame(session.call("workspace/navigation"), "2020-12-18")
 
     def ask(
-        session=trader,
+        session: PreviewClient = trader,
         agent_state=None,
         conversation=None,
-        question="What does this page show?",
+        question: str = "What does this page show?",
     ):
         return session.call(
             ASK,
@@ -194,7 +217,7 @@ def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trade
             },
         )["turn"]
 
-    def read(turn, session=trader):
+    def read(turn, session: PreviewClient = trader):
         conversation = session.call(
             f"assistant/conversations/{turn['conversationId']}?after=0"
         )
@@ -202,14 +225,14 @@ def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trade
             e for e in conversation["events"] if e["turnId"] == turn["id"]
         ]
 
-    def settled(turn, session=trader, timeout=20):
+    def settled(turn, session=trader, timeout: int = 20):
         deadline = time.monotonic() + timeout
         while (current := read(turn, session))[0]["state"] not in ENDED:
             assert time.monotonic() < deadline, current
             time.sleep(0.05)
         return current
 
-    def stalling(text="Partial "):
+    def stalling(text: str = "Partial "):
         """A response that streams `text` and then waits until released."""
         release = threading.Event()
         stalled.append(release)
@@ -218,13 +241,15 @@ def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trade
         )
         return release
 
-    def texted(frame):
+    def texted(frame: dict[str, Any]):
         return frame.get("event") == "text"
 
-    def sequence_of(frames):
+    def sequence_of(frames: list[dict[str, Any] | None]):
         return [int(f["id"]) for f in events(frames) if "id" in f]
 
-    def stored_as_streamed(turn, frames, session=trader):
+    def stored_as_streamed(
+        turn: dict[str, Any], frames: list, session: PreviewClient = trader
+    ):
         """Whether the streamed events are the turn's stored events after the first one streamed, in order, without a gap or
         a repeat, each with its stored kind and payload, its turn and its hidden marker, and the terminal event with whether
         the turn is incomplete."""
@@ -370,7 +395,7 @@ def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trade
         (malformed, other, unauthorized),
     )
 
-    def anonymous(path, body=None):
+    def anonymous(path: str, body: dict[str, Any] | None = None):
         """A GET without a cookie, or a POST with the page's origin and request token from a session the server does not know."""
         connection = http.client.HTTPConnection(
             urlsplit(url).hostname, urlsplit(url).port, timeout=20

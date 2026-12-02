@@ -1,23 +1,30 @@
 """Exercise an actual report commit whose worker finish acknowledgement is lost."""
 
+from __future__ import annotations
+
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.owned_process import stop_owned_group
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
+
 
 def run_checks(
-    owner,
-    body,
-    query,
-    psql,
-    environment,
-    worker_command,
-    worker_environment,
-    repository,
+    owner: PreviewClient,
+    body: dict[str, dict[str, Any]],
+    query: Callable[..., Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    worker_command: list[str],
+    worker_environment: dict,
+    repository: Path,
 ):
     request = {
         **body,
@@ -186,7 +193,13 @@ def run_checks(
     )
 
 
-def _finish_expiry(query, run, job, psql, environment):
+def _finish_expiry(
+    query: Callable[[Any], Any],
+    run,
+    job,
+    psql: list[Path | str],
+    environment: dict[str, str],
+):
     """The real finish boundary must recheck its lease after an UPDATE wait."""
     suffix = uuid4().hex
     function = "synthetic_finish_expiry_" + suffix

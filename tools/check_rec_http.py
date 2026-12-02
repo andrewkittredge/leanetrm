@@ -1,13 +1,19 @@
 """Native certificate trade and manually evidenced serial ownership checks."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.exact_values import fraction
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(client, query, manifest):
+def run_checks(
+    client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any]
+):
     client.call("market/current", {})
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-15")["id"]
@@ -177,7 +183,12 @@ def run_checks(client, query, manifest):
     operator.call("rec/destination", destination)
     lot = str(uuid4())
 
-    def record(action, generation, date_context=dates, effective_at=at):
+    def record(
+        action: dict[str, str],
+        generation: int,
+        date_context: dict[str, str | None] = dates,
+        effective_at: str = at,
+    ):
         return {
             "context": date_context,
             "requestId": str(uuid4()),
@@ -343,7 +354,7 @@ def run_checks(client, query, manifest):
     import json
     from concurrent.futures import ThreadPoolExecutor
 
-    def signed(sql):
+    def signed(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','operator','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',120);"
@@ -372,7 +383,7 @@ def run_checks(client, query, manifest):
             )
         )
 
-    def compete(sql):
+    def compete(sql: str):
         try:
             return json.loads(query(sql))
         except RuntimeError as error:

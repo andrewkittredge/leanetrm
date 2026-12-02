@@ -1,8 +1,12 @@
 """Retained physical gas amendments through the ordinary deal ticket."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -366,7 +370,13 @@ def run_checks(url, query, manifest, run_worker):
     }
 
 
-def check_restrictions(c, query, manifest, terms, context):
+def check_restrictions(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    terms: dict[str, Any],
+    context: dict[str, str],
+):
     from tools.check_booked_side_programs import runtime_query
 
     catalog = manifest["catalogId"]
@@ -385,7 +395,7 @@ def check_restrictions(c, query, manifest, terms, context):
         )
         return result, rows["rows"][0]["obligationId"]
 
-    def read(saved, ctx=context):
+    def read(saved: dict[str, Any], ctx: dict[str, str] = context):
         return c.call(
             "tickets/trade",
             {
@@ -576,7 +586,7 @@ def check_restrictions(c, query, manifest, terms, context):
         "INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities'])p WHERE code='trader' ON CONFLICT DO NOTHING;"
     )
 
-    def facility(body):
+    def facility(body: dict[str, Any]):
         encoded = json.dumps(body).replace("'", "''")
         return json.loads(
             runtime_query(
@@ -656,7 +666,9 @@ def check_restrictions(c, query, manifest, terms, context):
     )
 
 
-def check_concurrency(url, c, terms, context):
+def check_concurrency(
+    url: str, c: PreviewClient, terms: dict[str, Any], context: dict[str, str]
+):
     from concurrent.futures import ThreadPoolExecutor
 
     saved = c.call("gas/composition/book", {**terms, "operationId": str(uuid4())})

@@ -1,16 +1,31 @@
 """Owned synthetic qualification of scope scans and source-only child actions."""
 
+from __future__ import annotations
+
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(c, query, manifest, terms, frame, *, dotnet):
+
+def run_checks(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest,
+    terms,
+    frame: dict[str, str],
+    *,
+    dotnet,
+):
     catalog = manifest["catalogId"]
     book = str(uuid4())
     query(
@@ -36,7 +51,7 @@ def run_checks(c, query, manifest, terms, frame, *, dotnet):
     )
     obligation = rows["rows"][0]["obligationId"]
 
-    def quantity(day, kind, value, previous=None, status=None):
+    def quantity(day: str, kind: str, value: str, previous=None, status=None):
         return c.call(
             "gas/quantities/record",
             {
@@ -409,7 +424,7 @@ def run_checks(c, query, manifest, terms, frame, *, dotnet):
         + "';"
     )
 
-    def update_source(revision, selected_source):
+    def update_source(revision: int, selected_source: dict[str, Any]):
         return {
             "enrollmentId": request["enrollmentId"],
             "expectedRevision": revision,
@@ -430,7 +445,7 @@ def run_checks(c, query, manifest, terms, frame, *, dotnet):
     update = update_source(1, reviewed_source)
     assert c.call("gas/billing/enroll", update, expected=422)["code"] == "job_limit"
 
-    def cancel_generic(index):
+    def cancel_generic(index: int):
         task = generic_jobs[index]
         c.call(
             "jobs/control",

@@ -1,7 +1,9 @@
 """Qualify retained route source membership and exact conservation on stock PostgreSQL."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -14,7 +16,7 @@ from tools.gas_transport_route_numerics import microseconds
 from tools.gas_transport_route_seals import seals
 
 
-def refuses(action, code):
+def refuses(action: Callable[[], Any], code: str):
     try:
         action()
     except RuntimeError as error:
@@ -23,7 +25,7 @@ def refuses(action, code):
         raise AssertionError("Expected refusal " + code)
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     f = RouteFixture(query, manifest)
     protected = [
         "trading.trades",

@@ -1,6 +1,7 @@
 """Project-authored LNG cargo qualification inputs for a newly owned preview only."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 from tools.preview_fixture import CAT, CURRENCY, RREV, R, commodity
 
@@ -9,7 +10,7 @@ CONTRACT = "50000000-0000-0000-0000-000000000176"
 SERIES = "90000000-0000-0000-0000-000000000176"
 
 
-def prepare(reference, market, manifest):
+def prepare(reference: str, market, manifest: dict[str, Any]):
     refs = f"""
 {commodity(R, "synthetic_lng", "Synthetic LNG", "energy", "tanker")}
 INSERT INTO ref_data.commodity_units VALUES({R},'synthetic_lng','mmbtu_it','energy'),({R},'synthetic_lng','metric_tonne','mass');

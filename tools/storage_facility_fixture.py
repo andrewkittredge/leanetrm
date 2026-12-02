@@ -4,19 +4,21 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
 from tools.preview_fixture import catalogue_fixture, trading_fixture
 
 
-def literal(value):
+def literal(value: dict[str, Any] | str | None):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 class StorageFacilityFixture:
-    def __init__(self, query, manifest):
+    def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
         self.query, self.manifest = query, manifest
         self.catalog = manifest["catalogId"]
         self.at = "2021-01-15T16:00:00Z"
@@ -41,7 +43,7 @@ class StorageFacilityFixture:
         assert len(self.points) == 2
         self.point = self.points[0]
 
-    def capture(self, *, day=None, cutoff=None):
+    def capture(self, *, day: str | None = None, cutoff: str | None = None):
         cut = "NULL" if cutoff is None else "'" + cutoff + "'"
         return runtime_query(
             self.query,
@@ -49,7 +51,7 @@ class StorageFacilityFixture:
             f"SELECT security.resolve_operation_context('{self.catalog}','{day or self.at[:10]}',{cut});",
         )
 
-    def call(self, sql, *, context=None, profile="trader"):
+    def call(self, sql: str, *, context=None, profile: str = "trader"):
         return runtime_query(
             self.query,
             self.manifest,
@@ -59,7 +61,13 @@ class StorageFacilityFixture:
         )
 
     def record(
-        self, body, assessment=None, operation=None, effective=None, *, context=None
+        self,
+        body: dict[str, Any],
+        assessment=None,
+        operation: str | None = None,
+        effective: str | None = None,
+        *,
+        context=None,
     ):
         effective = effective or self.at
         selected = context or self.capture(day=effective[:10])
@@ -72,7 +80,7 @@ class StorageFacilityFixture:
             )
         )
 
-    def read(self, facility, context=None):
+    def read(self, facility: str, context=None):
         return json.loads(
             self.call(
                 f"SELECT security.read_storage_facility('{self.catalog}','{facility}')::text;",
@@ -127,7 +135,7 @@ class StorageFacilityFixture:
         return self._source
 
 
-def commercial_storage_profile(query, manifest):
+def commercial_storage_profile(query: Callable[[Any], Any], manifest: dict[str, Any]):
     """A physical version and an expressly negotiated rate sheet for commercial booking checks."""
     cat, definition = manifest["catalogId"], manifest["revisionId"]
     query(

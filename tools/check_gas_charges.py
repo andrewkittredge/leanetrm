@@ -1,10 +1,14 @@
 """Synthetic gas charges booked with explicit fixed payment terms and calendar pins."""
 
+from __future__ import annotations
+
 import json
 import re
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import capture_context, runtime_query
@@ -37,7 +41,7 @@ def utc_instant(value):
     )
 
 
-def add_quote_fixture(reference, market, security, manifest):
+def add_quote_fixture(reference: str, market, security, manifest: dict[str, Any]):
     # Publish a distinct quote, settlement index and mapped point with the same
     # explicit pipeline clock and authority as the ordinary location fixture.
     prefix = "synthetic_charge"
@@ -79,7 +83,7 @@ def add_quote_fixture(reference, market, security, manifest):
     return reference, market, security, manifest
 
 
-def add_reference_fixture(reference, market, security, manifest):
+def add_reference_fixture(reference: str, market, security, manifest: dict[str, Any]):
     clock = "synthetic_charge_east"
     refs = f"""INSERT INTO ref_data.clock_rules VALUES({R},'{clock}','fixed_offset',50400,NULL,NULL);
         INSERT INTO ref_data.calendars VALUES({R},'synthetic_charge_year_one','{clock}',0,'0001-01-01','0001-03-01');"""
@@ -162,7 +166,7 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
     template = {**body, "physicalSides": [physical], "cashSides": [cash]}
     variants = [(1, []), (1, [0]), (1, [1]), (1, [2]), (1, [0, 1, 2]), (2, [0, 1, 2])]
 
-    def book(context, started):
+    def book(context: dict[str, str], started: bool):
         holdings = []
         for size, entries in variants:
             terms = {
@@ -219,7 +223,12 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
     ]
     money = ("realizedUnsettled", "unrealized")
 
-    def expected(size, entries, purchase, charges):
+    def expected(
+        size: int,
+        entries: list[int],
+        purchase: tuple[int, int, int, int],
+        charges: list[tuple[int, int]],
+    ):
         physical, cash, owed, remaining = [x * size for x in purchase]
         sides = [physical, cash, *(sum(charges[i]) for i in entries)]
         split = (
@@ -229,7 +238,14 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
         return sides, split
 
     def assert_valuation(
-        route, value, size, entries, purchase, charges, *, components=True
+        route: str,
+        value: dict[str, Any],
+        size: int,
+        entries: list[int],
+        purchase: tuple[int, int, int, int],
+        charges: list[tuple[int, int]],
+        *,
+        components: bool = True,
     ):
         sides, split = expected(size, entries, purchase, charges)
         actual_sides = [Fraction(s["presentValue"]) for s in value["sides"]]
@@ -250,7 +266,15 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})
 
-    def routes(holdings, context, purchase, amounts, active_months, *, queued=False):
+    def routes(
+        holdings: list[tuple],
+        context: dict[str, str],
+        purchase: tuple[int, int, int, int],
+        amounts: list[tuple[int, int]],
+        active_months: dict[str, int],
+        *,
+        queued: bool = False,
+    ):
         shared = {**context, "convention": "trading_workspace_v1"}
         scope = {
             "context": shared,
@@ -355,7 +379,16 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
                         Fraction(position["components"][k][lane]) for k in money
                     ) == (split[0], split[1] + change), position
 
-    def inspect(holdings, context, amounts, paid, deliveries, states, *, paid_at=None):
+    def inspect(
+        holdings: list[tuple],
+        context: dict[str, str],
+        amounts: list[tuple[int, int]],
+        paid: list[int],
+        deliveries: list[str],
+        states: list[str],
+        *,
+        paid_at: str | None = None,
+    ):
         term_dates = [
             ("2021-03-30", "2021-03-31", "2021-04-01"),
             ("2021-04-06", "2021-04-07", "2021-04-08"),
@@ -428,7 +461,7 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
                     )
                 ] == [owed + paid[i], paid[i], owed, remaining, owed + remaining], row
 
-    def payment(trade, slot, amount, paid_at, as_of, key):
+    def payment(trade, slot: int, amount: int, paid_at: str, as_of: str, key: str):
         wire = json.dumps(
             {
                 "operationId": str(uuid4()),
@@ -554,7 +587,13 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
     )
 
 
-def billing_refusal(c, query, manifest, held, context):
+def billing_refusal(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    held: dict[str, Any],
+    context: dict[str, str],
+):
     trade = held["tradeId"]
     day = "2021-04-01"
     selection = c.call(
@@ -636,7 +675,14 @@ def billing_refusal(c, query, manifest, held, context):
     )
 
 
-def run_checks(url, query, manifest, run_worker, admin_load, check_boundary):
+def run_checks(
+    url: str,
+    query,
+    manifest,
+    run_worker,
+    admin_load,
+    check_boundary: Callable[[Any], None],
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -866,7 +912,9 @@ def run_checks(url, query, manifest, run_worker, admin_load, check_boundary):
     reference_routes(c, query, manifest, body, run_worker, admin_load)
 
 
-def non_unit_quote_checks(c, query, manifest, context, body):
+def non_unit_quote_checks(
+    c: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any], context, body
+):
     point = next(
         p
         for p in c.call("gas/catalog", context)["locations"]
@@ -896,7 +944,7 @@ def non_unit_quote_checks(c, query, manifest, context, body):
         WHERE m.instrument_id='{booked["instrumentId"]}' AND m.role='charge';""")
     )
 
-    def ref(code):
+    def ref(code: str):
         return ["reference", ["reference_revision", RCAT, RREV], code]
 
     quote = ref("synthetic_charge_quote")
@@ -934,12 +982,27 @@ def non_unit_quote_checks(c, query, manifest, context, body):
     )
 
 
-def payment_checks(c, query, manifest, body, booked, context, currency):
+def payment_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    body: dict[str, Any],
+    booked,
+    context,
+    currency,
+):
     lump = body["chargeSides"][0]
 
     # The first owned capacity day lies after physical delivery. Its boundary, to the
     # microsecond, controls payment admission independently of the payment date.
-    def record(at, slot, occurrence, amount, key, held=booked):
+    def record(
+        at: str,
+        slot: int,
+        occurrence: int,
+        amount: str,
+        key: str,
+        held: dict[str, Any] = booked,
+    ):
         payment = {
             "operationId": str(uuid4()),
             "tradeId": held["tradeId"],
@@ -1015,7 +1078,12 @@ def payment_checks(c, query, manifest, body, booked, context, currency):
             raise AssertionError("Payment contradicted the signed nominal amount")
 
 
-def rejection_checks(c, query, manifest, body):
+def rejection_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    body: dict[str, Any],
+):
     lump = body["chargeSides"][0]
     bad = []
     for changes in [
@@ -1064,7 +1132,14 @@ def rejection_checks(c, query, manifest, body):
         staged_booking(query, manifest, body, invalid, "gas_composition_input")
 
 
-def lifecycle_admission(c, query, manifest, context, body, calendar_policy):
+def lifecycle_admission(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context,
+    body: dict[str, Any],
+    calendar_policy: dict[str, dict[str, None] | str],
+):
     lump, capacity = body["chargeSides"]
     # An ordinary payment is matched to the same physical term, quantity and
     # selected source. The sealed two-month fixed program belongs only to a charge.
@@ -1149,7 +1224,13 @@ def lifecycle_admission(c, query, manifest, context, body, calendar_policy):
     )
 
 
-def exercise_premium(c, url, context, body, calendar_policy):
+def exercise_premium(
+    c: PreviewClient,
+    url: str,
+    context,
+    body: dict[str, Any],
+    calendar_policy: dict[str, dict[str, None] | str],
+):
     lump = body["chargeSides"][0]
     exercise = deepcopy(body)
     exercise["chargeSides"] = [lump]
@@ -1199,7 +1280,7 @@ def exercise_premium(c, url, context, body, calendar_policy):
         },
     )
 
-    def valuation(held):
+    def valuation(held: dict[str, Any]):
         return c.call(
             "gas/composition/editor", {"context": context, "tradeId": held["tradeId"]}
         )["valuation"]
@@ -1216,7 +1297,13 @@ def exercise_premium(c, url, context, body, calendar_policy):
     )
 
 
-def amendment_checks(c, query, manifest, context, body):
+def amendment_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context,
+    body: dict[str, Any],
+):
     # At this close the selected 15:00 gas day starts exactly at the amendment instant.
     at = REFERENCE_DATES[1]
     context = {
@@ -1240,7 +1327,7 @@ def amendment_checks(c, query, manifest, context, body):
     future = {**lump, "paymentAt": "2021-04-22T00:00:00Z"}
     started = {**capacity, "from": "2021-04-11", "to": "2021-04-21"}
 
-    def book(entry, quantity="10000"):
+    def book(entry: dict[str, str], quantity: str = "10000"):
         terms = {
             **body,
             **context,
@@ -1250,7 +1337,7 @@ def amendment_checks(c, query, manifest, context, body):
         }
         return c.call("gas/composition/book", terms), terms
 
-    def pay(held, paid_at, recorded_at):
+    def pay(held: dict[str, Any], paid_at: str, recorded_at: str):
         capture_context(query, manifest, recorded_at[:10])
         wire = json.dumps(
             {
@@ -1280,7 +1367,7 @@ def amendment_checks(c, query, manifest, context, body):
              WHERE p.trade_id='{trade}'),
             (SELECT count(*) FROM trading.gas_amendment_commands WHERE trade_id='{trade}'));""")
 
-    def ticket(held):
+    def ticket(held: dict[str, Any]):
         return c.call(
             "tickets/trade",
             {
@@ -1291,7 +1378,7 @@ def amendment_checks(c, query, manifest, context, body):
             },
         )
 
-    def change(held, draft):
+    def change(held: dict[str, Any], draft):
         return {
             "context": context,
             "draft": draft,

@@ -3,6 +3,8 @@
 import json
 import secrets
 import time
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -11,7 +13,7 @@ from tools.preview_client import PreviewClient
 LIMIT = 32 * 1024
 
 
-def unreadable(body, text, overflow):
+def unreadable(body: dict[str, Any], text: str, overflow: dict[str, Any]):
     """The unreadable variants of a readable body, each with the status and code of its answer. `text` names one of the
     body's text members, whose value every variant carries; `overflow` is the body with a whole number beyond its
     member's range."""
@@ -41,7 +43,7 @@ def unreadable(body, text, overflow):
     ]
 
 
-def is_refusal(answer, code, sent):
+def is_refusal(answer: dict[str, Any], code: str, sent: dict[str, int] | int | str):
     """Whether an answer names only the code and a message, without echoing what was sent."""
     return (
         isinstance(answer, dict)
@@ -51,7 +53,7 @@ def is_refusal(answer, code, sent):
     )
 
 
-def one_message_per_code(answers):
+def one_message_per_code(answers: list):
     """Whether answers with the same code share one message, so no message depends on what was sent."""
     messages = {}
     for answer in answers:
@@ -59,11 +61,11 @@ def one_message_per_code(answers):
     return all(len(texts) == 1 for texts in messages.values())
 
 
-def run_checks(url, log):
+def run_checks(url: str, log: Path):
     """Returns its administrator session, which the later page-assistant modules reuse."""
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1

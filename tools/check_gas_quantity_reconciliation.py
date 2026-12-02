@@ -1,8 +1,11 @@
 """Explicit same-instant physical quantity amendments on disposable PostgreSQL."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_physical_known import checks as known_checks
@@ -15,21 +18,21 @@ from tools.check_gas_quantity_reconciliation_cases import (
 from tools.check_reference_editing import main
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     known_upgrade_checks(query, migration)
     quantity_upgrade_checks(query, migration)
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     known_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -187,7 +190,7 @@ def checks(query, manifest):
     )
     retired_context = capture()
 
-    def selected(context, instant=at):
+    def selected(context, instant: str = at):
         return json.loads(
             call(
                 f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{instant}');"
@@ -203,7 +206,7 @@ def checks(query, manifest):
         and Decimal(str(selected(retired_context)["quantity"])) == 0
     )
 
-    def record(identity, body, plan=None):
+    def record(identity: str, body: dict[str, Any], plan: dict[str, Any] | None = None):
         return json.loads(
             call(
                 f"SELECT security.reconcile_gas_futures_delivery('{catalog}','{identity}','{source['position_id']}',{literal(body)},'{at}','{capture()}','{policy}',1,false,{literal(plan) if plan is not None else 'NULL'})::text;"
@@ -248,7 +251,7 @@ def checks(query, manifest):
         )
     )
 
-    def plan_for(quantities):
+    def plan_for(quantities: dict):
         latest = json.loads(
             query(
                 f"SELECT to_jsonb(r) FROM trading.gas_futures_delivery_principal_runs r WHERE(catalog_id,position_id)=('{catalog}','{source['position_id']}') ORDER BY revision DESC LIMIT 1;"

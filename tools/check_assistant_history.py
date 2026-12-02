@@ -1,11 +1,26 @@
 """Opt-in personal interaction search against an owned synthetic assistant fixture."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(ask, check, owner, trader, agent, query, stamp):
-    def search_preference(enabled):
+
+def run_checks(
+    ask: Callable[..., Any],
+    check: Callable[[str, bool], None],
+    owner: PreviewClient,
+    trader: PreviewClient,
+    agent: dict[str, Any],
+    query: Callable[..., Any],
+    stamp: str,
+):
+    def search_preference(enabled: bool):
         saved = owner.call("settings/preferences")
         current = saved["current"]
         preferences = (
@@ -39,7 +54,7 @@ def run_checks(ask, check, owner, trader, agent, query, stamp):
             and result["preferences"]["assistantSearchHistory"] is enabled,
         )
 
-    def replay(turn):
+    def replay(turn: dict[str, Any]):
         operation = query(
             f"SELECT operation_id FROM assistant.turns WHERE id='{turn['id']}';"
         )

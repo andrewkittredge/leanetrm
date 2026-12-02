@@ -1,6 +1,8 @@
 """Native LNG entry checks against a newly owned stock PostgreSQL fixture."""
 
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lng_cargo_schema import physical_selection
@@ -9,7 +11,7 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

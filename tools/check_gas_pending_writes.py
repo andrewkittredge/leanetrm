@@ -1,13 +1,16 @@
 """New financial facts cannot consume unresolved accepted source revisions."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_applied_sources import checks as applied_checks
 from tools.check_reference_editing import main
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0277_gas_applied_source_reconciliation.sql":
         return
     from tools.assistant_context import check_guard
@@ -62,17 +65,17 @@ def upgrade_checks(query, migration):
         )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     applied_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     at = "2020-12-20T16:00:00Z"
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, rollback=False):
+    def call(sql: str, rollback: bool = False):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -103,7 +106,14 @@ def checks(query, manifest):
             )
         )
 
-    def command(action, body, code=None, operation=None, context=None, rollback=False):
+    def command(
+        action: str,
+        body: dict[str, Any],
+        code: str | None = None,
+        operation: str | None = None,
+        context=None,
+        rollback: bool = False,
+    ):
         selected = policy(code) if code else None
         return json.loads(
             call(
@@ -118,7 +128,13 @@ def checks(query, manifest):
             )
         )
 
-    def evidence(kind, quantity, source=None, revision=0, when="2020-12-20T14:00:00Z"):
+    def evidence(
+        kind: str,
+        quantity: str,
+        source: str | None = None,
+        revision: int = 0,
+        when: str = "2020-12-20T14:00:00Z",
+    ):
         return command(
             "evidence",
             {
@@ -172,7 +188,12 @@ def checks(query, manifest):
     )
     missing = []
 
-    def reject(action, body, code, expected=("gas_owned_reconciliation",)):
+    def reject(
+        action: str,
+        body: dict[str, Any],
+        code: str,
+        expected: tuple = ("gas_owned_reconciliation",),
+    ):
         try:
             command(action, body, code, rollback=True)
         except RuntimeError as error:

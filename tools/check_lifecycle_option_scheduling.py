@@ -2,8 +2,11 @@
 
 import json
 import os
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_actions import fixture as action_fixture
@@ -15,7 +18,7 @@ from tools.preview_fixture import catalogue_fixture, futures_brokers_sql
 from tools.scheduler_fixture import native as native_scheduler
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = action_fixture(root)
     catalog, revision, rcat, rrev = (
         manifest[k]
@@ -51,7 +54,7 @@ INSERT INTO market_data.series SELECT(jsonb_populate_record(NULL::market_data.se
     return reference, market, security, manifest
 
 
-def prepare(query, manifest):
+def prepare(query: Callable[..., Any], manifest: dict[str, Any]):
     """Book one expired synthetic call with its option profile, margin policy, official settlement and a recorded close."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -65,10 +68,10 @@ def prepare(query, manifest):
         "INSERT INTO security.role_permissions SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY['ReadTrades','ReadGasOwnedHoldings'])p WHERE permission='WriteMarketDefinitions' ON CONFLICT DO NOTHING;"
     )
 
-    def lit(value):
+    def lit(value: dict[str, Any] | list[dict[str, int | str]]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql, profile="trader"):
+    def call(sql: str, profile: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','{profile}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -242,7 +245,12 @@ def prepare(query, manifest):
     }
 
 
-def checks(query, manifest, *, terminal_boundary=False):
+def checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    *,
+    terminal_boundary: bool = False,
+):
     prepared = prepare(query, manifest)
     (
         call,

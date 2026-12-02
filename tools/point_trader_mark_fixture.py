@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_transport_financial_fixture import FinancialTransportFixture, literal
@@ -10,7 +12,7 @@ from tools.gas_transport_financial_fixture import FinancialTransportFixture, lit
 POLICY = "manual_final_direct_point_trader_mark_v1"
 
 
-def instant(value):
+def instant(value: str):
     return (
         datetime.fromisoformat(value)
         .isoformat(timespec="microseconds")
@@ -18,7 +20,7 @@ def instant(value):
     )
 
 
-def identity(domain, fields):
+def identity(domain: str, fields: list[str]):
     payload = b"".join(
         str(len(value.encode("utf-8"))).encode("ascii") + b":" + value.encode("utf-8")
         for value in [domain, *fields]
@@ -27,7 +29,7 @@ def identity(domain, fields):
 
 
 class PointTraderMarkFixture(FinancialTransportFixture):
-    def __init__(self, query, manifest):
+    def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
         super().__init__(query, manifest)
         original, selected = self.definition_revision, str(uuid4())
         self.imported_definition, self.imported_observation = original, self.observation
@@ -120,12 +122,12 @@ class PointTraderMarkFixture(FinancialTransportFixture):
     def point_target(
         self,
         *,
-        previous=None,
-        event=None,
-        curve="transport_rights",
-        contract=None,
-        series=None,
-        at=None,
+        previous: str | None = None,
+        event: str | None = None,
+        curve: str = "transport_rights",
+        contract: str | None = None,
+        series: str | None = None,
+        at: str | None = None,
     ):
         at = instant(at or self.valuation_at)
         series = series or self.series
@@ -157,10 +159,10 @@ class PointTraderMarkFixture(FinancialTransportFixture):
 
     def command(
         self,
-        value,
+        value: int | str,
         *,
-        target=None,
-        evidence="Synthetic explicitly entered signed point value",
+        target: dict[str, Any] | None = None,
+        evidence: str = "Synthetic explicitly entered signed point value",
     ):
         return {
             "policy": POLICY,
@@ -170,14 +172,20 @@ class PointTraderMarkFixture(FinancialTransportFixture):
             "originalInputs": None,
         }
 
-    def market_context(self, *, profile="editor", day=None):
+    def market_context(self, *, profile: str = "editor", day: str | None = None):
         return self.call(
             f"SELECT {self.context_operation}('{self.catalog}','{day or self.valuation_at[:10]}',NULL);",
             profile=profile,
         )
 
     def publish(
-        self, body, *, operation=None, context=None, profile="editor", commit=True
+        self,
+        body: dict[str, Any],
+        *,
+        operation: str | None = None,
+        context=None,
+        profile: str = "editor",
+        commit: bool = True,
     ):
         operation = operation or str(uuid4())
         context = context or self.market_context(profile=profile)

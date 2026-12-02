@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 # A deployment host installs this file beside release_bundle.py with no tools
 # package (docs/hosted-pilot.md); a checkout imports it as tools.deploy_release.
@@ -52,7 +53,9 @@ BUNDLE_NAME = "openetrm-release.tar.gz"
 ATTESTATION_NAME = BUNDLE_NAME + ".sigstore.json"
 
 
-def admitted_run(run, repository, branch, workflow, commit):
+def admitted_run(
+    run: dict[str, Any], repository: str, branch: str, workflow: str, commit: str
+):
     return (
         run.get("event") == "push"
         and run.get("head_branch") == branch
@@ -66,7 +69,7 @@ def admitted_run(run, repository, branch, workflow, commit):
     )
 
 
-def next_action(state, commit):
+def next_action(state: dict[str, Any], commit: str):
     require(
         state.get("phase", "idle") not in {"switching", "checking", "blocked"},
         "operator recovery required after interrupted deployment",
@@ -79,7 +82,13 @@ def next_action(state, commit):
 
 
 def attestation_command(
-    gh, artifact, attestation, repository, branch, workflow, commit
+    gh: str,
+    artifact: Path,
+    attestation: Path,
+    repository: str,
+    branch: str,
+    workflow: str,
+    commit: str,
 ):
     return [
         gh,
@@ -112,17 +121,17 @@ SCHEMA_DUMP = re.compile(
 )
 
 
-def schema_fingerprint(data):
+def schema_fingerprint(data: bytes):
     dump = SCHEMA_DUMP.match(data)
     require(dump, "unrecognized schema dump")
     return hashlib.sha256(dump["schema"]).hexdigest()
 
 
-def atomic_json(path, value):
+def atomic_json(path: Path, value: dict[str, Any]):
     atomic_bytes(path, (json.dumps(value, sort_keys=True, indent=2) + "\n").encode())
 
 
-def atomic_bytes(path, data):
+def atomic_bytes(path: Path, data: bytes):
     path = Path(path)
     with tempfile.NamedTemporaryFile(
         dir=path.parent, prefix="." + path.name, delete=False
@@ -143,7 +152,7 @@ def atomic_bytes(path, data):
             temporary.unlink(missing_ok=True)
 
 
-def command(args, *, timeout=120):
+def command(args: list[Any], *, timeout: int = 120):
     result = subprocess.run(
         args, env=PROCESS_ENV, capture_output=True, timeout=timeout, check=False
     )
@@ -185,7 +194,7 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
         )
 
 
-def download(url, target, maximum):
+def download(url: str, target: Path, maximum: int):
     opener = urllib.request.build_opener(SafeRedirect())
     request = urllib.request.Request(
         url,
@@ -209,7 +218,7 @@ def download(url, target, maximum):
             output.write(part)
 
 
-def api(repository, suffix):
+def api(repository, suffix: str):
     with tempfile.TemporaryDirectory(prefix="openetrm-api-") as temporary:
         target = Path(temporary) / "response"
         download(
@@ -224,7 +233,7 @@ def inspect_container(name):
     return json.loads(command(["docker", "inspect", name]))[0]
 
 
-def environment(path):
+def environment(path: Path):
     values = {}
     for line in Path(path).read_text().splitlines():
         if not line or line.startswith("#"):
@@ -256,7 +265,7 @@ def environment(path):
     return values
 
 
-def require_environment(values, settings):
+def require_environment(values: dict[str, str], settings: dict[str, Any]):
     expected = {
         "STATE_ROOT": settings["applicationStateRoot"],
         "PRIVATE_ROOT": settings["privateRoot"],
@@ -272,7 +281,7 @@ def require_environment(values, settings):
     )
 
 
-def require_rendered(rendered, settings):
+def require_rendered(rendered: dict[str, Any], settings: dict[str, Any]):
     services = rendered["services"]
     api_service = services["api"]
     require(
@@ -324,7 +333,7 @@ def require_rendered(rendered, settings):
     )
 
 
-def api_resources(rendered):
+def api_resources(rendered: dict[str, Any]):
     """The rendered API's explicit memory, processor and process limits, as Docker records them in a container's HostConfig."""
     memory, processors, processes = (
         str(rendered["services"]["api"].get(name))
@@ -344,7 +353,7 @@ def api_resources(rendered):
     }
 
 
-def resource_flags(resources):
+def resource_flags(resources: dict[str, int]):
     return [
         "--memory",
         str(resources["Memory"]),
@@ -355,12 +364,12 @@ def resource_flags(resources):
     ]
 
 
-def resource_differences(actual, resources):
+def resource_differences(actual: dict[str, Any], resources: dict[str, int]):
     """The limits a container runs under that differ from the rendered API's: memory and processes exactly, processors to
     a thousandth, since Compose computes NanoCPUs in single precision."""
     host = actual["HostConfig"]
 
-    def differs(name):
+    def differs(name: str):
         value = host.get(name)
         if name == "NanoCpus":
             return type(value) is not int or abs(value - resources[name]) > 10**6
@@ -373,7 +382,7 @@ def resource_differences(actual, resources):
     )
 
 
-def require_resources(actual, resources):
+def require_resources(actual: dict[str, Any], resources: dict[str, int]):
     """A promoted or recovered API runs under the rendered API's limits."""
     differences = resource_differences(actual, resources)
     require(
@@ -389,7 +398,7 @@ def failure_line(error):
     return line + ": " + str(error) if isinstance(error, HostResourceMismatch) else line
 
 
-def require_actual(actual, settings, image):
+def require_actual(actual: dict[str, Any], settings: dict[str, Any], image: str):
     # Only owned checks name a check endpoint (docs/ai-assistant.md §5.2, docs/issue-reports.md); a serving API never does.
     require(
         not any(
@@ -443,7 +452,7 @@ def require_actual(actual, settings, image):
     )
 
 
-def fence_rules(table, chain, hook):
+def fence_rules(table: str, chain: str, hook: str):
     """A live nftables chain's rules, with counters cleared, once its hook line matches."""
     live = command(["nft", "list", "chain", "inet", table, chain]).decode()
     require(hook in live, "live " + table + " fence priority mismatch")
@@ -459,7 +468,7 @@ def fence_rules(table, chain, hook):
     return rules
 
 
-def egress_fence(settings):
+def egress_fence(settings: dict[str, Any]):
     """The page assistant's egress fence (docs/hosted-pilot.md): its persisted file unchanged, its recorded rules live, and the
     bridge they name still the ingress network's, which a recreated network changes. None records an installation without one."""
     guard = settings["egressGuard"]
@@ -487,14 +496,14 @@ def egress_fence(settings):
     )
 
 
-def write_environment(path, values):
+def write_environment(path: Path, values: dict[str, str]):
     atomic_bytes(
         Path(path),
         "".join(key + "=" + value + "\n" for key, value in values.items()).encode(),
     )
 
 
-def http_checks(origin, *, port=None, certificate=None):
+def http_checks(origin: str, *, port=None, certificate: str | None = None):
     for route, expected in [("/auth", "200"), ("/api/bootstrap", "401")]:
         args = [
             "curl",
@@ -535,7 +544,7 @@ def http_checks(origin, *, port=None, certificate=None):
 
 
 class Deployment:
-    def __init__(self, settings):
+    def __init__(self, settings: dict[str, Any]):
         self.settings = settings
         self.state_root = Path(settings["stateDirectory"])
         self.state_path = self.state_root / "state.json"
@@ -555,7 +564,7 @@ class Deployment:
         self.candidate_id = None
         self.candidate_file = self.state_root / "candidate-host.json"
 
-    def save(self, phase, **values):
+    def save(self, phase: list | str, **values):
         self.state.update(values, phase=phase)
         atomic_json(self.state_path, self.state)
 
@@ -669,7 +678,9 @@ class Deployment:
             self.save(self.state.get("phase", "idle"), candidateId=None)
         self.candidate_file.unlink(missing_ok=True)
 
-    def candidate(self, image, values, origin, resources):
+    def candidate(
+        self, image, values: dict[str, str], origin, resources: dict[str, int]
+    ):
         s = self.settings
         gateway = json.loads(
             command(["docker", "network", "inspect", s["ingressNetwork"]])

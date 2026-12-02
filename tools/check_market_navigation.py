@@ -1,9 +1,21 @@
 """Small market navigation stays distinct from executable workspace data."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(c, check, query, manifest):
+
+def run_checks(
+    c: PreviewClient,
+    check: Callable[..., None],
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+):
     c.call("profile", {"profile": "viewer"})
     original = query(
         "SELECT pg_get_functiondef('automation.pilot_context_live(uuid)'::regprocedure);"
@@ -20,7 +32,7 @@ def run_checks(c, check, query, manifest):
         query(original)
     full = c.call("workspace/catalog")
 
-    def compare(nav, workspace):
+    def compare(nav: dict[str, Any], workspace: dict[str, Any]):
         definitions, references = workspace["definitions"], workspace["references"]
         contracts = {row["id"]: row for row in definitions["contracts"]}
         interval_contracts = {
@@ -36,7 +48,7 @@ def run_checks(c, check, query, manifest):
         expected = []
 
         # D259: a market curve's kind follows its stored rule and, for a direct curve, its role.
-        def curve_kind(curve):
+        def curve_kind(curve: dict[str, Any]):
             if curve["rule"] == "direct":
                 return {
                     "daily_settlement": "market_settlement",

@@ -1,14 +1,20 @@
 """Independent role, cash-envelope and cumulative-rounding examples."""
 
+from __future__ import annotations
+
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from tools.gas_balance_fee_fixture import BalanceFeeService, booking, terms
 from tools.gas_park_loan_fixture import literal, rejected
 from tools.gas_park_loan_valuation import checkpoint
 
+if TYPE_CHECKING:
+    from tools.gas_park_loan_fixture import ParkLoanFixture
 
-def role_checks(f):
+
+def role_checks(f: ParkLoanFixture):
     # Fee direction is selected independently of the four principal mappings.
     for kind, perspective, fee_direction in [
         ("loan", "customer", "pay"),
@@ -135,7 +141,7 @@ def role_checks(f):
         )
 
 
-def rounding_checks(f):
+def rounding_checks(f: ParkLoanFixture):
     # Rounding each period gives .00+.00 or .01+.01; cumulative difference must
     # instead determine total .01 after two half-cent hours under either rule.
     for tie, first_total in [("to_even", "0"), ("away_from_zero", "-0.01")]:
@@ -186,7 +192,7 @@ def rounding_checks(f):
     correction_check(f)
 
 
-def correction_check(f):
+def correction_check(f: ParkLoanFixture):
     s = BalanceFeeService(f, "balance_source_correction")
     s.advance()
     first_body = s.selection("2020-12-20T11:00:00Z", "synthetic_first")
@@ -240,12 +246,12 @@ def correction_check(f):
     )
 
 
-def envelope_checks(f):
+def envelope_checks(f: ParkLoanFixture):
     owned, book = f.account("balance_cash_envelope")
     f.at, f.day = "2020-12-19T16:00:00Z", "2020-12-19"
     body = booking(f, owned, None, book)
 
-    def book_body(value, *, rollback=True):
+    def book_body(value: dict[str, dict[str, str] | str], *, rollback: bool = True):
         return f.call(
             f"SELECT security.book_gas_park_loan('{f.catalog}',{literal(value)},'{f.at}');",
             rollback=rollback,

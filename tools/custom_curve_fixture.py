@@ -3,11 +3,18 @@
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from tools.preview_fixture import CAT, REV, M, R
 
 
-def prepare(reference, market, manifest, *, daily_lifecycle=False):
+def prepare(
+    reference: str,
+    market: str,
+    manifest: dict[str, Any],
+    *,
+    daily_lifecycle: bool = False,
+):
     manifest = deepcopy(manifest)
     refs = [
         f'INSERT INTO ref_data.futures_products SELECT (jsonb_populate_record(NULL::ref_data.futures_products,to_jsonb(p)||\'{{"code":"custom_ng_future","name":"Synthetic NG recipe future"}}\'::jsonb)).* FROM ref_data.futures_products p WHERE(p.catalog_id,p.revision_id,p.code)=({R},\'test_gas_future\');',
@@ -17,7 +24,7 @@ def prepare(reference, market, manifest, *, daily_lifecycle=False):
     observations = []
     now = datetime.now(UTC).isoformat()
 
-    def key(prefix, n):
+    def key(prefix: str, n: int):
         return f"{prefix}0000000-0000-0000-0000-{n:012d}"
 
     definitions.append(

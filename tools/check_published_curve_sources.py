@@ -1,7 +1,9 @@
 """Published custom outputs remain connected when reused by another saved curve."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
@@ -9,13 +11,15 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import all_dates_policy
 
 
-def exact(point):
+def exact(point: dict[str, Any]):
     return Fraction(point["price"]["numerator"]) / Fraction(
         point["price"]["denominator"]
     )
 
 
-def run_checks(url, manifest, query, run_worker):
+def run_checks(
+    url, manifest, query: Callable[[str], Any], run_worker: Callable[..., Any]
+):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})
@@ -132,7 +136,7 @@ def run_checks(url, manifest, query, run_worker):
             expected=422,
         )
 
-    def save(definition, **version):
+    def save(definition: dict[str, Any], **version):
         client.call("profile", {"profile": "editor"})
         return client.call(
             "custom-curves/save",
@@ -145,7 +149,7 @@ def run_checks(url, manifest, query, run_worker):
             },
         )
 
-    def publish(saved_curve):
+    def publish(saved_curve: dict[str, Any]):
         client.call("profile", {"profile": "approver"})
         return client.call(
             "custom-curves/publish",
@@ -301,7 +305,7 @@ def run_checks(url, manifest, query, run_worker):
         {"context": selected, "bookIds": [terms["bookId"]], "portfolioIds": []},
     )
 
-    def output_axis(code):
+    def output_axis(code: str):
         return next(
             t["factor"]
             for t in risk_catalog["scenarioTargets"]

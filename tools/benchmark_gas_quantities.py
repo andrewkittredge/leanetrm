@@ -6,7 +6,9 @@ import platform
 import statistics
 import subprocess
 import time
+from collections.abc import Callable
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -16,7 +18,7 @@ from tools.preview_fixture import RCAT, RREV, trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def run(url, query, manifest, api_pid):
+def run(url: str, query: Callable[[str], Any], manifest: dict[str, Any], api_pid: int):
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

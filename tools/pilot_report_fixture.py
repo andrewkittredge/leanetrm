@@ -1,9 +1,11 @@
 """Append a synthetic retained instrument alias without rewriting original facts."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def prepare_alias(query, manifest, trade_id):
+def prepare_alias(query: Callable[..., Any], manifest: dict[str, Any], trade_id):
     catalog = manifest["catalogId"]
     alias, trade, binding, event, operation = (str(uuid4()) for _ in range(5))
     query(f"""BEGIN;

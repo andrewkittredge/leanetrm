@@ -1,8 +1,13 @@
 """Independent synthetic cash-out booking, historical statements and authority checks."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from fractions import Fraction
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -11,7 +16,13 @@ from tools.preview_client import PreviewClient, initial_frame
 from tools.preview_fixture import CURRENCY
 
 
-def run_checks(url, query, manifest, run_worker, admin_load):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    run_worker: Callable[[], None],
+    admin_load: Callable[..., Any],
+):
     failures = []
     c = PreviewClient(url)
     c.bootstrap()
@@ -115,7 +126,9 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         "snapshotId": initial_frame(c.call("workspace"), "2021-01-05")["id"],
     }
 
-    def read_binding(context=None, at="2021-01-05T08:00:00Z"):
+    def read_binding(
+        context: dict[str, Any] | None = None, at: str = "2021-01-05T08:00:00Z"
+    ):
         from tools.native_read_transport import select_context_inputs
 
         source = c.call(
@@ -132,7 +145,11 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         )
         return bind
 
-    def read(context=None, profile="trader", at="2021-01-05T08:00:00Z"):
+    def read(
+        context: dict[str, Any] | None = None,
+        profile: str = "trader",
+        at: str = "2021-01-05T08:00:00Z",
+    ):
         return json.loads(
             runtime_query(
                 query,
@@ -164,7 +181,9 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         },
     )["rows"][0]["obligationId"]
 
-    def write(kind, details, day="2021-01-01", trade_id=None):
+    def write(
+        kind: str, details: dict[str, Any], day: str = "2021-01-01", trade_id=None
+    ):
         proposal = {
             "context": after,
             "tradeId": trade_id or trade,
@@ -293,7 +312,9 @@ def run_checks(url, query, manifest, run_worker, admin_load):
     # The administrator loads the same cash-out profile on a started term.
     from tools.gas_pricing_fixture import ADMINISTRATOR
 
-    def load_pair(suffix, basis, index="synthetic_entry_daily", spread="0"):
+    def load_pair(
+        suffix: str, basis: str, index: str = "synthetic_entry_daily", spread: str = "0"
+    ):
         terms = deepcopy(body)
         terms.update(snapshotId=after["snapshotId"], operationId=str(uuid4()))
         terms["imbalanceCashouts"][0].update(
@@ -473,7 +494,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         "byUs": [{"occurrence": 2, "amount": "-640"}],
     }
 
-    def settle(command):
+    def settle(command: dict[str, Any]):
         wire = json.dumps(command).replace("'", "''")
         return json.loads(
             runtime_query(
@@ -577,7 +598,9 @@ def run_checks(url, query, manifest, run_worker, admin_load):
     ) == ("0", "900", "-900", "Overpaid"), received
     assert paid["accrued"] == "-300", paid
 
-    def transfer(buyer, buyer_version, seller, seller_version, owner_trade, reference):
+    def transfer(
+        buyer, buyer_version, seller, seller_version, owner_trade, reference: str
+    ):
         agreed = write(
             "imbalance",
             {
@@ -881,7 +904,14 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             "snapshotId": initial_frame(c.call("workspace"), "2021-01-02")["id"],
         }
 
-        def operation(context, held, revision, kind, details, day="2021-01-01"):
+        def operation(
+            context: dict[str, Any],
+            held,
+            revision: int,
+            kind: str,
+            details: dict[str, Any],
+            day: str = "2021-01-01",
+        ):
             proposal = {
                 "context": context,
                 "tradeId": held,
@@ -905,7 +935,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 },
             )
 
-        def booked(basis, sides=None):
+        def booked(basis: str, sides=None):
             terms = deepcopy(body)
             terms["operationId"] = str(uuid4())
             terms["imbalanceCashouts"][0]["statementBasis"] = basis
@@ -913,7 +943,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 terms["physicalSides"] = sides
             return terms, c.call("gas/composition/book", terms)
 
-        def opened(held, reference):
+        def opened(held, reference: str):
             source = c.call(
                 "gas/quantities/read",
                 {
@@ -948,7 +978,15 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 a["version_id"] for a in listed if a["id"] == owner["accountId"]
             )
 
-        def statement(context, held, revision, owner, day, balance, reported):
+        def statement(
+            context: dict[str, Any],
+            held,
+            revision: int,
+            owner,
+            day: str,
+            balance: str,
+            reported: str,
+        ):
             operation(
                 context,
                 held,
@@ -968,7 +1006,13 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 day,
             )
 
-        def amendment(terms, held, effective, ended=(), basis=None):
+        def amendment(
+            terms: dict[str, Any],
+            held: dict[str, Any],
+            effective: str,
+            ended: tuple = (),
+            basis: str | None = None,
+        ):
             draft = c.call(
                 "tickets/trade",
                 {
@@ -1062,7 +1106,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 continue
 
             # The month is settled once by each binding, for its own days.
-            def settle(command):
+            def settle(command: dict[str, Any]):
                 wire = json.dumps(command).replace("'", "''")
                 return json.loads(
                     runtime_query(
@@ -1081,7 +1125,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 "currency": CURRENCY,
             }
 
-            def refused(command, code):
+            def refused(command: dict[str, Any], code: str):
                 try:
                     settle(command)
                 except RuntimeError as error:
@@ -1167,7 +1211,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             "byUs": [],
         }
 
-        def record(command):
+        def record(command: dict[str, Any]):
             wire = json.dumps(command).replace("'", "''")
             return json.loads(
                 runtime_query(
@@ -1233,7 +1277,13 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             },
         )["rows"][0]["obligationId"]
 
-        def operation(context, revision, kind, details, day):
+        def operation(
+            context: dict[str, Any],
+            revision: int,
+            kind: str,
+            details: dict[str, Any],
+            day: str,
+        ):
             proposal = {
                 "context": context,
                 "tradeId": trade_id,
@@ -1284,7 +1334,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             if a["id"] == owner
         )
 
-        def amend(binding, revision, day):
+        def amend(binding, revision: int, day: str):
             draft = deepcopy(
                 c.call(
                     "tickets/trade",
@@ -1319,7 +1369,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         latest = amend(middle, 2, "2021-01-04")["instrumentId"]
         assert len({first, middle, latest}) == 3
 
-        def statement(day, balance, previous=None):
+        def statement(day: str, balance: str, previous=None):
             return operation(
                 after,
                 3,
@@ -1348,7 +1398,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             ]
         }
 
-        def quantities(binding, context=after):
+        def quantities(binding, context: dict[str, Any] = after):
             rows = c.call(
                 "tickets/trade",
                 {
@@ -1414,7 +1464,14 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             "snapshotId": initial_frame(c.call("workspace"), "2021-01-02")["id"],
         }
 
-        def operation(context, held, revision, kind, details, day):
+        def operation(
+            context: dict[str, Any],
+            held,
+            revision: int,
+            kind: str,
+            details: dict[str, Any],
+            day: str,
+        ):
             proposal = {
                 "context": context,
                 "tradeId": held,
@@ -1438,7 +1495,11 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 },
             )
 
-        def booked(basis, sides=None, book_id=None):
+        def booked(
+            basis: str,
+            sides: list[dict[str, str]] | None = None,
+            book_id: str | None = None,
+        ):
             terms = deepcopy(body)
             if book_id is not None:
                 terms["bookId"] = book_id
@@ -1449,7 +1510,15 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             return terms, c.call("gas/composition/book", terms)
 
         def account(
-            context, held, revision, holder, reference, day, last, binding=None, on=None
+            context: dict[str, Any],
+            held,
+            revision: int,
+            holder: str,
+            reference: str,
+            day: str,
+            last: str,
+            binding=None,
+            on: str | None = None,
         ):
             # The account is opened on the obligation that delivers the day it is configured on.
             on = on or day
@@ -1495,7 +1564,9 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 a["version_id"] for a in listed if a["id"] == owner["accountId"]
             )
 
-        def statement(context, held, revision, owner, day, balance):
+        def statement(
+            context: dict[str, Any], held, revision: int, owner, day: str, balance: str
+        ):
             reported = (
                 "2021-01-02T00:00:00Z" if context is second else "2021-01-05T00:00:00Z"
             )
@@ -1518,7 +1589,13 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 day,
             )
 
-        def amendment(terms, held, effective, ended=(), basis=None):
+        def amendment(
+            terms: dict[str, Any],
+            held: dict[str, Any],
+            effective: str,
+            ended: tuple = (),
+            basis: str | None = None,
+        ):
             draft = c.call(
                 "tickets/trade",
                 {
@@ -1573,7 +1650,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
 
         edges = []
 
-        def edge(name, check):
+        def edge(name: str, check: Callable[..., Any]):
             try:
                 check()
                 print("PASS cash-out across a running amendment: " + name, flush=True)
@@ -1972,7 +2049,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 if a["id"] == own[0]
             )
 
-            def day_source(as_of, flow_day="'2021-01-01'"):
+            def day_source(as_of: str, flow_day: str = "'2021-01-01'"):
                 return runtime_query(
                     query,
                     manifest,
@@ -2046,7 +2123,14 @@ def run_checks(url, query, manifest, run_worker, admin_load):
     )
 
 
-def worker_scope(c, query, manifest, context, booked, failures):
+def worker_scope(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    context: dict[str, Any],
+    booked: dict[str, Any],
+    failures: list[str],
+):
     cat, trade, binding = (
         manifest["catalogId"],
         booked["tradeId"],
@@ -2104,7 +2188,7 @@ def worker_scope(c, query, manifest, context, booked, failures):
     assert claim["jobId"] == job["id"]
     bind = f"SELECT risk.bind('{job['id']}','{claim['leaseToken']}');"
 
-    def worker(statement):
+    def worker(statement: str):
         return query(
             "BEGIN;SET LOCAL SESSION AUTHORIZATION preview_risk_worker;"
             + bind
@@ -2142,7 +2226,7 @@ def worker_scope(c, query, manifest, context, booked, failures):
     )
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[[str], Any], migration: Path):
     from tools.check_fact_anchor_upgrade import run_checks
 
     run_checks(
@@ -2161,14 +2245,14 @@ def upgrade_checks(query, migration):
 
 def route_values(
     c,
-    context,
-    body,
-    booked,
-    expected,
-    missing,
-    run_worker,
-    queued=True,
-    unpublished=False,
+    context: dict[str, Any],
+    body: dict[str, Any],
+    booked: dict[str, Any],
+    expected: list[int],
+    missing: int,
+    run_worker: Callable[..., Any],
+    queued: bool = True,
+    unpublished: bool = False,
 ):
     from fractions import Fraction
 
@@ -2413,7 +2497,7 @@ def route_values(
     return value
 
 
-def browser_authority(query, manifest):
+def browser_authority(query: Callable[..., Any], manifest: dict[str, Any]):
     """Explicit operating authority for the synthetic browser operator."""
     principal = query(
         "SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader'"

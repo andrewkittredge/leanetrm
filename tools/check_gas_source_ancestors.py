@@ -1,6 +1,8 @@
 """Financial dependency ancestry uses the captured knowledge prefix only."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_pending_writes import checks as pending_checks
@@ -8,7 +10,7 @@ from tools.check_gas_pending_writes import upgrade_checks
 from tools.check_reference_editing import main
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     pending_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -22,10 +24,10 @@ def checks(query, manifest):
         f"SELECT id FROM trading.gas_owned_accounts WHERE catalog_id='{catalog}' AND kind='operator_balance' ORDER BY publication_order LIMIT 1;"
     )
 
-    def literal(value):
+    def literal(value: dict[str, Any]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -34,12 +36,14 @@ def checks(query, manifest):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def capture(day):
+    def capture(day: str):
         return call(
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )
 
-    def command(account, action, body, at, code=None):
+    def command(
+        account, action: str, body: dict[str, Any], at: str, code: str | None = None
+    ):
         policy = (
             json.loads(
                 query(
@@ -62,7 +66,7 @@ def checks(query, manifest):
     future = "2020-12-24T16:00:00Z"
     movement = "2020-12-23T12:00:00Z"
 
-    def evidence(account, kind, quantity, when, recorded_at):
+    def evidence(account, kind: str, quantity: str, when: str, recorded_at: str):
         return command(
             account,
             "evidence",

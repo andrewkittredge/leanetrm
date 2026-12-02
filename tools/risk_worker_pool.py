@@ -5,13 +5,14 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 PROTOCOL = "bounded_native_risk_pool_v1"
 ENGINE_API = "1.47"
 
 
-def specification(profile):
+def specification(profile: dict[str, Any]):
     fields = {
         "protocol",
         "id",

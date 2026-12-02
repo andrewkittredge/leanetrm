@@ -1,10 +1,23 @@
 """Only exact retained observation schedules are read for a selected swap."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from copy import deepcopy
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
 
-def run_checks(client, query, context, booking, observation_trade):
+
+def run_checks(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    context: dict[str, str],
+    booking: dict[str, Any],
+    observation_trade,
+):
     legacy = deepcopy(booking)
     legacy["operationId"] = str(uuid4())
     legacy["floating"].pop("observationSchedule")

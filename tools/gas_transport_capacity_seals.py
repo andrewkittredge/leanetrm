@@ -1,15 +1,17 @@
 """Independent owner-definer attacks against capacity source and member seals."""
 
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.gas_transport_capacity_fixture import identity, literal
 
 
-def seals(f, rejected):
+def seals(f, rejected: Callable[[Any, str], None]):
     catalog = f.catalog
 
-    def attack(statement, code):
+    def attack(statement: str, code: str):
         from tools.native_read_transport import register_captured_input
 
         inputs = "".join(
@@ -100,7 +102,13 @@ def seals(f, rejected):
         flush=True,
     )
 
-    def raw_empty(operation, command, assessment, revision, publication):
+    def raw_empty(
+        operation: str,
+        command: dict[str, Any],
+        assessment: dict[str, Any],
+        revision: int,
+        publication: str,
+    ):
         normalized = f"trading.gas_transport_capacity_fact({literal(command)})"
         effective = (
             f"trading.gas_transport_capacity_instant('{f.effective}'::timestamptz)"

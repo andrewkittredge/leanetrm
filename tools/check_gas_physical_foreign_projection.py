@@ -4,9 +4,11 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_principal_carrying import fixture as principal_fixture
@@ -19,7 +21,7 @@ from tools.gas_physical_completion_fixture import execute
 from tools.preview_fixture import futures_brokers_sql
 
 
-def fixture(root):
+def fixture(root: Path):
     reference, market, security, manifest = inventory_fixture(principal_fixture(root))
     original = "x.value+CASE WHEN x.role='parameter' THEN 0.04 ELSE 1.2 END"
     assert market.count(original) == 1
@@ -31,7 +33,9 @@ def fixture(root):
     return reference, market, security, manifest
 
 
-def configured(query, manifest, state):
+def configured(
+    query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]
+):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -39,7 +43,7 @@ def configured(query, manifest, state):
     secondary = manifest["physicalSecondaryRevision"]
     delivery_start = datetime.fromisoformat(state["delivery"]["profile"]["fromAt"])
 
-    def instant(days, hours):
+    def instant(days: int, hours: int):
         return (
             (delivery_start + timedelta(days=days, hours=hours))
             .isoformat()
@@ -49,10 +53,10 @@ def configured(query, manifest, state):
     at = instant(4, 16)
     publication_at = instant(6, 16)
 
-    def literal(value):
+    def literal(value: bool | dict[str, Any] | list[dict[str, Any]]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -60,7 +64,7 @@ def configured(query, manifest, state):
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;"
         )
 
-    def capture(day):
+    def capture(day: str):
         return call(
             f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
         )
@@ -174,7 +178,7 @@ def configured(query, manifest, state):
         },'{publication_at}','{capture(publication_at[:10])}',NULL,NULL,false);"
     )
 
-    def evidence(kind, quantity, when, key):
+    def evidence(kind: str, quantity: Decimal, when: str, key: str):
         body = {
             "sourceKey": key,
             "kind": kind,
@@ -189,7 +193,13 @@ def configured(query, manifest, state):
             )
         )["id"]
 
-    def perform(parent, quantity, when, title, supply):
+    def perform(
+        parent: dict[str, Any],
+        quantity: Decimal,
+        when: str,
+        title,
+        supply: list[dict[str, str | None]],
+    ):
         version = int(
             query(
                 f"SELECT coalesce(max(revision),0) FROM trading.gas_futures_delivery_principal_runs WHERE(catalog_id,position_id)=('{catalog}','{parent['positionId']}');"

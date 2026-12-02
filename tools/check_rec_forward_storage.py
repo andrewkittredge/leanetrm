@@ -2,6 +2,8 @@
 """Independent native REC forward authority and atomic-admission checks."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main
@@ -9,10 +11,10 @@ from tools.preview_fixture import fixture, trade_booking, trading_fixture
 from tools.rec_fixture import extend
 
 
-def run_checks(query, manifest):
+def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
 
-    def runtime(sql, actor="trader"):
+    def runtime(sql: str, actor: str = "trader"):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{actor}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',120);"
@@ -24,7 +26,7 @@ def run_checks(query, manifest):
             + "COMMIT;"
         )
 
-    def reject(sql, code, actor="trader"):
+    def reject(sql: str, code: str, actor: str = "trader"):
         try:
             runtime(sql, actor)
         except RuntimeError as error:

@@ -2,8 +2,10 @@
 
 import argparse
 import os
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from tools.check_reference_editing import main as native_main
 from tools.gas_transport_route_fixture import RouteFixture, fixture
@@ -44,7 +46,7 @@ def main():
     if not args.no_build:
         build_assets(args.dotnet.resolve())
 
-    def checks(query, manifest):
+    def checks(query: Callable[..., Any], manifest: dict[str, Any]):
         print("Route browser fixture migrations loaded.", flush=True)
         state = RouteFixture(query, manifest)
         sources = state.source_plans()

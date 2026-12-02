@@ -1,7 +1,9 @@
 """Retained execution does not regenerate schedules or follow new mappings."""
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import runtime_query
@@ -10,7 +12,12 @@ from tools.lng_fixture import REVISION
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest, receipt):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    receipt: dict[str, Any],
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

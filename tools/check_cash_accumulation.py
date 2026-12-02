@@ -1,9 +1,12 @@
 """Qualify explicit economic cash funding and exact native input custody."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import migration_body
@@ -12,7 +15,7 @@ from tools.check_reference_editing import main
 from tools.native_read_transport import select_owned_inputs
 
 
-def literal(value):
+def literal(value: dict[str, Any]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
@@ -56,7 +59,7 @@ def request():
     }
 
 
-def before_migration(query, migration):
+def before_migration(query: Callable[..., Any], migration: Path):
     if migration.name != "0292_portfolio_cash_accumulation.sql":
         return
     try:
@@ -115,7 +118,7 @@ def before_migration(query, migration):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     assert (
         query(
             "SELECT bool_and(oid=signature::regprocedure::oid)FROM public.synthetic_cash_upgrade_oids;"
@@ -196,7 +199,7 @@ def checks(query, manifest):
     )
 
 
-def custody_checks(query, manifest, jobs):
+def custody_checks(query: Callable[..., Any], manifest: dict[str, Any], jobs):
     original = json.loads(
         query(f"SELECT to_jsonb(j)FROM risk.jobs j WHERE id='{jobs[0]['id']}';")
     )
@@ -214,7 +217,7 @@ def custody_checks(query, manifest, jobs):
         },
     )
 
-    def runtime(sql):
+    def runtime(sql: str):
         token = query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
         )
@@ -232,34 +235,34 @@ def custody_checks(query, manifest, jobs):
         "SELECT jsonb_build_array((SELECT count(*)FROM risk.jobs),(SELECT count(*)FROM risk.job_markets),(SELECT count(*)FROM risk.job_connected_markets));"
     )
 
-    def change_value(frame):
+    def change_value(frame: dict[str, Any]):
         frame["economicLifecycle"]["cashAccumulation"]["selections"][0]["source"][
             "selections"
         ][0]["observation"]["value"] = "0.06"
 
-    def change_series(frame):
+    def change_series(frame: dict[str, Any]):
         frame["economicLifecycle"]["cashAccumulation"]["selections"][0]["definition"][
             "tenors"
         ][0]["series"]["id"] = str(uuid4())
 
-    def change_convention(frame):
+    def change_convention(frame: dict[str, Any]):
         frame["economicLifecycle"]["cashAccumulation"]["selections"][0]["definition"][
             "conventions"
         ]["compounding"] = "continuous"
 
-    def change_mapping(frame):
+    def change_mapping(frame: dict[str, Any]):
         frame["economicLifecycle"]["cashAccumulation"]["selections"][0]["selection"][
             "mappingId"
         ] = str(uuid4())
 
-    def omit_source(frame):
+    def omit_source(frame: dict[str, Any]):
         del frame["sourceInputs"][
             frame["economicLifecycle"]["cashAccumulation"]["selections"][0][
                 "selection"
             ]["curve"]["revision"]["revisionId"]
         ]
 
-    def forge_price_axis(frame):
+    def forge_price_axis(frame: dict[str, Any]):
         selected = deepcopy(frame["scenarioAxes"][0])
         selected["marketRevisionId"] = frame["economicLifecycle"]["cashAccumulation"][
             "selections"
@@ -339,7 +342,9 @@ def custody_checks(query, manifest, jobs):
     )
 
 
-def funding_source(query, manifest, frame):
+def funding_source(
+    query: Callable[..., Any], manifest: dict[str, Any], frame: dict[str, Any]
+):
     from tools.rate_curve_fixture import admitted_curve, by_schema, discount_default
     from tools.seed_fixture_market import load_market
 
@@ -427,7 +432,7 @@ def funding_source(query, manifest, frame):
         )
     )
 
-    def source(rev):
+    def source(rev: str):
         return {
             "definitionRevisionId": rev,
             "referenceCatalogId": reference,

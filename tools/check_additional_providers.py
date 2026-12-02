@@ -1,13 +1,21 @@
 """New provider routing and exact billing through HTTP Test on the owned synthetic preview only."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.check_model_qualification import command, terms
 from tools.check_model_versions import capabilities, check_identifier_policy_cutover
 from tools.fake_model_provider import event, stream
 
+if TYPE_CHECKING:
+    from tools.fake_model_provider import FakeProvider, Trap
+    from tools.preview_client import PreviewClient
 
-def recording(vendor, model, served=None):
+
+def recording(vendor: str, model: str, served: str | None = None):
     served = served or model
     if vendor == "google":
         return event(
@@ -83,7 +91,13 @@ def recording(vendor, model, served=None):
     )
 
 
-def run_checks(query, manifest, fake, trap, admin):
+def run_checks(
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    fake: FakeProvider,
+    trap: Trap,
+    admin: PreviewClient,
+):
     from tools.assistant_prompt_fixture import configure_probe
 
     configure_probe(admin)

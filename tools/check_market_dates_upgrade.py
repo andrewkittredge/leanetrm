@@ -1,9 +1,13 @@
 """Reviewed native close-reader predecessors in the owned preview database."""
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
 from tools.assistant_context import check_guard
 
 
-def run_checks(query, migration):
+def run_checks(query: Callable[[str], Any], migration: Path):
     if migration.name.startswith("0363_"):
         guard = "close_batch_upgrade"
         signatures = [

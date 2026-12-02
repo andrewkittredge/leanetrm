@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from datetime import date, timedelta
+from typing import Any
 
 from tools.delivery_quantity_fixture import add_fixture as location_fixture
 from tools.preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
@@ -10,13 +11,13 @@ ADMINISTRATOR = ("pricing_administrator", identity("c", 94690))
 
 
 def add_fixture(
-    reference,
+    reference: str,
     market,
     security,
-    manifest,
+    manifest: dict[str, Any],
     *,
-    exercise_months=False,
-    imbalance_days=False,
+    exercise_months: bool = False,
+    imbalance_days: bool = False,
 ):
     if imbalance_days:
         template = next(

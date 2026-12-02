@@ -4,8 +4,10 @@ import argparse
 import json
 import os
 import shutil
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_reference_editing import main as native_main
@@ -16,7 +18,7 @@ from tools.owned_lifecycle_browser import api_artifact, build_assets
 from tools.owned_lifecycle_browser import run as run_browser
 
 
-def number(value):
+def number(value: Decimal):
     return "0" if Decimal(value) == 0 else format(Decimal(value).normalize(), "f")
 
 
@@ -50,7 +52,7 @@ def main():
     if not args.no_build:
         build_assets(args.dotnet.resolve())
 
-    def checks(query, manifest):
+    def checks(query: Callable[..., Any], manifest: dict[str, Any]):
         state = ParkLoanFixture(query, manifest)
         cases = []
         for kind, perspective, receiver in [

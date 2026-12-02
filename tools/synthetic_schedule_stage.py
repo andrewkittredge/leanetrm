@@ -1,9 +1,12 @@
 """Owned, rolled-back native negative checks start with admitted schedule authority."""
 
+from typing import Any
 from uuid import UUID
 
 
-def copy_stage(catalog, source_request, request):
+def copy_stage(
+    catalog: str, source_request: dict[str, Any] | int | str | None, request: str
+):
     catalog, source_request, request = (
         str(UUID(str(value))) for value in (catalog, source_request, request)
     )

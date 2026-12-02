@@ -2,20 +2,30 @@
 
 import subprocess
 import time
+from collections.abc import Callable
 from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def _token(query, manifest, profile):
+def _token(query: Callable[..., Any], manifest: dict[str, Any], profile: str):
     return query(
         f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
     )
 
 
 def run_checks(
-    url, query, manifest, run_id, owner_profile="admin", *, psql, environment
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    run_id: str,
+    owner_profile: str = "admin",
+    *,
+    psql: list[Path | str],
+    environment: dict[str, str],
 ):
     assert (
         query("SELECT to_regclass('automation.pilot_reports') IS NOT NULL;") == "t"
@@ -107,7 +117,7 @@ def run_checks(
         "The retained-alias fixture was not exercised"
     )
 
-    def reject(statement, state):
+    def reject(statement: str, state: str):
         query(
             "BEGIN;DO $$BEGIN "
             + statement
@@ -188,7 +198,13 @@ def run_checks(
 
 
 def _read_boundary(
-    query, manifest, run_id, owner_profile, psql, environment, position_count
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    run_id: str,
+    owner_profile: str,
+    psql: list[Path | str],
+    environment: dict[str, str],
+    position_count: int,
 ):
     def token():
         return _token(query, manifest, owner_profile)

@@ -6,6 +6,8 @@ sources at a certified cutoff. No synthetic context records are manufactured.
 """
 
 import re
+from collections.abc import Callable
+from typing import Any
 
 BLOCK = re.compile(
     r"DO \$(rate_curve|contract_curve)\$ BEGIN IF .*? THEN\n(.*?)\nEND IF; END \$\1\$;",
@@ -14,7 +16,13 @@ BLOCK = re.compile(
 MARKER = re.compile(r"-- fixture-validation: ([0-9a-f-]+) ([0-9-]+) ([0-9a-f-]+)\n")
 
 
-def load_fixture(query, reference, market, security, manifest):
+def load_fixture(
+    query: Callable[..., Any],
+    reference: str,
+    market,
+    security,
+    manifest: dict[str, Any],
+):
     """Load source and identity facts before authenticating library publication."""
     query(reference)
     remaining = load_market(query, market, security, manifest)
@@ -23,13 +31,13 @@ def load_fixture(query, reference, market, security, manifest):
 
 
 def load_market(
-    query,
+    query: Callable[..., Any],
     market,
-    security,
-    manifest,
+    security: str,
+    manifest: dict[str, Any],
     *,
-    before_seal=None,
-    resume_phase=None,
+    before_seal: Callable[..., Any] | None = None,
+    resume_phase: Callable[..., Any] | None = None,
     identity=None,
 ):
     # Some interval fixtures place their author identities beside series rows.

@@ -6,8 +6,10 @@ complete fresh schema; this historical probe does not cross the reset boundary.
 
 import json
 import re
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools import check_gas_fee_terms as fees
@@ -17,11 +19,11 @@ from tools.preview_fixture import catalogue_fixture, trade_booking, trading_fixt
 from tools.seed_fixture_market import load_fixture
 
 
-def _literal(value):
+def _literal(value: dict[str, Any]):
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
-def _tables(query):
+def _tables(query: Callable[..., Any]):
     names = json.loads(
         query(
             "SELECT coalesce(jsonb_agg(c.relname ORDER BY c.relname),'[]') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
@@ -33,7 +35,7 @@ def _tables(query):
     return [*names, "publications", "knowledge_receipts"]
 
 
-def _state(query, catalog, tables):
+def _state(query: Callable[..., Any], catalog: str, tables: list[Any]):
     return query(
         "SELECT jsonb_object_agg(name,digest ORDER BY name) FROM("
         + " UNION ALL ".join(
@@ -47,13 +49,13 @@ def _state(query, catalog, tables):
     )
 
 
-def _record(query, manifest):
+def _record(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     at = "2020-12-20T16:00:00Z"
 
-    def call(statement):
+    def call(statement: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
@@ -67,7 +69,7 @@ def _record(query, manifest):
             f"SELECT security.capture_date_context('{catalog}','{at[:10]}',NULL);"
         )
 
-    def record(account, action, body, policy=None, revision=None):
+    def record(account, action, body, policy: str | None = None, revision=None):
         operation = str(uuid4())
         context = capture()
         result = json.loads(
@@ -82,7 +84,7 @@ def _record(query, manifest):
     return record
 
 
-def _seed_nonzero(query, manifest):
+def _seed_nonzero(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -208,7 +210,7 @@ def _seed_nonzero(query, manifest):
     )
 
 
-def _seed_zero(query, manifest):
+def _seed_zero(query: Callable[..., Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
     record = _record(query, manifest)
     source = json.loads(
@@ -221,7 +223,7 @@ def _seed_zero(query, manifest):
     account = source["account"]
     when = "2020-12-20T15:00:00Z"
 
-    def evidence(key, kind):
+    def evidence(key: str, kind: str):
         _, outcome = record(
             account,
             "evidence",
@@ -287,7 +289,7 @@ def _seed_zero(query, manifest):
     }
 
 
-def _origins(query, manifest, zero):
+def _origins(query: Callable[..., Any], manifest: dict[str, Any], zero: dict[str, Any]):
     catalog = manifest["catalogId"]
     rows = json.loads(
         query(
@@ -359,7 +361,7 @@ def main():
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 
-    def before_migration(query, migration):
+    def before_migration(query: Callable[..., Any], migration):
         if (
             prepared
             and not prepared.get("verified")
@@ -389,7 +391,7 @@ def main():
             flush=True,
         )
 
-    def verify(query):
+    def verify(query: Callable[..., Any]):
         manifest = prepared["manifest"]
         assert (
             _state(query, manifest["catalogId"], prepared["tables"])
@@ -410,7 +412,7 @@ def main():
         )
         return "", "", "", prepared["manifest"]
 
-    def checks(query, manifest):
+    def checks(query: Callable[..., Any], manifest: dict[str, Any]):
         assert prepared and manifest is prepared["manifest"]
         if not prepared.get("verified"):
             verify(query)

@@ -1,13 +1,20 @@
 """Final source seals and concurrent commands preserve one genuine point head."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from tools.point_trader_mark_fixture import literal
 
+if TYPE_CHECKING:
+    from tools.point_trader_mark_fixture import PointTraderMarkFixture
 
-def final_admission(f, rejected):
+
+def final_admission(f: PointTraderMarkFixture, rejected: Callable[[Any, str], None]):
     original = f.valuation_at
     try:
         f.valuation_at = "2020-12-19T16:00:00.000030Z"
@@ -20,7 +27,9 @@ def final_admission(f, rejected):
         )
         context = f.market_context()
 
-        def command_and_import(operation, *, unrelated=False, acknowledge=False):
+        def command_and_import(
+            operation: str, *, unrelated: bool = False, acknowledge: bool = False
+        ):
             selected = f.command("1") if acknowledge else body
             extra = {
                 "id": str(uuid4()),

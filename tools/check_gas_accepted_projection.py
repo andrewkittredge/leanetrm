@@ -4,8 +4,10 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_gas_cashout_projection import upgrade_checks as cashout_upgrade
@@ -21,7 +23,7 @@ before = {}
 children = []
 
 
-def run_owned(arguments, root, environment, timeout):
+def run_owned(arguments: list[str], root: Path, environment, timeout: int):
     process = subprocess.Popen(
         arguments,
         cwd=root,
@@ -39,7 +41,7 @@ def run_owned(arguments, root, environment, timeout):
         stop_owned_groups(children)
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     cashout_upgrade(query, migration)
     if migration.name != "0296_gas_accepted_projection.sql":
         return
@@ -83,11 +85,11 @@ def upgrade_checks(query, migration):
     )
 
 
-def accepted_checks(query, manifest, fixture):
+def accepted_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture: Path):
     f = json.loads(fixture.read_text())
     catalog = manifest["catalogId"]
 
-    def call(sql):
+    def call(sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
@@ -113,7 +115,12 @@ def accepted_checks(query, manifest, fixture):
         "cashouts": [],
     }
 
-    def configure(selected, operation=None, context=None, account=None):
+    def configure(
+        selected: dict[str, Any],
+        operation: str | None = None,
+        context=None,
+        account=None,
+    ):
         current = context or call(
             f"SELECT security.resolve_operation_context('{catalog}','{f['at'][:10]}',NULL);"
         )
@@ -210,7 +217,14 @@ def accepted_checks(query, manifest, fixture):
     )
     future = "2020-12-21T12:00:00Z"
 
-    def native(action, selected, policy=None, revision=None, account=None, asof=future):
+    def native(
+        action: str,
+        selected: dict[str, Any],
+        policy: str | None = None,
+        revision=None,
+        account=None,
+        asof: str = future,
+    ):
         context = call(
             f"SELECT security.resolve_operation_context('{catalog}','{asof[:10]}',NULL);"
         )
@@ -299,7 +313,7 @@ def accepted_checks(query, manifest, fixture):
         f"SELECT id FROM trading.gas_owned_accounts WHERE(catalog_id,book_id,kind)=('{catalog}','{f['bookId']}','operator_balance');"
     )
 
-    def action_binding(account, action):
+    def action_binding(account, action: str):
         return json.loads(
             query(
                 "SELECT jsonb_build_object('policy',policy_id,'revision',policy_revision)::text FROM trading.gas_owned_action_bindings b "
@@ -421,7 +435,7 @@ def accepted_checks(query, manifest, fixture):
     qualify(query, target)
 
 
-def qualify(query, target):
+def qualify(query: Callable[..., Any], target: Path):
     f = json.loads(target.read_text())
     catalog = f["manifest"]["catalogId"]
     root = Path(__file__).resolve().parents[1]
@@ -506,7 +520,7 @@ def qualify(query, target):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     owned_checks(query, manifest, economic_worker=accepted_checks)
 
 

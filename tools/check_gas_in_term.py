@@ -1,11 +1,16 @@
 """In-term gas admission, recorded payments and the administrator load, against the synthetic in-term demo."""
 
+from __future__ import annotations
+
 import json
 import re
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import check_guard, migration_body
@@ -30,7 +35,9 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def select_captured_inputs(client, query, identifier):
+def select_captured_inputs(
+    client: PreviewClient, query: Callable[[Any], Any], identifier: str
+):
     from tools.native_read_transport import captured_input
 
     source = captured_input(query, identifier)
@@ -53,7 +60,14 @@ LOADER = "preview_gas_in_term_loader"
 STARTED = {"whole_gas_day_delivery_v1", "accrued_payment_v1"}
 
 
-def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    run_worker: Callable[[], None],
+    admin_load: Callable[..., Any],
+    browse: Callable[[Any], Any] | None = None,
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -97,17 +111,17 @@ def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
     body = trade(context, location, gas["books"], gas["gasSetupId"], curve)
     encoded = json.dumps(body).replace("'", "''")
 
-    def sql_value(statement, **options):
+    def sql_value(statement: str, **options):
         return runtime_query(query, manifest, statement, **options).splitlines()[-1]
 
-    def load(composition):
+    def load(composition: dict[str, Any]):
         outcome = admin_load(
             {"administrator": ADMINISTRATOR[0], "composition": composition}
         )
         assert outcome.returncode == 0, outcome.stderr
         return json.loads(outcome.stdout)
 
-    def refused(statement, code, **options):
+    def refused(statement: str, code: str, **options):
         try:
             runtime_query(query, manifest, statement, **options)
         except RuntimeError as error:
@@ -353,7 +367,7 @@ def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
         f"SELECT security.record_gas_cash_payment('{catalog}','{json.dumps(payment)}'::jsonb,'{CLOSE}');"
     )
 
-    def september(amount, last):
+    def september(amount: str, last: str):
         return {
             "operationId": str(uuid4()),
             "tradeId": trade_id,
@@ -562,7 +576,9 @@ def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
     )
 
 
-def without_bulk_observation_visibility(query, reads):
+def without_bulk_observation_visibility(
+    query: Callable[[Any], Any], reads: Callable[[], None]
+):
     """Runs the reads with whole-catalog observation visibility refused: each must read its exact pins, as a large hosted catalog requires."""
     signature = "security.visible_observations()"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -576,17 +592,17 @@ def without_bulk_observation_visibility(query, reads):
 
 
 def valuation_checks(
-    c,
-    query,
-    manifest,
-    run_worker,
-    frame,
-    context,
-    body,
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    run_worker: Callable[..., Any],
+    frame: dict[str, Any],
+    context: dict[str, str],
+    body: dict[str, Any],
     trade_id,
     binding,
     before_load,
-    load,
+    load: Callable[[dict[str, Any]], Any],
 ):
     """Measures, Side states, retained risk and history of the loaded in-term composition at the close."""
     close = datetime(2026, 11, 6, 21, tzinfo=UTC)
@@ -730,7 +746,7 @@ def valuation_checks(
         "instrumentType": "physical_gas",
     }
 
-    def rows(slot):
+    def rows(slot: int):
         request = {
             "position": position,
             "sideSlot": slot,
@@ -901,7 +917,7 @@ def valuation_checks(
     catalog = c.call("portfolio/risk/catalog", scope)
     assert not catalog["excludedPositions"], catalog["excludedPositions"]
 
-    def covered(factor):
+    def covered(factor: dict[str, Any]):
         start, end = (
             date.fromisoformat(factor["deliveryFrom"]),
             date.fromisoformat(factor["deliveryTo"]),
@@ -1057,7 +1073,14 @@ def valuation_checks(
     }
 
 
-def delivery_mark_checks(c, frame, context, body, publish, sources):
+def delivery_mark_checks(
+    c: PreviewClient,
+    frame: dict[str, Any],
+    context: dict[str, str],
+    body: dict[str, Any],
+    publish: Callable[[Any], Any],
+    sources: dict,
+):
     """D360: a fixed gas day not yet delivered values its physical leg at the location curve's own mark and its payment at the fixing."""
     nov7 = deepcopy(body)
     nov7.update(operationId=str(uuid4()))
@@ -1068,7 +1091,7 @@ def delivery_mark_checks(c, frame, context, body, publish, sources):
         "knowledgeMode": "current",
     }
 
-    def priced(curve):
+    def priced(curve: dict[str, Any]):
         nov7["physicalSides"][0]["forecastCurve"] = {
             **body["physicalSides"][0]["forecastCurve"],
             "curveId": curve["id"],
@@ -1155,7 +1178,12 @@ def delivery_mark_checks(c, frame, context, body, publish, sources):
     )
 
 
-def expired_mark_checks(c, context, body, forward):
+def expired_mark_checks(
+    c: PreviewClient,
+    context: dict[str, str],
+    body: dict[str, Any],
+    forward: dict[str, Any],
+):
     calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     """An undelivered day whose contract expired without its final settlement is that trade's own refusal, never the read's."""
     last = deepcopy(body)
@@ -1261,7 +1289,15 @@ def expired_mark_checks(c, context, body, forward):
     )
 
 
-def final_determination(c, query, manifest, frame, context, body, load):
+def final_determination(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    frame: dict[str, Any],
+    context: dict[str, str],
+    body: dict[str, Any],
+    load: Callable[..., Any],
+):
     calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     """A fixed-price in-term day with a D338 final determination shows it beside the contract-estimate accrual."""
     single = deepcopy(body)
@@ -1391,7 +1427,15 @@ def final_determination(c, query, manifest, frame, context, body, load):
     return {"tradeId": trade, "instrumentId": loaded["instrumentId"]}
 
 
-def payment_revision_checks(c, query, manifest, frame, context, body, load):
+def payment_revision_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    frame: dict[str, Any],
+    context: dict[str, str],
+    body: dict[str, Any],
+    load: Callable[[dict[str, Any]], Any],
+):
     calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     """A later revision that moves a payment's paid instant past the view's business time leaves that view unpaid."""
     catalog = manifest["catalogId"]
@@ -1418,7 +1462,7 @@ def payment_revision_checks(c, query, manifest, frame, context, body, load):
     ]
     loaded = load({**single, "operationId": str(uuid4())})
 
-    def record(paid, as_of):
+    def record(paid: str, as_of: str):
         payment = {
             "operationId": str(uuid4()),
             "tradeId": loaded["tradeId"],
@@ -1447,7 +1491,7 @@ def payment_revision_checks(c, query, manifest, frame, context, body, load):
         "knowledgeMode": "current",
     }
 
-    def shown(view):
+    def shown(view: dict[str, str]):
         position = {
             "context": {**view, "convention": "trading_workspace_v1"},
             "tradeId": loaded["tradeId"],
@@ -1488,7 +1532,16 @@ def payment_revision_checks(c, query, manifest, frame, context, body, load):
 
 
 def refusal_checks(
-    c, query, manifest, frame, body, trade_id, binding, forward, payment, load
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    frame: dict[str, Any],
+    body: dict[str, Any],
+    trade_id,
+    binding,
+    forward: dict[str, Any],
+    payment,
+    load: Callable[[dict[str, Any]], Any],
 ):
     """Trade-specific refusals stay on their own rows; a portfolio holding a refusing trade refuses its total."""
     catalog = manifest["catalogId"]
@@ -1676,7 +1729,7 @@ def refusal_checks(
     )
 
 
-def lifecycles(query, catalog, instrument):
+def lifecycles(query: Callable[..., Any], catalog: str, instrument):
     rows = query(
         f"SELECT s.slot,r.parameters->>'lifecycle' FROM trading.instrument_side_schedules s JOIN trading.side_schedule_rows r USING(catalog_id,schedule_id)"
         f" WHERE(s.catalog_id,s.instrument_id,r.operation)=('{catalog}','{instrument}','output_guard') GROUP BY 1,2;"
@@ -1688,7 +1741,7 @@ def lifecycles(query, catalog, instrument):
     return found
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[[str], Any], migration: Path):
     """Before 0216: pinned helpers refuse drift, and stored future-lifecycle rows are neither changed nor re-validated."""
     text = migration.read_text()
     signatures = re.findall(r"^\s*\('([^']+)','[a-f0-9]{64}'", text, re.MULTILINE)
@@ -1717,7 +1770,7 @@ def upgrade_checks(query, migration):
     # A composition stored before 0216: its physical and cash guards keep their future lifecycles.
     schedule = "7f000000-0000-0000-0000-000000000216"
 
-    def guard(ordinal, key, lifecycle, measure, grid):
+    def guard(ordinal: int, key: str, lifecycle: str, measure: str, grid: bool):
         parameters = json.dumps(
             {
                 "lifecycle": lifecycle,

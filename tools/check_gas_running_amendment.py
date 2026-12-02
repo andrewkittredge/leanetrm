@@ -1,9 +1,13 @@
 """A running physical gas trade takes new terms from an effective gas day forward (D470)."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
+from typing import Any
 from uuid import uuid4
 
 from tools.check_physical_operations import january_delivery_frame
@@ -14,7 +18,9 @@ from tools.synthetic_side_calendars import side_calendar_policy
 RUNNING = "running_gas_composition_forward_v1"
 
 
-def run_checks(url, query, manifest, dotnet=None):
+def run_checks(
+    url: str, query: Callable[[str], Any], manifest: dict[str, Any], dotnet=None
+):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -36,7 +42,7 @@ def run_checks(url, query, manifest, dotnet=None):
         if item["code"] == "test_utc_every_day"
     )
 
-    def policy(payment):
+    def policy(payment: bool):
         return side_calendar_policy(
             reference, delivery=True, observation=False, payment=payment
         )
@@ -82,7 +88,11 @@ def run_checks(url, query, manifest, dotnet=None):
         ],
     }
 
-    def book(first="2021-01-01", last="2021-03-01", context=before):
+    def book(
+        first: str = "2021-01-01",
+        last: str = "2021-03-01",
+        context: dict[str, str] = before,
+    ):
         sides = [
             {**terms["physicalSides"][0], "deliveryFrom": first, "deliveryTo": last}
         ]
@@ -91,7 +101,7 @@ def run_checks(url, query, manifest, dotnet=None):
             {**terms, **context, "physicalSides": sides, "operationId": str(uuid4())},
         )
 
-    def rows(trade, context=running, binding=None):
+    def rows(trade, context: dict[str, str] = running, binding=None):
         return c.call(
             "gas/quantities/read",
             dict(
@@ -104,13 +114,13 @@ def run_checks(url, query, manifest, dotnet=None):
 
     def record(
         trade,
-        revision,
+        revision: int,
         obligation,
-        day,
-        quantity,
-        expected=200,
-        kind="scheduled",
-        status="provisional",
+        day: str,
+        quantity: str,
+        expected: int | tuple[int, int] = 200,
+        kind: str = "scheduled",
+        status: str = "provisional",
         previous=None,
     ):
         return c.call(
@@ -131,7 +141,7 @@ def run_checks(url, query, manifest, dotnet=None):
             expected=expected,
         )
 
-    def billing(trade, revision, day):
+    def billing(trade, revision: int, day: str):
         return {
             "context": running,
             "tradeId": trade,
@@ -144,7 +154,7 @@ def run_checks(url, query, manifest, dotnet=None):
             "roundingPolicy": "currency_minor_units_to_even_v1",
         }
 
-    def positions(trade, context=running):
+    def positions(trade, context: dict[str, str] = running):
         listed = c.call(
             "physical/operations/directory",
             {
@@ -165,13 +175,13 @@ def run_checks(url, query, manifest, dotnet=None):
         )
 
     def amendment(
-        saved,
+        saved: dict[str, Any],
         draft,
-        effective,
-        reason="Synthetic change from a gas day forward",
-        revision=1,
+        effective: str | None,
+        reason: str = "Synthetic change from a gas day forward",
+        revision: int = 1,
         binding=None,
-        rule=RUNNING,
+        rule: str = RUNNING,
     ):
         return dict(
             context=running,
@@ -186,7 +196,7 @@ def run_checks(url, query, manifest, dotnet=None):
         )
 
     # The stated terms: delivery and its payment over the same days, paid on the second day after they end.
-    def stated(first, last, price="3", paid=None):
+    def stated(first: str, last: str, price: str = "3", paid: str | None = None):
         draft = deepcopy(booked_draft)
         next(s for s in draft["sides"] if s["code"] == "gas")["values"].update(
             delivery_from=first, delivery_to=last
@@ -199,10 +209,10 @@ def run_checks(url, query, manifest, dotnet=None):
         )
         return draft
 
-    def amend(request):
+    def amend(request: dict[str, Any]):
         return c.call("tickets/amend", {**request, "operationId": str(uuid4())})
 
-    def determine(trade, revision, day, reason=None):
+    def determine(trade, revision: int, day: str, reason: str | None = None):
         claim = billing(trade, revision, day)
         reviewed = c.call("gas/billing/preview", claim)
         c.call(
@@ -220,13 +230,13 @@ def run_checks(url, query, manifest, dotnet=None):
         )
         return reviewed
 
-    def refused(request, code, status=422):
+    def refused(request: dict[str, Any], code: str, status: int = 422):
         got = c.call(
             "tickets/amend", {**request, "operationId": str(uuid4())}, expected=status
         )
         assert got["code"] == code, (code, got)
 
-    def bindings(trade, revision):
+    def bindings(trade, revision: int):
         return json.loads(
             query(
                 f"SELECT jsonb_agg(jsonb_build_array(ordinal,instrument_id,coverage_from,coverage_to) ORDER BY ordinal)::text FROM trading.gas_revision_bindings WHERE trade_id='{trade}' AND revision={revision};"
@@ -238,7 +248,7 @@ def run_checks(url, query, manifest, dotnet=None):
     old = saved["instrumentId"]
 
     # The amend action the ticket and the blotter offer for one binding.
-    def offered(binding, revision, context=running):
+    def offered(binding, revision: int, context: dict[str, str] = running):
         return c.call(
             "trading/gas",
             {
@@ -719,7 +729,15 @@ def run_checks(url, query, manifest, dotnet=None):
     return {"tradeId": trade, "bindings": [old, new, newest]}
 
 
-def charge_checks(c, terms, policy, amendment, amend, refused, before):
+def charge_checks(
+    c: PreviewClient,
+    terms: dict[str, Any],
+    policy: Callable[[bool], dict[str, dict[str, None] | str]],
+    amendment: Callable[..., dict[str, Any]],
+    amend: Callable[[dict[str, Any]], Any],
+    refused: Callable[..., None],
+    before: dict[str, str],
+):
     """A charge's rows before the effective day stay with the kept binding; a charge it cuts at a row boundary is stated again."""
     # Capacity of 10 a day at 0.5 from 1 January to 1 March, one row a month paid on the 5th of the next; a lump sum of 40 for
     # 31 January, paid at the start of 1 February.
@@ -748,7 +766,10 @@ def charge_checks(c, terms, policy, amendment, amend, refused, before):
         calendarPolicy=policy(True),
     )
 
-    def book(charges=None, physical=None):
+    def book(
+        charges: list[dict[str, Any]] | None = None,
+        physical: list[dict[str, str]] | None = None,
+    ):
         return c.call(
             "gas/composition/book",
             {
@@ -760,7 +781,7 @@ def charge_checks(c, terms, policy, amendment, amend, refused, before):
         )
 
     # Valued at booking, before delivery starts: the stated terms take effect from a day that has not started.
-    def ticket(trade, binding, revision):
+    def ticket(trade, binding, revision: int):
         return c.call(
             "tickets/trade",
             {
@@ -771,11 +792,11 @@ def charge_checks(c, terms, policy, amendment, amend, refused, before):
             },
         )
 
-    def change(saved, draft, day, revision=1):
+    def change(saved, draft, day: str, revision: int = 1):
         return {**amendment(saved, draft, day, revision=revision), "context": before}
 
     # The stated terms from a day: delivery, its payment and the capacity charge start on it; the lump sum's day is before it.
-    def stated(draft, day, **changes):
+    def stated(draft, day: str, **changes):
         draft = deepcopy(draft)
         draft["sides"] = [s for s in draft["sides"] if s["code"] != "premium"]
         for side in draft["sides"]:
@@ -787,7 +808,7 @@ def charge_checks(c, terms, policy, amendment, amend, refused, before):
         )
         return draft
 
-    def cash(trade, binding, revision):
+    def cash(trade, binding, revision: int):
         expected = {}
         for x in ticket(trade, binding, revision)["measures"]["expectedCash"]:
             expected[x["dueAt"][:10]] = expected.get(x["dueAt"][:10], 0) + Fraction(
@@ -949,7 +970,17 @@ def charge_checks(c, terms, policy, amendment, amend, refused, before):
     )
 
 
-def operation_checks(c, query, manifest, trade, kept, latest, running, rows, point):
+def operation_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    trade,
+    kept,
+    latest,
+    running: dict[str, str],
+    rows: Callable[..., Any],
+    point,
+):
     """Delivery operations of an amended trade act on one binding at a time, through their obligation (D480)."""
     principal = query(
         "SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';"
@@ -962,7 +993,7 @@ def operation_checks(c, query, manifest, trade, kept, latest, running, rows, poi
     def obligation(binding):
         return rows(trade, binding=binding)["rows"][0]["obligationId"]
 
-    def request(kind, details, day, binding=None):
+    def request(kind: str, details: dict[str, Any], day: str, binding=None):
         return dict(
             context=running,
             tradeId=trade,
@@ -973,14 +1004,14 @@ def operation_checks(c, query, manifest, trade, kept, latest, running, rows, poi
             **({"bindingId": binding} if binding else {}),
         )
 
-    def command(p):
+    def command(p: dict[str, int]):
         return {
             "preview": p,
             "operationId": str(uuid4()),
             "previewHash": c.call("gas/operations/preview", p)["previewHash"],
         }
 
-    def write(p):
+    def write(p: dict[str, int]):
         return c.call(
             "gas/operations/configure"
             if p["kind"] == "service"
@@ -988,7 +1019,7 @@ def operation_checks(c, query, manifest, trade, kept, latest, running, rows, poi
             command(p),
         )
 
-    def service(anchor, ref, valid_from, valid_to, day, binding):
+    def service(anchor, ref: str, valid_from: str, valid_to: str, day: str, binding):
         return request(
             "service",
             {
@@ -1007,13 +1038,13 @@ def operation_checks(c, query, manifest, trade, kept, latest, running, rows, poi
             binding,
         )
 
-    def read(day, binding):
+    def read(day: str, binding):
         return c.call(
             "gas/operations/read",
             {"context": running, "tradeId": trade, "day": day, "bindingId": binding},
         )
 
-    def account(day, binding, ref):
+    def account(day: str, binding, ref: str):
         return next(
             a
             for a in read(day, binding)["state"]["accounts"]
@@ -1074,7 +1105,7 @@ def operation_checks(c, query, manifest, trade, kept, latest, running, rows, poi
         == "gas_operations_binding"
     )
 
-    def nomination(held, day, ref, binding):
+    def nomination(held: dict[str, Any], day: str, ref: str, binding):
         return request(
             "nomination",
             {
@@ -1173,7 +1204,16 @@ def operation_checks(c, query, manifest, trade, kept, latest, running, rows, poi
     )
 
 
-def facility_checks(c, query, manifest, trade, kept, early, late, point):
+def facility_checks(
+    c: PreviewClient,
+    query: Callable[[Any], Any],
+    manifest: dict[str, Any],
+    trade,
+    kept,
+    early,
+    late,
+    point,
+):
     """Facility quantities of an amended trade: each binding's obligation is a target on the days it governs (D480)."""
     query(
         "INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN "
@@ -1202,7 +1242,7 @@ def facility_checks(c, query, manifest, trade, kept, early, late, point):
         for o, d in offered
     ), sorted(offered)
 
-    def save(body, at):
+    def save(body: dict[str, Any], at: str):
         return c.call(
             "facilities/quantities/record",
             {
@@ -1318,18 +1358,18 @@ def facility_checks(c, query, manifest, trade, kept, early, late, point):
 
 
 def lifecycle_checks(
-    c,
-    query,
-    manifest,
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
     dotnet,
-    terms,
-    rows,
-    record,
-    amendment,
-    amend,
-    stated,
-    before,
-    running,
+    terms: dict[str, Any],
+    rows: Callable[..., Any],
+    record: Callable[..., Any],
+    amendment: Callable[..., dict[str, Any]],
+    amend: Callable[[dict[str, Any]], Any],
+    stated: Callable[..., Any],
+    before: dict[str, str],
+    running: dict[str, str],
 ):
     """Lifecycle billing reads the binding that governs each gas day (D477)."""
     import hashlib
@@ -1340,18 +1380,18 @@ def lifecycle_checks(
 
     catalog_id = manifest["catalogId"]
 
-    def call(sql):
+    def call(sql: str):
         return runtime_query(query, manifest, sql)
 
     # Each trade is the only one in a book of its own, so its billing pages depend on nothing else.
-    def fresh_book(name):
+    def fresh_book(name: str):
         book = str(uuid4())
         query(
             f"INSERT INTO trading.books SELECT catalog_id,'{book}',portfolio_id,'{name}',publication_order,effective_at FROM trading.books WHERE(catalog_id,id)=('{catalog_id}','{terms['bookId']}');"
         )
         return book
 
-    def booked(book, last):
+    def booked(book: str, last: str):
         sides = [
             {
                 **terms["physicalSides"][0],
@@ -1369,14 +1409,16 @@ def lifecycle_checks(
             },
         )
 
-    def amended(saved, book, first, last, price, context):
+    def amended(
+        saved, book: str, first: str, last: str, price: str, context: dict[str, str]
+    ):
         draft = stated(first, last, price)
         draft["trade"]["book"] = book
         return amend({**amendment(saved, draft, first), "context": context})[
             "instrumentId"
         ]
 
-    def final(trade, revision, obligation, day):
+    def final(trade, revision: int, obligation, day: str):
         for kind, status in [("scheduled", "provisional"), ("allocated", "final")]:
             record(trade, revision, obligation, day, "100", kind=kind, status=status)
 
@@ -1387,18 +1429,18 @@ def lifecycle_checks(
             )
         )
 
-    def occurrence(key):
+    def occurrence(key: str):
         return str(UUID(hashlib.sha256(key.encode()).hexdigest()[:32]))
 
-    def unbound(trade, day):
+    def unbound(trade, day: str):
         return occurrence(f"gas_daily_billing_v1/{catalog_id}/{trade}/1/{day}")
 
-    def bound(trade, binding, day):
+    def bound(trade, binding, day: str):
         return occurrence(
             f"gas_daily_billing_v2/{catalog_id}/{trade}/{binding}/1/{day}"
         )
 
-    def policy(mode):
+    def policy(mode: str):
         selected = str(uuid4())
         c.call(
             "lifecycle/policies/save",
@@ -1426,13 +1468,13 @@ def lifecycle_checks(
 
     def job(
         trade,
-        day,
+        day: str,
         binding,
-        revision,
-        key,
-        selected=automatic,
-        refusal=None,
-        evaluated=operating,
+        revision: int,
+        key: str,
+        selected: str = automatic,
+        refusal: str | None = None,
+        evaluated: dict[str, str | None] = operating,
     ):
         source = {
             "cashSlot": 1,
@@ -1471,7 +1513,7 @@ def lifecycle_checks(
         )
         return saved and saved["id"]
 
-    def run(job_id, mode="automatic", refusal=None):
+    def run(job_id, mode: str = "automatic", refusal: str | None = None):
         return process(
             query, manifest, call, job_id, mode=mode, refusal=refusal, dotnet=dotnet
         )
@@ -1693,7 +1735,16 @@ def lifecycle_checks(
 
 
 def carry_checks(
-    c, query, manifest, book, rows, amendment, amend, stated, refused, running
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    book: Callable[..., Any],
+    rows: Callable[..., Any],
+    amendment: Callable[..., dict[str, Any]],
+    amend: Callable[[dict[str, Any]], Any],
+    stated: Callable[..., Any],
+    refused: Callable[..., None],
+    running: dict[str, str],
 ):
     """Delivery operations carry across a running amendment (D481): only operations and current plans dated on or after the
     effective day refuse it, and a service account continues on the successor binding from the effective day."""
@@ -1701,7 +1752,9 @@ def carry_checks(
 
     catalog_id = manifest["catalogId"]
 
-    def request(trade, revision, kind, details, day, binding=None):
+    def request(
+        trade, revision: int, kind: str, details: dict[str, Any], day: str, binding=None
+    ):
         return dict(
             context=running,
             tradeId=trade,
@@ -1712,14 +1765,14 @@ def carry_checks(
             **({"bindingId": binding} if binding else {}),
         )
 
-    def command(p):
+    def command(p: dict[str, Any]):
         return {
             "preview": p,
             "operationId": str(uuid4()),
             "previewHash": c.call("gas/operations/preview", p)["previewHash"],
         }
 
-    def write(p, expected=200):
+    def write(p: dict[str, Any], expected: int = 200):
         return c.call(
             "gas/operations/configure"
             if p["kind"] == "service"
@@ -1730,13 +1783,13 @@ def carry_checks(
 
     def service(
         trade,
-        revision,
+        revision: int,
         anchor,
-        ref,
-        day,
+        ref: str,
+        day: str,
         binding=None,
         previous=None,
-        valid=("2021-01-01", "2021-04-01"),
+        valid: tuple[str, str] = ("2021-01-01", "2021-04-01"),
     ):
         return request(
             trade,
@@ -1758,7 +1811,7 @@ def carry_checks(
             binding,
         )
 
-    def account(trade, day, ref, binding=None):
+    def account(trade, day: str, ref: str, binding=None):
         state = c.call(
             "gas/operations/read",
             dict(
@@ -1770,7 +1823,9 @@ def carry_checks(
         )["state"]
         return next(a for a in state["accounts"] if a["external_reference"] == ref)
 
-    def nomination(trade, revision, held, day, ref, binding=None):
+    def nomination(
+        trade, revision: int, held: dict[str, Any], day: str, ref: str, binding=None
+    ):
         return request(
             trade,
             revision,
@@ -1790,7 +1845,7 @@ def carry_checks(
             binding,
         )
 
-    def kind(trade, binding, day):
+    def kind(trade, binding, day: str):
         return next(r for r in rows(trade, binding=binding)["rows"] if r["day"] == day)[
             "kind"
         ]
@@ -1854,7 +1909,7 @@ def carry_checks(
     # A reader with the earlier knowledge view sees the account as it then was: never carried, acting on its origin obligation.
     bind = f"SELECT security.use_market_context('{catalog_id}','{pinned}');SELECT security.use_trading_context('{catalog_id}','2021-01-15T23:59:59.999999Z');"
 
-    def obligations(view=""):
+    def obligations(view: str = ""):
         return json.loads(
             runtime_query(
                 query,
@@ -1865,7 +1920,7 @@ def carry_checks(
             ).splitlines()[-1]
         )
 
-    def acting(account_id, day, view=""):
+    def acting(account_id, day: str, view: str = ""):
         return runtime_query(
             query,
             manifest,
@@ -1946,7 +2001,7 @@ def carry_checks(
         and p["definitionRevisionId"] == here["definitionRevisionId"]
     )
 
-    def elsewhere(first, last, price):
+    def elsewhere(first: str, last: str, price: str):
         draft = stated(first, last, price)
         next(s for s in draft["sides"] if s["code"] == "gas")["values"].update(
             pipeline=there["pipeline"],
@@ -2126,7 +2181,7 @@ def carry_checks(
     assert shown == [f"2021-02-{d:02d}" for d in range(15, 29)], shown
 
     # Only a caller who may read the account learns which obligation it acts on.
-    def asked(profile):
+    def asked(profile: str):
         return runtime_query(
             query,
             manifest,
@@ -2152,7 +2207,7 @@ def carry_checks(
     )
     catalog = manifest["catalogId"]
 
-    def facility(body, at="2021-02-12T08:00:00Z"):
+    def facility(body: dict[str, Any], at: str = "2021-02-12T08:00:00Z"):
         payload = json.dumps(body).replace("'", "''")
         return json.loads(
             runtime_query(
@@ -2183,7 +2238,7 @@ def carry_checks(
         }
     )["revisionId"]
 
-    def plan(allocations, previous):
+    def plan(allocations: list[dict[str, int | str]], previous):
         return facility(
             {
                 "kind": "allocate",
@@ -2221,10 +2276,12 @@ def carry_checks(
     )
 
 
-def payment_api_checks(c, url, trade, kept, middle, latest, running):
+def payment_api_checks(
+    c: PreviewClient, url: str, trade, kept, middle, latest, running: dict[str, str]
+):
     """Recording a payment through the API names its binding and receives its first outcome when retried (D476)."""
 
-    def read(binding, context=running):
+    def read(binding, context: dict[str, str] = running):
         return c.call(
             "gas/payments/read",
             {"context": context, "tradeId": trade, "bindingId": binding},
@@ -2353,7 +2410,7 @@ def payment_api_checks(c, url, trade, kept, middle, latest, running):
         ),
     ]
 
-    def split(amount, occurrences, revision=4):
+    def split(amount: str, occurrences: list[int], revision: int = 4):
         return c.call(
             "gas/payments/split",
             {
@@ -2381,7 +2438,7 @@ def payment_api_checks(c, url, trade, kept, middle, latest, running):
     )
     assert split("-1000", [0], revision=3)["code"] == "gas_payment_conflict"
 
-    def review(amount, allocations, revision=4):
+    def review(amount: str, allocations: list[dict[str, int | str]], revision: int = 4):
         return c.call(
             "gas/payments/review",
             {
@@ -2573,7 +2630,14 @@ def payment_api_checks(c, url, trade, kept, middle, latest, running):
     )
 
 
-def crossing_payment_checks(c, book, amendment, amend, before, running):
+def crossing_payment_checks(
+    c: PreviewClient,
+    book: Callable[..., Any],
+    amendment: Callable[..., dict[str, Any]],
+    amend: Callable[[dict[str, Any]], Any],
+    before: dict[str, str],
+    running: dict[str, str],
+):
     """A payment occurrence cut mid-month: each binding's view lists the other's occurrence with its allocation (D489)."""
     saved = book()
     trade, kept = saved["tradeId"], saved["instrumentId"]
@@ -2604,7 +2668,7 @@ def crossing_payment_checks(c, book, amendment, amend, before, running):
     # A working read certifies the amended revision's knowledge before a payment is recorded against it.
     view(kept)
 
-    def pay(binding, amount):
+    def pay(binding, amount: str):
         c.call(
             "gas/payments/record",
             {
@@ -2679,18 +2743,18 @@ def crossing_payment_checks(c, book, amendment, amend, before, running):
 
 
 def billing_checks(
-    c,
-    query,
-    manifest,
-    book,
-    rows,
-    record,
-    amendment,
-    amend,
-    stated,
-    determine,
-    before,
-    running,
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    book: Callable[..., Any],
+    rows: Callable[..., Any],
+    record: Callable[..., Any],
+    amendment: Callable[..., dict[str, Any]],
+    amend: Callable[[dict[str, Any]], Any],
+    stated: Callable[..., Any],
+    determine: Callable[..., Any],
+    before: dict[str, str],
+    running: dict[str, str],
 ):
     """Days before the effective day bill under the booked terms and days from it under the new ones; one bill holds both."""
     # Booked for 1 to 10 January, 100 a day at 3; before delivery starts, amended from 6 January to 120 a day at 3.1.
@@ -2814,7 +2878,7 @@ def billing_checks(
     )
 
 
-def billing_claim(context, trade, day):
+def billing_claim(context: dict[str, str], trade, day: str):
     return {
         "context": context,
         "tradeId": trade,
@@ -2828,7 +2892,16 @@ def billing_claim(context, trade, day):
     }
 
 
-def valuation_checks(c, query, manifest, frame, context, body, load, refresh):
+def valuation_checks(
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    frame: dict[str, Any],
+    context: dict[str, str],
+    body: dict[str, Any],
+    load: Callable[[dict[str, Any]], Any],
+    refresh: Callable[[], Any],
+):
     """The in-term demo trade, cut at 20 November and restated on the same terms, at the 6 November close.
 
     100 a day from September to December is paid at each day's index on the 10th of the next month. Nothing is paid.
@@ -2843,7 +2916,11 @@ def valuation_checks(c, query, manifest, frame, context, body, load, refresh):
     # A recorded payment, through the native operation, at a business instant.
     from tools.check_booked_side_programs import runtime_query
 
-    def pay(body, refusal=None, at="2026-11-06T21:00:00Z"):
+    def pay(
+        body: dict[str, Any],
+        refusal: str | None = None,
+        at: str = "2026-11-06T21:00:00Z",
+    ):
         statement = f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{json.dumps({**body, 'operationId': str(uuid4())})}'::jsonb,'{at}');"
         if refusal is None:
             return json.loads(
@@ -2865,7 +2942,7 @@ def valuation_checks(c, query, manifest, frame, context, body, load, refresh):
         "allocations": [{"occurrence": 85, "amount": "-290"}],
     }
 
-    def restate(draft, day):
+    def restate(draft, day: str):
         draft = deepcopy(draft)
         for side in draft["sides"]:
             for name in ("delivery_from", "cash_start", "floating_start"):
@@ -2910,7 +2987,7 @@ def valuation_checks(c, query, manifest, frame, context, body, load, refresh):
             for h in found
         }
 
-    def cash(binding, revision):
+    def cash(binding, revision: int):
         read = c.call(
             "tickets/trade",
             {
@@ -2983,7 +3060,7 @@ def valuation_checks(c, query, manifest, frame, context, body, load, refresh):
     )
 
     # Each day is paid at its own index, so each binding's schedule shows its own days, delivered ones included.
-    def days(binding, revision=2):
+    def days(binding, revision: int = 2):
         read = c.call(
             "tickets/trade",
             {
@@ -3230,18 +3307,18 @@ def valuation_checks(c, query, manifest, frame, context, body, load, refresh):
 
 
 def gap_checks(
-    c,
-    query,
-    manifest,
-    terms,
-    book,
-    rows,
-    amendment,
-    amend,
-    stated,
-    refused,
-    running,
-    before,
+    c: PreviewClient,
+    query: Callable[..., Any],
+    manifest: dict[str, Any],
+    terms: dict[str, Any],
+    book: Callable[..., Any],
+    rows: Callable[..., Any],
+    amendment: Callable[..., dict[str, Any]],
+    amend: Callable[[dict[str, Any]], Any],
+    stated: Callable[..., Any],
+    refused: Callable[..., None],
+    running: dict[str, str],
+    before: dict[str, str],
 ):
     """The remaining paths of operations across a running amendment (D481): a statement on or after the effective day,
     facility adoptions and route allocation plans, a route allocation on a kept binding, and a nomination batch for a
@@ -3259,7 +3336,9 @@ def gap_checks(
             f"FROM security.roles r WHERE r.code='{role}' AND NOT EXISTS(SELECT 1 FROM security.role_grants g WHERE(g.principal_id,g.role_id)=('{principal}',r.id) AND NOT g.revoked AND g.granted_to>clock_timestamp()+interval '30 minutes');"
         )
 
-    def request(trade, revision, kind, details, day, binding=None):
+    def request(
+        trade, revision: int, kind: str, details: dict[str, Any], day: str, binding=None
+    ):
         return dict(
             context=running,
             tradeId=trade,
@@ -3270,14 +3349,14 @@ def gap_checks(
             **({"bindingId": binding} if binding else {}),
         )
 
-    def command(p):
+    def command(p: dict[str, Any]):
         return {
             "preview": p,
             "operationId": str(uuid4()),
             "previewHash": c.call("gas/operations/preview", p)["previewHash"],
         }
 
-    def write(p):
+    def write(p: dict[str, Any]):
         return c.call(
             "gas/operations/configure"
             if p["kind"] == "service"
@@ -3287,12 +3366,12 @@ def gap_checks(
 
     def service(
         trade,
-        revision,
+        revision: int,
         anchor,
-        ref,
-        day,
+        ref: str,
+        day: str,
         binding=None,
-        valid=("2021-01-01", "2021-04-01"),
+        valid: tuple[str, str] = ("2021-01-01", "2021-04-01"),
     ):
         return request(
             trade,
@@ -3314,7 +3393,7 @@ def gap_checks(
             binding,
         )
 
-    def account(trade, day, ref, binding=None):
+    def account(trade, day: str, ref: str, binding=None):
         state = c.call(
             "gas/operations/read",
             dict(
@@ -3355,7 +3434,7 @@ def gap_checks(
         )
     )
 
-    def backdated(effective):
+    def backdated(effective: str):
         return {
             **amendment(saved, stated(effective, "2021-03-01", "3.1"), effective),
             "context": before,
@@ -3385,7 +3464,7 @@ def gap_checks(
         "WHERE code='trader' ON CONFLICT DO NOTHING;"
     )
 
-    def facility(body, at="2021-02-12T08:00:00Z"):
+    def facility(body: dict[str, Any], at: str = "2021-02-12T08:00:00Z"):
         payload = json.dumps(body).replace("'", "''")
         return json.loads(
             runtime_query(
@@ -3396,7 +3475,7 @@ def gap_checks(
             ).splitlines()[-1]
         )
 
-    def adopted_plan(trade, obligation, day):
+    def adopted_plan(trade, obligation, day: str):
         ledger = facility(
             {
                 "kind": "create",
@@ -3504,7 +3583,7 @@ def gap_checks(
     f.context_operation = "security.resolve_operation_context"
     f.at, f.effective = "2020-12-19T23:59:59.999999Z", "2020-12-19T16:00:00Z"
 
-    def route_on(day):
+    def route_on(day: str):
         start = f"{day}T00:00:00Z"
         end = (datetime.fromisoformat(day) + timedelta(days=1)).strftime(
             "%Y-%m-%dT00:00:00Z"
@@ -3636,7 +3715,13 @@ def gap_checks(
         "convention": "facility_business_date_end_utc_v1",
     }
 
-    def allocate(route, targets, kind="allocate", expected=200, on="2021-01-15"):
+    def allocate(
+        route: dict[str, str | None],
+        targets: list[tuple],
+        kind: str = "allocate",
+        expected: int | tuple[int, int] = 200,
+        on: str = "2021-01-15",
+    ):
         context = {**business, "effectiveOn": on}
         owner = c.call(
             gas + "/read", {"context": context, "scopeId": route["routeId"]}
@@ -3719,7 +3804,7 @@ def gap_checks(
     assert misplaced["code"] == "delivery_workbench_target", misplaced
     allocate(february, [(routed_successor, 2, "2021-02-05")])
 
-    def offered(route):
+    def offered(route: dict[str, str | None]):
         return c.call(
             gas + "/read", {"context": business, "scopeId": route["routeId"]}
         )["nominationBatch"]
@@ -3765,7 +3850,14 @@ def gap_checks(
         routed_trade, "2021-01-20", "synthetic-gap-route-kept", routed_old
     )
 
-    def batch(route, obligation, day, chosen, ref, expected=200):
+    def batch(
+        route: dict[str, str | None],
+        obligation,
+        day: str,
+        chosen: dict[str, Any],
+        ref: str,
+        expected: int | tuple[int, int] = 200,
+    ):
         owner = c.call(
             gas + "/read", {"context": business, "scopeId": route["routeId"]}
         )["ownerId"]
@@ -3844,7 +3936,7 @@ def gap_checks(
         february, routed_successor, "2021-02-05", held, "synthetic-gap-batch-successor"
     )
 
-    def kind(binding, day):
+    def kind(binding, day: str):
         return next(
             r for r in rows(routed_trade, binding=binding)["rows"] if r["day"] == day
         )["kind"]
@@ -3874,7 +3966,7 @@ def gap_checks(
     # a day its claims carry, is offered in the current view and is unknown to the earlier one, whose choices are unchanged.
     from tools.check_booked_side_programs import capture_context
 
-    def knowing(day="2021-01-15"):
+    def knowing(day: str = "2021-01-15"):
         return (
             f"SELECT security.use_market_context('{catalog_id}','{capture_context(query, manifest, day)}');"
             f"SELECT security.use_trading_context('{catalog_id}','{day}T23:59:59.999999Z');"
@@ -3882,7 +3974,7 @@ def gap_checks(
 
     view = knowing()
 
-    def choices(view, route=january):
+    def choices(view: str, route: dict[str, str | None] = january):
         return json.loads(
             runtime_query(
                 query,
@@ -3912,12 +4004,12 @@ def gap_checks(
     # inputs are known before any trade on it, and the route's own source is refused on a day the bundle does not cover.
     late_route = route_on("2021-02-10")
 
-    def obligation(trade):
+    def obligation(trade: str):
         return next(
             r["obligationId"] for r in rows(trade)["rows"] if r["day"] == "2021-02-10"
         )
 
-    def shown(on):
+    def shown(on: str):
         return json.dumps(
             c.call(
                 gas + "/read",

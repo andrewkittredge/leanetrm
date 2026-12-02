@@ -1,9 +1,15 @@
 """Complete economic refusal is independent of current financial components."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
-def fences(f, customer, zero):
+
+def fences(f: FinancialTransportFixture, customer, zero):
     from tools.gas_transport_financial_managed import value
 
     at = "2020-12-21T00:00:00Z"
@@ -26,7 +32,7 @@ def fences(f, customer, zero):
     )
     value(f, zero["tradeId"], rate_ids=[], at=at, expected="0")
 
-    def fence(book, trade, context, opening, through):
+    def fence(book: str, trade: str, context, opening: str, through: str):
         return (
             f.call(
                 f"SELECT security.gas_transport_financial_projection_fence('{f.catalog}','{context}','{opening}','{through}',"

@@ -6,13 +6,17 @@ step checks its own interval counts and values, and a refusal, timeout or wrong 
 naming the workload and step. The report is a dictionary of measurements; the launcher prints it as
 JSON (docs/implementation.md, "Audited interval series")."""
 
+from __future__ import annotations
+
 import json
 import os
 import platform
 import subprocess
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
@@ -56,7 +60,7 @@ REWRITES = {
 }
 
 
-def midnight_eastern(year):
+def midnight_eastern(year: int):
     """The first instant of a year on synthetic_eastern in standard time, as a UTC instant."""
     return datetime(year, 1, 1, 5, tzinfo=UTC)
 
@@ -64,7 +68,7 @@ def midnight_eastern(year):
 SERIES_START = midnight_eastern(2027)
 
 
-def instant(at):
+def instant(at: datetime):
     return at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -73,21 +77,21 @@ def stored(at):
     return instant(at).replace("Z", "+00:00")
 
 
-def require(condition, message):
+def require(condition, message: str):
     if not condition:
         raise RuntimeError(message)
 
 
-def cycle_value(index, shift=0):
+def cycle_value(index: int, shift: int = 0):
     """The value an import gives the interval `index` steps after the series start; each rewrite shifts the cycle."""
     return CYCLE[(index + shift) % len(CYCLE)]
 
 
-def corrected_value(index):
+def corrected_value(index: int):
     return cycle_value(index) + "5"
 
 
-def plan(workload):
+def plan(workload: dict[str, Any]):
     """The workload's imports as (first start, interval count), after checking spans against declared counts."""
     step = timedelta(minutes=workload["minutes"])
     imports = []
@@ -107,7 +111,15 @@ def plan(workload):
     return imports
 
 
-def verify_values(label, rows, first, step, count, revision_at, shift):
+def verify_values(
+    label: str,
+    rows,
+    first: datetime,
+    step: timedelta,
+    count: int,
+    revision_at: Callable[[Any], Any],
+    shift: int,
+):
     """Rows must be exactly the cycling values of `count` consecutive intervals from `first`, each from the revision
     `revision_at` names for its start."""
     require(
@@ -128,7 +140,7 @@ def verify_values(label, rows, first, step, count, revision_at, shift):
     )
 
 
-def revision(series, expected, first, values, reason):
+def revision(series, expected: int, first: datetime, values: list, reason: str):
     return {
         "requestId": str(uuid4()),
         "seriesId": series,
@@ -138,7 +150,7 @@ def revision(series, expected, first, values, reason):
     }
 
 
-def timed(label, action):
+def timed(label: str, action: Callable[..., Any]):
     """(elapsed seconds, response) of one HTTP step; a failure names the step."""
     started = time.perf_counter()
     try:
@@ -148,7 +160,7 @@ def timed(label, action):
     return time.perf_counter() - started, response
 
 
-def storage(query):
+def storage(query: Callable[..., Any]):
     """Heap-and-TOAST and index bytes of every interval series table."""
     table, index = (
         query("""SELECT coalesce(sum(pg_table_size(c.oid)),0),coalesce(sum(pg_indexes_size(c.oid)),0)
@@ -160,7 +172,7 @@ def storage(query):
     return int(table), int(index)
 
 
-def window(client, name, series, first, span, label):
+def window(client: PreviewClient, name: str, series, first, span, label: str):
     # Each read pins a fresh certified cutoff, as the screen does on every catalog load.
     _, catalog = timed(
         f"{name}: fetch the cutoff for {label}", lambda: client.call("interval-series")
@@ -173,7 +185,9 @@ def window(client, name, series, first, span, label):
     }
 
 
-def import_all(client, workload, imports, shifts):
+def import_all(
+    client: PreviewClient, workload: dict[str, Any], imports, shifts: list[int] | range
+):
     """Defines the workload's series and imports its revisions, the n-th with cycle shift shifts[n]."""
     name, step = workload["name"], timedelta(minutes=workload["minutes"])
     _, defined = timed(
@@ -227,7 +241,15 @@ def import_all(client, workload, imports, shifts):
     return series, head, request_bytes, revise_seconds
 
 
-def read_window(client, name, series, step, head, revision_at, shift):
+def read_window(
+    client: PreviewClient,
+    name: str,
+    series,
+    step: timedelta,
+    head,
+    revision_at: Callable[..., Any],
+    shift: int,
+):
     """The 366-day read at a cutoff after the last import, checked against the imported values."""
     read = window(client, name, series, WINDOW_START, READ_WINDOW, "the 366-day read")
     seconds, values = timed(
@@ -248,7 +270,13 @@ def read_window(client, name, series, step, head, revision_at, shift):
     return read, seconds, values
 
 
-def run_workload(client, query, api_pid, workload, imports):
+def run_workload(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    api_pid: int,
+    workload: dict[str, Any],
+    imports,
+):
     name, minutes = workload["name"], workload["minutes"]
     step = timedelta(minutes=minutes)
     offset = (WINDOW_START - SERIES_START) // step
@@ -380,7 +408,13 @@ def run_workload(client, query, api_pid, workload, imports):
     }
 
 
-def run_rewrites(client, query, api_pid, workload, imports):
+def run_rewrites(
+    client: PreviewClient,
+    query: Callable[..., Any],
+    api_pid: int,
+    workload: dict[str, Any],
+    imports,
+):
     """Successive full rewrites of one series, each timed, then one 366-day read of the last: the read and every later
     write meet as many stored revisions per interval as there were rewrites."""
     name, step = workload["name"], timedelta(minutes=workload["minutes"])
@@ -418,7 +452,7 @@ def run_rewrites(client, query, api_pid, workload, imports):
     }
 
 
-def api_resident_bytes(pid):
+def api_resident_bytes(pid: int):
     """Resident set of the launcher-owned API process now (not a peak)."""
     kibibytes = subprocess.run(
         ["ps", "-o", "rss=", "-p", str(pid)],
@@ -430,7 +464,7 @@ def api_resident_bytes(pid):
     return int(kibibytes) * 1024
 
 
-def environment(query, dotnet):
+def environment(query: Callable[..., Any], dotnet):
     sdk = subprocess.run(
         [str(dotnet), "--version"],
         cwd=ROOT,
@@ -450,7 +484,7 @@ def environment(query, dotnet):
     }
 
 
-def run_benchmark(url, query, dotnet, api_pid):
+def run_benchmark(url: str, query: Callable[[str], Any], dotnet, api_pid: int):
     """The report for every workload; api_pid is the launcher-owned API process whose memory is sampled."""
     planned = [(run_workload, workload, plan(workload)) for workload in WORKLOADS] + [
         (run_rewrites, REWRITES, plan(REWRITES))

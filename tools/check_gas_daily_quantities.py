@@ -1,6 +1,8 @@
 """Synthetic daily delivery facts and independently specified selection oracles."""
 
+from collections.abc import Callable
 from copy import deepcopy
+from typing import Any
 from uuid import uuid4
 
 from tools.native_read_transport import select_context_inputs
@@ -9,7 +11,14 @@ from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
 
 
-def assert_batch_equivalence(query, manifest, trade, context, at, include_history=True):
+def assert_batch_equivalence(
+    query: Callable[..., Any],
+    manifest: dict[str, Any] | None,
+    trade,
+    context,
+    at: str,
+    include_history: bool = True,
+):
     from tools.check_booked_side_programs import runtime_query
 
     bind = (
@@ -115,7 +124,9 @@ def run_checks(url, query=None, manifest=None):
     prebooking = c.call("gas/catalog", after)["context"]
     booked = c.call("gas/composition/book", terms)
 
-    def read(context=after, policy="operational_projection_v1"):
+    def read(
+        context: dict[str, str] = after, policy: str = "operational_projection_v1"
+    ):
         return c.call(
             "gas/quantities/read",
             {
@@ -137,7 +148,13 @@ def run_checks(url, query=None, manifest=None):
     }
     obligation = original["rows"][0]["obligationId"]
 
-    def command(kind, amount, status="provisional", previous=None, context=after):
+    def command(
+        kind: str,
+        amount: str | None,
+        status: str = "provisional",
+        previous=None,
+        context: dict[str, str] = after,
+    ):
         return {
             "context": context,
             "tradeId": booked["tradeId"],

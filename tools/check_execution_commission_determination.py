@@ -1,16 +1,25 @@
 """Commission determination at booking and amendment, and the Determine commissions operation (D494)."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from datetime import date, timedelta
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient
 
 
-def run_checks(url, query, manifest, client=None):
+def run_checks(
+    url: str,
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    client: PreviewClient | None = None,
+):
     passed = 0
 
-    def check(name, condition):
+    def check(name: str, condition: bool):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -34,7 +43,7 @@ def run_checks(url, query, manifest, client=None):
     c.call("profile", {"profile": "editor"})
 
     # Brokers of this check's own, so its schedule rows share no key with rows another check saved in the same fixture.
-    def counterparty(code):
+    def counterparty(code: str):
         return c.call(
             "parties/save",
             {
@@ -141,13 +150,13 @@ def run_checks(url, query, manifest, client=None):
         "executionPrice": "3",
     }
 
-    def editor(trade, revision=None):
+    def editor(trade, revision: int | None = None):
         return c.call(
             "futures/editor",
             {"context": context, "tradeId": trade, "revision": revision},
         )
 
-    def fees(trade, revision=None):
+    def fees(trade, revision: int | None = None):
         return {f["kind"]: f for f in editor(trade, revision)["state"]["commissions"]}
 
     first = c.call("futures/book", body)
@@ -446,7 +455,7 @@ WHERE(catalog_id,trade_id)=('{manifest["catalogId"]}','{first["tradeId"]}');""")
         fees(reference_trade)["clearing_commission"]["reason"] == "no_schedule_row",
     )
 
-    def native(profile, sql):
+    def native(profile: str, sql: str):
         token = query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"

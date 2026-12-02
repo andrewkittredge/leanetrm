@@ -3,13 +3,16 @@
 import json
 import subprocess
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_booked_side_programs import capture_context, runtime_query
 from tools.lng_fixture import REVISION
 
 
-def physical_selection(manifest):
+def physical_selection(manifest: dict[str, Any]):
     return {
         "referenceCatalogId": manifest["referenceCatalogId"],
         "referenceRevisionId": manifest["referenceRevisionId"],
@@ -24,7 +27,7 @@ def physical_selection(manifest):
     }
 
 
-def run_schema_checks(query):
+def run_schema_checks(query: Callable[[str], Any]):
     required = [
         "lng_products",
         "lng_custody_points",
@@ -56,13 +59,17 @@ def run_schema_checks(query):
     )
 
 
-def run_resolution_checks(query, manifest):
+def run_resolution_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
     catalog = manifest["catalogId"]
     context = capture_context(query, manifest, "2020-12-18")
     bind = f"SELECT security.use_market_context('{catalog}','{context}');"
     physical = physical_selection(manifest)
 
-    def expression(selected, start="2021-01-14T00:00:00Z", end="2021-01-15T00:00:00Z"):
+    def expression(
+        selected: dict[str, str],
+        start: str = "2021-01-14T00:00:00Z",
+        end="2021-01-15T00:00:00Z",
+    ):
         encoded = json.dumps(selected).replace("'", "''")
         return f"security.resolve_lng_delivery('{catalog}','{encoded}'::jsonb,'{start}','{end}','2020-12-18T16:00:00Z')"
 
@@ -104,7 +111,13 @@ def run_resolution_checks(query, manifest):
     )
 
 
-def run_booking_authority_check(query, manifest, psql, environment, receipt):
+def run_booking_authority_check(
+    query: Callable[[str], Any],
+    manifest: dict[str, Any],
+    psql: list[Path | str],
+    environment: dict[str, str],
+    receipt: dict[str, Any],
+):
     """A completed command still needs booking authority after publication waits."""
     catalog = manifest["catalogId"]
     body = query(

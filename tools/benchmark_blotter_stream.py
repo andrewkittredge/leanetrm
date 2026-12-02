@@ -11,12 +11,16 @@ trading/workspace and trading/workspace/stream requests on one client, each with
 stream sample records the time to its first rows frame and to complete. A client daemon samples the API's RSS.
 """
 
+from __future__ import annotations
+
 import json
 import statistics
 import subprocess
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from tools.benchmark_interval_series import environment
 from tools.benchmark_ppa_http import (
@@ -41,11 +45,11 @@ LONG_FROM, LONG_TO = "2031-11-01", "2051-11-01"
 MANY_FROM, MANY_TO, MANY_CONTRACTS = "2031-11-01", "2033-11-01", 8
 
 
-def p50(values):
+def p50(values: list):
     return statistics.median(values)
 
 
-def seeded(url, manifest, run_id, owned_root):
+def seeded(url: str, manifest: dict[str, Any], run_id: str, owned_root: Path):
     """The standard example's mixed book, booked through ordinary operations."""
     seed_ppa(url, manifest)
     c = PreviewClient(url)
@@ -58,7 +62,7 @@ def seeded(url, manifest, run_id, owned_root):
     return c
 
 
-def retained(c, context, view):
+def retained(c: PreviewClient, context: dict[str, str], view: dict[str, Any]):
     """A request at the retained context that names the current knowledge, and its workspace rows."""
     current = c.call(
         "trading/workspace",
@@ -77,7 +81,7 @@ def retained(c, context, view):
     return {"context": at, "view": view, "bookingCatalog": "directory", "summaries": []}
 
 
-def timed_stream(c, body):
+def timed_stream(c: PreviewClient, body: dict[str, Any]):
     started = time.perf_counter()
     frames, first = [], None
     for frame in c.stream(STREAM, body):
@@ -87,7 +91,7 @@ def timed_stream(c, body):
     return frames, first * 1000, (time.perf_counter() - started) * 1000
 
 
-def measure(c, body, api_pid):
+def measure(c: PreviewClient, body: dict[str, Any], api_pid: int):
     """Warm-up, then alternating workspace and stream samples; the stream's rows equal the workspace's in every sample."""
     workspace = c.call("trading/workspace", body)
     frames, _, _ = timed_stream(c, body)
@@ -144,7 +148,7 @@ def measure(c, body, api_pid):
     }
 
 
-def check_incremental(c, body, long_trade):
+def check_incremental(c: PreviewClient, body: dict[str, Any], long_trade):
     """On the long-PPA scope, the first rows frame arrives before the long PPA's row and before complete."""
     reader = Reader(c, body)
     first = reader.until(lambda f: f["type"] == "rows")
@@ -164,7 +168,16 @@ def check_incremental(c, body, long_trade):
 
 
 def run_benchmark(
-    url, manifest, query, *, dotnet, api_pid, run_id, owned_root, output, browser=None
+    url: str,
+    manifest: dict[str, Any],
+    query: Callable[[str], Any],
+    *,
+    dotnet,
+    api_pid: int,
+    run_id: str,
+    owned_root: Path,
+    output,
+    browser=None,
 ):
     c = seeded(url, manifest, run_id, owned_root)
     frame = next(
@@ -199,7 +212,7 @@ def run_benchmark(
         standard["unvalued"],
     )
 
-    def browser_load(name):
+    def browser_load(name: str):
         if browser is None:
             return None
         target = Path(owned_root) / f"blotter-browser-{name}.json"

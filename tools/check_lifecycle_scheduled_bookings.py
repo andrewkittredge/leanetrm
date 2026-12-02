@@ -1,7 +1,10 @@
 """Service option bookings keep exact causal task scope and actual actor facts."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from tools.check_lifecycle_option_scheduling import checks as option_checks
@@ -18,7 +21,7 @@ SIGNATURES = (
 OIDS = {}
 
 
-def upgrade_checks(query, migration):
+def upgrade_checks(query: Callable[..., Any], migration: Path):
     if migration.name != "0288_scheduled_option_booking.sql":
         return
     from tools.assistant_context import check_guard
@@ -66,7 +69,7 @@ def upgrade_checks(query, migration):
     )
 
 
-def checks(query, manifest):
+def checks(query: Callable[..., Any], manifest: dict[str, Any]):
     option_checks(query, manifest, terminal_boundary=True)
     for signature, oid in OIDS.items():
         assert query(f"SELECT '{signature}'::regprocedure::oid;") == oid
@@ -99,7 +102,7 @@ def checks(query, manifest):
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
 
-    def literal(value):
+    def literal(value: dict[str, dict[str, Any]]):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     token = query(

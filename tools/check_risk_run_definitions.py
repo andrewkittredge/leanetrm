@@ -1,20 +1,26 @@
 """Saved risk run definitions against a disposable synthetic preview."""
 
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 from uuid import uuid4
 
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def client(url, profile):
+def client(url: str, profile: str):
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": profile})
     return c
 
 
-def account(url, login, roles, session=None):
+def account(
+    url: str, login: str, roles: list[str], session: PreviewClient | None = None
+):
     """A session of a new synthetic account, created by an administrator: a new session, or the given one switched to them."""
     if session is None:
         session = client(url, "admin")
@@ -34,11 +40,11 @@ def account(url, login, roles, session=None):
     return session
 
 
-def run_checks(url, query, browsers):
+def run_checks(url: str, query: Callable[[str], Any], browsers: list[PreviewClient]):
     """browsers: two sessions of the preview, which these checks switch to their own users."""
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
@@ -65,7 +71,7 @@ def run_checks(url, query, browsers):
     other_unit = {**unit, "multiplier": "100"}
     size = lambda u, amount: {"unit": u, "size": amount}
 
-    def save(session, status=200, **terms):
+    def save(session: PreviewClient, status: int = 200, **terms):
         body = {
             "requestId": str(uuid4()),
             "definitionId": None,
@@ -207,7 +213,7 @@ def run_checks(url, query, browsers):
     print(f"{passed} risk run definition checks passed.", flush=True)
 
 
-def revoke_trade_reads(query, login):
+def revoke_trade_reads(query: Callable[..., Any], login: str):
     """Replace an account's grants with a synthetic role holding the same permissions minus ReadTrades."""
     principal = query(
         f"SELECT principal_id FROM security.identity_bindings WHERE subject='{login}';"
@@ -223,17 +229,19 @@ def revoke_trade_reads(query, login):
         COMMIT;""")
 
 
-def run_now_checks(url, query, run_worker):
+def run_now_checks(
+    url: str, query: Callable[[str], Any], run_worker: Callable[[], None]
+):
     """Run now of saved definitions and their latest completed runs, against the risk fixture's seeded futures and swap holdings."""
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS " + name, flush=True)
 
-    def contexts(session):
+    def contexts(session: PreviewClient):
         """A session's current context of the fixture's 2020-12-18 snapshot, the context it retains and the books holding positions."""
         blotter = {
             "snapshotId": initial_frame(session.call("workspace"), "2020-12-18")["id"],
@@ -268,7 +276,7 @@ def run_now_checks(url, query, run_worker):
     amounts = {label: f"0.{index + 1}" for index, label in enumerate(labels)}
     size = lambda label, amount: {"unit": units[label], "size": amount}
 
-    def save(session, preset, sizes):
+    def save(session: PreviewClient, preset: str, sizes: list[Any]):
         return session.call(
             "risk/definitions",
             {
@@ -282,7 +290,13 @@ def run_now_checks(url, query, run_worker):
             },
         )
 
-    def run(session, definition, status=200, context=retained, **terms):
+    def run(
+        session: PreviewClient,
+        definition: dict[str, Any],
+        status: int = 200,
+        context: dict[str, Any] = retained,
+        **terms,
+    ):
         body = {
             "requestId": str(uuid4()),
             "version": definition["version"],
@@ -431,7 +445,7 @@ def run_now_checks(url, query, run_worker):
             run_worker()
         raise AssertionError("Definition runs did not finish")
 
-    def at(session, day):
+    def at(session: PreviewClient, day: str):
         """A session's current context of the fixture's snapshot of one day, and the context that read retains."""
         current = {
             "snapshotId": initial_frame(session.call("workspace"), day)["id"],
@@ -448,24 +462,30 @@ def run_now_checks(url, query, run_worker):
             "contextId": read["context"]["contextId"],
         }
 
-    def latest(session, definition, context, status=200, **choice):
+    def latest(
+        session: PreviewClient,
+        definition: dict[str, Any],
+        context: dict[str, Any],
+        status: int = 200,
+        **choice,
+    ):
         return session.call(
             f"risk/definitions/{definition['definitionId']}/latest",
             {"context": context, **choice},
             expected=status,
         )
 
-    def known(run_id):
+    def known(run_id: str):
         """When a run became known: its latest certified receipt, of its creation or of a part's terminal state."""
         return datetime.fromisoformat(
             query(f"""SELECT to_char(max(k.known_from) AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US+00:00')
             FROM risk.definition_run_publications p JOIN risk.definition_run_receipts k USING(catalog_id,publication_order,publication_xid) WHERE p.run_id='{run_id}';""")
         )
 
-    def ran(session, definition, day):
+    def ran(session: PreviewClient, definition, day: str):
         return run(session, definition, context=at(session, day)[1])["runId"]
 
-    def valued(day):
+    def valued(day: str):
         return initial_frame(risk.call("workspace"), day)["at"]
 
     # The access change above failed every part queued before it, the first run's included.

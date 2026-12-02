@@ -1,5 +1,7 @@
 """Authoring an existing definition from an open editor uses its current version."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from tools.assistant_context import Contexts
@@ -7,7 +9,7 @@ from tools.native_read_transport import select_context_inputs
 from tools.preview_client import PreviewClient, initial_frame
 
 
-def run_checks(url, query, manifest):
+def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
     editor, publisher = PreviewClient(url), PreviewClient(url)
     for client, profile in ((editor, "editor"), (publisher, "approver")):
         client.bootstrap()
@@ -97,10 +99,10 @@ def run_checks(url, query, manifest):
     ):
         has_request_id = path in ("date-schedules/contracts", "custom-curves")
 
-        def command(body):
+        def command(body: dict[str, Any]):
             return dict(body, requestId=str(uuid4())) if has_request_id else body
 
-        def publish_request(draft):
+        def publish_request(draft: dict[str, Any]):
             terms = {k: draft[k] for k in ("id", "version", "generation")}
             if path == "custom-curves":
                 terms["snapshotId"] = frame["id"]
@@ -111,7 +113,7 @@ def run_checks(url, query, manifest):
                 }
             return command(terms)
 
-        def edit(old, name):
+        def edit(old: dict[str, Any], name: str):
             changes = (
                 {"definition": dict(body["definition"], name=name)}
                 if "definition" in body
@@ -187,7 +189,7 @@ def run_checks(url, query, manifest):
             inputs = ""
         source = f"catalog_id = '{manifest['catalogId']}' AND {key} = '{identity}' AND version = 2"
 
-        def draft(version):
+        def draft(version: int):
             return f"""INSERT INTO market_data.{table}
                 SELECT (jsonb_populate_record(v, jsonb_build_object('version', {version}, 'state', 'draft',
                     'generation', 1, 'publication_order', NULL, 'published_at', NULL, 'publication_xid', NULL))).*

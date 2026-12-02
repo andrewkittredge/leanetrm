@@ -1,10 +1,11 @@
 """Shared scenario checks in the owner's disposable synthetic fixture only."""
 
+from collections.abc import Callable
 from decimal import Decimal
 from uuid import uuid4
 
 
-def run_checks(Client, check):
+def run_checks(Client: type, check: Callable[..., None]):
     risk = Client()
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})

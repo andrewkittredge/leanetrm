@@ -1,8 +1,10 @@
 """Independent literal principal totals for the owned 6.03 gas fixture."""
 
 import json
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 # Independent cumulative eighth-unit values at the fixture's locked 6.03.
 # The half-even 9.045 case is retained explicitly rather than recomputed by
@@ -47,7 +49,13 @@ rounded = [
 ]
 
 
-def principal_plan(query, catalog, holding, updates=None, added=None):
+def principal_plan(
+    query: Callable[..., Any],
+    catalog: str,
+    holding: int | str,
+    updates: dict | None = None,
+    added: dict[str, str] | None = None,
+):
     updates = {} if updates is None else updates
     rows = json.loads(
         query(

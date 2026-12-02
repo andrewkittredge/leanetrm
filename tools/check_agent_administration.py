@@ -1,9 +1,14 @@
 """Agent administration (docs/ai-assistant.md §5.1, §5.4, §7.5, §9): the agent permissions and the agent reader role,
 agents and their versions, and create, save, Publish and Retire through the API; owned synthetic preview only."""
 
+from __future__ import annotations
+
 import json
 import threading
-from uuid import uuid4
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from uuid import UUID, uuid4
 
 from tools.assistant_context import (
     ISSUER,
@@ -22,6 +27,9 @@ from tools.check_model_versions import SECOND_MAPPING, capabilities
 from tools.check_model_versions import command as model_command
 from tools.check_provider_tests import KEY
 
+if TYPE_CHECKING:
+    from tools.preview_client import PreviewClient
+
 AGENTS, MODELS, PROVIDERS = (
     "settings/ai/agents",
     "settings/ai/models",
@@ -39,7 +47,7 @@ EMPTY = "00000000-0000-0000-0000-000000000000"
 WINDOW = "clock_timestamp()-interval '1 day','9999-12-31'"
 
 
-def check_upgrade(query, migration):
+def check_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0066 applies: it refuses to start while an agent principal holds a role, and refuses changed helpers."""
     body = migration_body(migration)
     tenant, workspace, agent = uuid4(), uuid4(), uuid4()
@@ -138,7 +146,7 @@ SAVE_0066 = (
 )
 
 
-def check_read_limit_upgrade(query, migration):
+def check_read_limit_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0120 applies: it refuses a changed definition it replaces, or one whose privileges differ, and gives each version
     saved before it the 5-second bound ToolRead put on every read, or its time per turn when that is less (D245)."""
     replaced = (
@@ -203,7 +211,7 @@ SAVE_0120 = (
 )
 
 
-def check_history_window_upgrade(query, migration):
+def check_history_window_upgrade(query: Callable[[str], Any], migration: str):
     """Before 0121 applies: it refuses a changed definition it replaces, or one whose privileges differ, and gives each version
     saved before it a window of 1,000 earlier turns, which sends every earlier turn of any conversation it has run (D249)."""
     from tools.check_agent_turns import ASK
@@ -280,18 +288,26 @@ def check_history_window_upgrade(query, migration):
     )
 
 
-def run_checks(query, psql, manifest, environment, admin, viewer, again):
+def run_checks(
+    query: Callable[[str], Any],
+    psql: list[Path | str],
+    manifest: dict[str, Any],
+    environment: dict[str, str],
+    admin: PreviewClient,
+    viewer: PreviewClient,
+    again,
+):
     """`admin` and `again` are two sessions of the preview administrator, `viewer` one of the viewer, shared with the other modules."""
     contexts = Contexts(query, manifest)
     passed = 0
 
-    def check(name, condition=True):
+    def check(name: str, condition: bool = True):
         nonlocal passed
         assert condition, name
         passed += 1
         print("PASS " + name, flush=True)
 
-    def roles_holding(permission):
+    def roles_holding(permission: str):
         return query(
             "SELECT string_agg(r.code,',' ORDER BY r.code) FROM security.role_permissions p JOIN security.roles r ON r.id=p.role_id "
             f"WHERE p.permission='{permission}';"
@@ -327,7 +343,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
         f"INSERT INTO security.workspace_memberships VALUES('{contexts.tenant}','{contexts.workspace}','{agent}','guard_agent','Synthetic guard agent',true,1);"
     )
 
-    def granted(principal, role, revoked="false"):
+    def granted(principal: UUID, role: str, revoked: str = "false"):
         return f"INSERT INTO security.role_grants VALUES(gen_random_uuid(),'{principal}','{role}','{contexts.tenant}','{contexts.workspace}',{WINDOW},{revoked});"
 
     for setup, statement in (
@@ -364,7 +380,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
         "an earlier grant breaking the rule can still be revoked"
     )
 
-    def refusal(path, body, status, code):
+    def refusal(path: str, body: dict[str, Any], status: int, code: str):
         answer = admin.call(path, body, expected=status)
         assert answer["code"] == code, (path, answer)
         return answer
@@ -372,7 +388,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
     def listed(agent_id):
         return next(a for a in admin.call(AGENTS)["agents"] if a["id"] == agent_id)
 
-    def create(name, operation=None):
+    def create(name: str, operation: str | None = None):
         return admin.call(
             f"{AGENTS}/create", {"operationId": operation or str(uuid4()), "name": name}
         )
@@ -384,7 +400,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
             p for p in admin.call(PROVIDERS)["providers"] if p["vendor"] == "anthropic"
         )
 
-    def provider_change(action):
+    def provider_change(action: str):
         return admin.call(
             f"{PROVIDERS}/{action}",
             provider_command("anthropic", provider()["version"]),
@@ -420,7 +436,9 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
             )
         )
 
-    def model(identifier, priced=True, enabled=True, versions=1):
+    def model(
+        identifier: str, priced: bool = True, enabled: bool = True, versions: int = 1
+    ):
         added = admin.call(
             f"{MODELS}/add",
             {
@@ -457,7 +475,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
     disabled = model(f"model-agent-disabled-{stamp}", enabled=False)
     unpriced = model(f"model-agent-unpriced-{stamp}", priced=False)
 
-    def save_body(agent_state, **changes):
+    def save_body(agent_state: dict[str, Any], **changes):
         body = {
             "operationId": str(uuid4()),
             "agentId": agent_state["id"],
@@ -493,7 +511,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
                 body[key] = value
         return body
 
-    def literal(value):
+    def literal(value: int | str):
         if value is None:
             return "NULL"
         if isinstance(value, bool):
@@ -504,7 +522,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
             return f"ARRAY[{','.join(literal(item) for item in value)}]::text[]"
         return "'" + value.replace("'", "''") + "'"
 
-    def sql_save(body, instructions_limit=6000, grant_days_limit=90):
+    def sql_save(body: dict[str, Any], instructions_limit=6000, grant_days_limit=90):
         """The save a body names, as the API sends it, with the runtime set's bounds or others."""
         limits = body["limits"]
         values = (
@@ -658,13 +676,13 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
         query(RECORDS) == records,
     )
 
-    def issue(subject, login_kind):
+    def issue(subject: str, login_kind: str):
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'{ISSUER}','{subject}','{login_kind}','{contexts.tenant}','{contexts.workspace}',NULL,'preview_runtime',60);"
         )
 
-    def unissued(subject, login_kind):
+    def unissued(subject: str, login_kind: str):
         try:
             issue(subject, login_kind)
         except RuntimeError as error:
@@ -687,7 +705,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
 
     # Control-table writes take the exclusive admission only to write (§5.4): while another request is admitted,
     # refusals and repeats answer at once, and a create that writes waits for it.
-    def admitted(work):
+    def admitted(work: Callable[..., Any]):
         return holding(
             psql,
             environment,
@@ -751,14 +769,14 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
         )
     )
 
-    def filler(count):
+    def filler(count: int):
         return "".join(
             f"INSERT INTO security.principals VALUES('{p}','human',true);"
             f"INSERT INTO security.workspace_memberships VALUES('{contexts.tenant}','{contexts.workspace}','{p}','filler_{p.hex}','Synthetic filler',true,1);"
             for p in (uuid4() for _ in range(count))
         )
 
-    def admission(function):
+    def admission(function: str):
         return f"SET SESSION AUTHORIZATION preview_runtime;SELECT {function}('{issue('admin', 'human_interactive')}');"
 
     query(
@@ -841,10 +859,10 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
 
     # An identical save sent while its original still runs, held here at the agent's row, waits for it and answers as
     # it does: the actor's principal row serializes the actor's commands.
-    def overlapping(body):
+    def overlapping(body: dict[str, Any]):
         answers = {}
 
-        def send(key, client):
+        def send(key: str, client: PreviewClient):
             answers[key] = client.call(f"{AGENTS}/save", body)
 
         def race():
@@ -875,7 +893,7 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
     )
     first, records = raced["original"], query(RECORDS)
 
-    def refused_save(code, status=422, **changes):
+    def refused_save(code: str, status=422, **changes):
         return refusal(f"{AGENTS}/save", save_body(first, **changes), status, code)
 
     for field in (
@@ -1291,7 +1309,12 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
     )
 
     def version_row(
-        agent_id, reasoning="low", output=2048, elapsed=120, read=15, history=20
+        agent_id: UUID,
+        reasoning: str = "low",
+        output: int = 2048,
+        elapsed: int = 120,
+        read: int = 15,
+        history: int | str = 20,
     ):
         return (
             f"INSERT INTO assistant.agent_versions VALUES('{agent_id}',1000,'Synthetic description.','Synthetic instructions.','{usable}',"
@@ -1299,7 +1322,12 @@ def run_checks(query, psql, manifest, environment, admin, viewer, again):
             f"{history});"
         )
 
-    def agent_row(principal_id, version=1, published="NULL", retired="NULL"):
+    def agent_row(
+        principal_id: UUID,
+        version: int = 1,
+        published: int | str = "NULL",
+        retired: str = "NULL",
+    ):
         return (
             f"INSERT INTO assistant.agents VALUES(gen_random_uuid(),'{contexts.tenant}','{contexts.workspace}','{principal_id}',"
             f"'Synthetic guarded agent',{version},{published},{retired});"

@@ -1,9 +1,17 @@
 """A native fee receipt must prove its result independently of the producer."""
 
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def checks(query, call, command, body, capture):
+def checks(
+    query: Callable[..., Any],
+    call: Callable[..., Any],
+    command: Callable[..., Any],
+    body,
+    capture: Callable[..., Any],
+):
     original = query(
         "SELECT pg_get_functiondef('security.amend_gas_loan_fee_terms(uuid,uuid,uuid,jsonb,timestamptz,uuid,uuid,integer,boolean)'::regprocedure);"
     )
