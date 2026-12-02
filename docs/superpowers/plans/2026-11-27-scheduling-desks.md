@@ -139,15 +139,30 @@ git commit -s -m "List Lifecycle and Operating facilities under Trading"
 In `tools/check_physical_operations.py`, in `directory_checks`, add directly before the final `print`:
 
 ```python
-    # A desk lists its own instrument type; no desk lists every physical trade, exactly as before.
-    assert directory['nextOffset'] is None, 'this fixture must fit one page for the comparison below'
-    for desk, kind in (('gas', 'physical_gas'), ('crude', 'physical_crude'), ('lng', 'physical_lng')):
-        scoped = client.call('physical/operations/directory', {**request, 'desk': desk})
-        assert scoped['positions'] == [p for p in directory['positions'] if p['instrumentType'] == kind], desk
-        assert scoped['total'] == len(scoped['positions']) and scoped['nextOffset'] is None, desk
-    assert client.call('physical/operations/directory', {**request, 'desk': None})['positions'] == directory['positions']
-    refused = client.call('physical/operations/directory', {**request, 'desk': 'power'}, expected=422)
-    assert refused['code'] == 'position_desk', refused
+# A desk lists its own instrument type; no desk lists every physical trade, exactly as before.
+assert directory["nextOffset"] is None, (
+    "this fixture must fit one page for the comparison below"
+)
+for desk, kind in (
+    ("gas", "physical_gas"),
+    ("crude", "physical_crude"),
+    ("lng", "physical_lng"),
+):
+    scoped = client.call("physical/operations/directory", {**request, "desk": desk})
+    assert scoped["positions"] == [
+        p for p in directory["positions"] if p["instrumentType"] == kind
+    ], desk
+    assert (
+        scoped["total"] == len(scoped["positions"]) and scoped["nextOffset"] is None
+    ), desk
+assert (
+    client.call("physical/operations/directory", {**request, "desk": None})["positions"]
+    == directory["positions"]
+)
+refused = client.call(
+    "physical/operations/directory", {**request, "desk": "power"}, expected=422
+)
+assert refused["code"] == "position_desk", refused
 ```
 
 Before relying on `total` and `nextOffset`, read `TradePositionsPage` in `TradePositionFacts.cs` and one existing use of the response in this file to confirm the JSON key names. Change the final `print` text to end `…without erasing held positions; a desk lists only its own trades`.

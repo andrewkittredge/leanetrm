@@ -1,10 +1,23 @@
 """Append a synthetic retained instrument alias without rewriting original facts."""
+
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def prepare_alias(query,manifest,trade_id):
-    catalog=manifest['catalogId']
-    alias,trade,binding,event,operation=(str(uuid4()) for _ in range(5))
+def prepare_alias(query: Callable[..., Any], manifest: dict[str, Any], trade_id):
+    """Publishes a copy of a futures trade on an alias instrument; returns its id.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text result.
+        manifest: Preview fixture manifest with the catalog id.
+        trade_id: Id of the futures trade whose first revision is copied.
+
+    Returns:
+        The id of the copied trade.
+    """
+    catalog = manifest["catalogId"]
+    alias, trade, binding, event, operation = (str(uuid4()) for _ in range(5))
     query(f"""BEGIN;
 SELECT pg_advisory_xact_lock(730849102);
 CREATE TEMP TABLE alias_publication ON COMMIT DROP AS
@@ -25,5 +38,10 @@ INSERT INTO trading.trade_revisions SELECT(jsonb_populate_record(NULL::trading.t
 INSERT INTO trading.futures_revision_markets SELECT(jsonb_populate_record(NULL::trading.futures_revision_markets,to_jsonb(t)||jsonb_build_object('trade_id','{trade}','instrument_id','{alias}','publication_order',p.ordinal))).*
  FROM trading.futures_revision_markets t CROSS JOIN alias_publication p WHERE(t.catalog_id,t.trade_id,t.revision)=('{catalog}','{trade_id}',1);
 COMMIT;""")
-    assert query(f"SELECT count(*) FROM trading.futures_revision_markets WHERE(catalog_id,trade_id,instrument_id)=('{catalog}','{trade}','{alias}');")=='1'
+    assert (
+        query(
+            f"SELECT count(*) FROM trading.futures_revision_markets WHERE(catalog_id,trade_id,instrument_id)=('{catalog}','{trade}','{alias}');"
+        )
+        == "1"
+    )
     return trade

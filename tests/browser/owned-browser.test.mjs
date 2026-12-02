@@ -311,3 +311,15 @@ test('an already missing popup or an unrelated action failure cannot pass its cl
   await assert.rejects(closeOwnedPageFromControl(page,async()=>true,'#close'),error=>error===failure);
   assert.equal(cleaned,0);
 });
+
+test('a listener hears the browser’s events until it stops listening, and replies stay with their commands',async t=>{
+  const {socket,sent,command,listen}=await connection(t),heard=[];
+  const stop=listen(message=>heard.push(message.method));
+  const reply=command('Tracing.end');
+  socket.onmessage({data:JSON.stringify({method:'Tracing.dataCollected',params:{value:[]}})});
+  socket.onmessage({data:JSON.stringify({id:sent[0].id,result:{}})});
+  stop();
+  socket.onmessage({data:JSON.stringify({method:'Tracing.tracingComplete',params:{}})});
+  assert.deepEqual(await reply,{});
+  assert.deepEqual(heard,['Tracing.dataCollected']);
+});

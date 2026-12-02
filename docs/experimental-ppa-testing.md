@@ -16,7 +16,7 @@ on `PATH`; an operating system's older `python3` is insufficient.
 ```sh
 python3 --version
 node --version
-python3 tools/run_preview.py --example standard --with-ppa \
+python3 -m tools.run_preview --example standard --with-ppa \
   --pg-bin /absolute/path/to/postgresql/bin \
   --dotnet /absolute/path/to/dotnet
 ```
@@ -80,9 +80,9 @@ confer it. The executable examples grant the scoped permission only inside their
 owned test database, publish synthetic evidence and exercise the authorized API:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /absolute/path/to/postgresql/bin \
+python3 -m tools.run_preview --pg-bin /absolute/path/to/postgresql/bin \
   --dotnet /absolute/path/to/dotnet --ppa-check
-python3 tools/run_preview.py --pg-bin /absolute/path/to/postgresql/bin \
+python3 -m tools.run_preview --pg-bin /absolute/path/to/postgresql/bin \
   --dotnet /absolute/path/to/dotnet --settlement-quarter-check
 ```
 
@@ -101,7 +101,7 @@ meter publication is explicitly final. No preview recognizes cash or changes PV.
 Run the full gate from a clean checkout with fresh owned resources:
 
 ```sh
-python3 tools/check_all.py --pg-bin /absolute/path/to/postgresql/bin \
+python3 -m tools.check_all --pg-bin /absolute/path/to/postgresql/bin \
   --dotnet /absolute/path/to/dotnet \
   --browser /absolute/path/to/chromium
 ```

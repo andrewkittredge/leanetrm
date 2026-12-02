@@ -406,7 +406,7 @@ graph benchmark does not qualify this loading path.
 Use an isolated synthetic preview with the additional monthly/daily panels:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/postgres/bin --dotnet /path/to/dotnet --with-custom-curves
+python3 -m tools.run_preview --pg-bin /path/to/postgres/bin --dotnet /path/to/dotnet --with-custom-curves
 ```
 
 The additional panel is original synthetic data, without exchange-listing claims.

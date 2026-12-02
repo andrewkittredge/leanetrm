@@ -143,17 +143,18 @@ internal static class GasSwingStore
         await query.ExecuteNonQueryAsync(ct);
     }
 
-    internal static async Task<(ImmutableArray<SwingElection> Elections,DateTimeOffset? Next,ImmutableArray<SwingPeriodLimits> Periods)> Facts(
-        NpgsqlConnection connection, PreviewDatabase database, GasCompositionExecution held, CancellationToken ct)
+    internal static async Task<(ImmutableArray<SwingElection> Elections,DateTimeOffset? Next,ImmutableArray<SwingPeriodLimits> Periods,
+        ImmutableArray<SharedSwingPeriod> Shared)> Facts(NpgsqlConnection connection, PreviewDatabase database, GasCompositionExecution held, CancellationToken ct)
     {
-        if (held.SwingRights.IsEmpty) return ([], null, []);
+        if (held.SwingRights.IsEmpty) return ([], null, [], []);
         var result = await Read(connection, database, held.TradeId, held.InstrumentId, ct);
         return Facts(held,result);
     }
 
-    // A binding's elections, the next known transition and its stated share of each period an amendment cut (D503).
-    internal static (ImmutableArray<SwingElection> Elections, DateTimeOffset? Next, ImmutableArray<SwingPeriodLimits> Periods) Facts(
-        GasCompositionExecution held,JsonElement result)
+    // A binding's elections, the next known transition, its stated share of each period an amendment cut (D503) and the
+    // periods it shares with other bindings (D508).
+    internal static (ImmutableArray<SwingElection> Elections, DateTimeOffset? Next, ImmutableArray<SwingPeriodLimits> Periods,
+        ImmutableArray<SharedSwingPeriod> Shared) Facts(GasCompositionExecution held,JsonElement result)
     {
         var elections = ImmutableArray.CreateBuilder<SwingElection>();
         foreach (var row in result.GetProperty("elections").EnumerateArray())
@@ -171,7 +172,10 @@ internal static class GasSwingStore
         ImmutableArray<SwingPeriodLimits> periods = [..result.GetProperty("periods").EnumerateArray().Select(p => new SwingPeriodLimits(
             DateWorkspace.Date(p.Text("from")), Ratio(p.GetProperty("totalMinimum")), Ratio(p.GetProperty("totalMaximum")),
             p.GetProperty("changeCount").Deserialize<int?>()))];
-        return (elections.ToImmutable(), next.ValueKind == JsonValueKind.Null ? null : next.GetDateTimeOffset(), periods);
+        ImmutableArray<SharedSwingPeriod> shared = [..result.GetProperty("shared").EnumerateArray().Select(s => new SharedSwingPeriod(
+            DateWorkspace.Date(s.Text("from")), DateWorkspace.Date(s.Text("through")), s.GetProperty("days").GetInt32(),
+            [..s.GetProperty("bindings").EnumerateArray().Select(b => b.GetGuid()).Order()]))];
+        return (elections.ToImmutable(), next.ValueKind == JsonValueKind.Null ? null : next.GetDateTimeOffset(), periods, shared);
     }
 
     private static async Task<JsonElement> Result(NpgsqlConnection connection, string sql, CancellationToken ct, params object[] values)

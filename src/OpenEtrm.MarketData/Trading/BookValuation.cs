@@ -99,6 +99,8 @@ public sealed class UnitValuationContext
     private readonly UnitPricingContract? declaration;
     private readonly CancellationToken cancellation;
     internal CancellationToken Cancellation=>cancellation;
+    // A unit valuation inside a prepared market, as risk and portfolio reads run it; the direct read route has none.
+    internal bool Priced=>pricing is not null&&declaration is not null;
     private readonly SideValuationContexts sideContexts;
     public IBindingValuationState? BindingState{get;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -132,9 +134,11 @@ public sealed class UnitValuationContext
         HeldQuantitySwing = value.QuantitySwing;
         HeldGroupValues = value.Groups;
         ExerciseGroups = value.UnitExerciseGroups;
+        // A shared swing period left unassessed by another binding names this binding's days of it on its swing source (D508).
+        var shared=value.QuantitySwing?.SharedMissing??[];
         Entries=[..value.Sides.Select((side,slot)=>new InstrumentEntryValue(slot,side.Contribution)
-            {UnassessedDays=side.Value is RetainedProgramValuation {Lifecycle: {} lifecycle}?lifecycle.UnassessedDays:0,
-             MissingAssessments=side.Value is RetainedProgramValuation {Lifecycle: {} assessed}?assessed.MissingAssessments:[]})];
+            {UnassessedDays=(side.Value is RetainedProgramValuation {Lifecycle: {} lifecycle}?lifecycle.UnassessedDays:0)+shared.Count(d=>d.SourceSlot==slot),
+             MissingAssessments=[..side.Value is RetainedProgramValuation {Lifecycle: {} assessed}?assessed.MissingAssessments:[],..shared.Where(d=>d.SourceSlot==slot)]})];
     }
     internal void RecordMeasures(ValueMeasureSet measures)
     {

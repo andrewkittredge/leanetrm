@@ -225,14 +225,14 @@ infeasibility and both legacy size bounds. A separate exhaustive listing ranks
 complete paths in four small cases and checks the objective and every selected
 day flow. Each path is replayed through the supplied-plan operation.
 
-`python3 tools/check_gas_storage_contract_storage.py --pg-bin <PostgreSQL 19 bin>`
+`python3 -m tools.check_gas_storage_contract_storage --pg-bin <PostgreSQL 19 bin>`
 runs eight checks on booking and plan storage. They cover authority, closed
 tables, malformed commands, policies, capacity, ratchet coverage and reference terms,
 gas-day order and contract coverage, replay and the same-fact no-op, plan
 coverage, revision order and replay, immutability, and reads of the contract
 and the plan in force by knowledge time.
 
-`python3 tools/run_preview.py --check --structured-power-check` includes three
+`python3 -m tools.run_preview --check --structured-power-check` includes three
 HTTP checks: the catalog, booking through the managed gas days with replay and
 refusals, and an unplanned contract listed as unpriced; a plan the ratchets
 refuse recording nothing, and an admitted plan valued exactly at its flows and

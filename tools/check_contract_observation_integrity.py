@@ -1,11 +1,22 @@
 """Exact definition/reference foreign keys for retained contract observations."""
 
+from collections.abc import Callable
+from typing import Any
 
-def run(query):
+
+def run(query: Callable[..., Any]):
+    """Checks stored prompt selections reject invalid definition/reference edits.
+
+    Args:
+        query: Runs SQL on the disposable preview database and returns its output.
+    """
     # The ordinary booking just completed with prompt selection and no selected
     # contract. Its definition must still be constrained despite that NULL key.
-    assert query("""SELECT EXISTS(SELECT 1 FROM trading.swap_contract_observation_terms
-        WHERE selection_mode='prompt_offset' AND selected_contract_id IS NULL);""") == 't'
+    assert (
+        query("""SELECT EXISTS(SELECT 1 FROM trading.swap_contract_observation_terms
+        WHERE selection_mode='prompt_offset' AND selected_contract_id IS NULL);""")
+        == "t"
+    )
     check_snapshots(query)
     # Direct stored-row mutations isolate FK enforcement from append-only policy.
     # Only this disposable transaction suspends the immutable trigger; rollback
@@ -43,10 +54,18 @@ END $check$;
 ROLLBACK;""")
     check_parent_snapshots(query)
     check_series_contract(query)
-    print('PASS stored prompt integrity: direct invalid definition/reference mutations rejected and rolled back', flush=True)
+    print(
+        "PASS stored prompt integrity: direct invalid definition/reference mutations rejected and rolled back",
+        flush=True,
+    )
 
 
-def check_snapshots(query):
+def check_snapshots(query: Callable[..., Any]):
+    """Checks exact snapshot foreign keys reject wrong or missing revisions.
+
+    Args:
+        query: Runs SQL on the disposable preview database and returns its output.
+    """
     query("""BEGIN;
 CREATE SCHEMA observation_integrity_probe;
 DO $check$
@@ -95,10 +114,18 @@ BEGIN
  END LOOP;
 END $check$;
 ROLLBACK;""")
-    print('PASS contract observation integrity: exact snapshot foreign keys, nullable prompt contract, and wrong/missing revision rejection', flush=True)
+    print(
+        "PASS contract observation integrity: exact snapshot foreign keys, nullable prompt contract, and wrong/missing revision rejection",
+        flush=True,
+    )
 
 
-def check_parent_snapshots(query):
+def check_parent_snapshots(query: Callable[..., Any]):
+    """Checks observation terms and children match their parent snapshots.
+
+    Args:
+        query: Runs SQL on the disposable preview database and returns its output.
+    """
     query("""BEGIN;
 CREATE SCHEMA observation_integrity_probe;
 ALTER TABLE trading.swap_contract_observation_terms DISABLE TRIGGER immutable_record;
@@ -145,10 +172,18 @@ BEGIN
  END LOOP;
 END $check$;
 ROLLBACK;""")
-    print('PASS observation parent integrity: terms match the owning period and child snapshots match their terms', flush=True)
+    print(
+        "PASS observation parent integrity: terms match the owning period and child snapshots match their terms",
+        flush=True,
+    )
 
 
-def check_series_contract(query):
+def check_series_contract(query: Callable[..., Any]):
+    """Checks a stored observation rejects another contract's series.
+
+    Args:
+        query: Runs SQL on the disposable preview database and returns its output.
+    """
     query("""BEGIN;
 ALTER TABLE trading.swap_contract_observations DISABLE TRIGGER immutable_record;
 DO $check$
@@ -173,4 +208,7 @@ BEGIN
  END;
 END $check$;
 ROLLBACK;""")
-    print('PASS observation series integrity: another valid contract series is rejected on the stored observation', flush=True)
+    print(
+        "PASS observation series integrity: another valid contract series is rejected on the stored observation",
+        flush=True,
+    )

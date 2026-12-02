@@ -1,12 +1,28 @@
 """An explicitly delegated synthetic agent uses the same managed settlement operations."""
+
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
-from preview_fixture import TENANT, WORKSPACE, identity
+
+from tools.preview_fixture import TENANT, WORKSPACE, identity
 
 
-def prepare(query, fixture):
-    agent, readonly_agent, delegation, readonly, revoked, delegator_role=(str(uuid4()) for _ in range(6))
-    role='a0000000-0000-0000-0000-000000000008'
-    trader=identity('c',5)
+def prepare(query: Callable[[str], Any], fixture: dict[str, Any]):
+    """Delegates synthetic settlement agents and returns the extended fixture.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        fixture: Swap settlement fixture naming the trade and netted trade.
+
+    Returns:
+        The fixture with the trades' bindings, the agent principal and the
+        active, read-only and revoked delegations.
+    """
+    agent, readonly_agent, delegation, readonly, revoked, delegator_role = (
+        str(uuid4()) for _ in range(6)
+    )
+    role = "a0000000-0000-0000-0000-000000000008"
+    trader = identity("c", 5)
     query(f"""
     INSERT INTO security.principals VALUES('{agent}','agent',true),('{readonly_agent}','agent',true);
     INSERT INTO security.identity_bindings VALUES('https://preview.invalid','synthetic_settlement_agent','{agent}','agent_credential'),('https://preview.invalid','synthetic_settlement_readonly','{readonly_agent}','agent_credential');
@@ -22,6 +38,17 @@ def prepare(query, fixture):
       CROSS JOIN unnest(ARRAY['ReadTrades','ReadMarketData']) permission;
     INSERT INTO security.delegation_permissions VALUES('{delegation}','AmendTrade'),('{revoked}','AmendTrade');
     """)
-    bindings={name:query(f"SELECT binding_id FROM trading.swap_trade_revisions WHERE trade_id='{fixture[key]}' AND revision=1;")
-              for name,key in [('bindingId','tradeId'),('netBindingId','netTradeId')]}
-    return {**fixture,**bindings,'principal':'synthetic_settlement_agent','delegation':delegation,'readonlyDelegation':readonly,'revokedDelegation':revoked}
+    bindings = {
+        name: query(
+            f"SELECT binding_id FROM trading.swap_trade_revisions WHERE trade_id='{fixture[key]}' AND revision=1;"
+        )
+        for name, key in [("bindingId", "tradeId"), ("netBindingId", "netTradeId")]
+    }
+    return {
+        **fixture,
+        **bindings,
+        "principal": "synthetic_settlement_agent",
+        "delegation": delegation,
+        "readonlyDelegation": readonly,
+        "revokedDelegation": revoked,
+    }

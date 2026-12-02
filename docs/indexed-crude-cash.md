@@ -187,10 +187,10 @@ Reproduce with `dotnet run --project tests/OpenEtrm.MarketData.Checks`,
 `dotnet run --project tests/OpenEtrm.Api.Checks`, and the owned preview runner:
 
 ```sh
-python3 tools/run_preview.py --indexed-crude-check --crude-lifecycle-check \
+python3 -m tools.run_preview --indexed-crude-check --crude-lifecycle-check \
   --browser-check --browser /path/to/chrome --pg-bin /path/to/stock-postgresql/bin \
   --dotnet /path/to/dotnet
-python3 tools/run_preview.py --contract-observation-curve-check \
+python3 -m tools.run_preview --contract-observation-curve-check \
   --pg-bin /path/to/stock-postgresql/bin --dotnet /path/to/dotnet
 ```
 

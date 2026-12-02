@@ -50,10 +50,10 @@ were exercised locally during this refactor.
 Before release, run the ordinary disposable-database workflows as well:
 
 ```sh
-python3 tools/check_database_login_boundaries.py --pg-bin "$PG_BIN" --dotnet "$DOTNET"
-python3 tools/run_preview.py --pg-bin "$PG_BIN" --dotnet "$DOTNET" --check --scheduled-swap-check
-python3 tools/run_preview.py --pg-bin "$PG_BIN" --dotnet "$DOTNET" --check --retained-schedule-check
-python3 tools/run_preview.py --pg-bin "$PG_BIN" --dotnet "$DOTNET" --check --swap-risk-holdings-check
+python3 -m tools.check_database_login_boundaries --pg-bin "$PG_BIN" --dotnet "$DOTNET"
+python3 -m tools.run_preview --pg-bin "$PG_BIN" --dotnet "$DOTNET" --check --scheduled-swap-check
+python3 -m tools.run_preview --pg-bin "$PG_BIN" --dotnet "$DOTNET" --check --retained-schedule-check
+python3 -m tools.run_preview --pg-bin "$PG_BIN" --dotnet "$DOTNET" --check --swap-risk-holdings-check
 ```
 
 The login checks are also registered in `check_all.py`; the observation foreign

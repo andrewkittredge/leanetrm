@@ -49,6 +49,16 @@ public sealed class SwingUnitWork
         Branches + PricedChoices + Payoffs + Normalizers + GrowthNodes + FactorSteps + Days;
     public long Moves { get; internal set; }
     public long StateSlots { get; internal set; }
+    // Two separate solves for one binding (D508): counts add and maxima take the larger.
+    internal SwingUnitWork Plus(SwingUnitWork other) => new()
+    {
+        Branches = Branches + other.Branches, PricedChoices = PricedChoices + other.PricedChoices, Payoffs = Payoffs + other.Payoffs,
+        Normalizers = Normalizers + other.Normalizers, GrowthNodes = GrowthNodes + other.GrowthNodes, PreflightVisits = PreflightVisits + other.PreflightVisits,
+        FactorSteps = Math.Max(FactorSteps, other.FactorSteps), Days = Days + other.Days, MaximumStates = Math.Max(MaximumStates, other.MaximumStates),
+        MaximumChoices = Math.Max(MaximumChoices, other.MaximumChoices), CompiledMoves = CompiledMoves + other.CompiledMoves,
+        MaximumEdges = Math.Max(MaximumEdges, other.MaximumEdges), RollingCapacity = Math.Max(RollingCapacity, other.RollingCapacity),
+        Moves = Moves + other.Moves, StateSlots = StateSlots + other.StateSlots
+    };
     internal void BranchBlock(int count, Action<long>? report)
     {
         Branches += count;

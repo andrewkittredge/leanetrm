@@ -235,14 +235,14 @@ runs 21 checks:
 
 The default managed suite passes unchanged at 785 checks.
 
-`python3 tools/check_heat_rate_call_storage.py --pg-bin <PostgreSQL 19 bin>`
+`python3 -m tools.check_heat_rate_call_storage --pg-bin <PostgreSQL 19 bin>`
 applies the whole migration chain to an owned database and runs seven checks on
 the booking: authority and closed tables, malformed commands, unselected
 policies and unknown references, exercise ordering and contract coverage,
 request replay, the same-fact no-op, immutability, and position reads at and
 before the booking instant.
 
-`python3 tools/check_spread_mark_storage.py --pg-bin <PostgreSQL 19 bin>` runs
+`python3 -m tools.check_spread_mark_storage --pg-bin <PostgreSQL 19 bin>` runs
 five checks covering publication authority, bounded values, request replay,
 revision order, immutability, historical reads and mixed batches containing a
 superseded mark.
@@ -254,7 +254,7 @@ it is no longer offered, the exact booking terms a complete entry becomes for
 both payment rules and both directions, and each missing value asked for by
 name.
 
-`python3 tools/run_preview.py --check --structured-power-check` includes three
+`python3 -m tools.run_preview --check --structured-power-check` includes three
 HTTP checks: the catalog offering exactly the terms the booking then states and
 refusing an account without trade access; booking through the managed schedule with replay, the same-fact
 no-op and refusals; an unmarked option listed as unpriced; marking authority,

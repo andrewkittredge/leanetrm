@@ -168,7 +168,7 @@ original/invoiced/uninvoiced cash remains distinct from rounded payable cash.
 The full managed core and API schedule suites pass; independent numerical,
 authorization, temporal and UI recovery review found no unresolved material issue.
 
-`python3 tools/run_preview.py --pg-bin <pg-bin> --dotnet <dotnet> --crude-lifecycle-check`
+`python3 -m tools.run_preview --pg-bin <pg-bin> --dotnet <dotnet> --crude-lifecycle-check`
 uses an owned stock PostgreSQL database. It qualifies 400 barrels of owned
 inventory and 600 barrels reserved against an exact onward sale, dispatches of
 250 and 350 barrels, consideration invoices of 28,000 and 42,000, independently

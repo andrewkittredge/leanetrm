@@ -202,7 +202,7 @@ Run the owned synthetic qualification with installed stock PostgreSQL 19,
 .NET from `global.json`, Python 3.12 or later, and Chromium:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/postgresql/bin \
+python3 -m tools.run_preview --pg-bin /path/to/postgresql/bin \
   --dotnet /path/to/dotnet --async-workbench-check \
   --browser-check --browser /path/to/chromium
 ```

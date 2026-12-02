@@ -1,27 +1,51 @@
 """Adversarial admission checks for retained dated-source risk samples."""
+
+import json
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import datetime, timedelta
-import json
+from typing import Any
 from uuid import UUID, uuid4
 
-from preview_fixture import TENANT, WORKSPACE
-from native_read_transport import select_owned_inputs
+from tools.native_read_transport import select_owned_inputs
+from tools.preview_fixture import TENANT, WORKSPACE
 
 
-def run(query, job_id):
+def run(query: Callable[..., Any], job_id):
+    """Checks a retained job admits its exact historical sample and refuses variants.
+
+    Args:
+        query: Runs SQL on the disposable preview database and returns its output.
+        job_id: Id of a retained risk job with a frozen historical contract
+            observation sample.
+    """
     job_id = str(UUID(job_id))
-    job = json.loads(query(f"SELECT jsonb_build_object('catalog',catalog_id,'context',context_id,'at',valuation_at,'markets',frame->'connectedMarkets','input',jsonb_build_object('id',context_id,'effective_on',input_business_on,'known_at',input_known_at,'system_id',input_system_id,'timeline',input_timeline)) FROM risk.jobs WHERE id='{job_id}';"))
-    candidates = [(market['revisionId'], sample) for market in job['markets'] for sample in market['samples']
-                  if sample['kind'] == 'contract_observation' and sample['freezeHistorical']]
-    assert candidates, 'This admission oracle requires an actual historical source sample.'
+    job = json.loads(
+        query(
+            f"SELECT jsonb_build_object('catalog',catalog_id,'context',context_id,'at',valuation_at,'markets',frame->'connectedMarkets','input',jsonb_build_object('id',context_id,'effective_on',input_business_on,'known_at',input_known_at,'system_id',input_system_id,'timeline',input_timeline)) FROM risk.jobs WHERE id='{job_id}';"
+        )
+    )
+    candidates = [
+        (market["revisionId"], sample)
+        for market in job["markets"]
+        for sample in market["samples"]
+        if sample["kind"] == "contract_observation" and sample["freezeHistorical"]
+    ]
+    assert candidates, (
+        "This admission oracle requires an actual historical source sample."
+    )
     revision, sample = candidates[0]
     revision = str(UUID(revision))
 
-    def qualify(value, *, outside_scope=False, rejected=False):
-        token = query("SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
-                      f"'https://preview.invalid','risk','human_interactive','{TENANT}','{WORKSPACE}',NULL,'preview_runtime',60);").strip()
+    def qualify(
+        value: dict[str, Any], *, outside_scope: bool = False, rejected: bool = False
+    ):
+        token = query(
+            "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
+            f"'https://preview.invalid','risk','human_interactive','{TENANT}','{WORKSPACE}',NULL,'preview_runtime',60);"
+        ).strip()
         literal = "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
-        scope = f"selected_job.id='{uuid4()}';" if outside_scope else ''
+        scope = f"selected_job.id='{uuid4()}';" if outside_scope else ""
         admission = f"PERFORM risk.require_contract_observation_sample(selected_job,'{revision}',{literal});"
         if rejected:
             admission = f"""BEGIN {admission}
@@ -33,19 +57,19 @@ def run(query, job_id):
  {scope}{admission} END $check$;
  SET LOCAL SESSION AUTHORIZATION preview_runtime;
  SELECT security.use_context('{token}');
- {select_owned_inputs(job['catalog'],job['input'])}
- SELECT security.use_market_context('{job['catalog']}','{job['context']}');
- SELECT security.use_trading_context('{job['catalog']}','{job['at']}');
+ {select_owned_inputs(job["catalog"], job["input"])}
+ SELECT security.use_market_context('{job["catalog"]}','{job["context"]}');
+ SELECT security.use_trading_context('{job["catalog"]}','{job["at"]}');
  SELECT pg_temp.check_contract_sample();ROLLBACK;""")
 
     qualify(sample)
     qualify(sample, outside_scope=True, rejected=True)
-    qualify({**sample, 'contractId': str(uuid4())}, rejected=True)
-    qualify({**sample, 'freezeObservation': True}, rejected=True)
-    shifted = datetime.fromisoformat(sample['at'].replace('Z', '+00:00')) + timedelta(seconds=1)
-    qualify({**sample, 'at': shifted.isoformat()}, rejected=True)
+    qualify({**sample, "contractId": str(uuid4())}, rejected=True)
+    qualify({**sample, "freezeObservation": True}, rejected=True)
+    shifted = datetime.fromisoformat(sample["at"]) + timedelta(seconds=1)
+    qualify({**sample, "at": shifted.isoformat()}, rejected=True)
     wrong_series = deepcopy(sample)
-    wrong_series['observations'][0]['seriesId'] = str(uuid4())
+    wrong_series["observations"][0]["seriesId"] = str(uuid4())
     qualify(wrong_series, rejected=True)
     # Retained calculation inputs never grant continuing reference authority.
     # Scope removal and its epoch change are confined to this transaction.
@@ -58,4 +82,6 @@ def run(query, job_id):
   (reference_catalog,selected_job.tenant_id,selected_job.workspace_id);
  IF risk.authorized(selected_job) IS NOT FALSE THEN RAISE EXCEPTION 'Retained source evidence survived revoked reference scope';END IF;
  END $check$;ROLLBACK;""")
-    print('PASS dated-source risk SQL: exact historical sample admitted; absent job scope, wrong contract/series/anchor and current-freeze flag refused; revoked reference scope denies retained job')
+    print(
+        "PASS dated-source risk SQL: exact historical sample admitted; absent job scope, wrong contract/series/anchor and current-freeze flag refused; revoked reference scope denies retained job"
+    )

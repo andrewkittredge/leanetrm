@@ -120,7 +120,7 @@ Nothing checks the pinned URLs on a schedule. A cold public acquisition is the
 check:
 
 ```sh
-python3 tools/ci_dependencies.py --verify-only --cache "$(mktemp -d)"
+python3 -m tools.ci_dependencies --verify-only --cache "$(mktemp -d)"
 ```
 
 Repair is a full refresh, never an edit of the failing entries. Run the producer

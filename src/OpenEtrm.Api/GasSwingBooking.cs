@@ -28,11 +28,16 @@ public sealed record GasSwingPeriodRequest([property:JsonIgnore(Condition=JsonIg
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GasSwingKeptPeriodRequest(string PeriodFrom,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMinimum,
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMaximum,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]int? ChangeCount);
+// The period the effective day cuts, from the first day the binding cut holds of it, kept as one budget of the right's own
+// limits across every binding that governs its days (D508).
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record GasSwingSharedPeriodRequest(string PeriodFrom);
 
 internal static class GasSwingBooking
 {
+    // A running amendment that shares a cut period's budget (D508) holds the successor's first period in it.
     internal static (GasSwingQuantityComponent? Component, ImmutableArray<SwingPricingBinding> Pricing)
-        Resolve(ImmutableArray<GasSwingRightRequest>? requests,ImmutableArray<GasPhysicalRequest> sources)
+        Resolve(ImmutableArray<GasSwingRightRequest>? requests,ImmutableArray<GasPhysicalRequest> sources,bool firstShared)
     {
         if (requests is not {} selected || selected.IsDefaultOrEmpty) return (null, []);
         if (selected is not [var term] || term is null)
@@ -50,7 +55,8 @@ internal static class GasSwingBooking
             term.TotalBasis, term.ChangeCount, term.CountRule, term.PlanRule, term.DeadlineRule, term.LeadHours)
         {
             FirstPeriod = term.FirstPeriod is {} first ? new(first.TotalMinimum is {} firstLow ? Volume(firstLow, "firstPeriod.totalMinimum") : null,
-                first.TotalMaximum is {} firstHigh ? Volume(firstHigh, "firstPeriod.totalMaximum") : null, first.ChangeCount) : null
+                first.TotalMaximum is {} firstHigh ? Volume(firstHigh, "firstPeriod.totalMaximum") : null, first.ChangeCount) : null,
+            FirstShared = firstShared
         };
         return (component, [new(0, price.Model, price.DayCount, price.NumericalPolicy, price.MarksConvention)]);
     }
@@ -78,6 +84,8 @@ internal static class GasSwingBooking
                 term.Text("plan_rule"),term.Text("time_rule"),term.GetProperty("lead_hours").GetInt32(),
                 [..term.GetProperty("days").EnumerateArray().Select(day => new SwingDay(DateWorkspace.Date(day.Text("day")),
                     SchedulePreview.ParseAt(day.Text("exercise_at"))))]));
+            // A successor's first period held in a shared budget (D508).
+            if (term.GetProperty("first_shared").GetBoolean()) rights[^1] = rights[^1] with { FirstShared = true };
             // A successor's own first period (D503).
             if (term.GetProperty("first_total_minimum").ValueKind != JsonValueKind.Null || term.GetProperty("first_total_maximum").ValueKind != JsonValueKind.Null ||
                 term.GetProperty("first_change_count").ValueKind != JsonValueKind.Null)

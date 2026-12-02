@@ -296,7 +296,7 @@ REC delivery/inventory and desktop/phone forms, using only its own disposable
 database. Run the combined workflow from this repository:
 
 ```sh
-python3 tools/run_preview.py --check --structured-power-check \
+python3 -m tools.run_preview --check --structured-power-check \
   --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet \
   --browser-check --browser /path/to/chromium
 ```

@@ -31,7 +31,7 @@ jobs:
         run: python3 -m unittest discover -s tests -p test_ci_impact.py
       - name: Select conservative verification groups
         id: plan
-        run: python3 tools/ci_impact.py
+        run: python3 -m tools.ci_impact
 
   verification:
     name: Synthetic verification (${{ matrix.group }})
@@ -82,7 +82,7 @@ jobs:
           if [ -n "$POSTGRESQL_BUNDLE_URL" ]; then
             bundle_args=(--bundle-url "$POSTGRESQL_BUNDLE_URL")
           fi
-          python3 tools/ci_dependencies.py --cache "$RUNNER_TEMP/postgresql-dependencies" "${bundle_args[@]}"
+          python3 -m tools.ci_dependencies --cache "$RUNNER_TEMP/postgresql-dependencies" "${bundle_args[@]}"
       - name: Record the verification environment
         shell: bash
         run: |
@@ -98,11 +98,11 @@ jobs:
           dpkg-query -W tzdata libicu74
       - name: Validate deployment configuration
         if: matrix.group == 'repository'
-        run: python3 tools/check_deployment.py
+        run: python3 -m tools.check_deployment
       - name: Run synthetic verification
         shell: bash
         run: |
-          python3 tools/check_all.py --group "${{ matrix.group }}" \
+          python3 -m tools.check_all --group "${{ matrix.group }}" \
             --pg-bin /usr/lib/postgresql/19/bin \
             --dotnet "$(command -v dotnet)" \
             --browser "$(command -v google-chrome)"
@@ -160,7 +160,7 @@ jobs:
           npm ci --prefix web --ignore-scripts
           npm run build --prefix web
           mkdir "$RUNNER_TEMP/release"
-          python3 tools/package_release.py --api "$RUNNER_TEMP/api" --worker "$RUNNER_TEMP/worker" --web web/dist \
+          python3 -m tools.package_release --api "$RUNNER_TEMP/api" --worker "$RUNNER_TEMP/worker" --web web/dist \
             --output "$RUNNER_TEMP/release/openetrm-release.tar.gz" \
             --repository "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
@@ -174,4 +174,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ATTESTATION_FILE: ${{ steps.attest.outputs.bundle-path }}
         run: |
-          python3 tools/publish_release.py --directory "$RUNNER_TEMP/release" --attestation "$ATTESTATION_FILE"
+          python3 -m tools.publish_release --directory "$RUNNER_TEMP/release" --attestation "$ATTESTATION_FILE"

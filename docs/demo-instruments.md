@@ -65,7 +65,7 @@ PostgreSQL and synthetic inputs; it does not qualify a hosted deployment.
 Run the mixed gate with:
 
 ```sh
-python3 tools/run_preview.py --demo-instruments-check --browser-check \
+python3 -m tools.run_preview --demo-instruments-check --browser-check \
   --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet \
   --browser /path/to/chrome
 ```

@@ -1,23 +1,57 @@
 """Preserve retained v1 occurrence/report identities across the existing-close upgrade."""
+
 import json
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 
-def run_checks(query, retained, manifest, migration):
-    """Seed only the owned pre-upgrade fixture and roll back the entire probe."""
-    def body(sql):
-        return sql.strip().replace('BEGIN;', '', 1).removesuffix('COMMIT;')
+def run_checks(
+    query: Callable[[str], Any],
+    retained: list,
+    manifest: dict[str, Any],
+    migration: str,
+):
+    """Seed only the owned pre-upgrade fixture and roll back the entire probe.
+
+    Args:
+        query: Runs SQL on the preview database and returns its text output.
+        retained: Pre-upgrade fixture SQL scripts seeded inside the probe transaction.
+        manifest: Synthetic fixture manifest naming the seeded ids.
+        migration: SQL of the close book risk migration under test.
+    """
+
+    def body(sql: str):
+        return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")
+
     catalog, definition, reference, revision, tenant, workspace = (
-        manifest[k] for k in ('catalogId', 'revisionId', 'referenceCatalogId', 'referenceRevisionId', 'tenantId', 'workspaceId'))
+        manifest[k]
+        for k in (
+            "catalogId",
+            "revisionId",
+            "referenceCatalogId",
+            "referenceRevisionId",
+            "tenantId",
+            "workspaceId",
+        )
+    )
     anchor, context, profile, worker, actor_request = (str(uuid4()) for _ in range(5))
     swap, fixed, floating, mapping = (str(uuid4()) for _ in range(4))
     jobs = [str(uuid4()) for _ in range(3)]
     runs = [str(uuid4()) for _ in range(3)]
-    policy = json.dumps(dict(curveNumericalPolicy='exact_18_fractional_abs_lt_1e24_v1',
-        riskNumericalPolicy='exact_rational_portfolio_repricing_v1', futuresConvention='unprocessed_futures_execution_pnl_risk_v2',
-        swapConvention='independent_side_financial_swap_v2', rateNumericalPolicy='simple_actual365fixed_rational_to_even_18_v1',
-        discountInterpolationPolicy='log_discount_geometric_root_to_even_18_v1', bumpConvention='absolute_quote_input_symmetric_v1',
-        bumpBasis='trading_tick', bumpTicks=1))
+    policy = json.dumps(
+        {
+            "curveNumericalPolicy": "exact_18_fractional_abs_lt_1e24_v1",
+            "riskNumericalPolicy": "exact_rational_portfolio_repricing_v1",
+            "futuresConvention": "unprocessed_futures_execution_pnl_risk_v2",
+            "swapConvention": "independent_side_financial_swap_v2",
+            "rateNumericalPolicy": "simple_actual365fixed_rational_to_even_18_v1",
+            "discountInterpolationPolicy": "log_discount_geometric_root_to_even_18_v1",
+            "bumpConvention": "absolute_quote_input_symmetric_v1",
+            "bumpBasis": "trading_tick",
+            "bumpTicks": 1,
+        }
+    )
     setup = f"""
     CREATE TEMP TABLE retained_actor AS SELECT principal_id id FROM security.workspace_memberships
       WHERE tenant_id='{tenant}' AND workspace_id='{workspace}' AND login_handle='approver';
@@ -32,7 +66,9 @@ def run_checks(query, retained, manifest, migration):
       'every_utc_calendar_day_v1','utc_due_instant_v1','{policy}'::jsonb;
     INSERT INTO automation.pilot_close_books SELECT '{profile}',1,'{catalog}','{definition}',id FROM trading.books;
     """
-    for index, (job, run, state) in enumerate(zip(jobs, runs, ('succeeded', 'failed', 'running'))):
+    for index, (job, run, state) in enumerate(
+        zip(jobs, runs, ("succeeded", "failed", "running"))
+    ):
         day = 19 + index
         setup += f"""
         INSERT INTO automation.jobs(id,tenant_id,workspace_id,owner_id,name,operation,state,version,next_due_at,expires_at,
@@ -43,7 +79,7 @@ def run_checks(query, retained, manifest, migration):
           lease_until,started_at,deadline_at,finished_at,error_code)
         VALUES('{run}','{job}','{tenant}','{workspace}','2020-12-{day}T16:00:00Z',2,'{state}',9,2,'{worker}',
           'synthetic_retained_worker','2020-12-{day}T16:02:00Z','2020-12-{day}T16:00:01Z','2020-12-{day}T16:02:00Z',
-          {"NULL" if state == 'running' else "'2020-12-"+str(day)+"T16:00:20Z'"},{"'synthetic_failure'" if state == 'failed' else 'NULL'});
+          {"NULL" if state == "running" else "'2020-12-" + str(day) + "T16:00:20Z'"},{"'synthetic_failure'" if state == "failed" else "NULL"});
         INSERT INTO automation.commands SELECT '{tenant}','{workspace}',id,gen_random_uuid(),'{job}',
           '{{"operation":"generated_pilot_close_v1"}}','{{"id":"{job}"}}','2020-12-18' FROM retained_actor;
         INSERT INTO automation.audit(job_id,run_id,actor_id,action,recorded_at,fence)
@@ -102,26 +138,60 @@ def run_checks(query, retained, manifest, migration):
       SELECT catalog_id,report_id,measure,book_id,currency_code,0,'123456790','7000','123456788','7000',
         '1','7000','-1','7000','5','7','0','1' FROM automation.pilot_report_totals WHERE report_id='{runs[0]}';
     """
-    tables = ['automation.jobs', 'automation.runs', 'automation.commands', 'automation.audit',
-        'automation.pilot_close_profiles', 'automation.pilot_close_books', 'automation.pilot_reports',
-        'automation.pilot_report_models', 'automation.pilot_report_discounts', 'automation.pilot_report_discount_observations',
-        'automation.pilot_report_totals', 'automation.pilot_report_factors', 'automation.pilot_report_risk', 'market_data.market_closes', 'market_data.market_close_pins', 'market_data.market_close_members']
+    tables = [
+        "automation.jobs",
+        "automation.runs",
+        "automation.commands",
+        "automation.audit",
+        "automation.pilot_close_profiles",
+        "automation.pilot_close_books",
+        "automation.pilot_reports",
+        "automation.pilot_report_models",
+        "automation.pilot_report_discounts",
+        "automation.pilot_report_discount_observations",
+        "automation.pilot_report_totals",
+        "automation.pilot_report_factors",
+        "automation.pilot_report_risk",
+        "market_data.market_closes",
+        "market_data.market_close_pins",
+        "market_data.market_close_members",
+    ]
+
     # Compare every original column, including scheduling, fences, exact money,
     # publication identity and request/response payloads. New columns alone are omitted.
     def snapshot():
-        def item(table):
-            additions = ['close_risk_profile_id', 'mode']
-            if table == 'automation.pilot_report_models':
-                additions.append('ppa_instrument_id')
-            if table == 'automation.pilot_report_discounts':
-                additions.append('ppa_side_id')
-            omitted = 'ARRAY['+','.join("'"+column+"'" for column in additions)+']'
-            return "'"+table+"',(SELECT coalesce(jsonb_agg(v ORDER BY v::text),'[]') FROM (SELECT to_jsonb(t)-"+omitted+" v FROM "+table+" t)x)"
-        return 'jsonb_build_object('+','.join(item(table) for table in tables)+')'
-    sql = 'BEGIN;'+''.join(body(item)+'\n' for item in retained)+setup
-    sql += 'CREATE TEMP TABLE retained_before AS SELECT '+snapshot()+' value;'
+        def item(table: str):
+            additions = ["close_risk_profile_id", "mode"]
+            if table == "automation.pilot_report_models":
+                additions.append("ppa_instrument_id")
+            if table == "automation.pilot_report_discounts":
+                additions.append("ppa_side_id")
+            omitted = (
+                "ARRAY[" + ",".join("'" + column + "'" for column in additions) + "]"
+            )
+            return (
+                "'"
+                + table
+                + "',(SELECT coalesce(jsonb_agg(v ORDER BY v::text),'[]') FROM (SELECT to_jsonb(t)-"
+                + omitted
+                + " v FROM "
+                + table
+                + " t)x)"
+            )
+
+        return "jsonb_build_object(" + ",".join(item(table) for table in tables) + ")"
+
+    sql = "BEGIN;" + "".join(body(item) + "\n" for item in retained) + setup
+    sql += "CREATE TEMP TABLE retained_before AS SELECT " + snapshot() + " value;"
     sql += body(migration)
-    sql += 'DO $$BEGIN IF (SELECT value FROM retained_before) IS DISTINCT FROM ('+snapshot()+") THEN RAISE EXCEPTION 'Retained v1 history or financial rows changed';END IF;"
+    sql += (
+        "DO $$BEGIN IF (SELECT value FROM retained_before) IS DISTINCT FROM ("
+        + snapshot()
+        + ") THEN RAISE EXCEPTION 'Retained v1 history or financial rows changed';END IF;"
+    )
     sql += "IF (SELECT count(*) FROM automation.jobs WHERE operation='generated_pilot_close_v1' AND close_risk_profile_id IS NULL)<>3 OR (SELECT count(*) FROM automation.runs)<>3 OR (SELECT count(*) FROM automation.pilot_reports WHERE mode='generated_close')<>1 THEN RAISE EXCEPTION 'Retained v1 identity or generated mode changed';END IF; IF (SELECT count(*) FROM automation.pilot_report_input_pins WHERE close_id=report_id)<>2 OR (SELECT count(*) FROM automation.pilot_report_factors)<>1 OR (SELECT count(*) FROM automation.pilot_report_discount_observations)<>1 THEN RAISE EXCEPTION 'Retained factor or discount close provenance changed';END IF;END$$;ROLLBACK;"
     query(sql)
-    print('PASS existing-close upgrade: pre-0094 v1 jobs, three occurrence states, generated report, factors, discount inputs, rational totals/risk, pins and audit identities remain unchanged', flush=True)
+    print(
+        "PASS existing-close upgrade: pre-0094 v1 jobs, three occurrence states, generated report, factors, discount inputs, rational totals/risk, pins and audit identities remain unchanged",
+        flush=True,
+    )

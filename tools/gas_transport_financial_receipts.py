@@ -1,8 +1,27 @@
 """Independent original-request/source consistency for fresh financial facts."""
-from gas_transport_financial_fixture import literal
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+from tools.gas_transport_financial_fixture import literal
+
+if TYPE_CHECKING:
+    from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
 
-def booking_context(f, sample_trade, rejected):
+def booking_context(
+    f: FinancialTransportFixture, sample_trade, rejected: Callable[..., None]
+):
+    """Checks the booking seal rejects a request whose context mismatches its source.
+
+    Args:
+        f: Financial Transport fixture; its book is switched to the sample's.
+        sample_trade: Identifier of a booked zero-fee trade copied by the
+            forged writer.
+        rejected: Asserts an operation fails with an error naming a code.
+    """
     # A future owner-definer can omit an application check. The private typed
     # counterpart must still tie every duplicate request source pin together.
     f.query("""CREATE OR REPLACE FUNCTION trading.synthetic_financial_bad_book_context(catalog uuid,body jsonb,source uuid,at timestamptz,sample uuid) RETURNS void
@@ -35,14 +54,33 @@ def booking_context(f, sample_trade, rejected):
  ALTER FUNCTION trading.synthetic_financial_bad_book_context(uuid,jsonb,uuid,timestamptz,uuid) OWNER TO openetrm_security_owner;
  GRANT EXECUTE ON FUNCTION trading.synthetic_financial_bad_book_context(uuid,jsonb,uuid,timestamptz,uuid) TO openetrm_runtime;""")
     old_book = f.book
-    f.book = f.query(f"SELECT book_id FROM trading.gas_transport_financial_trades WHERE(catalog_id,trade_id)=('{f.catalog}','{sample_trade}');")
+    f.book = f.query(
+        f"SELECT book_id FROM trading.gas_transport_financial_trades WHERE(catalog_id,trade_id)=('{f.catalog}','{sample_trade}');"
+    )
     try:
-        definition = f.definition('synthetic_original_source_receipt')
-        version = f.record(definition)['versionId']
-        body = {**f.booking(key='synthetic_original_source_receipt', perspective='provider', fee='0', direction='receive'),
-            'entitlementId': definition['entitlementId'], 'capacityVersionId': version}
-        rejected(lambda: f.call(f"SELECT trading.synthetic_financial_bad_book_context('{f.catalog}',{literal(body)},"
-            f"'{body['contextId']}','{f.valuation_at}','{sample_trade}');SELECT security.finish_operation_read();SET CONSTRAINTS ALL IMMEDIATE;", commit=False), 'gas_transport_financial_receipt')
+        definition = f.definition("synthetic_original_source_receipt")
+        version = f.record(definition)["versionId"]
+        body = {
+            **f.booking(
+                key="synthetic_original_source_receipt",
+                perspective="provider",
+                fee="0",
+                direction="receive",
+            ),
+            "entitlementId": definition["entitlementId"],
+            "capacityVersionId": version,
+        }
+        rejected(
+            lambda: f.call(
+                f"SELECT trading.synthetic_financial_bad_book_context('{f.catalog}',{literal(body)},"
+                f"'{body['contextId']}','{f.valuation_at}','{sample_trade}');SELECT security.finish_operation_read();SET CONSTRAINTS ALL IMMEDIATE;",
+                commit=False,
+            ),
+            "gas_transport_financial_receipt",
+        )
     finally:
         f.book = old_book
-    print('PASS independent fresh-booking seal rejects inconsistent original body context and actual certified financial source, without changing semantic retry coordinates.', flush=True)
+    print(
+        "PASS independent fresh-booking seal rejects inconsistent original body context and actual certified financial source, without changing semantic retry coordinates.",
+        flush=True,
+    )

@@ -110,7 +110,7 @@ automatic cluster expansion is provided by this view.
 ## Installation
 
 1. Apply migration 0366 and deploy compatible API, controller and risk-worker binaries. Register the controller and its authenticated manager endpoint using the existing automation setup. Register a dedicated risk-worker login for this pool in the same tenant and workspace.
-2. Render a service specification with `python3 tools/risk_worker_pool.py --profile /private/pool.json --output /private/service.json --stopped`. The profile takes `protocol` (`bounded_native_risk_pool_v1`), `id` (pool UUID), `image` (repository and SHA-256 digest), `architecture` (`arm64` or `amd64`), `replicas` (1 or 2), `databaseNetworkId`, `configSecretId`, `connectionSecretId` and `databaseRootSecretId`. Supply `configSecretName`, `connectionSecretName` and `databaseRootSecretName` alongside the corresponding IDs. Use the registered Swarm secret names from `docker secret inspect`. The container mount filenames are fixed by the renderer. Each eligible Linux worker node needs the label `openetrm.compute=risk` and capacity for a 1 CPU, 2 GiB reservation in addition to existing services and standalone containers.
+2. Render a service specification with `python3 -m tools.risk_worker_pool --profile /private/pool.json --output /private/service.json --stopped`. The profile takes `protocol` (`bounded_native_risk_pool_v1`), `id` (pool UUID), `image` (repository and SHA-256 digest), `architecture` (`arm64` or `amd64`), `replicas` (1 or 2), `databaseNetworkId`, `configSecretId`, `connectionSecretId` and `databaseRootSecretId`. Supply `configSecretName`, `connectionSecretName` and `databaseRootSecretName` alongside the corresponding IDs. Use the registered Swarm secret names from `docker secret inspect`. The container mount filenames are fixed by the renderer. Each eligible Linux worker node needs the label `openetrm.compute=risk` and capacity for a 1 CPU, 2 GiB reservation in addition to existing services and standalone containers.
 3. Supply the worker configuration, connection and database trust root as separate secrets. The settings file points to `/run/secrets/risk-worker.connection`. Network connections require `SSL Mode=VerifyFull;GSS Encryption Mode=Disable;Root Certificate=/run/secrets/database-root.pem`. The service supplies the Swarm task ID, slot and node ID to each process. The registered login authenticates the pool. These task labels identify workers within that trusted service.
 4. Using the installation's authenticated manager, create the reviewed service initially scaled to zero. Capture its exact service ID and the `Spec` returned by `GET /v1.47/services/{id}` on the same authenticated manager endpoint as the controller. An installation administrator registers it once in `automation.risk_pools(cluster_id,worker_login,service_id,approved_spec,maximum)`. Use the reviewed inspected JSON object for `approved_spec`, including the normalized image digest, command, labels, network and secret references. The installation owns this registration. API users cannot submit a Docker specification, choose an image or select a host endpoint.
 5. Assign `ScaleWorkerPool` and `ViewWorkerDiagnostics` to local roles as needed. Scaling also requires an unexpired installation operator registration with capability `ManageInfrastructure`. Neither new permission is assigned by the migration.
@@ -122,7 +122,7 @@ The controller compares the inspected service against its registered specificati
 With the repository SDK, PostgreSQL tools and Chromium available, run:
 
 ```sh
-python3 tools/run_preview.py --historical-pool-check --browser-check \
+python3 -m tools.run_preview --historical-pool-check --browser-check \
   --pg-bin "$PG_BIN" --dotnet "$DOTNET" --browser "$BROWSER"
 ```
 
@@ -131,7 +131,7 @@ The disposable preview starts two local worker processes and submits three indep
 The broader local workload check is:
 
 ```sh
-python3 tools/run_preview.py --risk-pool-workload-check --check \
+python3 -m tools.run_preview --risk-pool-workload-check --check \
   --pg-bin "$PG_BIN" --dotnet "$DOTNET"
 ```
 

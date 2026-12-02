@@ -1,10 +1,31 @@
 """A valid counterpart cannot disguise an unchanged predecessor as a new fact."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from point_trader_mark_fixture import literal
+from tools.point_trader_mark_fixture import literal
+
+if TYPE_CHECKING:
+    from tools.point_trader_mark_fixture import PointTraderMarkFixture
 
 
-def same_value_changed(f, sample, target, rejected):
+def same_value_changed(
+    f: PointTraderMarkFixture,
+    sample: dict[str, Any],
+    target: dict[str, str | None],
+    rejected: Callable[[Any, str], None],
+):
+    """Asserts a forged changed receipt cannot record an equal predecessor value.
+
+    Args:
+        f: Point trader mark fixture that runs the SQL.
+        sample: Recorded mark command whose receipt the forgery copies.
+        target: Mark target whose predecessor value the forged command repeats.
+        rejected: Asserts an action is refused with a given code.
+    """
     f.query("""CREATE FUNCTION market_data.synthetic_equal_point_change(catalog uuid,operation uuid,body jsonb,source uuid,at timestamptz,sample uuid)
  RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
  DECLARE prior market_data.point_trader_mark_commands;observation uuid=gen_random_uuid();event market_data.knowledge_events;
@@ -37,10 +58,18 @@ def same_value_changed(f, sample, target, rejected):
  ALTER FUNCTION market_data.synthetic_equal_point_change(uuid,uuid,jsonb,uuid,timestamptz,uuid) OWNER TO openetrm_security_owner;
  REVOKE ALL ON FUNCTION market_data.synthetic_equal_point_change(uuid,uuid,jsonb,uuid,timestamptz,uuid) FROM PUBLIC;
  GRANT EXECUTE ON FUNCTION market_data.synthetic_equal_point_change(uuid,uuid,jsonb,uuid,timestamptz,uuid) TO openetrm_runtime;""")
-    body = f.command('20', target=target)
+    body = f.command("20", target=target)
     before = f.publication_heads()
-    rejected(lambda: f.call(f"SELECT market_data.synthetic_equal_point_change('{f.catalog}','{uuid4()}',{literal(body)},"
-        f"'{f.market_context()}','{f.valuation_at}','{sample['operationId']}');SELECT security.finish_operation_read();SET CONSTRAINTS ALL IMMEDIATE;", profile='editor'),
-        'point_trader_mark_receipt')
+    rejected(
+        lambda: f.call(
+            f"SELECT market_data.synthetic_equal_point_change('{f.catalog}','{uuid4()}',{literal(body)},"
+            f"'{f.market_context()}','{f.valuation_at}','{sample['operationId']}');SELECT security.finish_operation_read();SET CONSTRAINTS ALL IMMEDIATE;",
+            profile="editor",
+        ),
+        "point_trader_mark_receipt",
+    )
     assert f.publication_heads() == before
-    print('PASS an independently linked observation/event/changed receipt cannot materialize an equal predecessor value.', flush=True)
+    print(
+        "PASS an independently linked observation/event/changed receipt cannot materialize an equal predecessor value.",
+        flush=True,
+    )

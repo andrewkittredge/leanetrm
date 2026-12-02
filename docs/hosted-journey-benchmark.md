@@ -69,7 +69,7 @@ For a repeatable synthetic pricing comparison, run the same benchmark at each
 application revision while no other qualification workload is running:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/postgresql-19/bin \
+python3 -m tools.run_preview --pg-bin /path/to/postgresql-19/bin \
   --dotnet /path/to/dotnet --blotter-stage-benchmark \
   --output /path/to/private-results/stages.json
 ```

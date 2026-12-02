@@ -1,34 +1,77 @@
 """The bounded fact-anchor upgrade refuses changed definer boundaries."""
+
 import json
-from assistant_context import check_guard, migration_body
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from tools.assistant_context import check_guard, migration_body
 
 
-def run_checks(query, migration, *, number='0223', guard='fact_anchor_upgrade', signatures=None, preserve_identity=False, private_copies=None):
+def run_checks(
+    query: Callable[..., Any],
+    migration: Path,
+    *,
+    number: str = "0223",
+    guard: str = "fact_anchor_upgrade",
+    signatures: list[str] | tuple | None = None,
+    preserve_identity: bool = False,
+    private_copies: dict[str, str] | None = None,
+):
+    """Checks migration `number` refuses drifted helpers and can keep their identity.
+
+    Args:
+        query: Runs SQL on the owned preview database and returns its text result.
+        migration: Migration file whose guard and body are checked.
+        number: Migration number the guard reports.
+        guard: Name of the migration's upgrade guard.
+        signatures: Guarded helper signatures; the two fact-anchor helpers when
+            omitted.
+        preserve_identity: Whether to also check that applying the migration
+            keeps each public helper's identity, grants and parsed dependencies.
+        private_copies: Private copy signature per public helper whose
+            implementation and authority must match it.
+    """
     changes = []
-    signatures=signatures or ('security.read_observation_facts(uuid,uuid,uuid[])',
-                              'security.observation_visibility_scope(uuid,uuid,uuid[])')
+    signatures = signatures or (
+        "security.read_observation_facts(uuid,uuid,uuid[])",
+        "security.observation_visibility_scope(uuid,uuid,uuid[])",
+    )
     for signature in signatures:
-        contract=json.loads(query(f"SELECT json_build_object('strict',proisstrict,'leakproof',proleakproof,'parallel',proparallel,'volatile',provolatile,'definer',prosecdef,'public',EXISTS(SELECT 1 FROM aclexplode(coalesce(proacl,acldefault('f',proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc WHERE oid='{signature}'::regprocedure;"))
-        strict='CALLED ON NULL INPUT' if contract['strict'] else 'STRICT'
-        leakproof='NOT LEAKPROOF' if contract['leakproof'] else 'LEAKPROOF'
-        parallel='UNSAFE' if contract['parallel']=='s' else 'SAFE'
-        volatility='VOLATILE' if contract['volatile']!='v' else 'STABLE'
-        security='INVOKER' if contract['definer'] else 'DEFINER'
-        public=f"REVOKE EXECUTE ON FUNCTION {signature} FROM PUBLIC;" if contract['public'] else f"GRANT EXECUTE ON FUNCTION {signature} TO PUBLIC;"
-        for change in (f"ALTER FUNCTION {signature} SET work_mem='64kB';",
-                       f"ALTER FUNCTION {signature} {strict};",
-                       f"ALTER FUNCTION {signature} {leakproof};",
-                       f"ALTER FUNCTION {signature} PARALLEL {parallel};",
-                       f"ALTER FUNCTION {signature} {volatility};",
-                       f"ALTER FUNCTION {signature} SECURITY {security};",
-                       public,
-                       f"ALTER FUNCTION {signature} OWNER TO openetrm_runtime;",
-                       f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic drift */ ');END$$;"):
+        contract = json.loads(
+            query(
+                f"SELECT json_build_object('strict',proisstrict,'leakproof',proleakproof,'parallel',proparallel,'volatile',provolatile,'definer',prosecdef,'public',EXISTS(SELECT 1 FROM aclexplode(coalesce(proacl,acldefault('f',proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc WHERE oid='{signature}'::regprocedure;"
+            )
+        )
+        strict = "CALLED ON NULL INPUT" if contract["strict"] else "STRICT"
+        leakproof = "NOT LEAKPROOF" if contract["leakproof"] else "LEAKPROOF"
+        parallel = "UNSAFE" if contract["parallel"] == "s" else "SAFE"
+        volatility = "VOLATILE" if contract["volatile"] != "v" else "STABLE"
+        security = "INVOKER" if contract["definer"] else "DEFINER"
+        public = (
+            f"REVOKE EXECUTE ON FUNCTION {signature} FROM PUBLIC;"
+            if contract["public"]
+            else f"GRANT EXECUTE ON FUNCTION {signature} TO PUBLIC;"
+        )
+        for change in (
+            f"ALTER FUNCTION {signature} SET work_mem='64kB';",
+            f"ALTER FUNCTION {signature} {strict};",
+            f"ALTER FUNCTION {signature} {leakproof};",
+            f"ALTER FUNCTION {signature} PARALLEL {parallel};",
+            f"ALTER FUNCTION {signature} {volatility};",
+            f"ALTER FUNCTION {signature} SECURITY {security};",
+            public,
+            f"ALTER FUNCTION {signature} OWNER TO openetrm_runtime;",
+            f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic drift */ ');END$$;",
+        ):
             changes.append((change, signature))
     check_guard(query, migration.read_text(), number, guard, changes)
 
     if preserve_identity:
-        selected=','.join("('"+signature+"','"+(private_copies or {}).get(signature,'')+"')" for signature in signatures)
+        selected = ",".join(
+            "('" + signature + "','" + (private_copies or {}).get(signature, "") + "')"
+            for signature in signatures
+        )
         query(f"""BEGIN;
           CREATE TEMP TABLE public_helper_identity AS
           SELECT signature,private_copy,p.oid,p.proowner,p.proacl,p.prosrc,p.prolang,p.prosecdef,p.proconfig,
@@ -67,4 +110,7 @@ def run_checks(query, migration, *, number='0223', guard='fact_anchor_upgrade', 
             THEN RAISE EXCEPTION 'Private helper implementation or authority changed';END IF;
            END LOOP;
           END$$;ROLLBACK;""")
-        print(f'PASS migration {number} preserves public helper identities, parsed dependencies and private implementation authority',flush=True)
+        print(
+            f"PASS migration {number} preserves public helper identities, parsed dependencies and private implementation authority",
+            flush=True,
+        )
