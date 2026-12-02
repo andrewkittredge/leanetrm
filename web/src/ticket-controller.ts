@@ -102,7 +102,8 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  let initialDescription:TicketDescription|undefined,descriptionRead:AbortController|undefined,descriptionSerial=0,descriptionPending=false,descriptionRefusal:string|undefined;
  const current=()=>alive&&o.actor()===owner;
  let drawnKey='',drawnSchedules:[ScheduleView|null,ScheduleView|null]=[null,null];
- let panel:SchedulePanel={schedule:null,quantityUnit:null,previous:null,summaries:[],links:[],errors:{},status:{kind:'current',text:entry?'Not previewed yet. The ticket previews the trade after each change.':'Reading the booked trade…'}};
+ let userInteracted=mode!=='new'||!!entry?.initialDraft;
+ let panel:SchedulePanel={schedule:null,quantityUnit:null,previous:null,summaries:[],links:[],errors:{},status:{kind:'current',text:entry?'Not previewed yet. Fill in the trade terms to preview.':'Reading the booked trade…'}};
  const choices:Record<string,TicketChoice[]>={},choiceErrors:Record<string,string>={},lookupErrors:Record<string,string>={},asked=new Map<string,number>();
  const retainedChoices=new Map<string,FieldValue>(),choiceEdits=new Map<string,number>();
  const clearedChoices=new Set<string>();
@@ -311,13 +312,17 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
     const r=await readField<{choices:TicketChoice[];startingValue?:TicketLookup|null;selectionConflict?:string}>('tickets/choices',{context:o.context(),draft:draft(),side,field:f.id},signal);
     if(signal.aborted||asked.get(key)!==n||!current())return;
     choices[key]=r.choices;delete choiceErrors[key];
-    if(r.selectionConflict&&choiceEdits.get(key)===edit){choiceErrors[key]=r.selectionConflict;later();return;}
+    if(r.selectionConflict&&choiceEdits.get(key)===edit){if(userInteracted)choiceErrors[key]=r.selectionConflict;later();return;}
     if(!term&&entry&&state&&choiceEdits.get(key)===edit&&!blocked()){
      const before=sent();state=resolveChoice(state,side,f.id,r.choices,retainedChoices.get(key),clearedChoices.has(key)?null:r.startingValue);retainedChoices.delete(key);
-     if(sent()!==before){state=nextPreview(state).state;bookable=undefined;cancelPreview();panel={...panel,sideGroups:undefined,sideGroupsReason:undefined,status:{kind:'updating',text:'Updating…'}};settle();void readChoices(dependents(side,f.id));}
+     if(sent()!==before){
+      state=nextPreview(state).state;bookable=undefined;cancelPreview();
+      if(userInteracted){panel={...panel,sideGroups:undefined,sideGroupsReason:undefined,status:{kind:'updating',text:'Updating…'}};settle();}
+      void readChoices(dependents(side,f.id));
+     }
     }
    }
-   catch(error){if(signal.aborted||asked.get(key)!==n)return;choices[key]=[];choiceErrors[key]=reasonOf(error);}
+   catch(error){if(signal.aborted||asked.get(key)!==n)return;choices[key]=[];if(userInteracted)choiceErrors[key]=reasonOf(error);}
    finally{if(choiceReads.get(key)===controller)choiceReads.delete(key);}
    later();
   }));
@@ -375,6 +380,7 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  // One change of the person's: it is drawn at once, any preview still out is outrun, and the draft previews once changes settle.
  function change(apply:(s:TicketState)=>TicketState,lists:'all'|[string|null,TicketField][],describe=false){
   if(!state||blocked()||!describe&&!descriptionReady())return;
+  userInteracted=true;
   try{state=nextPreview(apply({...state,notices:[]})).state;}
   catch(error){state={...state,notices:[reasonOf(error)]};draw();return;}
   bookable=undefined;cancelPreview();
@@ -429,8 +435,8 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
    for(const [key,controller] of choiceReads)if(key.startsWith(`${code}.`)){controller.abort();choiceReads.delete(key);}
    change(s=>removeSide(s,code),'all');
   },
-  preview:()=>void preview(),
-  book:()=>void book(),
+  preview:()=>{userInteracted=true;void preview();},
+  book:()=>{userInteracted=true;void book();},
   enter:(side,at,value)=>{
    if(!current()||!entryKey||!actions?.record.allowed||day?.pending.command||recording)return;
    day={side,day:at,values:{quantity:value},pending:new PendingCommand(definiteTicketRefusal),text:''};entries.set(entryKey,day);draw();
