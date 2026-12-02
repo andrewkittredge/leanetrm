@@ -2,7 +2,9 @@
 -- composition validated them. A running amendment whose source day was not a date, such as "2021-02-31" or "soon", failed
 -- with a server error, and one PostgreSQL reads but the composition does not, such as "infinity", was refused as a split.
 -- The split now reads a source day only as the composition does, an exact year-month-day date; any other day is left to
--- the composition's own refusal, so the amendment is refused as a new trade with the same terms is.
+-- the composition's own refusal, so the amendment is refused as a new trade with the same terms is. The swing budget and
+-- restatement checks of a shared period (D508) read the same days before the composition, so an amendment that states a
+-- day the composition does not read is left to the composition before either check runs.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';
@@ -33,7 +35,17 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
  -- A swing source's day that the composition does not read is the composition's own refusal, as for a new trade.
  IF source->>'deliveryFrom' IS NOT NULL AND trading.gas_source_day(source->>'deliveryFrom') IS NULL
   OR source->>'deliveryTo' IS NOT NULL AND trading.gas_source_day(source->>'deliveryTo') IS NULL THEN RETURN NULL;END IF;
- IF jsonb_typeof(successor)='object' AND trading.gas_source_day(source->>'deliveryTo')>(cut->>'termThrough')::date+1$a$)))
+ IF jsonb_typeof(successor)='object' AND trading.gas_source_day(source->>'deliveryTo')>(cut->>'termThrough')::date+1$a$))),
+  -- Any physical side's day the composition does not read is its refusal, before the budget choice or the restatement of a
+  -- shared period reads it.
+  ('trading.gas_swing_amendment_refusal(uuid,uuid,date,jsonb,jsonb)','460fcf0bd869774007df5087c8b832701da7fa50c1926404c1a0991aacde865b',jsonb_build_array(
+    jsonb_build_array($b$ SELECT coalesce(trading.gas_swing_budget_refusal(cut,body->'keptSwingPeriod',body->'swingRights'->0,$b$,
+     $a$ SELECT CASE WHEN EXISTS(SELECT FROM jsonb_array_elements(body->'physicalSides') p
+   WHERE p->>'deliveryFrom' IS NOT NULL AND trading.gas_source_day(p->>'deliveryFrom') IS NULL
+    OR p->>'deliveryTo' IS NOT NULL AND trading.gas_source_day(p->>'deliveryTo') IS NULL) THEN NULL
+ ELSE coalesce(trading.gas_swing_budget_refusal(cut,body->'keptSwingPeriod',body->'swingRights'->0,$a$),
+    jsonb_build_array($b$trading.gas_swing_restatement_refusal(catalog,trade,effective,cut,body) END)$b$,
+     $a$trading.gas_swing_restatement_refusal(catalog,trade,effective,cut,body) END) END$a$)))
  )v(signature,hash,changes) LOOP
   definition=pg_get_functiondef(to_regprocedure(target.signature));
   IF definition IS NULL OR encode(sha256(convert_to(definition,'UTF8')),'hex')<>target.hash
