@@ -8,7 +8,7 @@ test('a read-only risk calculation owns a cancellable request and reset fences i
  await evaluate(`(async()=>{
   window.pending=[];window.failures=[];
   const scope={context:{snapshotId:'synthetic-snapshot',contextId:'synthetic-context'},bookIds:['synthetic-book'],portfolioIds:[],tradeIds:null};
-  window.risk=(await import('/risk-view.js')).setupRisk({api:(path,body,signal)=>new Promise((resolve,reject)=>pending.push({path,body,signal,resolve,reject})),act:async work=>work(),busy:()=>false,zone:()=> 'UTC',profile:()=> 'synthetic-reader',canRun:()=>true,scope:()=>scope,onDenied(){failures.push('denied');},onChange(){}});
+  window.risk=(await import('/risk-view.js')).setupRisk({api:(path,body,signal)=>new Promise((resolve,reject)=>pending.push({path,body,signal,resolve,reject})),act:async work=>work(),busy:()=>false,zone:()=> 'UTC',profile:()=> 'synthetic-reader',canRun:()=>true,canRecordShockDefaults:()=>false,scope:()=>scope,onDenied(){failures.push('denied');},onChange(){}});
   window.loading=risk.calculate({...scope,parametric:{},bumps:[],stress:[]},false,{contextId:'synthetic-context'},'2026-01-01T00:00:00Z').catch(error=>failures.push(error.message));
   await new Promise(resolve=>setTimeout(resolve,25));
  })()`);
