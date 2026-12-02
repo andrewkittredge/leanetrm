@@ -657,7 +657,11 @@ async function loadBoard(){
   if(page!=='market'||contextDirty||!navigation||!select('snapshot').value)return;
   const owner=directory(),started=marketGeneration,scope=boardScope(),source={snapshotId:frame().id,context:historicalContext()};
   const current=()=>boardObserver===observer&&page==='market'&&!contextDirty&&navigation===owner&&started===marketGeneration&&scope===boardScope();
-  const reader=batchReads<string,CurveShape|string>({maximum:curvesPerRead,current,read:curves=>readCurveShapes(api,source,curves),
+  const reader=batchReads<string,CurveShape|string>({maximum:curvesPerRead,current,
+    read:async curves=>{
+      try{return await readCurveShapes(api,source,curves);}
+      catch(error){return new Map(curves.map(code=>[code,`Curve shape unavailable · ${errorMessage(error)}`]));}
+    },
     received:(read,curves)=>{
       const shapes=new Map(readShapes());for(const code of curves)shapes.set(code,read.get(code)??'Curve shape unavailable · the read did not return this curve');
       boardShapes={owner,scope,shapes};renderBrowse();renderMarketBoard();observe();
@@ -1699,7 +1703,7 @@ const tickets=productTickets({
  storage:storageTicket,
 });
 async function ticketBooked(tradeId:string):Promise<void>{if(tickets.active())await futures.bookedExternal(tradeId);}
-// A PPA's durable receipt gives the page back once the Blotter shows the trade's booked facts, before their values (D509).
+// A PPA's durable receipt gives the page back once the Blotter shows the trade's booked facts, before their values (D512).
 async function ppaBooked(receipt:PpaReceipt):Promise<boolean>{return tickets.active()?futures.bookedReleased(receipt):false;}
 const futures=setupFutures({lifecycle:()=>leaving(async()=>{if(contextDirty)await applyContext();await setPage('lifecycle');await lifecycle.load();},contextDirty?'discards':'page'),volSurface:openVolSurface,optionChain:openOptionChain,riskReportUrl:id=>riskReportAddress(id,{hosted:hostedPilot,example:exampleId}),narrow:()=>main.clientWidth<dockedGroupsFrom,assistant:{available:()=>can('UseAgents'),inPlace:kind=>assistant.draft(kind==='pivot'?askPivotText:askSelectionText),about:({reference})=>assistant.draft(askAboutText(reference))},window:{kind:'main',entry:{shown:newTradeShown,links:page=>pageAvailable(page,permissions),link:page=>navigate(page)()},example:exampleId as 'baseline'|'exchange',open:(url,target,features)=>window.open(url,target,features)},failed:showFailure,failureCleared:clearFailure,onViews:(listed,shown)=>{blotterViews={listed,shown};renderBlotterViews();},tickets,api,stream:(body,handlers,signal)=>streamBlotter((path,payload,abort)=>responseFor(path,payload,apiRoot,abort),body,handlers,signal),act,busy:()=>busy,updatesBlocked:()=>assistant.working(),canRunRisk:()=>permissions.includes('RunScenario'),canRecordShockDefaults:()=>can('SealMarketDefinitions')&&!historicalContext(),bookingUnavailableReason:()=>bookingFallback({contextDirty,view:knowledgeView(),canBook:permissions.includes('BookTrade')}),knowledge:knowledgeView,contextDirty:()=>contextDirty,zone:()=>prefs.timeZone,profile:()=>administrationScope+':'+currentProfile,onReadContext:(asOf,knownAt)=>showReadContext($('header-calculation-time'),{asOf,knownAt,zone:prefs.timeZone}),notice,curveListed:code=>!!navigation?.curves.some(c=>c.code===code),openCurve,reported:()=>assistant.sync(),unsavedChanged:()=>syncUnloadQuestion(),source:()=>{if(contextDirty)throw Error('Apply the changed market context first.');return {snapshotId:frame().id,convention:directory().futuresConvention,context:historicalContext()};}});
 // The contract panel beside the curve's chart and table: docked when the main area has the room and the assistant is closed, an overlay

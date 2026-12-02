@@ -199,10 +199,16 @@ internal static class GasParkCustodyWorkerChecks
     static async Task RequirePnlRefusal(NpgsqlConnection connection,PreviewDatabase database,InputFrame frame,ScheduleContext openingSource,ScheduleContext source,Guid book,Guid trade,CancellationToken ct)
     {
         var opening=frame with{Id=Guid.NewGuid(),At=frame.At.AddMinutes(-1),ContextId=openingSource.ContextId};
+        var openingKnownAt=openingSource.KnownAt??throw new Exception("Retain the exact certified P&L knowledge cut.");
+        var closingKnownAt=source.KnownAt??throw new Exception("Retain the exact certified P&L knowledge cut.");
+        var restated=SchedulePreview.ParseAt(openingKnownAt)==SchedulePreview.ParseAt(closingKnownAt);
         var request=new TradingPnlRequest(new(opening.Id,TradingBlotter.Convention,"retained",openingSource.ContextId),
             new(frame.Id,TradingBlotter.Convention,"retained",source.ContextId),[book],[],[trade],TradingPnlAccounting.Version1,
-            TradingPnlAttribution.OpeningGreeks,TradingPnlReport.SelectedBump,source.KnownAt??throw new Exception("Retain the exact certified P&L knowledge cut."),
-            new(TradingPnlReport.Roll,ClockChange.FrozenInputs,null),new(1,2,"0.000001","0.15","0.1"));
+            TradingPnlAttribution.OpeningGreeks,TradingPnlReport.SelectedBump,restated?closingKnownAt:null,
+            new(TradingPnlReport.Roll,ClockChange.FrozenInputs,null),new(1,2,"0.000001","0.15","0.1"))
+        {
+            Knowledge=restated?null:new(PnlKnowledge.Original,openingKnownAt,closingKnownAt)
+        };
         var refused=false;
         try
         {

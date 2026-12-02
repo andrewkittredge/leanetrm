@@ -1,5 +1,11 @@
 # Exact currency and price units (D438)
 
+The [FX reporting design](fx-reporting-design.md) selects the next consumer:
+explicit synthetic zero-basis FX curves and reporting-currency P&L, retaining
+native totals, historical evidence and separate commission reconciliation.
+Bookable hedges and market-forward/basis calibration are later phases. This
+design does not change the implemented boundary below.
+
 ## Implemented multi-currency scope and FX boundary
 
 Supported currency-denominated trades select compatible forward/index inputs and

@@ -81,7 +81,7 @@ export function setupPpa(options:Options){
  let directoryOffset=0,directoryTotal=0;
  // The book whose PPA trades the list shows, once loaded.
  let listed:string|undefined;
- // Whether a trade was saved since the catalog's cutoff was read (D509), and whether the person chose the cutoff the page reads at.
+ // Whether a trade was saved since the catalog's cutoff was read (D512), and whether the person chose the cutoff the page reads at.
  let stale=false,cutoffChosen=false;
  const commands=new Map<string,ReviewedPpaCommand>();
  const command=()=>{const key=options.actor();let p=commands.get(key);if(!p){p=new ReviewedPpaCommand(sessionStorage,'openetrm.ppa.request.'+key);commands.set(key,p);}return p;};
@@ -211,7 +211,7 @@ export function setupPpa(options:Options){
  function pendingView(){const c=command().command;show('ppa-pending',!!c?.uncertain);get('ppa-pending-body').textContent=c?.uncertain?evidenceText(c,{exactValues:true}):'';}
  async function send(){const holder=command(),c=holder.command;if(!c)throw Error('Review and confirm a request first.');const prior=holder.sending();pendingView();let receipt:PpaReceipt;try{receipt=durableReceipt(await options.api<Reply>(c.path,{...c.body,operationId:c.operationId}));holder.complete();pendingView();}catch(e){holder.failed((e as {code?:string}).code,prior);pendingView();throw e;}await saved(receipt,`Saved trade ${receipt.tradeId} · revision ${receipt.revision}.`);}
  // A saved trade leaves this page's catalog at a cutoff before it, so the page is stale until it reads the catalog again. When the Blotter
- // takes the trade over it shows it at once, and this page reads nothing the Blotter would hide; otherwise the page inspects it (D509).
+ // takes the trade over it shows it at once, and this page reads nothing the Blotter would hide; otherwise the page inspects it (D512).
  async function saved(receipt:PpaReceipt,note:string){show('ppa-ticket',false);show('ppa-termination',false);get('ppa-directory-note').textContent=note;stale=!cutoffChosen;if(await options.onBooked?.(receipt)){changedKnowledge();get('ppa-directory-note').textContent=note;return;}if(catalog)await inspectTrade(receipt.tradeId);}
  // Reads made at this page's cutoff first read the catalog again while the page is stale, so its directory never leaves out a saved trade.
  // Answers whether the read may go on: a page that changed meanwhile stays stale, and the read that asked stops.

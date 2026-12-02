@@ -23,6 +23,12 @@ same retained business facts and explicit capability boundaries.
 For a worked PPA example, follow the [PPA tester guide](docs/experimental-ppa-testing.md)
 for synthetic booking, graphical break-even pricing and settlement previews.
 
+Local implementation in progress: [P&L](docs/trading-pnl.md) supports original
+endpoint knowledge and common-cutoff restatement; the [FX baseline](docs/fx-reporting-design.md)
+has managed curve, cash and reporting consumers. FX report integration and full
+[lifecycle/population qualification](docs/pnl-lifecycle-qualification.md) remain
+open. This branch is not a deployed capability statement.
+
 The mandatory [instrument contract](docs/instrument-contracts.md) requires every
 financial product to derive from `Instrument`. Futures and exchange-traded options
 are the only Side-free products; all others must compose concrete Sides that own
@@ -446,7 +452,7 @@ statement reconciliation and financial-accounting work for each.
 - **Blotter:** booked positions appear while initial valuation runs, with bounded
   pricing memory and bounded parallel PPA, gas and swap calculations. A PPA
   booking gives the page back once saved, its booked row pending until its
-  values arrive (D509). Opening a
+  values arrive (D512). Opening a
   new future reads its current catalog without repricing the portfolio. PPA frame
   choices and discount receipts avoid repeating dense market inputs. The
   [automated journey benchmark](docs/hosted-journey-benchmark.md) measures fresh

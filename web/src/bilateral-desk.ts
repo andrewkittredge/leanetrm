@@ -76,6 +76,9 @@ export function setupBilateralDesk(o:Options){
    const date=add('Effective time · ',input('datetime-local'));date.step='1';date.before(userZone(o.zone()));
    const effectiveTime=zonedInput(date,o.zone,o.api);effectiveTime.set(new Date().toISOString());
    const until=input('date',previous?.valid_to??'');until.required=false;if(kind!=='confirmation')add('Expires on (exclusive)',until);
+   const syncExpiry=()=>{const startDay=date.value.slice(0,10);until.min=startDay||'';until.setCustomValidity(kind!=='confirmation'&&startDay&&until.value&&until.value<=startDay?'Expires on must be after Effective time.':'');};
+   for(const c of [date,until]){c.addEventListener('input',syncExpiry);c.addEventListener('change',syncExpiry);}
+   syncExpiry();
    const code=input('text',previous?.code),name=input('text',previous?.name),type=input('text',previous?.agreement_type);
    const procedure=picker(['written','oral','signed_contract'],x=>x,labelText),notes=element('textarea'),pdf=input('file');pdf.accept='application/pdf';pdf.required=false;
    if(kind==='agreement'){add('Agreement code',code);code.disabled=!!previous;add('Name',name);add('Agreement type',type);add('Confirmation procedure',procedure);

@@ -45,6 +45,7 @@ public sealed partial record FuturesOptionInstrument
         var margins=PhysicalFuturesOptionModel.RequiredMarginOccurrences(Series.Terms,selected.Margin,context.CalculationAt,reference.Policy);
         var physical=GasDeliveryExchange.RequiredDiscounts(DeliveryPaymentId(selected),gas,context.CalculationAt);
         return new(Id,PhysicalOptionPolicy.Version,[..new[]{reference.Underlying,gas.Mark}.Distinct()],UnitQuantity.Specification,Currency){
+            ValueBasis=ValuationValueBasis.CurrentPresentValue,
             // The selected economic consumer redeclares at its event clock. A
             // generic frozen-clock child cannot invent new margin-due inputs.
             Time=ValuationTimeDependency.Pinned,

@@ -37,8 +37,9 @@ export function ratchetBands(entry:StorageEntry):RatchetBand[]{
 }
 
 type Body={bookId:string;legalEntityId:string;legalEntityRevision:number;counterpartyId:string;counterpartyRevision:number;reason:string;terms:Record<string,unknown>};
-/** The booking a complete entry asks for, or the first thing it still lacks, in the order the ticket lists its fields. */
-export function storageCommand(catalog:StorageCatalog,entry:StorageEntry):{ok:true;body:Body}|{ok:false;reason:string}{
+type Refusal={ok:false;reason:string};
+/** Economic terms shared by draft pricing and booking. */
+function storageTerms(catalog:StorageCatalog,entry:StorageEntry):{ok:true;terms:Record<string,unknown>}|Refusal{
  const e=Object.fromEntries(storageFields.map(f=>[f,(entry.fields[f]??'').trim()])) as Record<StorageField,string>;
  const no=(reason:string)=>({ok:false as const,reason});
  const required:[boolean,string][]=[
@@ -54,20 +55,38 @@ export function storageCommand(catalog:StorageCatalog,entry:StorageEntry):{ok:tr
   [!!e.fuelBasis,'Choose how fuel is retained.'],
   [!!e.termFrom,'Enter the first gas day.'],[!!e.termTo,'Enter the day the term ends.'],[!!e.clock,'Choose the gas-day clock.'],[!!e.gasDayStart,'Enter when the gas day starts.'],
   [!!e.injectionCharge,'Enter the injection charge; zero is stated, not assumed.'],[!!e.withdrawalCharge,'Enter the withdrawal charge; zero is stated, not assumed.'],
-  [!!e.monthlyCapacityCharge,'Enter the monthly capacity charge; zero is stated, not assumed.'],[!!e.paymentDays,'Enter the payment days.'],
-  [!!e.book,'Choose the book.'],[!!e.legalEntity,'Choose the legal entity.'],[!!e.counterparty,'Choose the counterparty.'],[!!e.reason,'Enter the reason for the booking.']];
+  [!!e.monthlyCapacityCharge,'Enter the monthly capacity charge; zero is stated, not assumed.'],[!!e.paymentDays,'Enter the payment days.']];
  const lacking=required.find(([given])=>!given);if(lacking)return no(lacking[1]);
  const curve=catalog.curves.find(c=>c.code===e.injectionCurve);if(!curve)return no('Choose the injection curve.');
  const start=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(e.gasDayStart);if(!start)return no('Enter when the gas day starts as hours and minutes.');
  if(!/^\d+$/.test(e.paymentDays))return no('Enter the payment days as a whole number.');
- const [legalEntityId,legalEntityRevision]=JSON.parse(e.legalEntity) as [string,number],[counterpartyId,counterpartyRevision]=JSON.parse(e.counterparty) as [string,number];
  const pay=catalog.payment;
- return {ok:true,body:{bookId:e.book,legalEntityId,legalEntityRevision,counterpartyId,counterpartyRevision,reason:e.reason,terms:{
+ return {ok:true,terms:{
   ...(e.facilityProfileId?{facilityProfileId:e.facilityProfileId}:{}),definitionRevisionId:catalog.definitionRevisionId,referenceCatalogId:catalog.referenceCatalogId,referenceRevisionId:catalog.referenceRevisionId,
   quantity:curve.quantity,injectionCurve:e.injectionCurve,withdrawalCurve:e.withdrawalCurve,minimumInventory:e.minimumInventory,maximumInventory:e.maximumInventory,
   ratchets:ratchetBands(entry),injectionFuel:e.injectionFuel,withdrawalFuel:e.withdrawalFuel,ratchetBasis:e.ratchetBasis,flowPolicy:e.flowPolicy,fuelBasis:e.fuelBasis,
   openingInventory:e.openingInventory,terminalMinimum:e.terminalMinimum,terminalMaximum:e.terminalMaximum,
   injectionCharge:e.injectionCharge,withdrawalCharge:e.withdrawalCharge,monthlyCapacityCharge:e.monthlyCapacityCharge,
   termFrom:e.termFrom,termTo:e.termTo,clock:e.clock,dayStartMinute:Number(start[1])*60+Number(start[2]),
-  paymentRule:{frequency:pay.frequency,rule:pay.rule,days:Number(e.paymentDays),dayOfMonth:null,dayBasis:pay.dayBasis,shortMonth:null,adjustment:pay.adjustment,calendar:null,implementation:pay.implementation}}}};
+  paymentRule:{frequency:pay.frequency,rule:pay.rule,days:Number(e.paymentDays),dayOfMonth:null,dayBasis:pay.dayBasis,shortMonth:null,adjustment:pay.adjustment,calendar:null,implementation:pay.implementation}}};
+}
+
+/** Draft pricing sends no booking identity, book or parties. Search policy and grid are explicit choices. */
+export function storagePreview(catalog:StorageCatalog,entry:StorageEntry,implementation:string,inventoryStep:string):
+ {ok:true;body:{terms:Record<string,unknown>;search:{implementation:string;inventoryStep:string}}}|Refusal{
+ const terms=storageTerms(catalog,entry);if(!terms.ok)return terms;
+ if(!catalog.policies.planSearches.includes(implementation))return{ok:false,reason:'Choose the plan search.'};
+ if(!inventoryStep.trim())return{ok:false,reason:'Enter the inventory step.'};
+ return{ok:true,body:{terms:terms.terms,search:{implementation,inventoryStep:inventoryStep.trim()}}};
+}
+
+/** The booking a complete entry asks for, with the same terms as its draft price. */
+export function storageCommand(catalog:StorageCatalog,entry:StorageEntry):{ok:true;body:Body}|Refusal{
+ const terms=storageTerms(catalog,entry);if(!terms.ok)return terms;
+ const field=(name:StorageField)=>(entry.fields[name]??'').trim();
+ for(const [name,reason] of [['book','Choose the book.'],['legalEntity','Choose the legal entity.'],['counterparty','Choose the counterparty.'],['reason','Enter the reason for the booking.']] as const)
+  if(!field(name))return{ok:false,reason};
+ const [legalEntityId,legalEntityRevision]=JSON.parse(field('legalEntity')) as [string,number],
+  [counterpartyId,counterpartyRevision]=JSON.parse(field('counterparty')) as [string,number];
+ return{ok:true,body:{bookId:field('book'),legalEntityId,legalEntityRevision,counterpartyId,counterpartyRevision,reason:field('reason'),terms:terms.terms}};
 }

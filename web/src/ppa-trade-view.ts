@@ -17,7 +17,7 @@ export async function readPpaView(api:Api,context:Record<string,unknown>,h:Holdi
  return readPpaTerms(api,context,h,knownAt,{instrument:h.instrumentReference,quantity:`${h.quantity} ${h.unit}`,valuation:[['Value measure','Value excluding overdue cash'],['Pending meter readings',policy]]},manage);
 }
 /**
- * A PPA a booking made, from its booked facts while the Blotter values it (D509): its retained terms and history at the facts' cutoff.
+ * A PPA a booking made, from its booked facts while the Blotter values it (D512): its retained terms and history at the facts' cutoff.
  * The valuation's own rows, its measure and pending-actuals policy, are the valued position's to state.
  */
 export function readBookedPpaView(api:Api,context:Record<string,unknown>,fact:PositionFact,knownAt:string,manage?:()=>void):Promise<DetailRead>{

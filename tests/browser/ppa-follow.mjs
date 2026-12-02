@@ -1,6 +1,6 @@
 import {bookingSession,checkSwapped,headerCutoff,noPendingDetails} from './booking-release.mjs';
 
-// Where a booking's trade is followed (D509): not past the Blotter left mid-valuation, nor into a pivot's rows, and through three pages
+// Where a booking's trade is followed (D512): not past the Blotter left mid-valuation, nor into a pivot's rows, and through three pages
 // of booked facts at most, whatever books the view selects.
 export async function run(a){
  const {evaluate,wait,check,click,set,idle}=a;

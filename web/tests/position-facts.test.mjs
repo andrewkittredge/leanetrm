@@ -72,7 +72,7 @@ test('custody keeps its retained subtype and custody quantity in mixed fact page
  assert.deepEqual(readPositionFacts(page([custody],1,null),1).positions,[custody]);
 });
 
-// D509: a read that follows a booking reads at most a bounded number of pages for its trade, and never keeps the selection whole.
+// D512: a read that follows a booking reads at most a bounded number of pages for its trade, and never keeps the selection whole.
 const traded=(trade,binding)=>({...fact(binding),tradeId:trade});
 const pages=(total,size,trade,at)=>Array.from({length:Math.ceil(total/size)},(_,p)=>{
  const positions=Array.from({length:Math.min(size,total-p*size)},(_,i)=>p*size+i===at?traded(trade,'booked'):traded('other-'+(p*size+i),'binding-'+(p*size+i)));

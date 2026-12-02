@@ -57,7 +57,7 @@ export function appendPositionFacts(current:PositionFacts,value:unknown,limit:nu
  return{...current,positions,nextOffset:next.nextOffset};
 }
 
-/** How a read that follows a booking found the booked trade in its facts (D509). */
+/** How a read that follows a booking found the booked trade in its facts (D512). */
 export type BookedFacts={state:'shown'|'beyond'|'absent';facts:PositionFacts};
 /**
  * The facts of a read that follows a booking: further pages after the first while they do not hold the trade, `pages` pages in all at

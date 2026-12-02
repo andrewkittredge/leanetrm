@@ -56,13 +56,19 @@ export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'t
   status.className='outlook-asof';status.setAttribute('role','status');
   const first=el('input'),end=el('input'),period=el('select'),pipeline=el('select'),entitlement=el('select');first.type=end.type='date';first.required=end.required=true;
   first.id='outlook-from';end.id='outlook-to';period.id='outlook-period';first.value=from;end.value=to;period.add(new Option('Gas day','day'));period.add(new Option('Month','month'));period.value=level;
+  const syncOutlookDates=()=>{end.min=first.value||'';end.setCustomValidity(first.value&&end.value&&end.value<=first.value?'To gas day must be after From gas day.':'');};
+  for(const c of [first,end]){c.addEventListener('input',syncOutlookDates);c.addEventListener('change',syncOutlookDates);}
+  syncOutlookDates();
   field(bar,'Pipeline',pipeline);field(bar,'From gas day',first);field(bar,'To gas day (exclusive)',end);field(bar,'Group by',period);
   const read=el('button','Show usage');read.type='submit';read.id='outlook-read';bar.append(read);
-  function range(offset:number,count:number,by:string){first.value=monthStart(context.effectiveOn,offset);end.value=monthStart(context.effectiveOn,offset+count);period.value=by;bar.requestSubmit();}
+  function range(offset:number,count:number,by:string){first.value=monthStart(context.effectiveOn,offset);end.value=monthStart(context.effectiveOn,offset+count);syncOutlookDates();period.value=by;bar.requestSubmit();}
   ranges.append(button('Current month',()=>range(0,1,'day')),button('Next three months',()=>range(1,3,'month')));head.append(heading,ranges);
   const capacityControls=el('div'),capacityWindow=el('div'),capacityFirst=el('input'),capacityEnd=el('input');
   capacityControls.className='outlook-capacity-controls';capacityWindow.className='outlook-capacity-window';capacityWindow.hidden=!entitlementId;
   capacityFirst.type=capacityEnd.type='date';capacityFirst.value=capFrom;capacityEnd.value=capTo;
+  const syncCapacityDates=()=>{capacityEnd.min=capacityFirst.value||'';capacityEnd.setCustomValidity(!capacityWindow.hidden&&capacityFirst.value&&capacityEnd.value&&capacityEnd.value<=capacityFirst.value?'Capacity to must be after Capacity from.':'');};
+  for(const c of [capacityFirst,capacityEnd]){c.addEventListener('input',syncCapacityDates);c.addEventListener('change',syncCapacityDates);}
+  syncCapacityDates();
   field(capacityControls,'Transport entitlement',entitlement);entitlement.setAttribute('aria-label','Transport entitlement');
   field(capacityWindow,'Capacity from (UTC)',capacityFirst);field(capacityWindow,'Capacity to (UTC, exclusive)',capacityEnd);
   capacityWindow.append(button('Apply dates',()=>bar.requestSubmit()));capacityControls.append(capacityWindow);

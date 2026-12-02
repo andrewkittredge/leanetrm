@@ -30,17 +30,19 @@ numerical versions. Basis side IDs are request-local and do not redefine stored
 sides.
 
 The transport receipt's `discountInputs` contains `curves`, `snapshots` and
-`payments`. Curve definitions and market-context coordinates appear once;
-each payment retains its factor, timing, source, selected pillars and exact
-curve/snapshot identities. Unrelated market observations are not repeated for
-every payment. Conflicting contents under one discount mapping or snapshot identity
-refuse the projection. The shared presentation also serves P&L evidence;
-durable discount facts and calculation inputs retain their existing contracts.
+`payments`. Curve definitions and market-context coordinates appear once per
+exact `(snapshotId, definitions)` revision; each payment retains its factor,
+timing, source, selected pillars and exact curve/snapshot/definitions
+identities. Unrelated market observations are not repeated for every payment.
+Conflicting inputs or knowledge under one discount mapping or snapshot identity
+refuse the projection. The shared presentation also serves P&L and portfolio
+risk evidence (`discountInputs` and `instantDiscountInputs`); durable discount
+facts and calculation inputs retain their existing contracts.
 
 A synthetic response check covers two cash Sides with 60 monthly payments
 each, 400 selected market observations and two discount pillars. The repeated
 representation exceeded the unchanged 8 MiB limit at 34,421,524 bytes; the
-compact receipt uses 243,392 bytes. This measures serialized evidence size,
+compact receipt uses 257,672 bytes. This measures serialized evidence size,
 not full pricing latency. Exact break-even numerical checks and response-limit
 checks remain separate from hosted qualification.
 

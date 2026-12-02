@@ -269,8 +269,10 @@ def run_option_checks(url, query, manifest):
     cutoff = c.call('options/catalog', context)['context']['knownAt']
     endpoint = lambda f: {'snapshotId': f['id'], 'convention': TRADING, 'knowledgeMode': 'at'}
 
-    def pnl(trade):
-        return c.call('portfolio/pnl/run', {'opening': endpoint(earlier), 'closing': endpoint(frame), 'knownAt': cutoff, 'bookIds': [book], 'portfolioIds': [],
+    def pnl(trade, mode='restated_v1'):
+        return c.call('portfolio/pnl/run', {'opening': endpoint(earlier), 'closing': endpoint(frame), 'knownAt': None,
+                                            'knowledge': {'mode': mode, 'openingKnownAt': catalog['context']['knownAt'] if mode == 'original_endpoints_v1' else cutoff, 'closingKnownAt': cutoff},
+                                            'pricingPolicy': policies['pricingPolicy'], 'bookIds': [book], 'portfolioIds': [],
                                             'tradeIds': [trade], 'accountingPolicy': policies['accounting'], 'attributionPolicy': policies['attribution'],
                                             'factorPolicy': policies['factors'], 'factorBump': policies['factorBump']['offered'],
                                             'time': {'mode': 'one_calendar_day_model_decay_v1', 'policy': policies['clockPolicy'], 'clock': clock}},
@@ -284,6 +286,15 @@ def run_option_checks(url, query, manifest):
           and all(Fraction(totals(with_fee)[k]['amount']) == Fraction(totals(without)[k]['amount']) for k in ('economicPnl', 'cash', 'priorCash'))
           and len(fee_rows) == 1 and fee_rows[0]['state'] == 'cash_only' and Fraction(fee_rows[0]['values']['economicPnl']['amount']) == 0,
           (totals(with_fee), totals(without), fee_rows))
+    for mode in ('original_endpoints_v1', 'restated_v1'):
+        bridge = pnl(charged['tradeId'], mode)['commissions']
+        row, = bridge['rows']
+        values = tuple(Fraction(row[k]['amount']) for k in ('openingUnpaid', 'priorKnowledgeAdjustment', 'periodDeterminations', 'periodReversals',
+                                                          'periodPayments', 'closingUnpaid', 'openingPaid', 'closingPaid'))
+        check(f'{mode}: native fee bridge reconciles original charge and payment without changing gross P&L',
+              bridge['openingComplete'] and bridge['closingComplete'] and values == (0, 0, -1, 0, -1, 0, 0, -1), bridge)
+    check('undetermined fees are visibly incomplete in the public report',
+          not without['commissions']['closingComplete'] and without['commissions']['rows'] == [], without['commissions'])
     from check_commission_cash_ledger_upgrade import run_checks as check_ledger_upgrade
     source = c.call('options/catalog', context)['context']
     check_ledger_upgrade(query, manifest, source, frame['at'], book, charged['tradeId'], held['commissions'][0]['cash'], charged['premiumInstrumentId'])

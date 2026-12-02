@@ -1,7 +1,8 @@
 import {entryFacts,facilityCurveChoice,structuredFields,type EntryGroup,type FacilityActivity} from './structured-entry.js';
 import {trackEdits} from './edit-tracking.js';
-import {drawRatchets} from './gas-storage-charts.js';
-import {ratchetBands,storageChoices,storageCommand,storageFields,type Choice,type RatchetRow,type StorageCatalog,type StorageEntry,type StorageField} from './gas-storage-ticket-model.js';
+import {drawPath,drawRatchets} from './gas-storage-charts.js';
+import {storagePathTable,storageSearchNames,type StorageProposal} from './gas-storage-path.js';
+import {ratchetBands,storageChoices,storageCommand,storagePreview,storageFields,type Choice,type RatchetRow,type StorageCatalog,type StorageEntry,type StorageField} from './gas-storage-ticket-model.js';
 import {publicText,displayName,referenceName,distinctChoices} from './market-view.js';
 import {bookingAllowed} from './new-trade.js';
 import {structuredTicketBooking} from './structured-ticket-booking.js';
@@ -43,7 +44,7 @@ const layout:readonly EntryGroup<StorageField>[]=[
 export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};historical:()=>boolean;actor:()=>string;facilityActivity?:FacilityActivity;onBooked:(tradeId:string)=>Promise<void>}){
  const root=document.getElementById('gas-storage-page')!;root.classList.add('option-ticket','structured-entry');root.dataset.ownControls='';
  const status=el('p','side-panel-status');status.setAttribute('role','status');
- const form=el('form'),fields=el('fieldset','option-fields'),edits=trackEdits(form);
+ const form=el('form'),fields=el('fieldset','option-fields'),edits=trackEdits(form,['#storage-price-result']);
  const {controls,captions,sections,setProfile,syncActivity}=structuredFields(fields,'storage',layout,o.facilityActivity);
  const table=el('div','storage-ratchets'),add=el('button','secondary','Add ratchet band'),chart=el('div'),trader=fact('Trader','—');
  const limits=el('div','storage-limits'),editor=el('div','storage-ratchet-editor'),range=el('div','entry-point');
@@ -55,6 +56,10 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
  sections.get('Capacity fee and payment')!.append(fact('Payment rule','Monthly, unadjusted'),soon('Discounting','Payments are valued undiscounted until a discount curve can be chosen here.'));
  sections.get('Trade')!.append(trader);
  const submit=el('button',undefined,'Book storage contract');submit.type='submit';submit.id='storage-book-submit';
+ const priceSection=el('section'),priceTitle=el('h3',undefined,'Draft price'),search=el('select'),priceStep=el('input'),price=el('button','secondary','Price storage'),priceStatus=el('p','field-help'),priceResult=el('div');
+ search.id='storage-price-search';priceStep.id='storage-price-step';priceStep.inputMode='decimal';price.id='storage-price';price.type='button';priceResult.id='storage-price-result';priceStatus.setAttribute('role','status');
+ const searchLabel=el('label',undefined,'Plan search'),priceStepLabel=el('label',undefined,'Inventory step');searchLabel.htmlFor=search.id;priceStepLabel.htmlFor=priceStep.id;
+ priceSection.append(priceTitle,searchLabel,search,priceStepLabel,priceStep,price,priceStatus,priceResult);sections.get('Trade')!.before(priceSection);
  const booking=el('div','option-booking'),said=el('p','field-help');said.id='storage-booking-status';said.setAttribute('role','status');
  const check=el('button','secondary','Check booking status'),retry=el('button','secondary','Retry the original booking');check.type=retry.type='button';check.id='storage-check';retry.id='storage-retry';
  booking.append(el('p','field-help','The plan of injections and withdrawals is proposed and recorded on the booked contract, in its Details.'),submit,check,retry,said);
@@ -63,7 +68,9 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
   storageKey:'gas-storage-ticket-request:',bookPath,statusPath:'gas-storage/status',knownRejection:definite,
   workingMessage:'Return to working data to book a storage contract.',successMessage:'Contract booked.',changed:sync,clearEdits:edits.clear,status:said,
  });
- let catalog:Catalog|undefined,rows:{line:HTMLElement;upTo:HTMLInputElement;injection:HTMLInputElement;withdrawal:HTMLInputElement}[]=[];
+ let catalog:Catalog|undefined,rows:{line:HTMLElement;upTo:HTMLInputElement;injection:HTMLInputElement;withdrawal:HTMLInputElement}[]=[],pricing:AbortController|undefined,
+  priceGeneration=0,disposePrice:(()=>void)|undefined;
+ function clearPrice(){priceGeneration++;pricing?.abort();pricing=undefined;disposePrice?.();disposePrice=undefined;priceResult.replaceChildren();priceStatus.textContent='';}
 
  const ratchets=():RatchetRow[]=>rows.map(r=>({upTo:r.upTo.value,injection:r.injection.value,withdrawal:r.withdrawal.value}));
  const entry=():StorageEntry=>({fields:Object.fromEntries(storageFields.map(f=>[f,controls[f].value])),ratchets:ratchets()});
@@ -76,10 +83,10 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
   }
   const upTo=cell('upTo','Upper inventory'),injection=cell('injection','Daily injection limit'),withdrawal=cell('withdrawal','Daily withdrawal limit');
   const remove=el('button','secondary','Remove');remove.type='button';
-  remove.onclick=()=>{const i=rows.findIndex(r=>r.line===line);rows.splice(i,1);line.remove();edits.mark();draw();(rows[i]?.injection??add).focus();};
+  remove.onclick=()=>{clearPrice();const i=rows.findIndex(r=>r.line===line);rows.splice(i,1);line.remove();edits.mark();draw();(rows[i]?.injection??add).focus();};
   line.append(remove);table.append(line);rows.push({line,upTo,injection,withdrawal});
  }
- add.onclick=()=>{addRow();edits.mark();draw();};
+ add.onclick=()=>{clearPrice();addRow();edits.mark();draw();};
  function fill(field:StorageField,choices:readonly Choice[]){
   const select=controls[field] as HTMLSelectElement,value=select.value;
   select.replaceChildren(new Option('Choose…',''),...distinctChoices(choices).map(c=>new Option(publicText(c.label),c.value)));
@@ -107,8 +114,9 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
  }
  function sync(){
   const held=bookingRequest.pending(),sending=bookingRequest.busy();
-  fields.disabled=!catalog||held||sending;
-  submit.disabled=!catalog?.facilityProfiles?.some(p=>p.kind==='storage')||!bookingAllowed(catalog).enabled||held||sending;
+  fields.disabled=!catalog||held||sending||!!pricing;
+  submit.disabled=!catalog?.facilityProfiles?.some(p=>p.kind==='storage')||!bookingAllowed(catalog).enabled||held||sending||!!pricing;
+  price.disabled=!catalog||held||sending||!!pricing;
   check.hidden=retry.hidden=!held;check.disabled=retry.disabled=sending;
  }
  controls.injectionCurve.disabled=controls.withdrawalCurve.disabled=true;
@@ -132,7 +140,24 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
   for(const band of p?.ratchets??[]){addRow();const r=rows[rows.length-1];r.upTo.value=band.upper;r.injection.value=band.maximumDailyInjection;r.withdrawal.value=band.maximumDailyWithdrawal;}
   if(!rows.length)addRow();draw();
  };
- form.addEventListener('change',draw);form.addEventListener('input',event=>{if((event.target as HTMLElement).tagName==='INPUT')draw();});
+ form.addEventListener('change',event=>{if(!priceResult.contains(event.target as Node)){clearPrice();draw();}});
+ form.addEventListener('input',event=>{if((event.target as HTMLElement).tagName==='INPUT'&&!priceResult.contains(event.target as Node)){clearPrice();draw();}});
+ price.onclick=()=>void(async()=>{
+  if(!catalog||pricing||bookingRequest.pending())return;
+  const command=storagePreview(catalog,entry(),search.value,priceStep.value);if(!command.ok){priceStatus.textContent=command.reason;return;}
+  clearPrice();const generation=priceGeneration,actor=o.actor(),snapshotId=o.source().snapshotId,abort=new AbortController();pricing=abort;sync();priceStatus.textContent='Pricing the daily plan…';
+  const current=()=>generation===priceGeneration&&actor===o.actor()&&snapshotId===o.source().snapshotId&&!o.historical();
+  try{
+   const result=await o.api<StorageProposal>('gas-storage/preview',{context:{snapshotId,convention:storageConvention,knowledgeMode:'current'},...command.body},abort.signal);
+   if(!current())return;
+   const summary=el('p','field-help',`Planned contract value: ${result.presentValue} ${result.currency}, including capacity charges. Undiscounted.`),drawing=el('div'),daily=el('div');
+   priceResult.append(summary,drawing,daily);const values=entry(),unit=storageChoices(catalog,values).unit??'';
+   drawPath(drawing,{title:'Proposed daily inventory and flows',minimum:values.fields.minimumInventory!,maximum:values.fields.maximumInventory!,edges:ratchetBands(values).map(b=>b.upper),unit,per:'day',
+    steps:result.path.map(d=>({label:d.gasDay,injection:d.injection,withdrawal:d.withdrawal,opening:d.opening,closing:d.closing,band:d.band}))});
+   disposePrice=storagePathTable(daily,'storage-draft-daily',result.path,unit);priceStatus.textContent='Draft priced. Booking and adoption of its plan are separate actions.';
+  }catch(error){if(current())priceStatus.textContent=error instanceof Error?error.message:String(error);}
+  finally{if(current()){pricing=undefined;sync();}}
+ })();
  form.onsubmit=event=>{
   event.preventDefault();
   if(!catalog||bookingRequest.pending())return;
@@ -143,6 +168,7 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
  retry.onclick=()=>void bookingRequest.retry();
  check.onclick=()=>void bookingRequest.check();
  function reset(){
+  clearPrice();search.replaceChildren();priceStep.value='';
   bookingRequest.reset();catalog=undefined;form.reset();setProfile(undefined);range.replaceChildren();range.hidden=true;
   for(const field of storageFields){
    const control=controls[field];if(control instanceof HTMLSelectElement)control.replaceChildren();
@@ -161,6 +187,7 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
    try{read=await o.api<Catalog>('gas-storage/catalog',{snapshotId:view.snapshotId,convention:storageConvention,knowledgeMode:'current'});}catch(error){if(bookingRequest.current(view))throw error;return;}
    if(!bookingRequest.current(view))return;
    catalog=read;
+   search.replaceChildren(new Option('Choose…',''),...read.policies.planSearches.map(code=>new Option(storageSearchNames[code]??code,code)));
    const partyChoices=(list:Trader[])=>list.map(p=>({value:JSON.stringify([p.id,p.revision]),label:`${referenceName(p.name,p.code)} · revision ${p.revision}`}));
    fill('clock',read.clocks.map(code=>({value:code,label:code})));
    fill('ratchetBasis',named(read.policies.ratchetBases));fill('flowPolicy',named(read.policies.flowPolicies));fill('fuelBasis',named(read.policies.fuelBases));

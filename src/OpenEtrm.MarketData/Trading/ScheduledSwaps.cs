@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using OpenEtrm.MarketData.Risk;
 using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.MarketData.Trading;
@@ -6,6 +7,8 @@ namespace OpenEtrm.MarketData.Trading;
 [EconomicDefinition("ScheduledFinancialSwap_v2")]
 public sealed record ScheduledFinancialSwap:SidedInstrument
 {
+    public override UnitPricingContract Declare(UnitValuationContext context)=>base.Declare(context) with
+    {ValueBasis=Discounting?ValuationValueBasis.CurrentPresentValue:ValuationValueBasis.Unqualified};
     public const string Implementation="whole_term_scheduled_financial_swap_v1";
     [IdentityField]public bool Discounting { get; }
     public Side First=>Sides[0].Side;

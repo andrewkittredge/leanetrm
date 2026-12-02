@@ -171,8 +171,15 @@ public sealed partial class SwapStore(PreviewDatabase database)
   if(quantity.Amount.CompareTo(default)<=0)throw Error("swap_quantity","Trade quantity must be positive; each membership specifies pay/receive direction.");
   return(instrument,quantity);
  }
- private Task<CurrencyDiscountCurve?> Discount(NpgsqlConnection connection,PreviewData data,InputFrame frame,ReferenceKey currency,CancellationToken ct)=>
-  CurrencyDefault(connection,manifest.CatalogId,data,frame,currency,ct);
+ private Task<CurrencyDiscountCurve?> Discount(NpgsqlConnection connection,PreviewData data,InputFrame frame,ReferenceKey currency,CancellationToken ct,SwapReadInputs? inputs=null)=>
+  inputs is null?CurrencyDefault(connection,manifest.CatalogId,data,frame,currency,ct):
+   inputs.Discount(connection,data,frame,currency,()=>CurrencyDefault(connection,manifest.CatalogId,data,frame,currency,ct),ct);
+ private Task<ScheduleContext> ReadContext(NpgsqlConnection connection,InputFrame frame,CancellationToken ct,SwapReadInputs? inputs=null)
+ {
+  if(frame.ContextId is not {} contextId)throw Error("swap_context","Pricing requires the retained financial context.");
+  async Task<ScheduleContext> Read()=>(await new KnowledgeResolver(manifest.CatalogId).Read(connection,contextId,ct)).Context;
+  return inputs is null?Read():inputs.Context(connection,frame,Read,ct);
+ }
  // The context's payment-discount selection for a currency: its configured default curve in this exact market at the frame,
  // or none. Swaps and futures-option values and premiums select discounting through it.
  internal static async Task<CurrencyDiscountCurve?> CurrencyDefault(NpgsqlConnection connection,Guid catalog,PreviewData data,InputFrame frame,ReferenceKey currency,CancellationToken ct)
@@ -187,7 +194,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
   Guid? instrumentId,Guid? fixedId,Guid? floatingId,CancellationToken ct,ImmutableArray<(PreviewData Data,InputFrame Frame)>? markets=null,FinancialSwapInstrument? retained=null,CustomCurves.PreparationScope? preparationScope=null)
   =>(await PrepareEvaluation(connection,data,frame,body,instrumentId,fixedId,floatingId,ct,markets,retained,preparationScope))(ct);
  private async Task<Func<CancellationToken,FinancialSwapEvaluation>> PrepareEvaluation(NpgsqlConnection connection,PreviewData data,InputFrame frame,SwapWriteRequest body,
-  Guid? instrumentId,Guid? fixedId,Guid? floatingId,CancellationToken ct,ImmutableArray<(PreviewData Data,InputFrame Frame)>? markets=null,FinancialSwapInstrument? retained=null,CustomCurves.PreparationScope? preparationScope=null)
+  Guid? instrumentId,Guid? fixedId,Guid? floatingId,CancellationToken ct,ImmutableArray<(PreviewData Data,InputFrame Frame)>? markets=null,FinancialSwapInstrument? retained=null,CustomCurves.PreparationScope? preparationScope=null,SwapReadInputs? inputs=null)
  {
   if(body.DefinitionRevisionId!=data.DefinitionRevision.RevisionId)
   {
@@ -196,7 +203,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
    data=selected[0].Data;frame=selected[0].Frame;
   }
   if(frame.ContextId is not {} contextId)throw Error("swap_context","Pricing requires the retained financial context.");
-  var context=(await new KnowledgeResolver(manifest.CatalogId).Read(connection,contextId,ct)).Context;
+  var context=await ReadContext(connection,frame,ct,inputs);
   if(retained is not null)body=SideCalendarPolicies.Retain(body,slot=>DefinitionIdentity.For(retained.Sides[slot].Side).Canonical);
   else if(instrumentId is {} published)body=await RetainedTerms(connection,frame,body,published,ct);
   else data=await SideCalendarPolicies.Prepare(connection,data,SideCalendarPolicies.Inputs(body),ct);
@@ -208,7 +215,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
   }
   else if(instrumentId is {} storedId)
    terms=(RetainedSideSchedules.Attach(terms.Instrument,await new RetainedScheduleStore(database).Load(connection,storedId,frame.ContextId,frame.ContextId is null?null:frame.At,ct)),terms.Quantity);
-  var mapping=body.Discounting==true?await Discount(connection,data,frame,terms.Instrument.Currency,ct):null;
+  var mapping=body.Discounting==true?await Discount(connection,data,frame,terms.Instrument.Currency,ct,inputs):null;
   var dependencies=terms.Instrument.DependenciesAt(snapshot);
   var connected=await CustomCurves.PrepareMarket(connection,database,data,frame,snapshot,context,[terms.Instrument],dependencies,CustomCurves.MarketPreparation.ValuationDependencies,ct,preparationScope:preparationScope);
   return cancellation=>FinancialSwapValuation.Evaluate(terms.Instrument,connected.Valuation,connected.Bindings,connected.Authority,mapping,cancellation);
@@ -596,25 +603,28 @@ public sealed partial class SwapStore(PreviewDatabase database)
   // Known once Units completes.
   internal int Valuations{get;private set;}
   internal int SupplementalMarketLoads{get;private set;}
+  internal SwapPreparationWork? PreparationWork{get;private set;}
   internal ImmutableArray<(JsonElement Row,string Reason)> Unvalued{get;private set;}=[];
   // Each held trade is one unit, in the order of its rows; the run's caches are shared by its trades.
-  public async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct)
+  public IAsyncEnumerable<ImmutableArray<JsonObject>> Units(CancellationToken ct)=>Units(ct,null);
+  internal async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct,int? workers)
   {
    var work=new Work();
-   await foreach(var unit in store.Value(connection,data,frame,books,rows,work,ct).WithCancellation(ct))
+   await foreach(var unit in store.Value(connection,data,frame,books,rows,work,ct,workers).WithCancellation(ct))
    {
     // Request-local work so far: each valuation attempted, whether or not the close could value it.
     (Valuations,SupplementalMarketLoads,Unvalued)=(work.Valuations,work.SupplementalMarketLoads,work.Unvalued.ToImmutable());
+    PreparationWork=work.Inputs?.Work;
     yield return unit;
    }
   }
  }
  // The request-local work a run has done so far: valuations attempted, market loads beyond the context's own and positions left unvalued.
- private sealed class Work{internal int Valuations;internal int SupplementalMarketLoads;internal readonly ImmutableArray<(JsonElement Row,string Reason)>.Builder Unvalued=ImmutableArray.CreateBuilder<(JsonElement Row,string Reason)>();}
+ private sealed class Work{internal int Valuations;internal int SupplementalMarketLoads;internal SwapReadInputs? Inputs;internal readonly ImmutableArray<(JsonElement Row,string Reason)>.Builder Unvalued=ImmutableArray.CreateBuilder<(JsonElement Row,string Reason)>();}
  private async IAsyncEnumerable<ImmutableArray<JsonObject>> Value(NpgsqlConnection connection,PreviewData data,InputFrame frame,ImmutableArray<JsonElement> books,JsonElement[] rows,
-  Work work,[EnumeratorCancellation]CancellationToken ct)
+  Work work,[EnumeratorCancellation]CancellationToken ct,int? workers=null)
  {
-  await foreach(var valued in BlotterPricing.Run(PrepareRows(connection,data,frame,books,rows,work,ct),ct))
+  await foreach(var valued in BlotterPricing.Run(PrepareRows(connection,data,frame,books,rows,work,ct),ct,workers))
   {
    if(valued.Reason is {} reason)work.Unvalued.Add((valued.Head,reason));
    yield return [valued.Row];
@@ -641,6 +651,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
   var schedules=new RetainedScheduleStore(database);
   var sourceHistories=new ContractObservationSamples.History();
   var preparationScope=new CustomCurves.PreparationScope();
+  var inputs=work.Inputs=new SwapReadInputs(connection);
   // Settlement lifecycle remains specific to each binding. Projected scheduled
   // positions share only the unit value of their exact retained instrument.
   var bindingValuations=0;
@@ -659,7 +670,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
    {
     bindingValuations++;
     PreparedLifecycle? lifecycle=null;string? reason=null;
-    try{lifecycle=await PrepareLifecycle(connection,source,market.Frame,row,terms,settlement,ct,schedules,sourceHistories,preparationScope);}
+    try{lifecycle=await PrepareLifecycle(connection,source,market.Frame,row,terms,settlement,ct,schedules,sourceHistories,preparationScope,inputs);}
     catch(MarketDataException error) when(ValuationStatus.PositionSpecific(error)){reason=error.Code;}
     instrument=lifecycle?.Instrument??(await ResolveRetained(connection,source,market.Frame,terms,id,row.Id("fixed_side_id"),row.Id("floating_side_id"),ct,schedules)).Instrument;
     calculate=cancellation=>
@@ -676,7 +687,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
     {
      try
      {
-      var priced=await PrepareScheduledPrice(connection,source,market.Frame,terms,id,ct,schedules,sourceHistories,preparationScope);
+      var priced=await PrepareScheduledPrice(connection,source,market.Frame,terms,id,ct,schedules,sourceHistories,preparationScope,inputs);
       scheduled=new(priced.Resolved.Instrument,Unit(priced.Calculate));
      }
      catch(MarketDataException error) when(ValuationStatus.PositionSpecific(error))
@@ -706,7 +717,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
     // A position-specific failure leaves the unit, and each position holding it, unvalued.
     if(!values.TryGetValue(key,out var prepared))
     {
-     try{prepared=new(instrument,Unit(await PrepareEvaluation(connection,data,frame,terms,id,row.Id("fixed_side_id"),row.Id("floating_side_id"),ct,markets,identity.Instrument,preparationScope)));}
+     try{prepared=new(instrument,Unit(await PrepareEvaluation(connection,data,frame,terms,id,row.Id("fixed_side_id"),row.Id("floating_side_id"),ct,markets,identity.Instrument,preparationScope,inputs)));}
      catch(MarketDataException error)when(ValuationStatus.PositionSpecific(error)){prepared=new(instrument,new(_=>(null,error.Code)));}
      values.Add(key,prepared);
     }

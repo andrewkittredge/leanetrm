@@ -123,7 +123,7 @@ test('late valuation denials cannot clear the replacement policy view',{skip:!br
  });
 });
 
-// D509: a durable termination the Blotter takes over reads nothing the Blotter hides, and leaves the page stale.
+// D512: a durable termination the Blotter takes over reads nothing the Blotter hides, and leaves the page stale.
 const terminate="(async()=>{await inspectTrade();await click('ppa-terminate-open');set('ppa-termination-at','2031-11-02T03:00','input');set('ppa-termination-reason','Synthetic correction','input');await click('ppa-terminate-review');const offset=document.querySelector('#ppa-termination-at + select');offset.value='2031-11-02T05:00:00Z';offset.dispatchEvent(new Event('change',{bubbles:true}));await click('ppa-terminate-review');errors.length=0;document.querySelector('#ppa-termination-confirm').checked=true;document.querySelector('#ppa-termination-confirm').dispatchEvent(new Event('change'));calls.length=0;await click('ppa-terminate');})()";
 test('a saved PPA the Blotter takes over reads no catalog or inspection, and its directory reads a fresh catalog first',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{

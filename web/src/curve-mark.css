@@ -113,6 +113,7 @@
 .mark-empty{border-top:1px solid var(--border);padding:30px 16px;display:grid;justify-items:center;gap:7px;color:var(--text-2);text-align:center}
 .mark-empty p{max-width:30rem;color:var(--text-3);font-size:13px}
 .mark-draft-bar{position:sticky;inset-block-end:8px;z-index:7;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:9px;padding:10px 13px;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:var(--radius-lg);box-shadow:0 6px 22px var(--shade-deep)}
+.mark-workspace:has(~ .mark-draft-bar:not([hidden])) :is(.mark-inspector,.mark-matrix-panel){padding-block-end:80px}
 .mark-draft-bar>div:first-child{display:grid;gap:1px}
 .mark-draft-bar span{font-size:11px;color:var(--text-2)}
 .mark-recovery,.mark-receipt,.mark-message{padding:12px 14px}

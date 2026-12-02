@@ -24,7 +24,7 @@ from preview_fixture import trade_booking
 from synthetic_side_calendars import side_calendar_policy
 
 
-def seed_gas(c, frame):
+def seed_gas(c, frame, indices=range(26)):
     context = dict(snapshotId=frame['id'], convention='physical_gas_fixed_quantity_v4', knowledgeMode='current')
     catalog = c.call('gas/catalog', context)
     reference = next(v['reference'] for v in catalog['sideCalendars'] if v['code'] == 'test_utc_every_day')
@@ -37,7 +37,7 @@ def seed_gas(c, frame):
                     calendarPolicy=side_calendar_policy(reference, delivery=True, observation=False, payment=False))
 
     expected = {}
-    for index in range(26):
+    for index in indices:
         fee = Decimal('0.1') + index * Decimal('0.01')
         body = dict(**context, **trade_booking(), operationId=str(uuid4()), bookId=catalog['books'][0]['id'],
                     definitionRevisionId=catalog['locations'][0]['definitionRevisionId'], gasSetupId=catalog['gasSetupId'],
@@ -61,6 +61,13 @@ def check_gas_values(rows, expected):
     assert set(identities) == set(expected), 'Gas holdings differ from the seeded workload'
     for row in gas:
         assert Decimal(row['presentValue']) == expected[row['tradeId']]
+
+
+def check_gas_preparation(work):
+    # All 26 contracts have their own retained terms, but share one exact setup.
+    # Loading that setup or planning the header/term query per contract is redundant.
+    gas = work['gasPreparation']
+    assert gas == dict(composedBindings=26, headerBatches=1, termBatches=1, assignmentReads=1), gas
 
 
 def run_benchmark(url, manifest, query, *, dotnet, api_pid, run_id, owned_root, output):
@@ -88,6 +95,7 @@ def measured(url, manifest, query, *, dotnet, api_pid, run_id, owned_root, outpu
     print('BLOTTER_STAGE workspace/stream parity and samples complete: '+json.dumps(result['p50']), flush=True)
     assert result['positions'] == 63 and result['unvalued'] == 0, result['positions']
     check_gas_values(result['rows'], expected)
+    check_gas_preparation(result['evaluatedWork'])
     stages, catalog_ms = [], []
     with ProcessRssSampler(api_pid) as memory:
         for _ in range(SAMPLES):
@@ -122,5 +130,15 @@ def measured(url, manifest, query, *, dotnet, api_pid, run_id, owned_root, outpu
                                                    for key in sorted({key for sample in stages for key in sample})},
                   futuresCatalog=dict(samplesMs=catalog_ms, p50Ms=statistics.median(catalog_ms)),
                   stageApiRss=memory.report(), environment=environment(query, dotnet), apiArtifacts=api_artifacts(api_pid))
+    # Unmeasured correctness case: cross the bounded read size, then verify that
+    # the original knowledge cut still excludes the seven later-known bookings.
+    later = seed_gas(c, frame, range(26, 33))
+    old = c.call('trading/workspace', body)['blotter']
+    assert old['holdings'] == result['rows'], 'Later-known gas bindings leaked into the retained read'
+    current = c.call('trading/workspace', {**body, 'context': context})['blotter']
+    check_gas_values(current['holdings'], {**expected, **later})
+    assert current['work']['gasPreparation'] == dict(composedBindings=33, headerBatches=2, termBatches=2, assignmentReads=2)
+    report['crossBatchProof'] = dict(uniqueGasContracts=33, earlierCutGasContracts=26, preparation=current['work']['gasPreparation'])
+    print('PASS gas input batches: 33 exact values across two bounded batches; the original cut retains only its 26 known bindings', flush=True)
     Path(output).write_text(json.dumps(report, indent=2))
     print('BLOTTER_STAGE_BENCHMARK=' + json.dumps({key: report[key] for key in ('positions', 'uniqueContracts', 'evaluatedWork', 'p50', 'stageP50Ms', 'futuresCatalog', 'apiRss')}), flush=True)

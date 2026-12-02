@@ -1,5 +1,50 @@
 # Trading P&L and attribution
 
+## Lifecycle and currency qualification scope
+
+The [qualification plan](pnl-lifecycle-qualification.md) covers dated lifecycle
+events across all currencies and indices in a selected population, with both
+original as-known and later-restated views. It retains gross P&L and separate
+unpaid/paid commission reconciliation. Futures, exercise successors, physical
+ownership and several other products still lack complete general-report
+integration; component valuation checks do not establish that coverage.
+The [FX design](fx-reporting-design.md) selects curves and reporting P&L first,
+with explicit synthetic zero basis; hedges and basis calibration follow later.
+The local branch implements endpoint knowledge selection and managed FX
+calculation consumers. Native lifecycle integration into the public report,
+FX persistence/ingress, fee balance bridges and population replay remain open.
+These changes have not been merged or deployed.
+
+## Original and restated endpoint contexts (D510)
+
+The selected native P&L requirement supports two explicit views: original
+endpoints with independently retained, nondecreasing knowledge cutoffs, and
+restatement with one later cutoff applied to both endpoints. A business close's
+instant is not automatically its knowledge cutoff. Source publications that
+were unavailable at the selected cutoff cannot be invented for a backfilled seed.
+
+Implemented on this branch, `TradingPnlRequest.Knowledge` explicitly names
+`original_endpoints_v1` with independent nondecreasing `OpeningKnownAt` and
+`ClosingKnownAt`, or `restated_v1` with equal cutoffs. Select exactly one of
+`Knowledge` and the legacy shared `KnownAt`; legacy requests retain the shared
+restatement meaning. Missing, ambiguous, decreasing or malformed UTC cutoffs
+refuse before capture. Both endpoint contexts are checked against that selection.
+
+For a recorded close, the selected session/business day resolves to the close
+in force at that endpoint's cutoff and keeps its exact inputs. A missing original
+close is unavailable, never substituted by a later replacement. Working
+snapshots retain their explicit pins. The UI displays both cutoffs when different,
+and changing either local time or DST offset invalidates the result/save artifact.
+Isolated native checks cover cash, replacement closes, save/replay and current
+authorization. Old saved reports retain their original context and result.
+
+An original-view opening value keeps its original market/FX evidence. A later
+correction to that opening quote does not rewrite the opening or become a cash
+adjustment; restatement is a separate run. Prior-cash corrections compare the
+ledger facts recognized under the two cutoffs. A fee balance bridge may restate
+its opening to explain changes in unpaid balances, but labels that adjustment
+separately and does not substitute this shape for gross economic P&L.
+
 ## Current explain and volatility policy
 
 P&L explain is incomplete. Current reporting reconciles endpoint value, cash and

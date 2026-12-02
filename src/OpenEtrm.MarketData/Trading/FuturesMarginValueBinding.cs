@@ -56,6 +56,7 @@ public sealed partial record FuturesContract
             .Select(p=>new DiscountInput(p,selected.Physical!.Carrying!){Source=selected.Physical.Asset.Snapshot}));
         return new(Id,exchange is null?FuturesMarginValueBinding.FlatReference:FuturesPhysicalBasisValueBinding.Version,
             next is null?[]:[..market.Dependencies.Concat(exchange is null?[]:new[]{exchange.Terms.Mark}).Distinct()],UnitQuantity.Specification,Currency){Time=time,
+            ValueBasis=ValuationValueBasis.CurrentPresentValue,
             DiscountInputs=discounts,ScheduleIdentity=$"{selected.Terms.Policy.Id:D}:{selected.Terms.Policy.Revision}:{string.Join(',',selected.CompletedOccurrences)}"+
                 (selected.Physical is {} physical?$":{physical.ProfileId:D}:{physical.ProfileRevision}:{physical.MarkInterpretation}:{physical.Asset.Snapshot.Id:D}:{physical.Asset.ManifestId}":"")};
     }

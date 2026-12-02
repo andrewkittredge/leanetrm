@@ -13,7 +13,7 @@ type Currency={code:string;displayCode:string;name:string};
 type Row={id:string;revision:number;kind:string;broker:Broker;product:'futures'|'futures_option';productCode:string;validFrom:string;validTo:string|null;
  status:'active'|'withdrawn';basis:string;rate:string;currencyCode:string;decimalPlaces:number;rounding:string;dueRule:string;dueParameter:number|null;recordedAt:string|null};
 type Directory={canEdit:boolean;rows:Row[];brokers:Broker[];products:Product[];currencies:Currency[]};
-type Options={api:Api;act:(work:()=>Promise<void>)=>Promise<void>;source:()=>string;profile:()=>string;busy:()=>boolean;zone:()=>string};
+type Options={api:Api;act:(work:()=>Promise<void>)=>Promise<void>;source:()=>string;profile:()=>string;busy:()=>boolean;zone:()=>string;canReadTrades?:()=>boolean};
 
 const kinds:[string,string][]=[['execution_commission','Execution commission · executing broker'],['clearing_commission','Clearing commission · clearing broker']];
 const bases:[string,string][]=[['per_lot_per_side_v1','Per lot, each side'],['flat_per_execution_v1','Flat per execution'],
@@ -64,6 +64,10 @@ export function setupBrokerCommissions(o:Options){
  }
  async function load(){
   const request=++generation,snapshotId=o.source(),actor=o.profile();recover();
+  if(o.canReadTrades&&!o.canReadTrades()){
+   summary.replaceChildren(element('p','Reading broker commissions requires trade access.'));editor.replaceChildren();
+   return;
+  }
   let d:Directory;
   try{d=await o.api<Directory>('commissions/schedule',{context:{snapshotId,convention:'contract_lot_execution_pnl_v2',knowledgeMode:'current'}});}
   catch(error){
@@ -110,10 +114,10 @@ export function setupBrokerCommissions(o:Options){
    const rounding=add('Rounding',choice(roundings,'Choose…'));
    const due=add('Due',choice(dueRules,'Choose…'));
    const parameter=add('Day or days',element('input'));parameter.type='number';
-   const syncEnd=()=>{to.disabled=open.checked;to.required=!open.checked;if(open.checked)to.value='';};
+   const syncEnd=()=>{to.disabled=open.checked;to.required=!open.checked;if(open.checked){to.value='';to.min='';to.setCustomValidity('');}else{to.min=from.value||'';to.setCustomValidity(from.value&&to.value&&to.value<=from.value?'Trade dates to must be after Trade dates from.':'');}};
    const syncDue=()=>{const needed=due.value==='next_month_day_utc_v1'||due.value==='trade_date_plus_days_utc_v1';parameter.disabled=!needed;parameter.required=needed;
     parameter.min='1';parameter.max=due.value==='next_month_day_utc_v1'?'28':'366';if(!needed)parameter.value='';};
-   open.onchange=syncEnd;due.onchange=syncDue;
+   open.onchange=syncEnd;due.onchange=syncDue;from.addEventListener('input',syncEnd);from.addEventListener('change',syncEnd);to.addEventListener('input',syncEnd);to.addEventListener('change',syncEnd);
    if(previous){
     const retain=(select:HTMLSelectElement,value:string,caption:string)=>{if(![...select.options].some(o=>o.value===value)){const option=new Option(caption+' · retained',value);option.disabled=true;select.append(option);}};
     retain(product,productKey(previous.product,previous.productCode),productName(previous));retain(currency,previous.currencyCode,currencyName(previous.currencyCode));
