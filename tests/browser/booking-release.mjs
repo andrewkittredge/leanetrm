@@ -5,7 +5,7 @@
 export const releaseProbeScript=`(()=>{if(window.__releaseProbe)return;window.__releaseProbe=true;window.__releaseRequests=[];window.__longTasks=[];
  window.fetch=window.__workspaceProbe(window.fetch,async(path,init,send)=>{
   const route=String(path).replace(/^.*?\\/api\\//,'');window.__releaseRequests.push(route);
-  if(route==='trading/workspace'&&window.__holdWorkspace){window.__holdWorkspace=false;await new Promise(resolve=>{window.__releaseWorkspace=resolve;});}
+  if(route==='trading/workspace'&&window.__holdWorkspace){window.__holdWorkspace=false;await new Promise(resolve=>{window.__releaseWorkspace=()=>{window.__releaseWorkspace=undefined;resolve();};});}
   if(route==='trading/workspace'&&window.__failWorkspace){window.__failWorkspace=false;return new Response(JSON.stringify({code:'synthetic_valuation_unavailable',message:'Synthetic valuation unavailable'}),{status:422,headers:{'Content-Type':'application/json'}});}
   return send(path,init);
  });
@@ -34,7 +34,7 @@ export async function checkReleased({check,wait,evaluate},{prior,state='valuing'
   "({header:document.querySelector('#header-calculation-time').textContent,note:document.querySelector('#desk-stale-note').textContent})");
  await check('export is not offered for pending rows and says why',"document.querySelector('#blotter-export').disabled&&document.querySelector('#blotter-export').title==='Export is offered once the positions are valued.'");
  await check('the PPA page reads neither its catalog nor an inspection the Blotter would hide',
-  "(()=>{const after=window.__releaseRequests.slice(window.__releaseRequests.findIndex(r=>/^ppa\\/(book|amend|terminate)$/.test(r))+1);return !after.includes('ppa/catalog')&&!after.includes('ppa/frames')&&document.querySelector('#ppa-page').hidden;})()",
+  "(()=>{const after=window.__releaseRequests.slice(window.__releaseRequests.findIndex(r=>/^ppa\\/(book|amend|terminate)$/.test(r))+1),blotter=after.indexOf('trading/freshness');return blotter>=0&&!after.includes('ppa/catalog')&&!after.includes('ppa/frames')&&!after.slice(0,blotter).includes('ppa/editor')&&document.querySelector('#ppa-page').hidden;})()",
   'window.__releaseRequests');
 }
 

@@ -84,7 +84,7 @@ export function bookedPosition(holdings:readonly TradeKey[],receipt:{tradeId?:st
  */
 export function setupDeskPanel(o:{
   shell:Pick<SidePanel,'show'|'reset'|'current'>;
-  position:{show(at:PositionInput,tab?:PositionTab):void;update(at:PositionInput):void;showBooked(fact:PositionFact):void;clear():void};
+  position:{show(at:PositionInput,tab?:PositionTab):void;update(at:PositionInput):void;showBooked(fact:PositionFact,tab?:PositionTab):void;clear():void};
   holdings:()=>readonly Holding[]|undefined;
   booked?:(mode:PositionMode)=>PositionFact|undefined;
   input:(index:number)=>PositionInput|undefined;
@@ -103,7 +103,9 @@ export function setupDeskPanel(o:{
     if(mode?.kind!=='position')return;
     const index=positionIndex(o.holdings()??[],mode),at=index<0?undefined:o.input(index);
     const fact=at?undefined:o.booked?.(mode);
-    if(fact){openedAt=undefined;bookedShown=true;o.position.showBooked(fact);return;}
+    if(fact){openedAt=undefined;bookedShown=true;o.position.showBooked(fact,opening?tab:undefined);return;}
+    // A booked position stays while the read that follows its booking again has neither its facts nor its values yet.
+    if(!at&&bookedShown&&!o.holdings())return;
     if(!at){close();if(!silent)o.notice('The position the panel showed is not in this read, so the panel was closed.');return;}
     openedAt=index;
     // The valued read takes the place of the booked facts the panel drew, as the grid takes the place of their rows.

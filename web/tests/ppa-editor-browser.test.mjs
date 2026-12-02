@@ -138,6 +138,27 @@ test('a saved PPA the Blotter takes over reads no catalog or inspection, and its
  });
 });
 
+test('a cutoff chosen after a saved PPA is kept: no fresh catalog replaces it',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  await evaluate("window.takeOver=true");await evaluate(terminate);
+  // The double states every local time twice, so the person chooses its offset too.
+  await evaluate("(async()=>{window.catalog.knownAt='2031-11-01T00:05:00Z';set('ppa-known','2031-11-02T01:00','input');await click('ppa-list');const offset=document.querySelector('#ppa-known + select');offset.value='2031-11-02T05:00:00Z';offset.dispatchEvent(new Event('change',{bubbles:true}));calls.length=0;await click('ppa-list');})()");
+  const listed=await evaluate("({paths:calls.map(c=>c.path).filter(p=>p.startsWith('ppa/')),knownAt:calls.find(c=>c.path==='ppa/directory')?.body.knownAt})");
+  assert.deepEqual(listed.paths,['ppa/directory']);assert.equal(new Date(listed.knownAt).toISOString(),'2031-11-02T05:00:00.000Z');
+ });
+});
+
+test('a saved PPA\'s stale page reads nothing at its old cutoff when it changes while its catalog is read again',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  await evaluate("window.takeOver=true");await evaluate(terminate);
+  await evaluate("window.hold='ppa/catalog';calls.length=0;window.listing=click('ppa-list');true");
+  await evaluate("(async()=>{while(!window.release)await new Promise(r=>setTimeout(r,10));set('ppa-book-filter','book-b');window.release();await window.listing;})()");
+  assert.deepEqual(await evaluate("calls.map(c=>c.path).filter(p=>p.startsWith('ppa/'))"),['ppa/catalog'],'the listing stops rather than read at the old cutoff');
+  await evaluate("calls.length=0;click('ppa-list')");
+  assert.deepEqual(await evaluate("calls.map(c=>c.path).filter(p=>p.startsWith('ppa/'))"),['ppa/catalog','ppa/directory'],'the page is still stale and reads its catalog first');
+ });
+});
+
 test('a PPA write whose reply names no revision is not a receipt: the request stays for its status check',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
   await evaluate("window.takeOver=true;window.receipt={tradeId:'trade-a'}");await evaluate(terminate);

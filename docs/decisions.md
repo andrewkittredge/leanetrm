@@ -10315,11 +10315,14 @@ marked the same way, and draws no booked rows.
 
 **The PPA page reads nothing the Blotter hides.** When the Blotter takes the
 trade over, the PPA page reads neither its catalog nor the trade's inspection.
-It is marked stale: opened again, it reads its frames and catalog at a fresh
-cutoff, and while it stays open a directory listing, an inspection or a book
-value reads the catalog again first, so its directory never leaves out the
-saved trade. Without a Blotter to take over, it reads the catalog again and
-inspects the trade, as before.
+It drops the inspection it held and is marked stale: opened again, it reads its
+frames and catalog at a fresh cutoff, and while it stays open every read at its
+cutoff (listing, inspection, valuation, preview, pricing) reads the catalog
+again first, so its directory never leaves out the saved trade. A read whose
+page changes meanwhile stops, and the page stays stale. A cutoff the person
+then chooses is kept and is not replaced. Without a Blotter to take over, it
+reads the catalog again and inspects the trade, as before; so does a Blotter
+popped out to its own window, which reads nothing in the main window.
 
 The trade grid's first reconfigure after it was built moved every column,
 because the transient curve and Risk lens columns, which a saved view never

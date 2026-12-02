@@ -405,7 +405,7 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
     figure.append(el('span','side-panel-label',words.label),el('p','desk-chip',pending.state==='failed'?'Valuation failed':pending.state==='waiting'?'Values waiting':'Valuing…'));
     if(pending.state!=='valuing')figure.append(el('p','side-panel-reason',pending.state==='failed'?pending.code:pending.reason));
     figure.dataset.pending=pending.state;value.append(figure);
-    shell.form(false);replaceChangedChildren(shell.element('head'),[kicker,title,value],true);
+    shell.form(false);shell.element('head').classList.remove('schedule-header');replaceChangedChildren(shell.element('head'),[kicker,title,value],true);
     const next=el('div');drawDetail(next);replaceChangedChildren(view(),[...next.childNodes],true);
     sync();held=keep;refocus();
   }
@@ -495,13 +495,14 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
     /** Draws the same position again from a newer read of the desk. */
     update(next:PositionInput){input=next;paint();},
     /**
-     * Shows a booked position from its booked facts while its value is read (D509), on Terms, or on History when that was chosen; the same
-     * position is drawn again in place with what its value is doing now.
+     * Shows a booked position from its booked facts while its value is read (D509): on History when that is requested or was last chosen,
+     * and otherwise on Terms. The same position is drawn again in place with what its value is doing now.
      */
-    showBooked(next:BookedInput){
+    showBooked(next:BookedInput,requested?:PositionTab){
       const same=!input&&!!booked&&bookedKey(booked)===bookedKey(next);
       if(!same){
         endAdjusting();takeDownSchedules();input=undefined;actions=undefined;amending=focusOnOpen=false;detail=undefined;held=undefined;generation++;
+        if(requested)chosen=requested;
         const available=positionTabs.filter(([id])=>id==='terms'||id==='history');tab=chosen==='history'?'history':'terms';
         tabs=setupTabs(shell.element('tabs'),available,{label:'Position details',panel:shell.element('body'),selected:tab,select:id=>void selectTab(id)});
       }

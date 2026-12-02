@@ -28,7 +28,7 @@ test('the modes of one trade\'s two bindings differ, and each is found where the
 function desk({holdings=read,drawn=true,answer=async()=>true,rest=null,booked}={}){
  const log=[],notices=[];let shown=holdings,drawing=drawn,mode=null;
  const shell={current:()=>mode,async show(next){log.push(['shell.show',next.bindingId]);if(sameMode(next,mode))return true;const ok=await answer();if(ok)mode=next;return ok;},reset(){log.push(['shell.reset']);mode=rest;}};
- const position={show:(at,tab)=>log.push(['position.show',at.index,...(tab?[tab]:[])]),update:at=>log.push(['position.update',at.index]),clear:()=>log.push(['position.clear']),showBooked:fact=>log.push(['position.booked',fact.bindingId])};
+ const position={show:(at,tab)=>log.push(['position.show',at.index,...(tab?[tab]:[])]),update:at=>log.push(['position.update',at.index]),clear:()=>log.push(['position.clear']),showBooked:(fact,tab)=>log.push(['position.booked',fact.bindingId,...(tab?[tab]:[])])};
  const grid={selectRow:index=>log.push(['grid.select',index]),focusRow:index=>log.push(['grid.focus',index]),revealRow:index=>log.push(['grid.reveal',index])};
  const controller=setupDeskPanel({shell,position,holdings:()=>shown,input:index=>drawing&&index<shown.length?{index}:undefined,grid:()=>grid,notice:message=>notices.push(message),
   booked:booked&&(next=>booked().find(fact=>sameMode(positionMode(fact),next)))});
@@ -268,7 +268,7 @@ test('a booked position opens from its facts while values are read, and the valu
  const fact={tradeId:other.tradeId,bindingId:other.bindingId,revision:Number(other.revision),tradeReference:other.tradeReference,instrumentType:other.instrumentType};
  let facts=[fact];const state=desk({holdings:null,booked:()=>facts});
  assert.equal(await state.controller.openBooked(fact,'terms'),true);
- assert.deepEqual(state.log.filter(([what])=>what!=='shell.show'),[['position.booked',other.bindingId]],'drawn from its facts, with no row to mark');
+ assert.deepEqual(state.log.filter(([what])=>what!=='shell.show'),[['position.booked',other.bindingId,'terms']],'drawn from its facts, with no row to mark');
  assert.equal(state.controller.shownBooked(),fact);assert.equal(state.controller.shown(),undefined,'no valued row is reported for it');
  state.log.length=0;state.controller.syncBooked();
  assert.deepEqual(state.log,[['position.booked',other.bindingId]],'its pending state is drawn again in place');
@@ -285,4 +285,15 @@ test('a desk with no booking draws no booked position, and closes a position its
  state.reads([first]);state.controller.sync();
  assert.deepEqual(state.log.filter(([what])=>what.startsWith('position.')),[['position.clear']]);
  assert.equal(state.notices.length,1);
+});
+
+test('a booked position stays while the read retrying its booking has neither facts nor values, and follows the facts that arrive',async()=>{
+ const fact={tradeId:other.tradeId,bindingId:other.bindingId,revision:Number(other.revision),tradeReference:other.tradeReference,instrumentType:other.instrumentType};
+ let facts=[fact];const state=desk({holdings:null,booked:()=>facts});
+ await state.controller.openBooked(fact,'history');
+ assert.deepEqual(state.log.filter(([what])=>what!=='shell.show'),[['position.booked',other.bindingId,'history']]);
+ state.log.length=0;facts=[];state.controller.syncBooked();state.controller.sync();
+ assert.deepEqual(state.log,[],'nothing is closed or drawn while the retried read has nothing yet');assert.deepEqual(state.notices,[]);
+ facts=[fact];state.controller.syncBooked();
+ assert.deepEqual(state.log,[['position.booked',other.bindingId]]);
 });
