@@ -312,6 +312,7 @@ const string malformed="The request is incomplete or malformed.";
     MarketDataException m when m.Code is "curve_definition_conflict" or "rate_admission_conflict" or "contract_curve_admission_conflict" or "contract_curve_admission_name" => (409,m.Code,m.Message),
     PostgresException p when p.SqlState is "23505" or "40001" && apiPath.StartsWithSegments("/api/custom-curves") => (409,"custom_curve_conflict","This curve or request changed. Reload or reconcile the original request."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="party_conflict" => (409,p.MessageText,"This party or request changed. Reload the latest revision or retry the original request."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText=="party_duplicate_name" => (409,p.MessageText,"Another party of this type already uses this name. Choose a distinct name."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "party_input" or "party_limit" => (422,p.MessageText,"Supply a stable code, name and an effective time at or after the preceding version. Party codes cannot change."),
     MarketDataException m when m.Code=="reference_conflict" => (409,m.Code,m.Message),
     MarketDataException m when m.Code=="reference_item" => (404,m.Code,m.Message),
@@ -2180,7 +2181,8 @@ var heatRateCalls=new HeatRateCallStore(database,touStore);
 // Booking and marking both act on the working snapshot the caller selected; a historical view is read-only.
 // Terms are resolved under that snapshot's bound context; the write then runs in its own unbound transaction.
 async Task<T> HeatRateCallWrite<TPrepared,T>(HttpContext c,PreviewSession session,FuturesReadRequest context,string permission,
-    Func<NpgsqlConnection,PreviewData,InputFrame,CancellationToken,Task<TPrepared>> prepare,Func<NpgsqlConnection,InputFrame,TPrepared,CancellationToken,Task<T>> write)
+    Func<NpgsqlConnection,PreviewData,InputFrame,CancellationToken,Task<TPrepared>> prepare,Func<NpgsqlConnection,InputFrame,TPrepared,CancellationToken,Task<T>> write,
+    Func<NpgsqlConnection,CancellationToken,Task>? beforeBind=null)
 {
     if(Pin(session).Context is not null||context is null||context.KnowledgeMode!="current")
         throw new MarketDataException("historical_read_only","Return to working data before booking or recording.");
@@ -2189,6 +2191,7 @@ async Task<T> HeatRateCallWrite<TPrepared,T>(HttpContext c,PreviewSession sessio
     {
         var pin=Pin(session,context.SnapshotId);
         if(pin.Context is not null)throw new MarketDataException("historical_read_only","Use the selected working financial snapshot.");
+        if(beforeBind is not null)await beforeBind(connection,ct);
         var view=await TradingView.Capture(connection,new KnowledgeResolver(database.Manifest.CatalogId),pin.RequireFrame(),ct);
         await view.Bind(connection,database.Manifest.CatalogId,ct);
         var frame=view.CalculationFrame;await TradingContext.Bind(connection,database.Manifest.CatalogId,frame,view.Context,ct);
@@ -2199,11 +2202,14 @@ async Task<T> HeatRateCallWrite<TPrepared,T>(HttpContext c,PreviewSession sessio
     },c.RequestAborted);
     return await database.WithIdentity(profile,permission,(connection,ct)=>write(connection,selected.Frame,selected.Prepared,ct),c.RequestAborted);
 }
-api.MapPost("/heat-rate-calls/book",(HttpContext c,HeatRateCallBookRequest body)=>Locked(c,async session=>Results.Ok(
-    await HeatRateCallWrite(c,session,body.Context,"BookTrade",
+api.MapPost("/heat-rate-calls/book",(HttpContext c,HeatRateCallBookRequest body)=>Locked(c,async session=>{
+    ImmutableArray<TouProductVersion> publishedBlocks=[];
+    return Results.Ok(await HeatRateCallWrite(c,session,body.Context,"BookTrade",
         async(connection,data,frame,ct)=>await heatRateCalls.Replay(connection,body,ct) is {} receipt?(Receipt:receipt,Prepared:(HeatRateCallPrepared?)null):
-            (Receipt:(HeatRateCallReceipt?)null,Prepared:await heatRateCalls.Prepare(connection,data,frame,body,ct)),
-        async(connection,frame,prepared,ct)=>prepared.Receipt??await heatRateCalls.Save(connection,frame,body,prepared.Prepared!,ct)))));
+            (Receipt:(HeatRateCallReceipt?)null,Prepared:await heatRateCalls.Prepare(connection,data,frame,body,ct,publishedBlocks)),
+        async(connection,frame,prepared,ct)=>prepared.Receipt??await heatRateCalls.Save(connection,frame,body,prepared.Prepared!,ct),
+        beforeBind:async(connection,ct)=>publishedBlocks=await touStore.Read(connection,ct)));
+}));
 api.MapPost("/heat-rate-calls/status",(HttpContext c,HeatRateCallStatusRequest body)=>Locked(c,session=>
     database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>
     {
@@ -2233,20 +2239,23 @@ api.MapPost("/correlation-marks/record",(HttpContext c,CorrelationMarksRecordReq
 api.MapPost("/curve-marks/read",(HttpContext c,CurveMarksReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("curve_mark_input","Select a financial context."),
     (connection,view,ct)=>tradeReads.ReadBound(connection,view,async()=>await curveMarks.Read(connection,body,ct),ct),
     expectedConvention:PhysicalGasStore.Convention));
-Task<IResult> HeatRateCallRead(HttpContext c,FuturesReadRequest context,Func<NpgsqlConnection,TradingView,CancellationToken,Task<object>> work)=>TradingRead(c,
+Task<IResult> HeatRateCallRead(HttpContext c,FuturesReadRequest context,Func<NpgsqlConnection,TradingView,CancellationToken,Task<object>> work,Func<NpgsqlConnection,TradingReadSelection,CancellationToken,Task>? initialAdmission=null)=>TradingRead(c,
     context??throw new MarketDataException("heat_rate_call_terms","Select the shared financial context."),async(connection,view,ct)=>
     {
         using var visibility=new AsyncReadVisibility();
         var result=await tradeReads.ReadBound(connection,view,()=>work(connection,view,ct),ct);
         await visibility.Seal().Require(connection,ct);return result;
-    },expectedConvention:HeatRateCallStore.Convention);
+    },expectedConvention:HeatRateCallStore.Convention,initialAdmission:initialAdmission);
 api.MapPost("/spread-marks/read",(HttpContext c,SpreadMarksReadRequest body)=>HeatRateCallRead(c,body.Context,
     async(connection,_,ct)=>await heatRateCalls.ReadMarks(connection,body,ct)));
-api.MapPost("/heat-rate-calls/catalog",(HttpContext c,FuturesReadRequest body)=>HeatRateCallRead(c,body,async(connection,view,ct)=>
-{
-    var frame=view.CalculationFrame;
-    return await heatRateCalls.Choices(connection,await MarketInputSelection.Root(database,connection,frame,ct,referenceScope:ReferenceReadScope.AllVisible),frame,ct);
-}));
+api.MapPost("/heat-rate-calls/catalog",(HttpContext c,FuturesReadRequest body)=>{
+    ImmutableArray<TouProductVersion> publishedBlocks=[];
+    return HeatRateCallRead(c,body,async(connection,view,ct)=>
+    {
+        var frame=view.CalculationFrame;
+        return await heatRateCalls.Choices(connection,await MarketInputSelection.Root(database,connection,frame,ct,referenceScope:ReferenceReadScope.AllVisible),frame,ct,publishedBlocks);
+    },initialAdmission:async(connection,selection,ct)=>{if(selection.Working)publishedBlocks=await touStore.Read(connection,ct);});
+});
 api.MapPost("/heat-rate-calls/get",(HttpContext c,HeatRateCallReadRequest body)=>HeatRateCallRead(c,body.Context,
     async(connection,view,ct)=>await heatRateCalls.Read(connection,view.CalculationFrame,body.TradeId,ct)));
 

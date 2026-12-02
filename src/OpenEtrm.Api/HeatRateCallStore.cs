@@ -77,7 +77,7 @@ public sealed class HeatRateCallStore(PreviewDatabase database,TouProductStore p
     private static ExactDecimal Number(string text)
     {try{return ExactDecimal.Parse(text);}catch(Exception e)when(e is FormatException or OverflowException or ArgumentException){throw Invalid("Supply exact decimal terms.");}}
 
-    public async Task<HeatRateCallPrepared> Prepare(NpgsqlConnection connection,PreviewData data,InputFrame frame,HeatRateCallBookRequest request,CancellationToken ct)
+    public async Task<HeatRateCallPrepared> Prepare(NpgsqlConnection connection,PreviewData data,InputFrame frame,HeatRateCallBookRequest request,CancellationToken ct,ImmutableArray<TouProductVersion>? preloadedProducts=null)
     {
         Context(request.Context);var t=request.Terms;
         if(request.OperationId==Guid.Empty||request.BookId==Guid.Empty||t?.Hours is null||t.ExerciseRule is null||t.PaymentRule is null)throw Invalid("Supply the complete option command.");
@@ -99,7 +99,8 @@ public sealed class HeatRateCallStore(PreviewDatabase database,TouProductStore p
         }
         else
         {
-            var version=(await products.Read(connection,ct)).SingleOrDefault(v=>v.Id==t.Hours.TouProduct&&v.Version==t.Hours.TouVersion&&v.State=="published")
+            var available=preloadedProducts??await products.Read(connection,ct);
+            var version=available.SingleOrDefault(v=>v.Id==t.Hours.TouProduct&&v.Version==t.Hours.TouVersion&&v.State=="published")
                 ??throw Invalid("Select an exact published block product version.");
             var policy=new SideCalendarPolicy(CalendarBinding.Owned(holidays),CalendarBinding.NotApplicable(),CalendarBinding.NotApplicable(),SideCalendarPolicy.Implementation);
             hours=version.Binding(data.DefinitionRevision.CatalogId).Bind(membership,Key(t.Clock),policy,firstMonth,endMonth);
@@ -131,7 +132,7 @@ public sealed class HeatRateCallStore(PreviewDatabase database,TouProductStore p
             e.DeliveryDay.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),Instant(e.ExerciseAt),Instant(e.PaymentAt),e.EnergyPerUnit.ToString(),e.Power.Contract.Id,e.Fuel.Contract.Id))]);
     }
     // What the entry ticket chooses from: every listed value is one the booking accepts as stated, and none is chosen for the person.
-    public async Task<object> Choices(NpgsqlConnection c,PreviewData data,InputFrame frame,CancellationToken ct)
+    public async Task<object> Choices(NpgsqlConnection c,PreviewData data,InputFrame frame,CancellationToken ct,ImmutableArray<TouProductVersion>? preloadedProducts=null)
     {
         var directory=await FuturesStore.ReadBookingDirectory(c,Catalog,ct);var one=ExactDecimal.Parse("1");
         var curves=data.Definitions["curves"].Where(curve=>frame.CurveContracts.ContainsKey(curve.Text("code"))).SelectMany(curve=>
@@ -140,7 +141,7 @@ public sealed class HeatRateCallStore(PreviewDatabase database,TouProductStore p
                     currency=quote.Currency.Code,priceUnit=data.PriceUnit(curve.Text("code")),quantityUnit=data.QuantityUnit(quote.Quantity.Code)}}:[]).OrderBy(curve=>curve.name,StringComparer.Ordinal).ToArray();
         var capacities=data.References["quantity_specifications"].Where(q=>q.Text("dimension_code")=="power")
             .Select(q=>new{code=q.Text("code"),commodity=q.Text("commodity_code"),unit=data.QuantityUnit(q.Text("code"))}).OrderBy(q=>q.code,StringComparer.Ordinal).ToArray();
-        var blocks=(await products.Read(c,ct)).Where(v=>v.State=="published"&&new ReferenceRevision(v.Clock.CatalogId,v.Clock.RevisionId)==data.ReferenceRevision)
+        var blocks=(preloadedProducts??await products.Read(c,ct)).Where(v=>v.State=="published"&&new ReferenceRevision(v.Clock.CatalogId,v.Clock.RevisionId)==data.ReferenceRevision)
             .Select(v=>new{id=v.Id,version=v.Version,name=v.Name,clock=v.Clock.Code}).OrderBy(v=>v.name,StringComparer.Ordinal).ThenBy(v=>v.version).ToArray();
         var facilityProfiles=await LifecycleNative.Read(c,"SELECT desk.profiles($1,$2)::text",ct,Catalog,data.DefinitionRevision.RevisionId);
         return new{kind="heat_rate_calls",facilityProfiles,convention=Convention,directory.Books,directory.BookingActor,directory.LegalEntities,directory.Counterparties,
