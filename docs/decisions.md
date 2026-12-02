@@ -10161,7 +10161,7 @@ time, and a migration would invent all three.
 Owner-directed requirements, 2026-12-02. Nothing here is implemented: no table,
 operation, page, permission or role exists for this decision. The proposed
 implementation is P46, and the [plan](plan.md#settlements-view-d507) holds its
-contract, source inventory, delivery sequence and acceptance cases. Five
+contract, source inventory, delivery sequence and acceptance cases. Three
 selections at the end remain the owner's.
 
 Agreed requirements. Operations staff get one sidebar entry that funnels all
@@ -10207,22 +10207,31 @@ Boundary. These follow from decisions already in force, so they are not open:
 - An agent proposes and a person records, through the same operation manual
   entry uses. Every step works with no model provider configured.
 
-The owner's requests that the proposal answers differently. The owner asked for
-realized amounts in the view and for a setting that chooses where invoices are
-stored. P46 proposes to keep realized P&L out of this view's totals and to store
-documents in the database with no location setting. Both stay open as
-selections 2 and 3; neither is decided against the owner here.
+Selected by the owner, 2026-12-02:
+
+- Cleared products. The owner deferred this choice to the maintainer. Variation
+  margin, listed-option premium and physical-delivery principal name the
+  clearing broker of the trade revision the cash belongs to. A firm that trades
+  through a broker pays and is paid by that broker, not by the exchange. A firm
+  that clears for itself records the clearing house as its clearing broker.
+  Every new futures and futures-option revision already names its clearing
+  broker (D494), so there is no separate option. A trade with no recorded
+  broker shows its party as unknown.
+- Document storage. Received documents are stored in the database, with
+  bitemporal revisions of their records. A file is recognized by the SHA-256 of
+  its content, so the same file uploaded again under another name is the same
+  file. There is no storage-location setting.
+
+The owner asked for realized amounts in the view. P46 proposes to keep realized
+P&L out of this view's totals. That stays open as selection 1 and is not decided
+against the owner here.
 
 Selections that remain the owner's:
 
-1. Who the cash counterparty is for futures variation margin, listed-option
-   premium and physical-delivery principal. Proposed: the clearing broker named
-   by the trade revision that the cash belongs to.
-2. Whether realized P&L stays out of this view's totals, with a link from each
+1. Whether realized P&L stays out of this view's totals, with a link from each
    line to its P&L report.
-3. Whether documents are stored in the database with no location setting.
-4. Which source families come first. Authority is workspace-wide today
+2. Which source families come first. Authority is workspace-wide today
    ([security](security.md)); giving Settlements readers selected books only
    would be a separate authorization decision.
-5. The retention, deletion, provider-routing and separation-of-duties questions
+3. The retention, deletion, provider-routing and separation-of-duties questions
    listed in the plan, which need the owner and counsel.

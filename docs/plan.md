@@ -3,7 +3,7 @@
 D507 proposes a Settlements sidebar group: one bitemporal read of determined
 obligations and recorded cash from every product's native ledger, by exact
 currency, with payer and payee, and later received documents and broker
-statements. It is a proposed design with five owner selections outstanding;
+statements. It is a proposed design with three owner selections outstanding;
 nothing is implemented. See [the delivery sequence](#settlements-view-d507).
 
 D503 divides a swing period coupled by a per-period total or a changed-day count
@@ -3442,7 +3442,7 @@ rule and none is inferred:
 | --- | --- |
 | Bilateral trades: swaps, gas, crude, LNG | The counterparty of the trade revision that the determination cites |
 | Execution and clearing commissions | The executing and clearing broker respectively (D494), of the revision the determination cites |
-| Futures variation margin, listed-option premium and physical-delivery principal | Proposed: the clearing broker of the trade revision the cash belongs to. D507 selection 1 |
+| Futures variation margin, listed-option premium and physical-delivery principal | The clearing broker of the trade revision the cash belongs to (D507). A self-clearing firm records the clearing house as that broker |
 | Cross-trade net cash | The agreement's exact party pair (D501) |
 | Owned gas, custody, transport and operator cash | The party its native terms retain, shown exactly or as unknown |
 
@@ -3467,7 +3467,7 @@ does not derive a balance with a second algorithm, and where a source has no
 payment-to-obligation matching the line says so. Realized P&L is a P&L measure
 under each report's recognition policy; totalling it beside cash would count the
 same money twice. Proposed: it stays out of these totals and a line links to its
-P&L report. D507 selection 2.
+P&L report. D507 open selection 1.
 
 Coverage. Every response states which source families it includes for the
 scope, which it does not, and how many items have no amount yet. The page never
@@ -3490,19 +3490,18 @@ needs its own reader, writer and permissions. A received document is identified
 by its receiving legal entity, issuer, class and the issuer's document number.
 The file digest is an attribute of a revision: a re-scan with different bytes is
 a new revision of the same document, and identical bytes are the same file
-(D238). Its record names the parties as exact versions, the document's dates,
+whatever name they are uploaded under (D238). Its record names the parties as exact versions, the document's dates,
 the exact currency and stated total, and its knowledge time. Matching a document
 to lines is a separate reviewed fact whose variance stays visible. Because
 identical content is stored once across document classes, retention is decided
 on the records, not on the store.
 
-Storage location. The owner asked for a setting that chooses where invoices are
-stored. Proposed: the database only, with no setting. A setting with one
-supported value has no consumer. In the database the file and its record commit
-together and share backup, restore, authority and immutability. An object store
-adds a credential, a second consistency boundary and separate retention
-controls. Revisit on a measured threshold of total size or backup and restore
-time with a named installation need. D507 selection 3.
+Storage location. Documents are stored in the database only, with no location
+setting (D507). The file and its record commit together and share backup,
+restore, authority and immutability. An object store would add a credential, a
+second consistency boundary and separate retention controls. Revisit on a
+measured threshold of total size or backup and restore time with a named
+installation need.
 
 Agent. An agent may read a stored document and propose its fields and candidate
 matches for review. Sending a document to a model provider needs the
@@ -3559,7 +3558,7 @@ margin adoption.
 
 | Phase | Deliverable | Gate |
 | --- | --- | --- |
-| S0 — Selections and contract | The owner's five D507 selections recorded. The inventory above confirmed row by row. `docs/settlements.md` states the line shape, counting, sign and party rules and the coverage statement, with independent synthetic examples for two unlike sources | Examples reviewed before code; decisions updated |
+| S0 — Selections and contract | The owner's three open D507 selections recorded. The inventory above confirmed row by row. `docs/settlements.md` states the line shape, counting, sign and party rules and the coverage statement, with independent synthetic examples for two unlike sources | Examples reviewed before code; decisions updated |
 | S1 — Read contract on two sources | Native read operations over the shared recorded-cash layer and financial swaps, including same-trade and cross-trade net cash. Context, legal entity, counterparty, currency, trade, book and money-date filters; keyset paging; per-currency totals under a stated bound; coverage statement. The Settlements sidebar group and page with shared tables, row details and links to owning operations. The Settlements reader role | Cases ST01–ST12 below; independent review of authorization and temporal behavior; a stated read workload |
 | S2 — Remaining native sources | One adapter per increment: gas billing; gas cash-out and paired imbalance; owned gas, loans and operator claims; physical futures delivery; crude; LNG | Each adapter's independent example; every balance equals its source's own page; the coverage statement names no excluded family that holds accepted cash |
 | S3 — Received documents | Document reader, writer and permissions over the existing content-addressed store; manual entry of a received-document record; list and details; reviewed matches to lines with visible variance. PDF only | Idempotent re-upload; a re-scan is a revision; a document changes no obligation or cash; historical reads; the retention selection closed |
@@ -3589,7 +3588,7 @@ written. Amounts follow the sign convention: a payable is negative.
 | ST09 authority | A historical context is read-only and uses current authority. A reader who loses a required permission or the workspace membership reads nothing, history included |
 | ST10 coverage | A scope holding a family without an adapter says so and its totals are labelled partial. An unassessed commission is counted as unassessed, not as zero |
 | ST11 paging and bound | Totals do not depend on the page shown. One context serves every page, so pages neither repeat nor skip. A scope above the stated bound refuses instead of returning a partial total |
-| ST12 brokers | A commission line names its executing or clearing broker; a variation-margin line follows selection 1 |
+| ST12 brokers | A commission line names its executing or clearing broker; a variation-margin line names the trade's clearing broker, and a trade with no recorded broker shows unknown |
 
 #### Legal and control questions
 
