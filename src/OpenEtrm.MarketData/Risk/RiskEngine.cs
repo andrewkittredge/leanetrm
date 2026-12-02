@@ -27,23 +27,25 @@ public sealed record DeclaredPriceStep(CurveRequest Dependency,ExactDecimal Size
             ExactDecimal.FromScaled((step.ScaledValue*price.ScaledValue+basePrice.ScaledValue-1)/basePrice.ScaledValue):
             throw new MarketDataException("risk_price_step","A declared price step is taken at a positive price of an input with a positive base price.");
 }
+public enum ValuationValueBasis { Unqualified=0,CurrentPresentValue=1 }
 public sealed record UnitPricingContract(Guid Id,string ModelVersion,ImmutableArray<CurveRequest> Dependencies,
     ReferenceKey Quantity,ReferenceKey Currency)
 {
     public required ValuationTimeDependency Time {get;init;}
+    public ValuationValueBasis ValueBasis{get;init;}
     public ImmutableArray<DiscountInput> DiscountInputs {get;init;}=[];
     public ImmutableArray<VolatilityInput> Volatility {get;init;}=[];
     // A property of the model, not an input: it identifies no repricing and assigns no exposure.
     public ImmutableArray<DeclaredPriceStep> PriceSteps {get;init;}=[];
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public StaticDerivativeRestriction? StaticDerivatives {get;init;}
-    internal bool SameInputFence(UnitPricingContract other)=>Time==other.Time&&ScheduleIdentity==other.ScheduleIdentity&&
+    internal bool SameInputFence(UnitPricingContract other)=>Time==other.Time&&ValueBasis==other.ValueBasis&&ScheduleIdentity==other.ScheduleIdentity&&
         Dependencies.Length==other.Dependencies.Length&&Dependencies.All(other.Dependencies.Contains)&&
         Volatility.Length==other.Volatility.Length&&Volatility.All(other.Volatility.Contains)&&
         DiscountInputs.Length==other.DiscountInputs.Length&&DiscountInputs.All(d=>other.DiscountInputs.Any(o=>o.Payment==d.Payment&&ReferenceEquals(o.Provider,d.Provider)&&d.SameSource(o)));
     internal int InputFenceHash()
     {
-        var hash=HashCode.Combine(Time,ScheduleIdentity);
+        var hash=HashCode.Combine(Time,ValueBasis,ScheduleIdentity);
         foreach(var price in Dependencies)hash^=price.GetHashCode();
         foreach(var vol in Volatility)hash^=vol.GetHashCode();
         foreach(var discount in DiscountInputs)hash^=HashCode.Combine(discount.Payment,System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(discount.Provider),discount.SourceHash());
@@ -51,7 +53,7 @@ public sealed record UnitPricingContract(Guid Id,string ModelVersion,ImmutableAr
     }
     internal void RequireInputs()
     {
-        if(Time is null||Dependencies.IsDefault||Dependencies.Distinct().Count()!=Dependencies.Length||Volatility.IsDefault||
+        if(!Enum.IsDefined(ValueBasis)||Time is null||Dependencies.IsDefault||Dependencies.Distinct().Count()!=Dependencies.Length||Volatility.IsDefault||
             Volatility.Any(v=>v is null)||Volatility.Select(v=>v.Id).Distinct().Count()!=Volatility.Length||DiscountInputs.IsDefault||
             DiscountInputs.Any(d=>d is null||d.Provider is null)||DiscountInputs.Select(d=>d.Payment).Distinct().Count()!=DiscountInputs.Length||
             Time.Use==ValuationTimeDependency.TimeUse.Independent&&!DiscountInputs.IsEmpty||PriceSteps.IsDefault||

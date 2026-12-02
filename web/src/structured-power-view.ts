@@ -15,9 +15,10 @@ import {StructuredPowerPendingStore,comingSoonFields,facilityTerms,operatingPara
 
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Choice={code:string;label:string};
+type LocationChoice=Choice&{clockCode?:string|null};
 type QuantityChoice=Choice&{commodityCode:string;unitCode:string;dimensionCode:string};
 type QuoteChoice=Choice&{quantityCode:string;currencyCode:string;multiplier:string};
-type Catalog=OperatingCompositionCatalog&{valuationFieldGroups:Record<string,FieldGroupLayout>;pins:StructuredPowerPins;locations:Choice[];clocks:Choice[];kinds:(Choice&{intervalMinutes:number[]})[];powerQuantities:QuantityChoice[];energyQuantities:QuantityChoice[];fuelQuantities:QuantityChoice[];rightQuantities:QuantityChoice[];currencies:Choice[];quotes:QuoteChoice[];priceContracts?:OperatingPriceContract[];operatingBookingClockCodes?:string[];paymentImplementation:string;canSave:boolean;canPreview:boolean};
+type Catalog=OperatingCompositionCatalog&{valuationFieldGroups:Record<string,FieldGroupLayout>;pins:StructuredPowerPins;locations:LocationChoice[];clocks:Choice[];kinds:(Choice&{intervalMinutes:number[]})[];powerQuantities:QuantityChoice[];energyQuantities:QuantityChoice[];fuelQuantities:QuantityChoice[];rightQuantities:QuantityChoice[];currencies:Choice[];quotes:QuoteChoice[];priceContracts?:OperatingPriceContract[];operatingBookingClockCodes?:string[];paymentImplementation:string;canSave:boolean;canPreview:boolean};
 type Fraction={numerator:string;denominator:string};
 type Quantity=Fraction&{specification:{code:string}};
 type Money=Fraction&{currency:{code:string}};
@@ -68,9 +69,17 @@ export function setupStructuredPower(host:HTMLElement,o:Options){
  actions.append(refresh,add,enterPlan);
  const saveCard=card('Facility operating parameters'),editor=el('details'),form=el('form'),common=grid();editor.append(el('summary','Edit operating parameters'),form);saveCard.append(editor);form.append(common);
  const location=select(common,'Existing facility location'),kind=select(common,'Operating kind'),clock=select(common,'Operating clock'),minutes=select(common,'Native interval');
+ const clockHint=note(clock.parentElement!.parentElement!,'');clockHint.hidden=true;
  const power=select(common,'Power quantity (MW)'),energy=select(common,'Energy quantity (MWh)'),fuel=select(common,'Thermal fuel energy quantity');
  const effectiveFrom=input(common,'Effective from'),effectiveTo=input(common,'Effective to');
  const fromTime=zonedField(effectiveFrom,o.zone,o.api),toTime=zonedField(effectiveTo,o.zone,o.api);
+ function syncEffectiveBounds(){
+  effectiveTo.min=effectiveFrom.value||'';
+  if(effectiveFrom.value&&effectiveTo.value&&effectiveTo.value<=effectiveFrom.value)effectiveTo.setCustomValidity('Effective to must be after Effective from.');
+  else effectiveTo.setCustomValidity('');
+ }
+ effectiveFrom.addEventListener('input',syncEffectiveBounds);effectiveFrom.addEventListener('change',syncEffectiveBounds);
+ effectiveTo.addEventListener('input',syncEffectiveBounds);effectiveTo.addEventListener('change',syncEffectiveBounds);
  let stateTime:ReturnType<typeof zonedField>|undefined;
  const parameters=grid();form.append(parameters);const unsupported=el('div');form.append(unsupported);
  const saveButton=el('button','Save operating parameters');saveButton.type='submit';form.append(saveButton);
@@ -147,28 +156,57 @@ export function setupStructuredPower(host:HTMLElement,o:Options){
   for(const control of [right,currency,perspective,measure,discounting])control.disabled=!pricing;
   sideCards.setEnabled(pricing);
  }
+ function syncLocationClock(autoFill=false){
+  if(!catalog){clockHint.hidden=true;clockHint.textContent='';return;}
+  const selectedLocation=catalog.locations.find(x=>x.code===location.value);
+  const requiredClock=selectedLocation?.clockCode??null;
+  const allowed=requiredClock?catalog.clocks.filter(x=>x.code===requiredClock):catalog.clocks;
+  const keep=allowed.some(x=>x.code===clock.value)?clock.value:(autoFill&&allowed.length===1?allowed[0].code:'');
+  options(clock,allowed,keep);
+  if(requiredClock&&allowed.length===1){
+   clockHint.textContent=`Location clock: ${referenceName(allowed[0].label,allowed[0].code)}`;
+   clockHint.hidden=false;
+  }else{
+   clockHint.textContent='';
+   clockHint.hidden=true;
+  }
+ }
+ function syncEnergyQuantities(autoFill=false){
+  if(!catalog)return;
+  const k=selectedKind();
+  const selectedPower=k&&k!=='solar'?catalog.powerQuantities.find(x=>x.code===power.value):undefined;
+  const allowed=selectedPower?catalog.energyQuantities.filter(x=>x.commodityCode===selectedPower.commodityCode&&x.code!==selectedPower.code):catalog.energyQuantities;
+  const keep=allowed.some(x=>x.code===energy.value)?energy.value:(autoFill&&allowed.length===1?allowed[0].code:'');
+  options(energy,allowed,keep);
+ }
  function kindChanged(values:Record<string,unknown>={}){stateTime=undefined;const k=selectedKind();renderFields(parameters,controls,k?operatingParameterFields(k):[],values);renderFields(stateFields,stateControls,k?dynamic[k]:[]);
   options(minutes,(catalog?.kinds.find(x=>x.code===k)?.intervalMinutes??[]).map(n=>({code:String(n),label:`${n} minutes`})),minutes.value);
   power.parentElement!.parentElement!.hidden=k==='solar';power.disabled=k==='solar';power.required=k!=='solar';
   fuel.parentElement!.parentElement!.hidden=k!=='thermal';fuel.disabled=k!=='thermal';fuel.required=k==='thermal';
+  syncEnergyQuantities(false);
   unsupported.replaceChildren();for(const title of k?comingSoonFields(k):[]){const control=el('input');control.disabled=true;control.placeholder='Coming soon';field(unsupported,`${title} · Coming soon`,control);}
   planHelp.textContent=k==='battery'?'One row per interval: charge MW, discharge MW, available power fraction.':k==='thermal'?'One row per interval: online/offline, output MW, available MW, startup instruction UTC (blank except a start).':k==='solar'?'One row per interval: production MWh, required delivery MWh (blank for as-produced). Fixed-profile plans support quantity exposure only; balancing valuation is Coming soon.':'Choose an operating kind.';
   showPricing();clearResult();
  }
- function apply(value:StructuredPowerVersion){saved=value;newId='';const t=value.terms;location.value=t.facilityCode;kind.value=t.kind;clock.value=t.clockCode;power.value=t.powerQuantityCode??'';energy.value=t.energyQuantityCode;fuel.value=t.fuelQuantityCode??'';fromTime.set(value.effectiveFrom);toTime.set(value.effectiveTo);kindChanged((t[t.kind]??{}) as Record<string,unknown>);minutes.value=String(t.intervalMinutes);directoryGrid?.selectRow(versions.findIndex(v=>facilityVersionKey(v)===facilityVersionKey(value)));dirty=false;editor.open=false;tradeWorkspace?.refreshProfiles();showFacility();priceChoices();sync();status.textContent=`Saved ${label(t.kind)} parameters · version ${value.version}.`;}
- async function newFacility(){if(!await mayChoose())return;discardPlan();bindIdentity();directoryGrid?.selectRow(null);editor.open=true;if(pending.command)throw Error('Resolve the outstanding save before adding another operating facility.');saved=undefined;tradeWorkspace?.refreshProfiles();showFacility();newId=crypto.randomUUID();form.reset();fromTime.clear();toTime.clear();previewForm.reset();sideCards.reset();kindChanged();dirty=true;sync();status.textContent='Choose an existing location and explicit operating parameters. No new location is created.';clearResult();}
+ function apply(value:StructuredPowerVersion){saved=value;newId='';const t=value.terms;location.value=t.facilityCode;syncLocationClock(false);kind.value=t.kind;clock.value=t.clockCode;power.value=t.powerQuantityCode??'';syncEnergyQuantities(false);energy.value=t.energyQuantityCode;fuel.value=t.fuelQuantityCode??'';fromTime.set(value.effectiveFrom);toTime.set(value.effectiveTo);syncEffectiveBounds();kindChanged((t[t.kind]??{}) as Record<string,unknown>);minutes.value=String(t.intervalMinutes);directoryGrid?.selectRow(versions.findIndex(v=>facilityVersionKey(v)===facilityVersionKey(value)));dirty=false;editor.open=false;tradeWorkspace?.refreshProfiles();showFacility();priceChoices();sync();status.textContent=`Saved ${label(t.kind)} parameters · version ${value.version}.`;}
+ async function newFacility(){if(!await mayChoose())return;discardPlan();bindIdentity();directoryGrid?.selectRow(null);editor.open=true;if(pending.command)throw Error('Resolve the outstanding save before adding another operating facility.');saved=undefined;tradeWorkspace?.refreshProfiles();showFacility();newId=crypto.randomUUID();form.reset();fromTime.clear();toTime.clear();syncEffectiveBounds();syncLocationClock(false);previewForm.reset();sideCards.reset();kindChanged();dirty=true;sync();status.textContent='Choose an existing location and explicit operating parameters. No new location is created.';clearResult();}
  function resolutionFence(){const token=generation,source=o.source().contextKey,owner=o.identity(),zone=o.zone();return ()=>{if(token!==generation||source!==o.source().contextKey||owner!==o.identity()||zone!==o.zone())throw Error('Operating terms or context changed while resolving times. Review the current fields.');};}
  async function bodyVersion():Promise<StructuredPowerVersion>{if(!saved&&!newId)throw Error('Choose a saved version or add operating parameters first.');if(!catalog)throw Error('Load the selected market context.');const k=selectedKind();if(!k)throw Error('Choose an operating kind.');
   const current=resolutionFence(),id=saved?.id??newId,version=(saved?.version??0)+1,terms=facilityTerms(catalog.pins,k,{facilityCode:location.value,clockCode:clock.value,intervalMinutes:Number(minutes.value),powerQuantityCode:k==='solar'?null:power.value,energyQuantityCode:energy.value,fuelQuantityCode:k==='thermal'?fuel.value:null},capture(controls,operatingParameterFields(k)));
-  const [effectiveFrom,effectiveTo]=await Promise.all([fromTime.instant(),toTime.instant()]);current();return {id,version,effectiveFrom,effectiveTo,terms};
+  let resolvedFrom:string,resolvedTo:string;
+  try{resolvedFrom=await fromTime.instant();}catch(error){throw Error(`Effective from: ${error instanceof Error?error.message:String(error)}`);}
+  try{resolvedTo=await toTime.instant();}catch(error){throw Error(`Effective to: ${error instanceof Error?error.message:String(error)}`);}
+  current();
+  if(Date.parse(resolvedTo)<=Date.parse(resolvedFrom))throw Error('Effective to must be after Effective from.');
+  return {id,version,effectiveFrom:resolvedFrom,effectiveTo:resolvedTo,terms};
  }
  async function sendSave(){bindIdentity();const owner=pendingIdentity,outstanding=pending,command=outstanding.command;if(!command)return;const key=o.source().contextKey;const previous=outstanding.sending();requestStore.save(owner,outstanding);sync();try{const receipt=await o.api<Receipt>(command.path,{...command.body,requestId:command.operationId});outstanding.clear();requestStore.save(owner,outstanding);if(owner!==o.identity()||key!==o.source().contextKey)return;await load();apply(receipt.facility);status.textContent=receipt.changed?'Operating parameters saved.':'The same operating parameters already existed.';}catch(error){outstanding.failed((error as {code?:string}).code,previous);requestStore.save(owner,outstanding);sync();throw error;}}
- form.onsubmit=event=>{event.preventDefault();void o.act(async()=>{bindIdentity();if(!form.reportValidity())return;const source=o.source();pending.begin(prefix+'save',{snapshotId:source.snapshotId,expectedVersion:saved?.version??0,facility:await bodyVersion()});await sendSave();});};
+ form.onsubmit=event=>{event.preventDefault();void o.act(async()=>{bindIdentity();syncEffectiveBounds();if(!form.reportValidity())return;const source=o.source();pending.begin(prefix+'save',{snapshotId:source.snapshotId,expectedVersion:saved?.version??0,facility:await bodyVersion()});await sendSave();});};
  function editFacility(){
   if(!dirty){dirty=true;tradeWorkspace?.refreshProfiles();showFacility();}
   clearResult();sync();
  }
- form.oninput=form.onchange=editFacility;kind.onchange=()=>{kindChanged();editFacility();};currency.onchange=()=>{priceChoices();clearResult();};for(const control of [power,energy,fuel])control.onchange=()=>{priceChoices();editFacility();};right.onchange=()=>{priceChoices();clearResult();};priceEnabled.onchange=()=>{showPricing();clearResult();};
+ form.oninput=form.onchange=editFacility;location.onchange=()=>{syncLocationClock(true);editFacility();};kind.onchange=()=>{kindChanged();editFacility();};currency.onchange=()=>{priceChoices();clearResult();};power.onchange=()=>{syncEnergyQuantities(true);priceChoices();editFacility();};for(const control of [energy,fuel])control.onchange=()=>{priceChoices();editFacility();};right.onchange=()=>{priceChoices();clearResult();};priceEnabled.onchange=()=>{showPricing();clearResult();};
  function composition(){if(priceEnabled.value==='none')return undefined;if(priceEnabled.value!=='fixed')throw Error('Choose feasibility only or an explicit Side composition.');return {implementation:catalog!.compositionImplementation,perspective:perspective.value,measure:measure.value,currencyCode:currency.value,rightQuantityCode:right.value,discounting:discounting.value!=='undiscounted',sides:sideCards.capture()};}
  async function planRequest(){if(!saved||dirty)throw Error('Save the operating parameters before previewing them.');if(!previewForm.reportValidity())throw Error('Complete the supplied plan and explicit pricing choices.');
   const current=resolutionFence(),state=capture(stateControls,dynamic[saved.terms.kind]),input={snapshotId:o.source().snapshotId,facilityId:saved.id,facilityVersion:saved.version,kind:saved.terms.kind,operatingDate:operatingDate.value,firstInterval:Number(firstInterval.value),state,plan:plan.value,valuation:null,composition:composition()};
@@ -224,7 +262,7 @@ export function setupStructuredPower(host:HTMLElement,o:Options){
  async function load(){bindIdentity();const source=o.source();if(!source.snapshotId)return;const token=++generation,owner=o.identity();let next:Catalog,rows:StructuredPowerVersion[];try{[next,rows]=await Promise.all([o.api<Catalog>(prefix+'catalog',{snapshotId:source.snapshotId}),o.api<StructuredPowerVersion[]>(prefix+'list',{snapshotId:source.snapshotId,selectionPolicy:'all_known_versions_v1'})]);}catch(error){if(token===generation)contextChanged();throw error;}if(token!==generation||owner!==o.identity()||source.contextKey!==o.source().contextKey)return;
   catalog=next;versions=rows;drawDirectory();
   for(const [control,values] of [[location,next.locations],[kind,next.kinds],[clock,next.clocks],[power,next.powerQuantities],[energy,next.energyQuantities],[fuel,next.fuelQuantities],[right,next.rightQuantities],[currency,next.currencies]] as const)options(control,values,control.value);
-  kindChanged();priceChoices();if(saved){const selected=rows.find(x=>x.id===saved!.id&&x.version===saved!.version);if(selected)apply(selected);else{saved=undefined;tradeWorkspace?.refreshProfiles();showFacility();}}sync();status.textContent=rows.length?'Select an exact saved operating version or add parameters to an existing location.':'No operating parameters are saved under this selected context.';if(!o.trading?.available||o.trading.available())await tradeWorkspace?.load();
+  syncLocationClock(false);kindChanged();priceChoices();if(saved){const selected=rows.find(x=>x.id===saved!.id&&x.version===saved!.version);if(selected)apply(selected);else{saved=undefined;tradeWorkspace?.refreshProfiles();showFacility();}}sync();status.textContent=rows.length?'Select an exact saved operating version or add parameters to an existing location.':'No operating parameters are saved under this selected context.';if(!o.trading?.available||o.trading.available())await tradeWorkspace?.load();
  }
  function contextChanged(){choosing?.abort();directoryGrid?.destroy();directoryGrid=undefined;directoryTable.replaceChildren();tableLayout=emptyGridLayout();tradeWorkspace?.reset();bindIdentity();generation++;catalog=undefined;versions=[];saved=undefined;dirty=false;previewDirty=false;newId='';clearResult();showFacility();
   form.reset();fromTime.clear();toTime.clear();previewForm.reset();parameters.replaceChildren();controls.clear();stateFields.replaceChildren();stateControls.clear();unsupported.replaceChildren();

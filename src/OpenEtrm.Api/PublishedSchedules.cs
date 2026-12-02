@@ -67,11 +67,18 @@ public static class PublishedSchedules
         if(request.Definition is null)throw Error("schedule_definition","Supply an explicit schedule definition.");
         var compiled=Compile(request.Definition,engineVersion,calendar);
         DateOccurrences.ValidateSelection(compiled.Dates,request.Selection!);
-        if(!DateWorkspace.SelectionRules.Any(r=>r.Code==request.Selection) || DateWorkspace.Date(request.EffectiveFrom)>=DateWorkspace.Date(request.EffectiveTo))
-            throw Error("schedule_definition","Choose an occurrence selection rule and nonempty effective interval.");
+        DateOnly effectiveFrom,effectiveTo;
+        try{effectiveFrom=DateWorkspace.Date(request.EffectiveFrom);}
+        catch(TemporalException){throw Error("schedule_definition","Supply an exact Effective from date in year-month-day form.");}
+        try{effectiveTo=DateWorkspace.Date(request.EffectiveTo);}
+        catch(TemporalException){throw Error("schedule_definition","Supply an exact Effective until date in year-month-day form.");}
+        if(!DateWorkspace.SelectionRules.Any(r=>r.Code==request.Selection))
+            throw Error("schedule_definition","Choose an occurrence selection rule.");
+        if(effectiveFrom>=effectiveTo)
+            throw Error("schedule_definition","Effective until must be after Effective from.");
         // A daily rule's [0] is the context date itself, so every context it applies to lies within its generated days.
-        if(engineVersion=="date_schedule_v4"&&(request.Selection!="on_or_after"||DateWorkspace.Date(request.EffectiveFrom)<DateWorkspace.Date(request.Definition.Daily!.FirstDate)||
-            DateWorkspace.Date(request.EffectiveTo)>DateWorkspace.Date(request.Definition.Daily.LastDate).AddDays(1)))
+        if(engineVersion=="date_schedule_v4"&&(request.Selection!="on_or_after"||effectiveFrom<DateWorkspace.Date(request.Definition.Daily!.FirstDate)||
+            effectiveTo>DateWorkspace.Date(request.Definition.Daily.LastDate).AddDays(1)))
             throw Error("schedule_definition","A daily schedule selects the next date on or after the context, and applies only within its first and last dates.");
     }
     public static DateReceipt Resolve(IEnumerable<ScheduleVersion> versions,string? expression,ScheduleContext? context)=>

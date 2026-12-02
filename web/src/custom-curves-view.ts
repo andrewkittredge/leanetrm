@@ -694,6 +694,9 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
   from.className='activation-from';to.className='activation-to';version.className='activation-version';from.required=to.required=version.required=true;
   const resolved=catalog?.contextRecipes.find(r=>r.id===selected?.id&&r.state==='published');version.value=resolved?String(resolved.version):'';version.placeholder='Publish the selected definition before adding an interval';
   if(segment){from.value=segment.effectiveFrom;to.value=segment.effectiveTo;version.value=String(segment.version);}
+  const syncInterval=()=>{to.min=from.value||'';to.setCustomValidity(from.value&&to.value&&to.value<=from.value?'Effective to must be after Effective from.':'');};
+  for(const c of [from,to]){c.addEventListener('input',syncInterval);c.addEventListener('change',syncInterval);}
+  syncInterval();
   const remove=button('Remove interval','',()=>{if(!o.busy()){row.remove();activationEdited();}});remove.className='text-button';row.append(label('Effective from',from),label('Effective to (exclusive)',to),label('Published version · resolved from context',version),remove);activationRows.append(row);
  }
  function showActivation(plan:ActivationPlan|null){if(plan&&plan.curveId!==selected?.id)throw Error('The returned timeline belongs to another curve.');activationPlan=plan;activationLoaded=true;activationDirty=false;activationRows.replaceChildren();activationReason.value='';for(const segment of plan?.segments??[])activationRow(segment);activationState.textContent=plan?`Timeline revision ${plan.revision}${plan.knownFrom?' · known '+displayInstant(plan.knownFrom,o.zone()):''}. ${plan.segments.length?'':'No dates are active.'}`:'No activation timeline has been published.';sync();}

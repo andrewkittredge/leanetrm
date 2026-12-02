@@ -15,6 +15,9 @@ from preview_fixture import futures_brokers
 POLICY='explicit_paid_cash_nominal_due_v1'
 GREEKS={'central_first_difference_v1':'Delta','central_diagonal_second_difference_v1':'Gamma','central_mixed_second_difference_v1':'Cross gamma'}
 
+def instant_text(value):
+    return datetime.fromisoformat(value.replace('Z','+00:00')).isoformat()
+
 
 def value(money):
     """An exact report amount; the report states no display text of its own."""
@@ -248,6 +251,19 @@ def run_checks(url,query,manifest,verify_persistence=None):
                  accountingPolicy=policies['accounting'],attributionPolicy=policies['attribution'],factorPolicy=policies['factors'],factorBump=policies['factorBump']['offered'],time=one_day)
     assert c.call('portfolio/pnl/run',{**request,'time':{**one_day,'clock':None}},expected=422)['code']=='pnl_time_policy'
     run=c.call('portfolio/pnl/run',request,timeout=300);assert run['saveRefusal'] is None
+    original_request={**request,'knownAt':None,'knowledge':dict(mode='original_endpoints_v1',openingKnownAt=old_inputs['knownAt'],closingKnownAt=cutoff)}
+    original_run=c.call('portfolio/pnl/run',original_request,timeout=300)
+    original_report=original_run['report']
+    assert instant_text(original_report['opening']['context']['knownAt'])==instant_text(old_inputs['knownAt'])
+    assert instant_text(original_report['closing']['context']['knownAt'])==instant_text(cutoff)
+    # The trade and its payment are inside this business interval. An earlier
+    # opening knowledge cutoff does not lose its cash or invent an opening asset.
+    assert original_report['totals'][0]['values']['economicPnl']==run['report']['totals'][0]['values']['economicPnl']
+    restated_request={**request,'knownAt':None,'knowledge':dict(mode='restated_v1',openingKnownAt=cutoff,closingKnownAt=cutoff)}
+    assert c.call('portfolio/pnl/run',restated_request,timeout=300)['report']['totals']==run['report']['totals']
+    original_saved=c.call('portfolio/pnl/save',dict(requestId=str(uuid4()),name='Original endpoint knowledge',artifact=original_run['artifact']))
+    assert original_saved['report']==original_report
+    print('PASS native P&L original and restated endpoint cutoffs preserve interval cash and retain the original report unchanged.',flush=True)
     assert len(json.dumps(dict(requestId=str(uuid4()),name='Close reconciliation',artifact=run['artifact'])).encode())<32768
     report=run['report'];assert report['version']=='trading_pnl_report_v2' and report['positions']
     assert report['engineVersion'] and report['valuationPolicy']

@@ -22,6 +22,8 @@ if(args is ["--calendar-policy"]){CalendarPolicyChecks.Run();RetainedPowerQuanti
 if(args is ["--interval-calendar-admission"]){IntervalCalendarAdmissionChecks.Run();return;}
 if(args is ["--payment-date-policy"]){PaymentDatePolicyChecks.Run();return;}
 if(args is ["--execution-commissions"]){ExecutionCommissionChecks.Run();return;}
+if(args is ["--commission-pnl"]){CommissionPnlChecks.Run();return;}
+if(args is ["--swap-pnl"]){SwapPnlChecks.Run();return;}
 if(args is ["--side-composition"]){SideCompositionChecks.Run();return;}
 
 if(args is ["--physical-option"]){PhysicalOptionChecks.Run();return;}
@@ -72,12 +74,15 @@ if(args is ["--option-strategy-workload",var strategyPoints,var strategyCurves])
 if(args is ["--valuation-environment"]){ValuationEnvironmentChecks.Run();return;}
 if(args is ["--pnl-attribution"]){TradingPnlAttributionChecks.Run();return;}
 if(args is ["--unpaid-cash"]){UnpaidCashChecks.Run();return;}
+if(args is ["--fx-reporting"]){FxReportingChecks.Run();FxFixingScheduleChecks.Run();FxSeriesChecks.Run();return;}
+if(args is ["--option-lifecycle-currencies"]){foreach(var currency in new[]{"usd","eur","gbp","cad"}){OptionLifecycleProjectionChecks.Run(currency);Console.WriteLine("PASS option lifecycle currency: "+currency);}return;}
 if(args is ["--trading-pnl"]){TradingPnlChecks.Run();return;}
 if(args is ["--delivery-index"]){DeliveryIndexChecks.Run();return;}
 if(args is ["--power-product-averages"]){PowerProductChecks.Run();return;}
 if(args is ["--generic-schedules"]){GenericScheduleChecks.Run();return;}
 if(args is ["--storage-facility"]){StorageFacilityChecks.Run();return;}
 if(args is ["--gas-storage"]){GasStoragePlanChecks.Run();return;}
+if(args is ["--gas-storage-benchmark"]){GasStoragePlanChecks.Benchmark();return;}
 if(args is ["--facility-quantities"]){FacilityQuantityChecks.Run();return;}
 
 if(args is ["--crude-inventory-sales"]){CrudeInventorySalesChecks.Run();return;}
@@ -226,6 +231,8 @@ if (args.Length > 0)
 GenericScheduleChecks.Run();
 CrudeReceiptCashChecks.Run();
 ExecutionCommissionChecks.Run();
+CommissionPnlChecks.Run();
+SwapPnlChecks.Run();
 CrudeIndexedCashChecks.Run();
 CrudeAssessmentSideChecks.Run();
 DeliveryBehaviorChecks.Run();
@@ -655,6 +662,7 @@ PhysicalGasQuantityChecks.Run();passed++;
 PhysicalGasSideChecks.Run();passed++;
 SidePaymentStateChecks.Run();passed++;
 TradingPnlChecks.Run();passed++;
+FxReportingChecks.Run();FxFixingScheduleChecks.Run();FxSeriesChecks.Run();passed++;
 TradingPnlAttributionChecks.Run();passed++;
 UnpaidCashChecks.Run();passed++;
 PhysicalLifecycleChecks.Run();passed++;

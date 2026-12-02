@@ -722,12 +722,13 @@ public sealed class GasCompositionStore(PreviewDatabase database)
  // The trade of a position its caller has already read under this frame's bound context: its authorized head is not read a second time.
  // programs, when the caller already loaded the trade's retained programs under this frame, are used in place of loading them again.
  internal async Task<GasCompositionExecution> Load(NpgsqlConnection c,PreviewData data,InputFrame frame,GasPosition selected,CancellationToken ct,
-  ImmutableArray<RetainedSideProgram>? programs=null)
+  ImmutableArray<RetainedSideProgram>? programs=null,GasCompositionReads? reads=null)
  {
   var trade=selected.Trade;
-  var header=(await PreviewDatabase.Rows(c,"SELECT row_to_json(x)::text FROM(SELECT r.*,i.definition_revision_id,i.gas_setup_id,trading.gas_exercise_terms(r.catalog_id,r.instrument_id) exercise_rights,trading.gas_swing_terms(r.catalog_id,r.instrument_id) swing_terms,CASE WHEN r.revision=1 AND t.operation_id=r.operation_id THEN t.request ELSE a.request END request FROM trading.gas_trade_revisions r JOIN trading.gas_instruments i USING(catalog_id,instrument_id) JOIN trading.trades t ON(t.catalog_id,t.id)=(r.catalog_id,r.trade_id) LEFT JOIN trading.gas_amendment_commands a ON(a.catalog_id,a.operation_id,a.trade_id,a.result_revision,a.changed)=(r.catalog_id,r.operation_id,r.trade_id,r.revision,true) WHERE(r.catalog_id,r.trade_id,r.instrument_id,r.revision)=($1,$2,$3,$4) AND i.composition)x",[database.Manifest.CatalogId,trade,selected.Binding,selected.BindingRevision],ct)).SingleOrDefault();
+  var inputs=reads?.Inputs(c,frame,selected);
+  var header=inputs?.Header??(await GasCompositionReads.Headers(c,database.Manifest.CatalogId,[selected],ct)).SingleOrDefault();
   if(header.ValueKind!=JsonValueKind.Object)throw Invalid("The composed gas trade is unavailable.");
-  var rows=await PreviewDatabase.Rows(c,"SELECT row_to_json(x)::text FROM trading.gas_component_terms x WHERE(catalog_id,instrument_id)=($1,$2) ORDER BY slot",[database.Manifest.CatalogId,header.Id("instrument_id")],ct);
+  var rows=inputs?.Terms??await GasCompositionReads.Members(c,database.Manifest.CatalogId,[header.Id("instrument_id")],ct);
   programs??=await new RetainedScheduleStore(database).LoadPrograms(c,header.Id("instrument_id"),frame.ContextId,frame.ContextId is null?null:frame.At,ct);
   GasCompositionExecution.RequireSlots(rows.Select(r=>int.Parse(r.Text("slot"),CultureInfo.InvariantCulture)),programs.Value);
   // The original request is returned for inspection, not used to generate a Side
@@ -741,7 +742,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   {
    var p=new GasPhysicalRequest(r.Text("code"),r.Text("pipeline_code"),r.Text("zone_code"),r.Text("point_code"),r.Text("product_code"),r.Text("direction")=="1"?"receive":"deliver",r.Text("delivery_from"),r.Text("delivery_to"),r.Text("quantity_basis"),r.OptionalText("independent_quantity"),null);
    var slot=int.Parse(r.Text("slot"),CultureInfo.InvariantCulture);
-   var m=await gas.Metadata(c,data,Selection(valuationBody,p),ct,swingSource:swings.Any(right=>right.PhysicalSlot==slot));phys.Add(slot,(p,m.Assignments,m.Clock));
+   var m=await gas.Metadata(c,data,Selection(valuationBody,p),ct,swingSource:swings.Any(right=>right.PhysicalSlot==slot),reads:reads,frame:frame);phys.Add(slot,(p,m.Assignments,m.Clock));
   }
   foreach(var r in rows)
   {

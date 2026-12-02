@@ -29,6 +29,7 @@ public sealed partial record FuturesOptionInstrument
         RequireCashBinding(context,reference,selected);
         var margins=CashFuturesOptionModel.RequiredMarginOccurrences(Series.Terms,selected.Margin,context.CalculationAt,reference.Policy);
         return new(Id,CashFuturesOptionPolicy.Version,[reference.Underlying],UnitQuantity.Specification,Currency){
+            ValueBasis=ValuationValueBasis.CurrentPresentValue,
             Time=ValuationTimeDependency.Pinned,
             DiscountInputs=[new(new(Id,0,Series.Terms.ExpiryAt,Currency){Timing=ValueTimingKind.Instant},reference.Discounting),
                 ..margins.Where(o=>o.DueAt>context.CalculationAt).Select(o=>new DiscountInput(MarginPayment(o),selected.MarginDiscounting))],

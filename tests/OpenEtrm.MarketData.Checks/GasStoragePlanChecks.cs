@@ -12,6 +12,38 @@ using OpenEtrm.Shared.Temporal;
 // Every expected figure is worked by hand here, independently of the implementation's arithmetic.
 internal static class GasStoragePlanChecks
 {
+    internal static void Benchmark()
+    {
+        var f = new Fixture(); var unit = f.R("gas_quantity");
+        Quantity Q(string value) => new(ExactDecimal.Parse(value), unit);
+        var first = Fixture.Utc("2041-01-01T09:00:00Z");
+        foreach (var (days, levels) in new[] { (365, 1001), (366, 4001), (1830, 4001) })
+        {
+            var capacity = Q((levels - 1).ToString());
+            var entitlement = new GasStorageEntitlement(f.Revision, "synthetic_range_benchmark", unit, Q("0"), capacity,
+                [new(Q("0"), capacity, capacity, capacity)], default, default,
+                GasStorageEntitlement.OpeningInventoryBand, GasStorageEntitlement.SingleDirection, GasStorageEntitlement.InKindAtPoint);
+            var prices = Enumerable.Range(0, days).Select(day => new GasStorageDayPrice(
+                new(first.AddDays(day), first.AddDays(day + 1), new DateOnly(2041, 1, 1).AddDays(day), 9, 0, 1),
+                ExactDecimal.Parse(day == 0 ? "1" : "6"), ExactDecimal.Parse(day == days - 1 ? "10" : "6"))).ToImmutableArray();
+            var process = System.Diagnostics.Process.GetCurrentProcess();
+            var cpu = process.TotalProcessorTime; var allocated = GC.GetTotalAllocatedBytes();
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            var proposal = GasStoragePlanProposals.Propose(entitlement, new(first, ExactQuantity.FromQuantity(Q("0"))),
+                new(Q("0"), Q("0")), prices, Q("1"), GasStoragePlanProposals.RangeImplementation);
+            started.Stop(); process.Refresh();
+            if (proposal.ObjectiveText != (9 * (levels - 1)).ToString()) throw new Exception("The benchmark's independent capacity-spread oracle failed.");
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {
+                workload = "synthetic full-ratchet exact storage lattice", days, levels, scenarios = 1,
+                decisionStates = (long)days * levels, maximumRangeQueries = 2L * days * levels,
+                milliseconds = started.Elapsed.TotalMilliseconds, cpuMilliseconds = (process.TotalProcessorTime - cpu).TotalMilliseconds,
+                allocatedBytes = GC.GetTotalAllocatedBytes() - allocated, residentBytes = process.WorkingSet64,
+                peakResidentBytes = process.PeakWorkingSet64>0?(long?)process.PeakWorkingSet64:null, objective = proposal.ObjectiveText,
+                runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
+                os = System.Runtime.InteropServices.RuntimeInformation.OSDescription, processors = Environment.ProcessorCount }));
+        }
+    }
+
     public static int Run(Action<SidedInstrument, SideValuationContext>? inspect = null)
     {
         var passed=0;
@@ -280,9 +312,10 @@ internal static class GasStoragePlanChecks
                 (Prices: new[] { ("2","1.9"), ("2.1","2"), ("2.6","2.5"), ("2.7","2.6"), ("2.2","2.1") }, Opening: "69000", Low: "68000", High: "72000", Step: "500", Contract: plain),
                 (Prices: new[] { ("3","2.9"), ("3.4","3.3"), ("2.8","2.7"), ("3.6","3.5") }, Opening: "29010", Low: "28020", High: "31980", Step: "990", Contract: entitlement),
                 (Prices: new[] { ("3","3"), ("3","3"), ("3","3") }, Opening: "29000", Low: "30000", High: "30000", Step: "500", Contract: plain) };
-            foreach (var c in cases)
+            foreach (var (c, implementation) in cases.SelectMany(c => new[] {
+                GasStoragePlanProposals.Implementation, GasStoragePlanProposals.RangeImplementation }.Select(implementation => (c, implementation))))
             {
-                var proposal = Propose(Prices(c.Prices), c.Opening, c.Low, c.High, c.Step, c.Contract);
+                var proposal = Propose(Prices(c.Prices), c.Opening, c.Low, c.High, c.Step, c.Contract, implementation);
                 var prices = c.Prices.Select(p => (decimal.Parse(p.Item1), decimal.Parse(p.Item2))).ToArray();
                 // Encode each day's rank as one digit: rest, -1, +1, -2, +2, etc.
                 var listed = ListSchedules(prices, decimal.Parse(c.Opening), decimal.Parse(c.Step), decimal.Parse(c.Low),
@@ -306,6 +339,21 @@ internal static class GasStoragePlanChecks
             MaximumInventory = Q(maximum),
             Ratchets = [new(Q("0"), Q(maximum), Q(flowLimit), Q(flowLimit))]
         };
+        Check("the explicit annual search retains the exact grid and moves the full inventory between the cheapest and dearest days", () =>
+        {
+            var annual = Enumerable.Range(1, 365).Select(day =>
+                new GasStorageDayPrice(GasDay(day), D(day == 1 ? "1" : "6"), D(day == 365 ? "10" : "6"))).ToImmutableArray();
+            var proposal = Propose(annual, "0", "0", "0", "100", Capacity("100000", "100000"),
+                "gas_storage_inventory_range_search_v2");
+            // No flow can earn more than the 9/unit spread on the 100,000 capacity;
+            // buying the full amount on day one and selling it on the final day attains it.
+            if (proposal.ObjectiveText != "900000" || proposal.InventoryStep != Q("100"))
+                throw new Exception("The annual proposal must retain the exact 100-unit grid and earn 900,000.");
+            Flows(proposal, Enumerable.Range(1, 365).Select(day =>
+                (day == 1 ? "100000" : "0", day == 365 ? "100000" : "0")).ToArray());
+            Same(proposal.Plan.Closing.Inventory, "0");
+            Reject("gas_storage_work", () => Propose(annual, "0", "0", "0", "100", Capacity("100000", "100000")));
+        });
         Check("an unusable injection step does not bound the score of an idle plan", () =>
         {
             var nearTotalFuel = Capacity("2000000000000000000000", "900000000000000000000000") with
@@ -315,9 +363,40 @@ internal static class GasStoragePlanChecks
             // A 10^21 inventory step would need 10^39 at the point, above the ratchet.
             // At this price the unused scaled one-step reward would be nearly 10^99.
             var price = Prices(("-999999999999999999999999.999999999999999999", "0"));
-            var idle = Propose(price, "0", "0", "0", "1000000000000000000000", nearTotalFuel);
-            Flows(idle, ("0", "0"));
-            if (idle.ObjectiveText != "0") throw new Exception("The idle plan has an exact zero objective.");
+            foreach (var implementation in new[] { GasStoragePlanProposals.Implementation, GasStoragePlanProposals.RangeImplementation })
+            {
+                var idle = Propose(price, "0", "0", "0", "1000000000000000000000", nearTotalFuel, implementation);
+                Flows(idle, ("0", "0"));
+                if (idle.ObjectiveText != "0") throw new Exception("The idle plan has an exact zero objective.");
+            }
+        });
+        Check("the range search keeps cross-direction ties, exact fuel and infeasible terminals", () =>
+        {
+            Flows(Propose(Prices(("-1", "1")), "29500", "29000", "30000", "500", plain,
+                GasStoragePlanProposals.RangeImplementation), ("0", "500"));
+            var fueled = Propose(Prices(("3.000000000000000001", "3"), ("3.5", "3.5")),
+                "29500", "29500", "29500", "990", entitlement with { WithdrawalFuel = D("0.02") },
+                GasStoragePlanProposals.RangeImplementation);
+            Flows(fueled, ("1000", "0"), ("0", "970.2"));
+            if (fueled.ObjectiveText != "395.699999999999999") throw new Exception("The exact fuel-adjusted reward changed.");
+            Reject("gas_storage_infeasible", () => Propose(Prices(("3", "3")), "0", "1", "1", "1", Capacity("2", "0"),
+                GasStoragePlanProposals.RangeImplementation));
+            Reject("gas_storage_work", () => Propose(Prices(("0", "0")), "0", "0", "0", "1", Capacity("4001", "0"),
+                GasStoragePlanProposals.RangeImplementation));
+        });
+        Check("both searches honor an already cancelled operation", () =>
+        {
+            using var stop = new CancellationTokenSource(); stop.Cancel();
+            foreach (var implementation in new[] { GasStoragePlanProposals.Implementation, GasStoragePlanProposals.RangeImplementation })
+            {
+                try
+                {
+                    GasStoragePlanProposals.Propose(plain, new(GasDay(1).Start, ExactQuantity.FromQuantity(Q("29000"))),
+                        new(Q("0"), Q("100000")), Prices(("3", "3")), Q("500"), implementation, stop.Token);
+                }
+                catch (OperationCanceledException) { continue; }
+                throw new Exception("A cancelled storage search continued.");
+            }
         });
         Check("the legacy level bound includes 4,001 levels and refuses 4,002", () =>
         {

@@ -32,8 +32,26 @@ function greek(effect:GreekEffect,unavailable='Unavailable',missing=(count:numbe
 
 /** Draws one currency of a report. Every amount, price and estimate is the backend's; the page counts, orders, names and lays them out. */
 export function drawReport(host:HTMLElement,report:Report,shown:Shown){
+ if(!report.totals.length){
+  host.append(node('p',comparedDates(report,shown)),node('p','No gross holdings or cash in this scope.'));
+  if(report.commissions)host.append(commissionsSection(report));
+  return;
+ }
  const total=report.totals[shown.currency]??report.totals[0],rows=report.positions.filter(p=>currencyId(p.values.economicPnl.currency)===currencyId(total.currency));
  host.append(hero(report,total,rows.length,shown),metrics(total.values),factorsSection(report,total),bridgeSection(report,total),timeSection(report,total,shown),positionsSection(report,rows));
+ if(report.commissions)host.append(commissionsSection(report));
+}
+
+function commissionsSection(report:Report){
+ const fees=report.commissions!,part=section('pnl-commissions','Unpaid and paid fees');
+ part.append(node('p','Fee balances and payments are separate from gross P&L. Closing unpaid equals opening unpaid plus the knowledge adjustment, determinations and reversals, less payments.'));
+ if(!fees.openingComplete||!fees.closingComplete)part.append(node('p','Unassessed fees remain incomplete; the amounts below cover determined fees.'));
+ const book=(id:string)=>report.scope.books.find(b=>b.id===id)?.name??id;
+ part.append(table(['Book','Currency','Opening unpaid','Knowledge adjustment','Determinations','Reversals','Period paid','Closing unpaid','Opening paid','Closing paid'],
+  fees.rows.map(r=>[book(r.bookId),r.currency.code.toUpperCase(),...[r.openingUnpaid,r.priorKnowledgeAdjustment,r.periodDeterminations,r.periodReversals,r.periodPayments,r.closingUnpaid,r.openingPaid,r.closingPaid].map(amount)])));
+ const states=[...fees.openingAssessments.map(a=>({...a,endpoint:'Opening'})),...fees.closingAssessments.map(a=>({...a,endpoint:'Closing'}))].filter(a=>a.state.status!=='determined');
+ if(states.length)part.append(table(['Endpoint','Book','Trade','Commission','Status','Reason'],states.map(a=>[a.endpoint,book(a.bookId),a.tradeId,words(a.state.kind),words(a.state.status),words(a.state.reason??'')])))
+ return part;
 }
 
 // The period a report compares. A recorded close reads as its business day, since its convention names its time of day; any
@@ -50,7 +68,9 @@ function hero(report:Report,total:Total,rows:number,shown:Shown){
  result.append(node('p','Economic P&L'),amount(total.values.economicPnl),node('small',total.currencyLabel??total.currency.code.toUpperCase()));
  if(coverage(total.values))result.append(node('p',coverage(total.values)));
  period.append(node('span',report.scope.books.map(b=>b.name).join(' · ')+' · '+report.scope.tradeSelection),node('strong',comparedDates(report,shown)),
-  node('span',rows===1?'1 holding or cash item':`${rows} holdings and cash items`),node('span',`Known as of ${shown.instant(report.opening.context.knownAt)}`));
+  node('span',rows===1?'1 holding or cash item':`${rows} holdings and cash items`));
+ if(report.opening.context.knownAt===report.closing.context.knownAt)period.append(node('span',`Known as of ${shown.instant(report.opening.context.knownAt)}`));
+ else period.append(node('span',`Prior known as of ${shown.instant(report.opening.context.knownAt)}`),node('span',`Current known as of ${shown.instant(report.closing.context.knownAt)}`));
  top.append(result,period);
  if(report.totals.length>1){
   const chooser=node('select');chooser.setAttribute('aria-label','Report currency');

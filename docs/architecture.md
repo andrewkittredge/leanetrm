@@ -8,6 +8,18 @@ The Lifecycle workspace uses shared filterable tables with row details for
 agreements, obligations, settlements and their allocation history. Bilateral
 and cleared cross-margining remain separate proposed phases.
 
+## FX reporting consumer under implementation
+
+The [FX design](fx-reporting-design.md) extends the currency boundary with typed
+spot/forward inputs and a shared reporting valuation projection, preserving
+native Instrument/Side PV and scenario-based repricing. Its first consumer is
+[lifecycle P&L qualification](pnl-lifecycle-qualification.md), with explicitly
+synthetic zero basis, both knowledge views and separate commission balances.
+The local branch implements managed calculation consumers; authorized FX
+persistence and public reporting integration remain open. FX hedges, basis calibration and cross-currency
+commodity settlement are later consumers. Existing currency contracts remain
+unchanged until implementation and independent qualification.
+
 ## Front-to-back product scope and proposed extensions
 
 The product requirement spans power, gas, crude, LNG and NGLs, multiple currencies,

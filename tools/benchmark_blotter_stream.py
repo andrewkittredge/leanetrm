@@ -56,12 +56,21 @@ def retained(c, context, view):
     return {'context': at, 'view': view, 'bookingCatalog': 'directory', 'summaries': []}
 
 
-def timed_stream(c, body):
+def timed_stream(c, body, *, stages=None):
     started = time.perf_counter()
+    previous = started
     frames, first = [], None
     for frame in c.stream(STREAM, body):
+        now = time.perf_counter()
         if frame['type'] == 'rows' and first is None:
-            first = time.perf_counter()-started
+            first = now-started
+        if stages is not None:
+            key = 'preparation' if frame['type']=='start' else 'completion' if frame['type']=='complete' else None
+            if frame['type']=='rows':
+                key = '+'.join(sorted({row['instrumentType'] for row in frame['rows']}))
+            if key is not None:
+                stages[key] = stages.get(key, 0) + (now-previous)*1000
+                previous = now
         frames.append(frame)
     return frames, first*1000, (time.perf_counter()-started)*1000
 
@@ -73,13 +82,16 @@ def measure(c, body, api_pid):
     grammar(frames)
     assert rows(frames) == workspace['blotter']['holdings'], 'the stream rows differ from the workspace rows'
     samples = {'workspaceMs': [], 'streamFirstRowsMs': [], 'streamCompleteMs': []}
+    stage_samples = []
     sampler = ProcessRssSampler(api_pid)
     with sampler:
         for _ in range(SAMPLES):
             started = time.perf_counter()
             assert c.call('trading/workspace', body)['blotter']['holdings'] == workspace['blotter']['holdings']
             samples['workspaceMs'].append((time.perf_counter()-started)*1000)
-            sampled, first, complete = timed_stream(c, body)
+            stage = {}
+            sampled, first, complete = timed_stream(c, body, stages=stage)
+            stage_samples.append(stage)
             assert rows(sampled) == workspace['blotter']['holdings'] and sampled[-1]['type'] == 'complete'
             samples['streamFirstRowsMs'].append(first)
             samples['streamCompleteMs'].append(complete)
@@ -90,6 +102,7 @@ def measure(c, body, api_pid):
         by_type.setdefault(row['instrumentType'], set()).add(row['contractId'])
     blotter = workspace['blotter']
     return {'samples': samples, 'p50': {name: p50(values) for name, values in samples.items()},
+            'stageSamples': stage_samples, 'stageP50Ms': {name:p50([s.get(name,0) for s in stage_samples]) for name in sorted(set().union(*stage_samples))},
             'positions': len(held), 'trades': len({r['tradeId'] for r in held}),
             'unvalued': blotter['unvaluedPositions'],
             'uniqueContracts': {kind: len(ids) for kind, ids in sorted(by_type.items())},

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using OpenEtrm.MarketData.Risk;
 using OpenEtrm.Shared.Temporal;
 
 namespace OpenEtrm.MarketData.Trading;
@@ -289,6 +290,8 @@ public sealed partial record FloatingSide : Side
 [EconomicDefinition("FinancialSwapInstrument_v2")]
 public sealed record FinancialSwapInstrument : SidedInstrument
 {
+    public override UnitPricingContract Declare(UnitValuationContext context)=>base.Declare(context) with
+    {ValueBasis=Discounting?ValuationValueBasis.CurrentPresentValue:ValuationValueBasis.Unqualified};
     public const string Implementation = "independent_side_financial_swap_v2";
     public const string Discounted = "common_payment_factor_v1";
     public const string Undiscounted = "explicitly_undiscounted_v1";

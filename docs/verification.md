@@ -1,5 +1,40 @@
 # Local verification and continuous integration
 
+## Malformed swing source days on a running amendment (D503 fix, local)
+
+Run on 2 December 2026 on the PR branch, based on master `90ba1f78`, with this
+change as migration 0463 (originally verified as 0459 on `90ba1f78`). The environment was a Linux x86-64 container limited
+to four processors, with .NET SDK 10.0.402, stock PostgreSQL 19.0, Node 22.23.5
+and headless Chrome for Testing 158. All data is synthetic. These are local
+results, not production activation.
+
+Before 0463, the split of a cut swing period cast the swing source's days to
+dates before the composition validated them. A native preview of an amendment
+from 16 January of a coupled January got a 500, with or without stated shares,
+when the source's `deliveryTo` was `2021-02-31` or `soon` or its `deliveryFrom`
+was `2021-01-xx`. A `deliveryTo` of `infinity` was refused as
+`gas_amendment_swing_split` on `keptSwingPeriod`. A new trade with the same
+terms is refused with `calendar_definition`. The new check in
+`tools/check_gas_rights_amendment.py` failed against master with the 500. With
+0463, all four days refuse with the new trade's code and field, with and
+without stated shares. The ticket routes (`tickets/amend-split`,
+`tickets/amend-preview`, `tickets/amend`) already refused these days with
+`calendar_definition` before the split, and native booking does not amend.
+Neither is changed. Shared budgets are not on master and were not
+exercised.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 215 printed checks and 31 browser checks; without 0463 the new check failed with a 500 |
+| `tools/run_preview.py --check --gas-amendments-check --browser-check` | Passed, 126 printed checks, 5 gas amendment and 20 physical gas browser checks |
+| Repository unit checks (`python3 -m unittest discover -s tests`) | 236 passed |
+
+An independent adversarial review found no remaining path that raises on a
+malformed day and no change for well-formed days. It noted that a direct SQL
+call to the writer still casts the days itself, which the API cannot reach.
+Its wording note on the gas contract was applied. The full `check_all.py` gas
+group, the frontend and the managed groups were not run.
+
 ## Close risk sized by curve defaults (D506, local)
 
 Verified on 1 December 2026 on the PR branch after merging master (`1e1546ce`),

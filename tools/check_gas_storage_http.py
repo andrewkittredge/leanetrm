@@ -29,11 +29,21 @@ def run_checks(client, query, manifest):
     curve = {row['code']: row for row in choices['curves']}[terms['injectionCurve']]
     assert (curve['quantity'], curve['priceUnit']) == (terms['quantity'], 'USD/MMBtu (IT)') and any(c['from'] <= '2021-02-01' < c['to'] for c in curve['contracts']), curve
     assert terms['clock'] in choices['clocks'] and choices['canBook'] is True and choices['policies'] == dict(ratchetBases=[terms['ratchetBasis']],
-        flowPolicies=[terms['flowPolicy']], fuelBases=[terms['fuelBasis']], planSearches=['gas_storage_inventory_lattice_search_v1']), choices
+        flowPolicies=[terms['flowPolicy']], fuelBases=[terms['fuelBasis']], planSearches=['gas_storage_inventory_lattice_search_v1','gas_storage_inventory_range_search_v2']), choices
     assert (choices['definitionRevisionId'], choices['referenceRevisionId'], choices['payment']['implementation']) == \
         (terms['definitionRevisionId'], terms['referenceRevisionId'], terms['paymentRule']['implementation']), choices
 
     before = int(query('SELECT count(*) FROM trading.trades;'))
+    draft_body=dict(context=context,terms=terms,search=dict(implementation='gas_storage_inventory_range_search_v2',inventoryStep='495'))
+    draft=client.call('gas-storage/preview',draft_body,timeout=60)
+    assert len(draft['path'])==3 and draft['presentValue'] is not None and int(query('SELECT count(*) FROM trading.trades;'))==before
+    invalid_draft=deepcopy(draft_body);invalid_draft['terms']['facilityProfileId']=str(uuid4())
+    assert client.call('gas-storage/preview',invalid_draft,expected=422)['code']=='gas_storage_facility'
+    invalid_draft=deepcopy(draft_body);invalid_draft['search']['implementation']='not_a_search'
+    assert client.call('gas-storage/preview',invalid_draft,expected=422)['code']=='gas_storage_search'
+    for value in (None,'',' '):
+        invalid_draft=deepcopy(draft_body);invalid_draft['search']['inventoryStep']=value
+        assert client.call('gas-storage/preview',invalid_draft,expected=422)['code']=='gas_storage_step'
     for change, status in [(lambda t: t.update(ratchetBasis='interpolated_v1'), 422), (lambda t: t['ratchets'].pop(1), 422), (lambda t: t.update(openingInventory='100001'), 422),
                            (lambda t: t.update(withdrawalCurve='local_power'), 422), (lambda t: t.update(termTo='2021-02-01'), 422), (lambda t: t.update(termTo='2031-02-01'), 422),
                            (lambda t: t['paymentRule'].update(dayBasis='business_days', calendar='test_business'), 422), (lambda t: t.update(injectionCharge='-1'), 422)]:
@@ -90,6 +100,11 @@ def run_checks(client, query, manifest):
 
     client.call('gas-storage/propose', dict(context=context, tradeId=saved['tradeId'], inventoryStep='500'), expected=422, timeout=60)
     proposal = client.call('gas-storage/propose', dict(context=context, tradeId=saved['tradeId'], inventoryStep='495'), timeout=60)
+    selected_proposal=client.call('gas-storage/proposal',dict(context=context,tradeId=saved['tradeId'],search=draft_body['search']),timeout=60)
+    without_context=lambda body:{k:v for k,v in body.items() if k!='context'}
+    assert without_context(selected_proposal)==without_context(draft), 'Pricing the same draft and booked terms must preserve the complete numerical result'
+    retained_context={**context,'knowledgeMode':'retained','contextId':selected_proposal['context']['contextId']}
+    assert client.call('gas-storage/preview',{**draft_body,'context':retained_context},timeout=60)==client.call('gas-storage/proposal',dict(context=retained_context,tradeId=saved['tradeId'],search=draft_body['search']),timeout=60), 'Pricing the draft and booked terms at the same retained context must return identical responses'
     cost, value = Fraction(proposal['prices'][0]['injectionCost']), Fraction(proposal['prices'][0]['withdrawalValue'])
     forward = cost - Fraction('0.02')
     assert forward > 1 and value == forward - Fraction('0.03') and all((Fraction(p['injectionCost']), Fraction(p['withdrawalValue'])) == (cost, value) for p in proposal['prices']), proposal['prices']
@@ -116,10 +131,14 @@ def run_checks(client, query, manifest):
     revalued = client.call('gas-storage/get', selected, timeout=60)
     assert Fraction(revalued['position']['presentValue']) == 1485 * (value + Fraction('0.03')) - 1485 * Fraction('0.03') - 100000 * Fraction('0.005') and revalued['plan']['source'] == proposal['implementation'], revalued['position']
     assert Fraction(revalued['position']['presentValue']) > expected
+    assert Fraction(draft['presentValue'])==Fraction(revalued['position']['presentValue'])
+    range_plan={**adopted,'operationId':str(uuid4()),'expectedRevision':2,'source':dict(kind=draft['implementation'],inventoryStep=draft['inventoryStep'])}
+    selected_record=client.call('gas-storage/plan',range_plan,timeout=60)
+    assert selected_record['revision']==3 and client.call('gas-storage/plan',range_plan,timeout=60)==selected_record
     workspace = dict(snapshotId=frame, convention='trading_workspace_v1', knowledgeMode='current')
     facts = client.call('trading/positions', dict(context=workspace, bookIds=[command['bookId']], portfolioIds=[], offset=0, limit=64), timeout=60)['positions']
     assert {p['tradeId']: (p['instrumentType'], p['bookedQuantity']) for p in facts}[saved['tradeId']] == ('gas_storage', '100000'), facts
     holding = client.call('trading/position', dict(context=workspace, tradeId=saved['tradeId'], bindingId=saved['instrumentId'], revision=1,
         instrumentType='gas_storage'), timeout=60)['holding']
-    assert holding['presentValue'] == revalued['position']['presentValue'] and holding['planRevision'] == '2' and holding['unavailableReason'] is None, holding
+    assert holding['presentValue'] == revalued['position']['presentValue'] and holding['planRevision'] == '3' and holding['unavailableReason'] is None, holding
     print('PASS gas storage HTTP: the proposed plan is the lattice optimum at the snapshot forwards, is adopted as the plan in force and revalues the ordinary position', flush=True)

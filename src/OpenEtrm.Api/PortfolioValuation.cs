@@ -276,13 +276,13 @@ public sealed class PortfolioValuation(PreviewDatabase database)
     public async Task<Prepared> Prepare(NpgsqlConnection connection,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         ScheduleContext context,ImmutableArray<Guid> bookIds,PortfolioValuationPolicy policy,
         ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental,ImmutableArray<ExcludedPosition> excluded,CancellationToken ct,
-        ImmutableArray<ConnectedMarketEvidence>? retainedGraphs=null,CloseBookRiskDefinition? closePolicy=null,RiskTradeSelection? selection=null)
-        =>await PrepareCore(connection,data,frame,snapshot,context,bookIds,policy,supplemental,excluded,ct,retainedGraphs,closePolicy,selection:selection);
+        ImmutableArray<ConnectedMarketEvidence>? retainedGraphs=null,CloseBookRiskDefinition? closePolicy=null,RiskTradeSelection? selection=null,bool accounting=false)
+        =>await PrepareCore(connection,data,frame,snapshot,context,bookIds,policy,supplemental,excluded,ct,retainedGraphs,closePolicy,selection:selection,accounting:accounting);
 
     private async Task<Prepared> PrepareCore(NpgsqlConnection connection,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         ScheduleContext context,ImmutableArray<Guid> bookIds,PortfolioValuationPolicy policy,
         ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental,ImmutableArray<ExcludedPosition> excluded,CancellationToken ct,
-        ImmutableArray<ConnectedMarketEvidence>? retainedGraphs=null,CloseBookRiskDefinition? closePolicy=null,PreparationScope? operation=null,RiskTradeSelection? selection=null)
+        ImmutableArray<ConnectedMarketEvidence>? retainedGraphs=null,CloseBookRiskDefinition? closePolicy=null,PreparationScope? operation=null,RiskTradeSelection? selection=null,bool accounting=false)
     {
         // Only an existing-close operation sizes its bumps by curve defaults (D506).
         ValidatePolicy(policy,curveDefaults:closePolicy is not null);ct.ThrowIfCancellationRequested();
@@ -497,6 +497,16 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         foreach(var marketHoldings in swaps.GroupBy(h=>h.Snapshot.Definitions).OrderBy(g=>g.Key.RevisionId))
         {
             var holdings=marketHoldings.ToImmutableArray();var portfolio=SwapPortfolio(holdings);
+            if(accounting)
+            {
+                var facts=ImmutableDictionary.CreateBuilder<MeasureBinding,BindingAccountingFacts>();
+                foreach(var holding in holdings)
+                {
+                    var owner=new AccountingPositionKey(holding.Row.Id("trade_id"),holding.Row.Id("binding_id"),holding.Row.Id("book_id"));
+                    facts.Add(new(owner.TradeId,owner.BindingId),new(owner,exact.ContextId!.Value,SchedulePreview.ParseAt(exact.KnownAt),[]));
+                }
+                portfolio=new(portfolio.Instruments,portfolio.Positions,portfolio.Setup with{AccountingFacts=facts.ToImmutable()});
+            }
             var source=holdings[0];materialized.Add(new(source.Data,source.Frame,source.Snapshot,portfolio,SwapMeasure){Trades=SwapTrades(holdings),Swaps=holdings});
             var rows=marketHoldings.ToDictionary(h=>h.Row.Id("trade_id"),h=>h.Row);
             foreach(var position in portfolio.Positions)
@@ -527,7 +537,7 @@ public sealed class PortfolioValuation(PreviewDatabase database)
                 physicalOptions.UnionWith(FuturesOptionPhysicalPortfolio.LivePhysical(source.Positions,source.Data,selected.ValuationAt).Select(p=>(p.Trade,p.OptionBinding)));
             if(policy.FuturesOptions?.CashFunding is not null)
                 cashOptions.UnionWith(FuturesOptionCashPortfolio.LiveCash(source.Positions,source.Data,selected.ValuationAt).Select(p=>(p.Trade,p.OptionBinding)));
-            if(options.Portfolio(source.Positions) is not {} portfolio)continue;
+            if(options.Portfolio(source.Positions,accounting?margins.Keys.Select(k=>k.TradeId).ToImmutableHashSet():null) is not {} portfolio)continue;
             if(policy.FuturesOptions?.Physical is {} physical)
             {
                 var prepared=await FuturesOptionPhysicalPortfolio.Read(connection,database,source.Data,source.Frame,selected,exact,source.Positions,options,portfolio,physical,
@@ -603,7 +613,8 @@ public sealed class PortfolioValuation(PreviewDatabase database)
                 .AddRange(crude.Where(market=>market.Snapshot.Definitions==first.Snapshot.Definitions).SelectMany(market=>market.ActivePrices))
                 .Distinct().ToImmutableArray();
             var connected=await CustomCurves.PrepareMarket(connection,database,first.Data,first.Frame,first.Snapshot,exact,instruments,dependencies,CustomCurves.MarketPreparation.ScenarioUniverse,ct,retained,activePrices,operation?.Histories,
-                calculationContext:policy.NativeFutures?.Economic is null&&policy.FuturesOptions?.Physical is null?null:CustomCurves.CompleteContext(first.Frame,first.Snapshot,exact),
+                calculationContext:materialized.Any(m=>m.Measure==FuturesEconomicValuationPolicy.Version||!m.Portfolio.Setup.PhysicalOptionValueBindings.IsEmpty)
+                    ?CustomCurves.CompleteContext(first.Frame,first.Snapshot,exact):null,
                 linkedMarkets:[..inputMarkets.Where(m=>m.Snapshot.Definitions!=first.Snapshot.Definitions).Select(m=>m.Market)]);
             var exerciseMarkets=gas.Where(g=>g.Snapshot.Definitions==first.Snapshot.Definitions&&!g.ExerciseHoldings.IsEmpty).ToArray();
             if(exerciseMarkets.Length!=0)

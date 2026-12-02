@@ -19,8 +19,15 @@ public sealed record PnlGreekRun
         RiskEngine.RequireActualAccounting(Prepared);
         if(Risk.Repricing.Groups.Any(g=>g.Measure!=ValuationMeasure.PresentValue))
             throw new MarketDataException("pnl_pv_basis","A remaining-value accounting point requires actual present value.");
+        var bases=RiskEngine.AccountingValueBases(Prepared);
         return new(Context.ContextId,Risk.Repricing.SnapshotId,Context.ValuationAt,Context.KnownAt,
-            [..Risk.Repricing.Groups.SelectMany(g=>g.Positions).Select(p=>new PnlPositionValue(new(p.Owner,p.BindingId,p.BookId),p.Value){UnassessedDays=p.UnassessedDays,MissingAssessments=[..p.Entries.SelectMany(e=>e.MissingAssessments).Distinct()]})],flows,coverage)
+            [..Risk.Repricing.Groups.SelectMany(g=>g.Positions).Select(p=>
+            {
+                var key=new AccountingPositionKey(p.Owner,p.BindingId,p.BookId);
+                if(!bases.TryGetValue(key,out var basis))
+                    throw new MarketDataException("pnl_greek_context","Each repriced opening holding must match its exact prepared valuation source.");
+                return new PnlPositionValue(key,p.Value){ValueBasis=basis,UnassessedDays=p.UnassessedDays,MissingAssessments=[..p.Entries.SelectMany(e=>e.MissingAssessments).Distinct()]};
+            })],flows,coverage)
             {ValueSources=[Prepared]};
     }
     public static PnlGreekRun Capture(PreparedConnectedPortfolioRisk prepared,ConnectedFiniteDifferenceRun risk)

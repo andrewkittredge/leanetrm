@@ -21,6 +21,34 @@ remains a separate step.
 The [netting and margin plan](cross-trade-netting-margin-plan.md) retains bilateral
 margin, collateral operations and cleared-account margin as later phases.
 
+## Lifecycle P&L and FX qualification
+
+The [lifecycle qualification plan](pnl-lifecycle-qualification.md) requires
+before/event/after and multiday reconciliation for futures maturity, option
+exercise and physical successors, trade events, cash and fees across every
+populated currency/index. Both original as-known endpoint cutoffs and a later
+restated view are required. Gross P&L and separate unpaid/paid commissions remain
+the selected measures. Independent endpoint cutoff ingress, close-in-force
+selection, UI and retained result checks are implemented on the local branch.
+Native lifecycle integration into the general report remains incomplete.
+
+The [FX reporting design](fx-reporting-design.md) selects FX curves and reporting
+P&L first, using explicitly synthetic zero-basis covered interest parity with
+currency-specific discount curves. Bookable hedges and observed-forward/basis
+calibration follow separately. D508 records that selected scope; D509 records
+the separate native endpoint-cutoff requirement. D510 selects value-basis
+handling, a dated cash consumer, fixing bundles, carry, calendars, failure scope
+and numerical boundaries. [Implementation](decisions.md#d510--fx-first-delivery-contracts)
+is in progress. Managed FX bundles, settlement calendars, scheduled fixing
+selection, reporting P&L and recorded dated-cash conversion have executable
+component baselines. FX persistence, authorized public report ingress, the
+unpaid/paid fee bridge and full population replay remain open; selection and
+component checks are not installation qualification.
+Index default shocks and Greek changes are pending separate work, not an
+implemented dependency here. These plans do not qualify a populated
+installation or authorize deployment; executed component checks and unrun gates
+are distinguished in the qualification plan.
+
 D500 carries exercise and daily quantity rights across a running amendment.
 Each binding keeps the exercise groups and swing days it governs, with their
 elections, and is valued over them. An exercise group that the effective day

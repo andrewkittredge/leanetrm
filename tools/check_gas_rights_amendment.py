@@ -294,6 +294,28 @@ def split_review_checks(c, t, base):
     # A preview of a new trade refuses them alike.
     assert t.c.call('gas/composition/preview', {**stated, 'operationId': str(uuid4())}, expected=422)['code'] == 'gas_amendment_swing_split'
     assert t.c.call('gas/composition/preview', {**kept, 'operationId': str(uuid4())}, expected=422)['code'] == 'gas_amendment_swing_split'
+    malformed_day_checks(t, base)
+
+
+def malformed_day_checks(t, base):
+    """A swing source's day that is not an exact year-month-day date is the composition's own refusal. A native preview of a
+    running amendment that cuts a coupled January gets the refusal a new trade with the same terms gets, with or without
+    stated shares; the split never reads the day first, including one PostgreSQL would read, such as 'infinity'."""
+    booked = coupled_january(base)
+    saved = t.book(booked)
+    def code(body):
+        got = t.c.call('gas/composition/preview', {**body, 'operationId': str(uuid4())}, expected=422)
+        return got['code'], got.get('field')
+    for key, day in (('deliveryTo', '2021-02-31'), ('deliveryTo', 'soon'), ('deliveryTo', 'infinity'), ('deliveryFrom', '2021-01-xx')):
+        terms = deepcopy(booked)
+        for side in terms['physicalSides']: side['deliveryFrom'] = '2021-01-16'
+        terms['physicalSides'][0][key] = day
+        amendment = {**terms, 'tradeId': saved['tradeId'], 'bindingId': saved['instrumentId'], 'expectedRevision': 1,
+                     'reason': 'Synthetic malformed day', 'amendmentPolicy': RUNNING, 'effectiveDay': '2021-01-16'}
+        stated = {**amendment, 'keptSwingPeriod': dict(periodFrom='2021-01-01', totalMinimum='14000', totalMaximum='16500', changeCount=3),
+                  'swingRights': [dict(terms['swingRights'][0], firstPeriod=dict(totalMinimum='15000', totalMaximum='16000', changeCount=7))]}
+        assert code(terms) == ('calendar_definition', None), (key, day)
+        assert code(amendment) == code(stated) == code(terms), (key, day)
 
 
 def reamendment_checks(t, base, split, first_share):

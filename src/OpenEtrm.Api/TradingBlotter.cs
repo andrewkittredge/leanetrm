@@ -116,7 +116,7 @@ public sealed partial class TradingBlotter(PreviewDatabase database,FuturesStore
  public sealed record Summary(FuturesBlotterView View,List<JsonObject> Groups);
  internal static ImmutableArray<Summary> Summarize(ImmutableArray<FuturesBlotterView> summaries,List<JsonObject> rows)=>
   [..summaries.Select(summary=>new Summary(summary,Groups(summary,rows)))];
- internal sealed record Work(int SwapTrades,int SwapValuations,int SupplementalMarketLoads);
+ internal sealed record Work(int SwapTrades,int SwapValuations,int SupplementalMarketLoads,GasPreparationWork? GasPreparation=null,SwapPreparationWork? SwapPreparation=null,OptionPreparationWork? Options=null);
  private sealed record Report(FuturesBlotterView View,string PivotNumericalPolicy,List<JsonObject> Groups,
   List<JsonObject> Holdings,int EvaluatedContracts,JsonNode? Totals,Work Work,bool HasSwaps,string Convention,int UnvaluedPositions,object Commissions);
  // D220: valuation measures add only positions the selected close values; booked facts count every position.

@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
 using OpenEtrm.MarketData.Trading;
+using OpenEtrm.MarketData.Fx;
 
 namespace OpenEtrm.MarketData;
 
@@ -27,12 +28,14 @@ public sealed partial class CurveModel
     private readonly ImmutableDictionary<SeriesKey, MarketSeries> series;
     private readonly ImmutableDictionary<(ContractKey, ReferenceKey), SeriesKey> priceSeries;
     private readonly Calculation.ConnectedCalculationCache? calculations;
+    private readonly ImmutableDictionary<SeriesKey,FxPairDefinition> fxPairs;
 
     public CurveModel(DefinitionRevision revision, ReferenceRevision reference,
         IEnumerable<QuantitySpecification> quantities, IEnumerable<QuoteSpecification> quotes,
         IEnumerable<MarketContract> contracts, IEnumerable<Curve> curves,
         IEnumerable<FuturesSeriesSpecification> futures,
-        IEnumerable<ValueSpecification> valueSpecs, IEnumerable<MarketSeries> series,Calculation.ConnectedCalculationCache? calculations=null)
+        IEnumerable<ValueSpecification> valueSpecs, IEnumerable<MarketSeries> series,Calculation.ConnectedCalculationCache? calculations=null,
+        IEnumerable<FxPairDefinition>? fxPairs=null)
     {
         this.revision = revision;
         this.calculations=calculations;
@@ -44,6 +47,7 @@ public sealed partial class CurveModel
         this.futures = Unique(futures, f => f.Key);
         this.valueSpecs = Unique(valueSpecs, v => v.Key);
         this.series = Unique(series, v => v.Key);
+        this.fxPairs=Unique(fxPairs??[],p=>p.SpotSeries);
         priceSeries = Unique(this.series.Values.Where(v => v.Quote is not null && v.Contract is not null),
             v => (v.Contract!.Value, v.Quote!.Value)).ToImmutableDictionary(v => v.Key, v => v.Value.Key);
         curveMembers = this.curves.ToFrozenDictionary(pair => pair.Key,
@@ -210,6 +214,14 @@ public sealed partial class CurveModel
             }
             else if (v.Contract is not null || v.ValueSpecification is null || !valueSpecs.ContainsKey(v.ValueSpecification.Value))
                 Fail("series_type", "Numeric series requires a value specification and no fictional contract.");
+        }
+        foreach(var pair in fxPairs.Values)
+        {
+            Ref(pair.BaseCurrency);Ref(pair.QuoteCurrency);Ref(pair.Source);
+            if(pair.Key.Revision!=revision||string.IsNullOrWhiteSpace(pair.Key.Code)||pair.BaseCurrency==pair.QuoteCurrency||pair.BasisPolicy!=FxMath.ZeroBasis||
+                !series.TryGetValue(pair.SpotSeries,out var spot)||spot.Quote is not null||spot.ValueSpecification is not {} specification||
+                valueSpecs[specification].Kind!=NumericKind.Dimensionless||valueSpecs[specification].Minimum.CompareTo(default)<=0)
+                Fail("fx_spot_series","An FX pair requires its ordered distinct exact currencies and a positive typed standalone ratio series.");
         }
         foreach (var contract in contracts.Values)
         {
@@ -442,7 +454,12 @@ public sealed partial class CurveModel
             else
             {
                 var spec = valueSpecs[definition.ValueSpecification!.Value]; Domain(obs.Value, spec.Minimum, spec.Maximum);
-                if (obs.Role != ObservationRole.Parameter || selected.Input.Use != InputUse.Variable)
+                if(fxPairs.TryGetValue(obs.Series,out var pair))
+                {
+                    if(obs.Role!=ObservationRole.IndexFixing||selected.Input.Use!=InputUse.FrozenFact||obs.State!=PublicationState.Final||obs.Source!=pair.Source)
+                        Fail("fx_spot_series","The declared FX spot series accepts only its named source's final frozen fixing.");
+                }
+                else if (obs.Role != ObservationRole.Parameter || selected.Input.Use != InputUse.Variable)
                     Fail("series_type", "Numeric inputs require the explicit parameter observation role and variable use.");
             }
             if (selected.Input.Use == InputUse.FrozenFact &&
