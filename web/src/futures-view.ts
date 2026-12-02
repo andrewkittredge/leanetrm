@@ -109,7 +109,7 @@ const rowGroupLabels:Readonly<Record<NonNullable<RowGroup>,string>>={book:'Book'
 const rowGroupLabel=(group:RowGroup)=>group===null?'None':rowGroupLabels[group];
 // The trade fields an export of trade rows states, beside the desk's own: money is in its currency.
 const numericFields=['tradeCount','lots','quantity','executionPrice','mark','executionPnl','fixedPrice','presentValue','revision'];
-export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(body:BlotterStreamRequest,handlers:BlotterStreamHandlers,signal:AbortSignal)=>Promise<void>;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;updatesBlocked:()=>boolean;canRunRisk:()=>boolean;bookingUnavailableReason:()=>string;zone:()=>string;profile:()=>string;onReadContext:(at:string,known:string)=>void;
+export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(body:BlotterStreamRequest,handlers:BlotterStreamHandlers,signal:AbortSignal)=>Promise<void>;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;updatesBlocked:()=>boolean;canRunRisk:()=>boolean;canRecordShockDefaults:()=>boolean;bookingUnavailableReason:()=>string;zone:()=>string;profile:()=>string;onReadContext:(at:string,known:string)=>void;
   riskReportUrl?:(id:string)=>string;
   // Opens an option product's volatility surface; null in a window with no Vol surfaces page.
   volSurface:((product:string,definitionRevisionId:string)=>void)|null;
@@ -312,7 +312,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // other modes, so its results stay while a position is looked at; a new read of the Blotter clears it. Asked for from a position's
   // details, it is for that one trade of those books, until the toolbar's Run risk asks for the books again: the desk holds one run.
   let riskTrade:{tradeId:string;reference:string}|null=null;
-  const risk=setupRisk({api,act,busy,failed:options.failed,failureCleared:options.failureCleared,zone:options.zone,profile:options.profile,canRun:()=>options.canRunRisk()&&!!holdings,onDenied:clear,onChange:riskChanged,edited:options.unsavedChanged,scopeNote:()=>riskTrade?tradeScopeNote({tradeIds:[riskTrade.tradeId]},()=>riskTrade?.reference):null,scope:()=>{
+  const risk=setupRisk({api,act,busy,failed:options.failed,failureCleared:options.failureCleared,zone:options.zone,profile:options.profile,canRun:()=>options.canRunRisk()&&!!holdings,canRecordShockDefaults:options.canRecordShockDefaults,onDenied:clear,onChange:riskChanged,edited:options.unsavedChanged,scopeNote:()=>riskTrade?tradeScopeNote({tradeIds:[riskTrade.tradeId]},()=>riskTrade?.reference):null,scope:()=>{
     if(!lastReadRequest)throw Error('Load the blotter before running risk.');
     // A trade the read on screen no longer holds is refused once, by name, and given up: the next report is asked for anew.
     const trade=riskTrade;

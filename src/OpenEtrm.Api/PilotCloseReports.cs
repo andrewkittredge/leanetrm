@@ -48,7 +48,8 @@ public static class PilotCloseReports
     }
     public static async Task<Guid> Publish(NpgsqlConnection connection,Guid runId,ClosePortfolioValuationResult result,CancellationToken ct)
     {
-        PortfolioValuation.ValidatePolicy(result.Policy);
+        // An existing-close report may state curve-default sizing (D506); a generated pilot profile admits ticks only.
+        PortfolioValuation.ValidatePolicy(result.Policy,curveDefaults:true);
         if(runId==Guid.Empty||result.SnapshotId==Guid.Empty||result.ModelContracts.IsDefaultOrEmpty||result.Positions.IsDefaultOrEmpty||
             result.Factors.IsDefault||result.Totals.IsDefaultOrEmpty||result.Risk.IsDefault||result.DiscountInputs.IsDefault)throw Invalid();
         var reference=result.ModelContracts[0].Currency.Revision;

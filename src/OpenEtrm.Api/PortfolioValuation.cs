@@ -17,7 +17,7 @@ namespace OpenEtrm.Api;
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record PortfolioValuationPolicy(string CurveNumericalPolicy,string RiskNumericalPolicy,
     string FuturesConvention,string SwapConvention,string RateNumericalPolicy,string DiscountInterpolationPolicy,
-    string BumpConvention,string BumpBasis,int BumpTicks,
+    string BumpConvention,string BumpBasis,[property:System.Text.Json.Serialization.JsonRequired]int? BumpTicks,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]string? PpaPendingActuals=null,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]FuturesOptionValuationPolicy? FuturesOptions=null,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]FuturesMarginValuationPolicy? NativeFutures=null,
@@ -135,13 +135,19 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         foreach(var (input,step) in declared)if(!steps.TryGetValue(input,out var largest)||largest.CompareTo(step)<0)steps[input]=step;
         return steps;
     }
-    public static void ValidatePolicy(PortfolioValuationPolicy policy)
+    // D506: a factor's symmetric bump is a number of its quote's trading ticks, or, for existing-close risk only, the default
+    // shock its curves give it at the close (D502), which states no tick count. A consumer whose bumps a request states, or a
+    // generated pilot close, which has no pinned sizes across its phases, admits trading ticks only.
+    public const string TradingTickBasis="trading_tick",CurveDefaultBasis="curve_default";
+    public static void ValidatePolicy(PortfolioValuationPolicy policy,bool curveDefaults=false)
     {
         if(policy is null||policy.CurveNumericalPolicy!=CurveModel.NumericalPolicy||policy.RiskNumericalPolicy!=RiskEngine.ExactNumericalPolicy||
             (!FuturesMarginValuationPolicy.IsNative(policy.FuturesConvention)&&policy.FuturesConvention!=FuturesRisk.Implementation)||policy.SwapConvention!=SwapStore.Convention||
             policy.RateNumericalPolicy!=ZeroRateCurve.Policy||policy.DiscountInterpolationPolicy!=DiscountInterpolation.Policy||
-            policy.BumpConvention!=QuoteBump.Convention||policy.BumpBasis!="trading_tick"||policy.BumpTicks is <1 or >100)
-            throw new MarketDataException("portfolio_policy","Select the supported exact valuation policies and one to 100 symmetric trading ticks explicitly.");
+            policy.BumpConvention!=QuoteBump.Convention||
+            !(policy.BumpBasis==TradingTickBasis&&policy.BumpTicks is >=1 and <=100||curveDefaults&&policy.BumpBasis==CurveDefaultBasis&&policy.BumpTicks is null))
+            throw new MarketDataException("portfolio_policy",curveDefaults?"Select the supported exact valuation policies and symmetric bumps of one to 100 trading ticks, or each curve's default shock, explicitly.":
+                "Select the supported exact valuation policies and one to 100 symmetric trading ticks explicitly.");
         policy.FuturesOptions?.Validate();
         policy.GasOwned?.Validate();
         if(FuturesMarginValuationPolicy.IsNative(policy.FuturesConvention))
@@ -158,8 +164,7 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         var snapshot=data.Snapshot(frame);
         var prepared=await Prepare(connection,data,frame,snapshot,exact,bookIds,policy,[],excluded:[],ct);
         if(requireNativeEvidence)CloseBookRiskJobs.RequireNativeEvidence(prepared);
-        var bumps=prepared.Factors.Select(f=>new PortfolioCurveBump(CurveRiskAxes.Quote(prepared,f,ct),
-            f.TradingTick*ExactDecimal.Parse(policy.BumpTicks.ToString(CultureInfo.InvariantCulture)))).ToImmutableArray();
+        var bumps=await CurveShockSizing.CloseBumps(database,connection,prepared,frame.At,policy,ct);
         var result=Calculate(prepared,bumps,[],RiskDetail.Books,ct);
         await RequireValuationContext(connection,exact,snapshot.ValuationAt,ct);
         return result;
@@ -279,7 +284,8 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental,ImmutableArray<ExcludedPosition> excluded,CancellationToken ct,
         ImmutableArray<ConnectedMarketEvidence>? retainedGraphs=null,CloseBookRiskDefinition? closePolicy=null,PreparationScope? operation=null,RiskTradeSelection? selection=null)
     {
-        ValidatePolicy(policy);ct.ThrowIfCancellationRequested();
+        // Only an existing-close operation sizes its bumps by curve defaults (D506).
+        ValidatePolicy(policy,curveDefaults:closePolicy is not null);ct.ThrowIfCancellationRequested();
         if(policy.FuturesOptions?.Physical is not null)await FuturesOptionPhysicalPermissionAdmission.Capture(connection,database,ct);
         operation?.Require(data,frame,snapshot,context,bookIds,selection);
         if(excluded.IsDefault||excluded.Any(e=>e is null||(e.InstrumentType==FuturesOptionPositions.Type?!FuturesOptionMarket.Excludable(e.Reason):
@@ -681,7 +687,8 @@ public sealed class PortfolioValuation(PreviewDatabase database)
     public static PortfolioValuationResult Calculate(Prepared prepared,ImmutableArray<PortfolioCurveBump> bumps,
         ImmutableArray<PortfolioCurveShift> stress,RiskDetail detail,CancellationToken ct)
     {
-        ct.ThrowIfCancellationRequested();ValidatePolicy(prepared.Policy);
+        // The preparation admitted its policy for its own operation; the bumps here are the ones that operation sized.
+        ct.ThrowIfCancellationRequested();ValidatePolicy(prepared.Policy,curveDefaults:true);
         if(!bumps.IsDefault)RequireWork(prepared,bumps);
         if(bumps.IsDefault||stress.IsDefault||!Enum.IsDefined(detail)||prepared.Markets.IsDefaultOrEmpty)
             throw new MarketDataException("risk_contract","Supply explicit scenarios, detail and complete prepared market partitions.");

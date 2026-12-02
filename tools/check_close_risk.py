@@ -198,6 +198,35 @@ def run_checks(url,query,manifest,dotnet,owned_root,app_environment,psql,environ
     assert held['ppaActualPins'] and held['ppaQuantityPins']
     viewer.call('jobs/pilot-close/results?runId='+held['runId'],expected=403)
     print('PASS close risk: held certificates retain mark sensitivity; known and estimated overdue balances remain separate',flush=True)
+    # D506: a close can size each factor by its curves' default shock instead of trading ticks. Until every held factor's curves
+    # state one, the job is refused before anything is stored; once they do, the job pins and runs with those sizes.
+    by_default=deepcopy(held_request);by_default['schedule'].update(requestId=str(uuid4()),name='Synthetic curve-default risk')
+    by_default['definition']['valuationPolicy']={**policy,'bumpBasis':'curve_default','bumpTicks':None}
+    unsized=owner.call('jobs/close-book-risk/create',by_default,expected=422)
+    assert unsized['code']=='close_risk_shock_defaults' and 'no single curve default shock' in unsized['message'],unsized
+    assert owner.call('jobs/close-book-risk/create',{**by_default,'definition':{**by_default['definition'],
+        'valuationPolicy':{**policy,'bumpBasis':'curve_default','bumpTicks':1}}},expected=422)['code']=='pilot_close_inputs'
+    analyst=PreviewClient(url);analyst.bootstrap();analyst.call('profile',{'profile':'risk'})
+    catalog=analyst.call('portfolio/risk/catalog',{'context':{'snapshotId':held_frame['id'],'convention':'trading_workspace_v1','knowledgeMode':'current'},
+        'bookIds':[held_book],'portfolioIds':[]})
+    owners=[]
+    for target in catalog['scenarioTargets']:
+        for source in target['shockDefault']['sources']:
+            if source['owner'] not in owners:owners.append(source['owner'])
+    assert owners and all(o['kind']=='native_curve' for o in owners),owners
+    opened=owner.call('curve-shock-defaults/setup',{'snapshotId':held_frame['id'],'owners':owners})
+    for state in opened['states']:
+        owner.call('curve-shock-defaults/record',{'context':opened['context'],'asOf':opened['asOf'],'command':{'requestId':str(uuid4()),
+            'owner':state['owner'],'expectedRevision':state['headRevision'],'default':{'basis':'absolute','amount':'0.02','ticks':None},
+            'effectiveAt':None,'reason':'Synthetic close-risk default'}})
+    by_default['schedule']['requestId']=str(uuid4())
+    sized=owner.call('jobs/close-book-risk/create',by_default)
+    assert sized['admission']['factors'] and all(Fraction(f['bump'])==Fraction('0.02') for f in sized['admission']['factors']),sized['admission']
+    assert query(f"SELECT valuation_policy->>'bumpBasis' FROM automation.close_risk_profiles p JOIN automation.jobs j ON j.close_risk_profile_id=p.id WHERE j.id='{sized['id']}';")=='curve_default'
+    due(sized);defaulted=work(sized)
+    assert len(defaulted['risk'])==1 and Fraction(defaulted['risk'][0]['factor']['bumpSize'])==Fraction('0.02')
+    assert fraction(defaulted['risk'][0]['upPnl'])==40*Fraction('0.02') and fraction(defaulted['risk'][0]['delta']['value'])==40
+    print('PASS D506 close risk sized by curve defaults: refused while a factor has none, then pinned and run with each curve default',flush=True)
 
     from check_close_risk_discount import run_checks as check_discounts
     check_discounts(owner,fixture,query,manifest,body,due,work)
