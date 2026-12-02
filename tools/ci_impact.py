@@ -41,8 +41,11 @@ def consumers(path):
     parts = PurePosixPath(path).parts
     if path in ROOT_DOCUMENTS or (path.startswith('docs/') and path.endswith('.md')):
         return ('repository',)
-    if path.startswith(('site/', 'specs/settlement/')):
+    if path.startswith('site/'):
         return ('repository',)
+    if path.startswith('specs/settlement/'):
+        # The PPA settlement previews import this reference model as their oracle.
+        return ('repository', 'ppa')
     if len(parts) == 2 and parts[0] == 'tests' and parts[1].startswith('test_') and path.endswith('.py'):
         return ('repository',)
     if path.startswith('web/tests/'):
@@ -86,12 +89,19 @@ def changed_paths(root, event, payload):
         if event == 'pull_request':
             request = payload['pull_request']
             base, head = (revision(request[side]['sha']) for side in ('base', 'head'))
-            for parent in (base, head):
-                git('merge-base', '--is-ancestor', parent, 'HEAD')
-            before = git('merge-base', base, head).decode('ascii').strip()
-            # Checkout is the PR merge result: include target changes since the
-            # common ancestor, rather than qualifying only an unmerged topic.
-            after = 'HEAD'
+            # A later change of target runs no CI, so a result computed against
+            # another branch must already be the complete gate.
+            if request['base']['ref'] != payload['repository']['default_branch']:
+                raise ValueError('Not a pull request to the default branch')
+            # Checkout must be the PR merge result: the target first, the reported
+            # head second. The reported base is not that target once the target
+            # moves on, so compare the merge with its own first parent. That is
+            # exactly what this pull request changes in the tested result.
+            target, *others = git('rev-list', '--parents', '-n', '1', 'HEAD').decode('ascii').split()[1:]
+            if others != [head]:
+                raise ValueError('Checkout is not the reported merge result')
+            git('merge-base', '--is-ancestor', base, target)
+            before, after = target, 'HEAD'
         elif event == 'push':
             before, after = (revision(payload[key]) for key in ('before', 'after'))
         else:
