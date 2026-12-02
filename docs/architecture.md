@@ -1,5 +1,12 @@
 # Architecture and domain contracts
 
+D508, pending merge, lets a running gas amendment keep a cut swing period as one
+budget shared by the trade's bindings. Each binding is still a position, but a
+binding that shares a period values it once over every binding's days, each day
+priced by its own binding's Sides in the same scenario, and is attributed the
+exact fraction of that value its gas days bear to the period's; base, up and
+down values use the same fraction, so positions add up to the period once.
+
 D501 implements [cross-trade swap payment netting](cross-trade-swap-netting.md)
 under explicit versioned eligibility and signed gross allocations. A single
 observed cash header is attributed to existing trade ledgers; allocation repairs
