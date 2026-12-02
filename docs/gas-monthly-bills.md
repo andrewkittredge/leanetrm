@@ -34,7 +34,8 @@ and retained on the document.
 
 The conventional invoice for each counterparty and month, and netting, are
 terms of the agreement with the counterparty. They need further scope policies
-and a typed election on the agreement, and are not built.
+and a typed election on the agreement, and are not built. P46
+[proposes them](superpowers/specs/2026-12-02-counterparty-statements-design.md).
 
 ## Documents
 
