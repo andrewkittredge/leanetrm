@@ -165,7 +165,8 @@ internal static class OptionStrategyRead
         }
         // The clock a working snapshot's analysis names is offered whether or not this host can count days on it: an
         // analysis then states no day and its theta is missing, as a fit's is.
-        var sensitivities=JsonSerializer.SerializeToNode(OptionSurfaceAnalytics.Offered,RiskJobs.Json)!.AsObject();
+        var sensitivities=JsonSerializer.SerializeToNode(
+            OptionSurfaceAnalytics.OfferedFor(surface.Sensitivities?.VolatilityBump.ToString()??OptionSurfaceAnalytics.VolatilityBump),RiskJobs.Json)!.AsObject();
         sensitivities["clock"]=requestClock is null?null:JsonSerializer.SerializeToNode(requestClock,RiskJobs.Json);
         return new JsonObject
         {

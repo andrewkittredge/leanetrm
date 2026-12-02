@@ -54,9 +54,22 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     check('a retained revision without fitted arrays requires an explicit refit and supplies no projected value',
           offer['snapshotId'] == legacy['id'] and offer['requiresRefit'] and refused['code'] == 'vol_axis_inputs_missing')
 
-    def read(product=PRODUCT, snapshot=None, definition=None, **context):
+    catalog_defs = c.call('vol-surface-definitions')
+    published_defs = {d['product']['code']: {'id': d['id'], 'version': d['version'], 'code': d['code']}
+                      for d in catalog_defs['definitions'] if d['state'] == 'published' and d['model'] == MODEL}
+    check('demo exchange publishes explicit surface definitions for listed option products',
+          PRODUCT in published_defs and UNFITTED in published_defs, catalog_defs)
+
+    def surface_def(product):
+        d = published_defs[product]
+        return {'id': d['id'], 'version': d['version']}
+
+    def read(product=PRODUCT, snapshot=None, definition=None, surface_definition='default', **context):
+        selected_def = surface_def(product) if surface_definition == 'default' else surface_definition
         return c.call('vol-surfaces/read', {'context': {'snapshotId': snapshot or frame['id'], 'convention': OPTION, 'knowledgeMode': 'current', **context},
-                                            'product': product, 'model': MODEL, 'axis': 'log_moneyness_v1', 'points': ['-0.1','0','0.1'], **({'definitionRevisionId': definition} if definition else {})}, timeout=TIMEOUT)
+                                            'product': product, 'model': MODEL, 'axis': 'log_moneyness_v1', 'points': ['-0.1','0','0.1'],
+                                            **({'definitionRevisionId': definition} if definition else {}),
+                                            **({'surfaceDefinition': selected_def} if selected_def is not None else {})}, timeout=TIMEOUT)
 
     def selection_at(snapshot):
         """The selection a fit at this frame states: a recorded close counts its day on its convention's clock and names
@@ -64,10 +77,12 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         at_close = any(f['id'] == snapshot and f.get('close') for f in c.call('workspace')['frames'])
         return {**SENSITIVITIES, 'clock': None} if at_close else SENSITIVITIES
 
-    def fit(product=PRODUCT, snapshot=None, request=None, model=MODEL, expected=200, sensitivities=None):
+    def fit(product=PRODUCT, snapshot=None, request=None, model=MODEL, expected=200, sensitivities=None, surface_definition='default'):
         snapshot = snapshot or frame['id']
+        selected_def = surface_def(product) if surface_definition == 'default' else surface_definition
         return c.call('vol-surfaces/fit', {'requestId': request or str(uuid4()), 'snapshotId': snapshot, 'product': product, 'model': model,
-                                           'sensitivities': sensitivities or selection_at(snapshot)}, expected=expected, timeout=TIMEOUT)
+                                           'sensitivities': sensitivities or selection_at(snapshot),
+                                           **({'surfaceDefinition': selected_def} if selected_def is not None else {})}, expected=expected, timeout=TIMEOUT)
 
     def job(job_id):
         return json.loads(query(f"SELECT json_build_object('state',state,'errorCode',error_code,'result',result)::text FROM risk.jobs WHERE id='{job_id}';"))
@@ -117,15 +132,24 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     c.call('profile', {'profile': 'trader'})
     check('a fitter sees canFit true', read()['canFit'] is True)
     check('unknown model is refused at submit', fit(model='smile_unknown_v1', expected=422)['code'] == 'vol_model_unknown')
+    check('fit without an explicit surface definition is refused',
+          fit(surface_definition=None, expected=422)['code'] == 'vol_surface_definition_required')
+    unselected = read(surface_definition=None)
+    check('read without an explicit surface definition offers no silent volatility bump and lists published definitions',
+          unselected['sensitivities']['offered'] is None and len(unselected['definitions']) >= 1
+          and unselected['definitions'][0]['activeShockDefault']['default'] == {'basis': 'absolute', 'amount': '0.01'}, unselected)
     offered = read()['sensitivities']
-    check('the read offers the sensitivity selection and the clocks a working snapshot may name, and fills nothing in',
+    check('the read with an explicit surface definition offers its active default shock and the clocks a working snapshot may name',
           offered['offered'] == {k: v for k, v in SENSITIVITIES.items() if k != 'clock'} and UTC in offered['clocks'] and offered['clockRequired'] is True, offered)
-    unstated = [c.call('vol-surfaces/fit', {'requestId': str(uuid4()), 'snapshotId': frame['id'], 'product': PRODUCT, 'model': MODEL, 'sensitivities': selection},
+    unstated = [c.call('vol-surfaces/fit', {'requestId': str(uuid4()), 'snapshotId': frame['id'], 'product': PRODUCT, 'model': MODEL,
+                                            'surfaceDefinition': surface_def(PRODUCT), 'sensitivities': selection},
                        expected=422, timeout=TIMEOUT)['code'] for selection in (
-        None, {**SENSITIVITIES, 'clock': None}, {**SENSITIVITIES, 'policy': 'option_sensitivities_unknown_v1'}, {**SENSITIVITIES, 'volatilityBump': '0.02'},
-        {**SENSITIVITIES, 'bump': {**SENSITIVITIES['bump'], 'priceSteps': 3}})]
-    check('a fit that does not state a supported sensitivity selection and its clock is refused at submit',
-          unstated == ['option_sensitivity_policy'] * 5 and read()['job'] is None, unstated)
+        None, {**SENSITIVITIES, 'clock': None}, {**SENSITIVITIES, 'policy': 'option_sensitivities_unknown_v1'},
+        {**SENSITIVITIES, 'volatilityBump': '0'}, {**SENSITIVITIES, 'bump': {**SENSITIVITIES['bump'], 'priceSteps': 3}})]
+    mismatched_bump = fit(sensitivities={**SENSITIVITIES, 'volatilityBump': '0.02'}, expected=422)
+    check('a fit that does not state a supported sensitivity selection and its clock is refused at submit, and bump mismatch returns vol_surface_shock_default_mismatch',
+          unstated == ['option_sensitivity_policy'] * 5 and mismatched_bump['code'] == 'vol_surface_shock_default_mismatch' and read()['job'] is None,
+          (unstated, mismatched_bump))
     base_read={'context':{'snapshotId':frame['id'],'convention':OPTION,'knowledgeMode':'current'},'product':PRODUCT,'model':MODEL,'axis':'quick_delta_v1'}
     check('surface points are explicit and invalid JSON values are structured refusals',
           all(c.call('vol-surfaces/read',{**base_read,**extra},expected=422)['code']=='vol_axis_points'
@@ -140,11 +164,16 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     surface = fitted['surface']
     check('fit job completes and read returns the stored surface',
           completed['state'] == 'completed' and fitted['state'] == 'fitted' and fitted['canFit'] is True
+          and fitted['legacy'] is False
+          and fitted['surfaceDefinition'] == {'id': published_defs[PRODUCT]['id'], 'version': 1, 'code': published_defs[PRODUCT]['code'], 'name': 'NYMEX Natural Gas Option Surface'}
+          and fitted['shockDefault']['revision'] == 1 and fitted['shockDefault']['basis'] == 'absolute' and fitted['shockDefault']['amount'] == '0.01'
+          and surface['surfaceDefinition'] == fitted['surfaceDefinition']
+          and surface['shockDefault'] == {'revisionId': fitted['shockDefault']['revisionId'], 'revision': 1, 'basis': 'absolute', 'amount': '0.01'}
           and fitted['revision']['id'] == completed['result']['revision'] and completed['result']['created'] is True
           and fitted['revision']['actor'] == trader and fitted['revision']['knownFrom'] and fitted['revision']['inputsRevised'] is False
           and fitted['job'] == {'id': first['jobId'], 'state': 'completed', 'errorCode': None}
           and surface['modelId'] == MODEL and surface['series'] and surface['expiries'] and fitted['snapshotId'] == frame['id']
-          and fitted['context']['effectiveOn'] == DAY, (completed, fitted['revision'], fitted['job']))
+          and fitted['context']['effectiveOn'] == DAY, (completed, fitted['revision'], fitted['job'], fitted.get('surfaceDefinition'), fitted.get('shockDefault')))
     measured = completed['result']
     check('the completed job records its series, solves and elapsed time',
           measured['series'] == len(surface['series']) and measured['solves'] == sum(s['series']['outcome'] == 'solved' for s in surface['series']) > 0
@@ -609,11 +638,14 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     check('a library read names a known model', c.call('vol-surfaces/library', {'context': {'snapshotId': at_west['id'], 'convention': OPTION, 'knowledgeMode': 'current'},
                                                                               'model': 'smile_unknown_v1', 'offset': 0}, expected=422)['code'] == 'vol_model_unknown')
     # A recording names a close only with inputs the close pins: a working fit cannot be attributed to a close at its instant.
+    on_shock_rev1 = query(
+        f"SELECT id FROM market_data.vol_surface_shock_defaults WHERE(catalog_id,definition_id,definition_version,revision)=('{catalog}','{published_defs[PRODUCT]['id']}',1,1);")
     def attributed(inputs):
         located = json.dumps({'referenceCatalogId': manifest['referenceCatalogId'], 'referenceRevisionId': manifest['referenceRevisionId'], 'code': PRODUCT})
         pinned = 'ARRAY[' + ','.join(f"'{o}'" for o in inputs) + ']::uuid[]'
         return query(f"BEGIN;DO $check$ BEGIN PERFORM trading.record_vol_surface_revision('{catalog}','{trader}','{uuid4()}','{located}'::jsonb,'{DAY}','{MODEL}',"
-                     f"'{SOLVER_POLICY}','{uuid4()}','{west}','{frame['at']}',{pinned},'{{\"synthetic\":\"attribution\",\"sensitivities\":{{}}}}'::jsonb,'{'0' * 64}');"
+                     f"'{SOLVER_POLICY}','{uuid4()}','{west}','{frame['at']}',{pinned},'{{\"synthetic\":\"attribution\",\"sensitivities\":{{}}}}'::jsonb,'{'0' * 64}',"
+                     f"'{published_defs[PRODUCT]['id']}',1,'{on_shock_rev1}');"
                      "RAISE EXCEPTION 'recorded';EXCEPTION WHEN SQLSTATE 'P0001' THEN PERFORM set_config('check.outcome',SQLERRM,true);END $check$;"
                      "SELECT current_setting('check.outcome');ROLLBACK;").splitlines()[-1]
     inside = query(f"SELECT observation_id FROM market_data.market_close_pins WHERE(catalog_id,close_id)=('{catalog}','{west}') ORDER BY observation_id LIMIT 1;")
@@ -746,6 +778,93 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         c.call('profile', {'profile': 'approver'})
         publish_choices(original, changed['id'])
         c.call('profile', {'profile': 'trader'})
+
+    # D507 Increment 1 end-to-end HTTP checks: editor saves draft without ReadTrades, approver publishes atomically with
+    # required absolute shock default and records a dated 0.02 revision without ReadTrades, D375 historical cutoff preserves
+    # 0.01, and trader fits under 0.02 driving D408 analytics without hardcoding 0.01.
+    fresh_scenario()
+    target_at = frame['at']
+    def session_frame():
+        return next(f for f in c.call('workspace')['frames'] if f['at'] == target_at and not f.get('close'))
+
+    c.call('profile', {'profile': 'editor'})
+    editor_frame = session_frame()
+    check('market_data_editor has no ReadTrades and cannot read trading surfaces',
+          c.call('vol-surfaces/read', {'context': {'snapshotId': editor_frame['id'], 'convention': OPTION, 'knowledgeMode': 'current'},
+                                       'product': PRODUCT, 'model': MODEL, 'axis': 'log_moneyness_v1', 'points': ['0']}, expected=403)['code'] == 'access_denied')
+    desk_req1 = str(uuid4())
+    desk_terms = {'code': 'nymex_on_desk', 'name': 'NYMEX ON Desk Surface',
+                  'product': {'referenceCatalogId': manifest['referenceCatalogId'], 'referenceRevisionId': manifest['referenceRevisionId'], 'code': PRODUCT},
+                  'model': MODEL, 'solverPolicy': SOLVER_POLICY}
+    desk_save = c.call('vol-surface-definitions/save', {'requestId': desk_req1, 'definition': desk_terms})
+    desk_replay = c.call('vol-surface-definitions/save', {'requestId': desk_req1, 'definition': desk_terms})
+    desk_id = desk_save['id']
+    desk_edit = c.call('vol-surface-definitions/save', {'requestId': str(uuid4()), 'definition': {**desk_terms, 'name': 'NYMEX ON Desk'},
+                                                        'id': desk_id, 'version': 1, 'generation': 1, 'expectedState': 'draft'})
+    editor_pub = c.call('vol-surface-definitions/publish', {'requestId': str(uuid4()), 'id': desk_id, 'version': 1, 'generation': 2,
+                                                            'shockDefault': {'basis': 'absolute', 'amount': '0.01'}}, expected=403)
+    check('editor without ReadTrades saves/replays/edits a draft surface definition and cannot publish',
+          desk_save == desk_replay and desk_save['state'] == 'draft' and desk_edit['generation'] == 2 and editor_pub['code'] == 'access_denied',
+          (desk_save, desk_edit, editor_pub))
+
+    c.call('profile', {'profile': 'approver'})
+    approver_frame = session_frame()
+    check('market_data_approver has no ReadTrades and sees drafts in GET /api/vol-surface-definitions',
+          c.call('vol-surfaces/read', {'context': {'snapshotId': approver_frame['id'], 'convention': OPTION, 'knowledgeMode': 'current'},
+                                       'product': PRODUCT, 'model': MODEL, 'axis': 'log_moneyness_v1', 'points': ['0']}, expected=403)['code'] == 'access_denied'
+          and any(d['id'] == desk_id and d['state'] == 'draft' and d['generation'] == 2 for d in c.call('vol-surface-definitions')['definitions']))
+    no_shock = c.call('vol-surface-definitions/publish', {'requestId': str(uuid4()), 'id': desk_id, 'version': 1, 'generation': 2}, expected=422)
+    pub_req = str(uuid4())
+    desk_pub = c.call('vol-surface-definitions/publish', {'requestId': pub_req, 'id': desk_id, 'version': 1, 'generation': 2,
+                                                          'shockDefault': {'basis': 'absolute', 'amount': '0.0100'}})
+    desk_pub_replay = c.call('vol-surface-definitions/publish', {'requestId': pub_req, 'id': desk_id, 'version': 1, 'generation': 2,
+                                                                 'shockDefault': {'basis': 'absolute', 'amount': '0.01'}})
+    check('approver without ReadTrades refuses publish without default shock and atomically publishes with canonical 0.01',
+          no_shock['code'] == 'vol_surface_shock_default_required' and desk_pub == desk_pub_replay
+          and desk_pub['state'] == 'published' and desk_pub['shockDefault']['default'] == {'basis': 'absolute', 'amount': '0.01'},
+          (no_shock, desk_pub))
+
+    desk_owner = {'catalogId': catalog, 'definitionId': desk_id, 'version': 1}
+    setup_before = c.call('vol-surface-shock-defaults/setup', {'snapshotId': approver_frame['id'], 'owners': [desk_owner]})
+    ctx_at_001 = setup_before['context']
+    rev2_req = str(uuid4())
+    rev2 = c.call('vol-surface-shock-defaults/record', {
+        'context': ctx_at_001, 'asOf': approver_frame['at'],
+        'command': {'requestId': rev2_req, 'owner': desk_owner, 'expectedRevision': 1,
+                    'default': {'basis': 'absolute', 'amount': '0.02'}, 'effectiveAt': approver_frame['at'], 'reason': 'Desk calibration step'}
+    })
+    rev2_status = c.call('vol-surface-shock-defaults/status', {'requestId': rev2_req})
+    setup_after = c.call('vol-surface-shock-defaults/setup', {'snapshotId': approver_frame['id'], 'owners': [desk_owner]})
+    history_after = c.call('vol-surface-shock-defaults/history', {'context': setup_after['context'], 'asOf': approver_frame['at'], 'owner': desk_owner, 'offset': 0, 'limit': 10})
+    historical_read_001 = c.call('vol-surface-shock-defaults/read', {'context': ctx_at_001, 'asOf': approver_frame['at'], 'owners': [desk_owner]})
+    check('approver records dated 0.02 shock default revision; D375 earlier cutoff retains 0.01 while current cutoff sees 0.02',
+          setup_before['canEdit'] is True and setup_before['states'][0]['selected']['default']['amount'] == '0.01'
+          and rev2['revision'] == 2 and rev2['changed'] is True and rev2_status['state'] == 'recorded'
+          and setup_after['states'][0]['selected']['default']['amount'] == '0.02'
+          and [r['revision'] for r in history_after['revisions']] == [2, 1]
+          and historical_read_001[0]['selected']['default']['amount'] == '0.01',
+          (setup_before, rev2, setup_after, historical_read_001))
+
+    c.call('profile', {'profile': 'trader'})
+    frame = session_frame()
+    desk_sel = {'id': desk_id, 'version': 1}
+    desk_unfitted = read(surface_definition=desk_sel)
+    check('read for desk definition offers active 0.02 volatility bump and refuses 0.01 bump on fit',
+          desk_unfitted['state'] == 'notFitted' and desk_unfitted['sensitivities']['offered']['volatilityBump'] == '0.02'
+          and fit(surface_definition=desk_sel, sensitivities=SENSITIVITIES, expected=422)['code'] == 'vol_surface_shock_default_mismatch',
+          desk_unfitted['sensitivities'])
+    desk_fit_job = fit(surface_definition=desk_sel, sensitivities={**SENSITIVITIES, 'volatilityBump': '0.02'})
+    run_worker()
+    desk_fitted = read(surface_definition=desk_sel)
+    default_fitted = read()
+    check('fit under 0.02 default shock completes with 0.02 D408 analytics bump and distinct revision from 0.01 default',
+          desk_fitted['state'] == 'fitted' and desk_fitted['job']['id'] == desk_fit_job['jobId']
+          and desk_fitted['revision']['id'] != default_fitted['revision']['id']
+          and desk_fitted['surfaceDefinition']['code'] == 'nymex_on_desk'
+          and desk_fitted['shockDefault']['revision'] == 2 and desk_fitted['shockDefault']['amount'] == '0.02'
+          and desk_fitted['surface']['sensitivities']['volatilityBump'] == '0.02'
+          and default_fitted['surface']['sensitivities']['volatilityBump'] == '0.01',
+          (desk_fitted['shockDefault'], desk_fitted['surface']['sensitivities'], default_fitted['surface']['sensitivities']))
 
     # The fitter loses PublishMarketData after submitting and before the worker runs; this also restores the trader's own roles.
     revoked = fit(product=UNFITTED)

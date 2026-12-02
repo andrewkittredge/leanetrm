@@ -969,6 +969,9 @@ def main():
             query(et)
             query(f"SELECT security.initialize_operating_policies('{exchange_manifest['tenantId']}','{exchange_manifest['workspaceId']}');")
             query(catalogue_fixture(exchange_manifest,exchange_manifest['identityIssuer']))
+            from seed_vol_surface_definitions import publish_definition as publish_vol_surface_definition
+            publish_vol_surface_definition(query,exchange_manifest,'nymex_on','nymex_on_default','NYMEX Natural Gas Option Surface')
+            publish_vol_surface_definition(query,exchange_manifest,'nymex_lo','nymex_lo_default','NYMEX Crude Oil Option Surface')
             (temporary/'exchange-manifest.json').write_text(json.dumps(exchange_manifest))
             (temporary/'exchange-manifest.json').chmod(0o600)
             if args.exchange_check:

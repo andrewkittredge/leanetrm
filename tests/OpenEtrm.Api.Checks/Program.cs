@@ -63,6 +63,7 @@ if(args is ["--gas-operator-ordinary-value",var operatorOrdinaryPath]){await Gas
 if(args is ["--cash-option-value-policy"]){CashOptionPolicyChecks.Run();return;}
 if(args is ["--selected-option-inputs"]){SelectedOptionInputChecks.Run();return;}
 if(args is ["--option-sensitivity-request"]){OptionSensitivityRequestChecks.Run();return;}
+if(args is ["--vol-surface-definitions"]){VolSurfaceDefinitionApiChecks.Run();return;}
 if(args is ["--option-position-analytics"]){OptionPositionAnalyticsChecks.Run();return;}
 if(args is ["--option-strategy-request"]){OptionStrategyRequestChecks.Run();return;}
 if(args is ["--cash-option-value",var cashOptionPath]){await CashOptionValueChecks.Run(cashOptionPath);return;}
@@ -320,6 +321,7 @@ if (args is ["--schedules"])
     CashOptionPolicyChecks.Run();
     SelectedOptionInputChecks.Run();
     OptionSensitivityRequestChecks.Run();
+    VolSurfaceDefinitionApiChecks.Run();
     CurrencyContractChecks.Run();
     OptionPositionAnalyticsChecks.Run();
     OptionStrategyRequestChecks.Run();
