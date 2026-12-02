@@ -94,11 +94,11 @@ export function setupDeskPanel(o:{
   // that mode drew it: a position it moved from was dropped as it moved (`left`).
   function close(){o.shell.reset();if(o.shell.current()===null)drop();}
   // Draws the position the panel is on from the read on screen now, or closes the panel, saying so, when that read does not hold it.
-  function draw(opening:boolean,tab?:PositionTab,reveal=true){
+  function draw(opening:boolean,tab?:PositionTab,reveal=true,silent=false){
     const mode=o.shell.current();
     if(mode?.kind!=='position')return;
     const index=positionIndex(o.holdings()??[],mode),at=index<0?undefined:o.input(index);
-    if(!at){close();o.notice('The position the panel showed is not in this read, so the panel was closed.');return;}
+    if(!at){close();if(!silent)o.notice('The position the panel showed is not in this read, so the panel was closed.');return;}
     openedAt=index;
     if(opening)o.position.show(at,tab);else o.position.update(at);
     o.grid()?.selectRow(index);
@@ -131,7 +131,7 @@ export function setupDeskPanel(o:{
       return index<0?undefined:held[index];
     },
     /** The desk has drawn its read again, or its curves have arrived. */
-    sync:()=>draw(false),
+    sync:(silent=false)=>draw(false,undefined,true,silent),
     /** The person collapsed the details: focus goes back to the row they showed. Answers whether there was one. */
     closed(){const row=openedAt;drop();if(row!==undefined)o.grid()?.focusRow(row);return row!==undefined;},
     /** The panel moved to another mode: the position and its row are forgotten, and focus stays where the person put it. */

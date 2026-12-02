@@ -233,7 +233,7 @@ function renderWorkspaceMode(){
   $('date-context').dataset.contextMode=contextDirty?'draft':historical?'retained':'current';
   text('workspace-mode-label',contextDirty?'Unapplied historical selection':navigation?.live?'Live corrections · read only':historical?'Historical view · read only':'Working data · current knowledge');
   const knowledgeHelp='As known on is the information cutoff. Current knowledge allows information recorded up to now; an earlier cutoff excludes later corrections.';
-  const dateHelp=page==='rec-inventory'?'The header pins retained historical context. Under working data, use the local REC inventory business date; certificate forwards select a separate financial close.':page==='jobs'?'Header dates apply to saved valuation reports. Job and node status stays current.':usesBusinessDate(page)?'Business date selects effective records. Changing it selects knowledge through that day’s end, capped at current knowledge.':'As of selects the market close and its business date.';
+  const dateHelp=page==='rec-inventory'?'The header pins retained historical context. Under working data, use the local REC inventory business date; certificate forwards select a separate financial close.':page==='facilities'?'Business date selects effective operating records. Apply keeps working data with current knowledge unless you open As of details to pin a historical cutoff.':page==='jobs'?'Header dates apply to saved valuation reports. Job and node status stays current.':usesBusinessDate(page)?'Business date selects effective records. Changing it selects knowledge through that day’s end, capped at current knowledge.':'As of selects the market close and its business date.';
   text('context-date-help',knowledgeHelp+' '+dateHelp);
   text('knowledge-summary',contextDirty?'Unapplied context':navigation?.live?'Live corrections':historical?'Historical · read only':'Current knowledge');
   $('as-of-context-summary').title='Expand to choose a close convention or information cutoff.';
@@ -1506,9 +1506,13 @@ function openCurveConfiguration(configuration:CurveConfiguration){return act(asy
   else{await loadWorkspace();nativeCurveInspector.show(data(),configuration,curveName(configuration.curve),can('WriteMarketDefinitions')&&!historicalContext());}
 });}
 $('curve-definition-link').onclick=()=>{const configuration=directory().curveConfigurations.find(c=>c.curve===curve);if(configuration)void openCurveConfiguration(configuration);};
-const dateEditor=setupDateEditor(act,api,()=>busy,()=>prefs.timeZone,dirtyContext,()=>administrationScope+':'+currentProfile,{holds:holdsEdits,mayChange:async()=>!busy&&await mayLeave()},work=>act(work,{keepNotice:true}),(title,events,owner)=>{if(events.length)scheduleWorkspace?.calendar.show(title,events,owner);else scheduleWorkspace?.calendar.clear(owner);},()=>{if(contextDirty)throw Error('Apply the changed context first.');return select('snapshot').value;},()=>{if(initialWorkspaceReady)syncUnloadQuestion();});
+let knowledgeEdited=false;
+const keepCurrentBusinessDate=()=>page==='facilities'&&!historicalContext()&&!knowledgeEdited&&!$<HTMLDetailsElement>('as-of-context').open;
+const dateEditor=setupDateEditor(act,api,()=>busy,()=>prefs.timeZone,dirtyContext,()=>administrationScope+':'+currentProfile,{holds:holdsEdits,mayChange:async()=>!busy&&await mayLeave()},work=>act(work,{keepNotice:true}),(title,events,owner)=>{if(events.length)scheduleWorkspace?.calendar.show(title,events,owner);else scheduleWorkspace?.calendar.clear(owner);},()=>{if(contextDirty)throw Error('Apply the changed context first.');return select('snapshot').value;},()=>{if(initialWorkspaceReady)syncUnloadQuestion();},keepCurrentBusinessDate);
 const priceSetup=setupPriceSetup($('price-setup-page'),{api,act,zone:()=>prefs.timeZone,unsavedChanged:()=>{if(initialWorkspaceReady)syncUnloadQuestion();},busy:()=>busy,identity:()=>administrationScope+':'+exampleId+':'+currentProfile,historical:()=>contextDirty||!!historicalContext(),snapshot:()=>{if(contextDirty)throw Error('Apply the changed context first.');return select('snapshot').value;}});
 $('date-context').addEventListener('input',dirtyContext);$('business-date-field').addEventListener('input',dirtyContext);
+for(const event of ['input','change'])$('date-context-view').addEventListener(event,()=>{knowledgeEdited=true;});
+$('date-context-latest').addEventListener('click',()=>{knowledgeEdited=true;});
 $('as-of-context').addEventListener('toggle',renderWorkspaceMode);
 document.addEventListener('input',refreshContextPanels);
 document.addEventListener('change',refreshContextPanels);
@@ -1522,11 +1526,11 @@ async function applyContext(){
 async function viewContext(snapshot:{context:Context;restoreKey?:string;snapshotId?:string|null;frameSelectionPolicy?:string|null}){
   if(snapshot.context.contextId)inspectedContexts.set(snapshot.context.contextId,{context:snapshot.context,restoreKey:snapshot.restoreKey});
   if(snapshot.snapshotId&&snapshot.frameSelectionPolicy!=='preserve_origin_or_unique_asof_frame_v1')throw Error('The context returned an unsupported frame-selection policy.');
-  recInventory.reset();structuredPower.contextChanged();lifecycle.reset();physicalOperations.reset();facilities.reset();futures.reset('inputs');dateEditor.setContext(snapshot.context);contextDirty=false;clearPrices();await reload(snapshot.snapshotId??'');$<HTMLDetailsElement>('as-of-context').open=false;
+  recInventory.reset();structuredPower.contextChanged();lifecycle.reset();physicalOperations.reset();facilities.reset();futures.reset('inputs');dateEditor.setContext(snapshot.context);contextDirty=false;knowledgeEdited=false;clearPrices();await reload(snapshot.snapshotId??'');$<HTMLDetailsElement>('as-of-context').open=false;
   text('environment-context-note','Historical view · working snapshots use the latest known corrections; stored closes retain their original inputs. Changes are disabled.');
 }
 async function loadContextPage(){if(page==='rec-inventory')await recInventory.load();else if(page==='facilities')await facilities.load();else if(page==='dashboard')await dashboard.load();else if(page==='reference')await loadReference();else if(page==='power')await loadPowerPage({refreshProducts:false});else if(page==='custom-curves')await customCurves.load();else if(page==='interval-series')await intervalSeries.load();else if(page==='interval-curves')await intervalCurves.load();else if(page==='vol-surfaces')await volSurfaces.refresh();else if(page==='curve-marks')curveMarks.load();else if(page==='options')await optionChains.refresh();else await loadSelectedClose();}
-$('apply-view-context').onclick=()=>leaving(async()=>{await applyContext();await loadContextPage();});
+$('apply-view-context').onclick=()=>leaving(async()=>{if(keepCurrentBusinessDate()){await useBusinessDateCurrent();return;}await applyContext();await loadContextPage();});
 $('back-view-context').onclick=()=>leaving(async()=>{
  const previous=viewHistory.at(-1);if(!previous)return;
  if(previous.session!==null&&!closeSessionNames.has(previous.session))throw Error('The previous close convention is unavailable.');
@@ -1543,7 +1547,7 @@ async function restoreCutoff(context:Context,restoreKey?:string){
  if(snapshot.context.contextId!==context.contextId)throw Error('The saved selection could not be restored exactly.');
  await viewContext(snapshot);
 }
-async function currentInputs(){recInventory.reset();structuredPower.contextChanged();priceSetup.reset();lifecycle.reset();physicalOperations.reset();facilities.reset();curveDefinitions.contextChanged();scheduleWorkspace?.calendar.reset();dateEditor.invalidatePreview();jobs.contextChanged();customCurves.contextChanged();intervalSeries.reset();intervalCurves.reset();ppa.reset();gas.reset();crude.reset();parties.reset();unitConverter.reset();futures.reset('inputs');power.reset();await api('market/current',{});contextDirty=false;dateEditor.clearContext();clearPrices();await reload('');$<HTMLDetailsElement>('as-of-context').open=false;text('environment-context-note','Working data uses current knowledge. These controls select a historical context when applied.');}
+async function currentInputs(){recInventory.reset();structuredPower.contextChanged();priceSetup.reset();lifecycle.reset();physicalOperations.reset();facilities.reset();curveDefinitions.contextChanged();scheduleWorkspace?.calendar.reset();dateEditor.invalidatePreview();jobs.contextChanged();customCurves.contextChanged();intervalSeries.reset();intervalCurves.reset();ppa.reset();gas.reset();crude.reset();parties.reset();unitConverter.reset();futures.reset('inputs');power.reset();await api('market/current',{});contextDirty=false;knowledgeEdited=false;dateEditor.clearContext();clearPrices();await reload('');$<HTMLDetailsElement>('as-of-context').open=false;text('environment-context-note','Working data uses current knowledge. These controls select a historical context when applied.');}
 async function useBusinessDateCurrent(){
   if(page!=='facilities')throw Error('Use an operating business date in Facilities.');
   const effectiveOn=$<HTMLInputElement>('date-context-on').value;
