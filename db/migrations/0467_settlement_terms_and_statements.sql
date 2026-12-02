@@ -1,4 +1,4 @@
--- Settlement terms per agreement and the inputs of the counterparty settlement statement read (D512, P46 Phase A).
+-- Settlement terms per agreement and the inputs of the counterparty settlement statement read (D515, P46 Phase A).
 -- Terms are an election of their own, revisioned by agreement code; a statement creates no payable and records nothing.
 BEGIN;
 SET LOCAL search_path=pg_catalog;

@@ -50,7 +50,7 @@ export function pageAvailable(page:string,permissions:string[]):boolean{
   case 'configuration':case 'schedules':case 'power':case 'gas-setup':case 'crude-setup':case 'reference':return has('ReadMarketData');
   case 'parties':return has('ReadMarketData','ReadTradeParties');
   case 'risk':case 'risk-pnl':case 'risk-scenarios':case 'risk-var':case 'risk-runs':return has('ReadMarketData','ReadTrades','RunScenario');
-  // Statements read trades and their parties under the statements' own permission (D512).
+  // Statements read trades and their parties under the statements' own permission (D515).
   case 'settlement-statements':return has('ReadMarketData','ReadTrades','ReadTradeParties','ReadSettlementStatements');
   case 'jobs':return true; // listed for every account
   case 'admin':return has('ManageAccess');
