@@ -43,17 +43,17 @@ public sealed record CalendarDefinition
 
     public void RequireCoverage(DateOnly from,DateOnly to)
     {
-        if(from>=to||from<From||to>To)throw Coverage();
+        if(from>=to||from<From||to>To)throw Coverage(from,to);
     }
     public DateOnly Adjust(DateOnly anchor,DateRoll convention)
     {
         try{return DateRolling.Adjust(anchor,BusinessDays,convention);}
-        catch(TemporalException error){throw new MarketDataException(error.Code=="roll_convention"?error.Code:"calendar_coverage",error.Message);}
+        catch(TemporalException error){throw new MarketDataException(error.Code=="roll_convention"?error.Code:"calendar_coverage",error.Code=="roll_convention"?error.Message:$"Calendar '{Key.Code}' covers {From:yyyy-MM-dd} through {To:yyyy-MM-dd} (exclusive): {error.Message}");}
     }
     public DateOnly Advance(DateOnly anchor,int days)
     {
         try{return DateRolling.Advance(anchor,BusinessDays,days);}
-        catch(TemporalException error){throw new MarketDataException(error.Code=="business_offset"?error.Code:"calendar_coverage",error.Message);}
+        catch(TemporalException error){throw new MarketDataException(error.Code=="business_offset"?error.Code:"calendar_coverage",error.Code=="business_offset"?error.Message:$"Calendar '{Key.Code}' covers {From:yyyy-MM-dd} through {To:yyyy-MM-dd} (exclusive): {error.Message}");}
     }
     public void RequireSameDefinition(CalendarDefinition other)
     {
@@ -67,5 +67,5 @@ public sealed record CalendarDefinition
         RequireCoverage(from,to);
         return [..Exceptions.Where(e=>!e.Open&&e.Date>=from&&e.Date<to).Select(e=>e.Date)];
     }
-    private static MarketDataException Coverage()=>new("calendar_coverage","The exact calendar does not cover the requested dates.");
+    private MarketDataException Coverage(DateOnly from,DateOnly to)=>new("calendar_coverage",$"Calendar '{Key.Code}' covers {From:yyyy-MM-dd} through {To:yyyy-MM-dd} (exclusive) and does not cover {from:yyyy-MM-dd} through {to:yyyy-MM-dd}.");
 }

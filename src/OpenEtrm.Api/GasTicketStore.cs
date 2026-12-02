@@ -129,7 +129,7 @@ public sealed class GasTicketStore(PreviewDatabase database)
   {
    if(lookup!="entry_price")return GasTicketStartingValues.Value(data,frame,body,catalog);
    var side=body.Draft.Sides.Single(s=>s.Code==body.Side);
-   if(side.Values.TryGetValue(body.Field,out var current))return new TicketLookup(current,new("suggestion","Retained price"));
+   if(side.Values.TryGetValue(body.Field,out var current))return new TicketLookup(current,new("suggestion","Entered price"));
    var source=GasTicketStartingValues.Source(body.Draft,side);
    var probe=GasTicket.PriceProbe(body.Draft,source.Code,catalog,frame.Id,data.DefinitionRevision.RevisionId);
    var metadata=await gas.Metadata(c,data,probe.Selection,ct,probe.SwingCoverage,probe.Source.Code);
