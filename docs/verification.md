@@ -1115,12 +1115,61 @@ offers exactly what it offered before.
 | `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
 | `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
 
-Not exercised: a trade whose valuation assignment, reference version or setup
-the reader cannot read, or whose valuation definition is not in effect on the
-read's date. Each takes the same `gas_quantity_trade` path as a trade outside
-the view. Nor is an allocation recorded through the service while such a trade
-sits at the node, which the choices read repeated after the write no longer
-rolls back.
+### A trade valued after the business day
+
+Run on 1 December 2026 in the same environment, on master `1e1546ce` with
+migrations through 0454; only checks changed. The gas billing check books two
+trades at the route's receipt point for a route day of 10 February, one at the
+18 December frame and one at the 15 January frame, and reads and allocates the
+route on 1 January. The second trade's booking is known, but it has no revision
+valued by the end of 1 January, so neither that day's read nor an allocation
+recorded on it can see it.
+
+- **Read.** The 1 January choices are exactly those offered before the second
+  trade was booked; it is offered from 15 January. The delivery workbench read
+  of 1 January names neither the trade, its obligation nor its trade reference;
+  the read of 15 January names its reference.
+- **Allocation beside it.** Allocating the first trade on 1 January is recorded
+  and remains the route's allocation in that day's read. The choices the service
+  reads again after the write do not roll it back.
+- **Naming it.** An allocation on 1 January naming the second trade's
+  obligation refuses with `gas_quantity_trade`, in review and when recorded.
+
+Each check failed when the function it depends on was patched on a scratch copy
+just before it:
+
+| Patch | Failure |
+| --- | --- |
+| Choices read re-raises `gas_quantity_trade` (0437's catch reverted), before the reads | The 1 January read after the second booking is refused with `gas_quantity_trade` |
+| The same, before the allocations, with the form's owner read on 15 January | Naming the obligation still refuses with `gas_quantity_trade`; allocating the first trade is refused with `gas_quantity_trade` by the choices read the service repeats after the write, and nothing is recorded |
+| The write's target resolution reports any raised refusal as `delivery_workbench_target` | Naming the obligation refuses with `delivery_workbench_target` |
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 152 printed checks; 150 before these checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+
+Not producible by a public operation: a trade whose valuation assignment,
+reference version or setup a reader with trade and market access cannot read,
+or whose valuation definition alone is not in effect on the read's date. Gas
+trades are booked on the deployment's declared gas definition bundle, and the
+gas setup editor authors setups only for it; no API or agent operation creates
+or seals a definition bundle or changes its applicability period. A setup and
+its assignments are published, and the bundle sealed, before any trade on them
+is booked, so a view that knows the trade knows them. Reference access is a
+workspace scope, not a per-trade one. For such a reader these inputs are
+therefore visible for every candidate trade or for none. On a day outside the
+bundle's applicability period the route's own source refuses first: an
+exploratory read on 1 January 2022 of a January 2021 route was refused with
+`gas_transport_route_source` before any candidate was considered. Producing one
+such trade beside visible ones needs a deployment that declares a second gas
+bundle with another applicability period; no preview fixture declares one.
+These trades are refused by the same `gas_quantity_trade` check as the trade
+above.
 
 ## Operation paths across a running gas amendment (D481)
 
