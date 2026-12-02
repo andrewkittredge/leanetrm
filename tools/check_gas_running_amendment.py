@@ -29,9 +29,9 @@ def run_checks(url,query,manifest,dotnet=None):
             deliveryFrom='2021-01-01',deliveryTo='2021-03-01',quantityBasis='per_operating_day',quantity='100',link=None,calendarPolicy=policy(False))],
         'cashSides':[dict(code='payment',role='consideration',share='1',direction='pay',source='gas',stage='delivery',price='3',tariffCode=None,
             paymentAt='2021-03-02T00:00:00Z',calendarPolicy=policy(True))]}
-    def book(first='2021-01-01',last='2021-03-01'):
+    def book(first='2021-01-01',last='2021-03-01',context=before):
         sides=[{**terms['physicalSides'][0],'deliveryFrom':first,'deliveryTo':last}]
-        return c.call('gas/composition/book',{**terms,'physicalSides':sides,'operationId':str(uuid4())})
+        return c.call('gas/composition/book',{**terms,**context,'physicalSides':sides,'operationId':str(uuid4())})
     def rows(trade,context=running,binding=None):
         return c.call('gas/quantities/read',dict(context=context,tradeId=trade,selectionPolicy='operational_projection_v1',**({'bindingId':binding} if binding else {})))
     def record(trade,revision,obligation,day,quantity,expected=200,kind='scheduled',status='provisional',previous=None):
@@ -1062,13 +1062,18 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
         return dict(routeId=route,routePlanId=facts['plans'][0]['id'],routeStateVersion=facts['stateVersion'],receiptNode=nodes[0]['nodeId'],allocationPlanId=None)
     gas='delivery/workbench/gas-transport'
     business=dict(effectiveOn='2021-01-15',knowledgeMode='current',retained=None,convention='facility_business_date_end_utc_v1')
-    def allocate(route,targets,kind='allocate',expected=200):
-        owner=c.call(gas+'/read',dict(context=business,scopeId=route['routeId']))['ownerId']
-        body=dict(context=business,ownerId=owner,operationId=str(uuid4()),effectiveAt='2021-01-15T08:00:00Z',command=dict(kind=kind,scopeId=route['routeId'],
+    def allocate(route,targets,kind='allocate',expected=200,on='2021-01-15'):
+        context={**business,'effectiveOn':on}
+        owner=c.call(gas+'/read',dict(context=context,scopeId=route['routeId']))['ownerId']
+        body=dict(context=context,ownerId=owner,operationId=str(uuid4()),effectiveAt=on+'T08:00:00Z',command=dict(kind=kind,scopeId=route['routeId'],
             routePlanId=route['routePlanId'],expectedPreviousId=route['allocationPlanId'],expectedRouteStateVersion=route['routeStateVersion'],policy='exact_terminal_native_interval_v1',
             allocations=[] if kind=='release' else [dict(nodeId=route['receiptNode'],obligationId=o,tradeRevision=r,day=d,quantity='100') for o,r,d in targets],
             evidence='Synthetic exact whole-day terminal allocation'))
-        if expected!=200:return c.call(gas+'/preview',body,expected=expected)
+        if expected!=200:
+            # A refused review is refused alike when it is recorded.
+            reviewed=c.call(gas+'/preview',body,expected=expected)
+            assert c.call(gas+'/record',body,expected=expected)['code']==reviewed['code'],reviewed
+            return reviewed
         c.call(gas+'/preview',body)
         recorded=c.call(gas+'/record',body)
         route['allocationPlanId']=recorded['outcome']['allocationPlanId']
@@ -1138,12 +1143,12 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
     # A route's allocation choices are those its read can see. A trade booked after a knowledge view, at the route's point on
     # a day its claims carry, is offered in the current view and is unknown to the earlier one, whose choices are unchanged.
     from check_booked_side_programs import capture_context
-    def knowing():
-        return (f"SELECT security.use_market_context('{catalog_id}','{capture_context(query,manifest,'2021-01-15')}');"
-            f"SELECT security.use_trading_context('{catalog_id}','2021-01-15T23:59:59.999999Z');")
+    def knowing(day='2021-01-15'):
+        return (f"SELECT security.use_market_context('{catalog_id}','{capture_context(query,manifest,day)}');"
+            f"SELECT security.use_trading_context('{catalog_id}','{day}T23:59:59.999999Z');")
     view=knowing()
-    def choices(view):
-        return json.loads(runtime_query(query,manifest,view+f"SELECT security.delivery_route_allocation_choices('{catalog_id}','{january['routeId']}')::text;").splitlines()[-1])
+    def choices(view,route=january):
+        return json.loads(runtime_query(query,manifest,view+f"SELECT security.delivery_route_allocation_choices('{catalog_id}','{route['routeId']}')::text;").splitlines()[-1])
     known=choices(view)
     assert any(r['obligationId']==routed_first for r in known),known
     unseen=book()['tradeId']
@@ -1151,3 +1156,36 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
     assert choices(view)==known
     print('PASS route allocation choices follow their read\'s knowledge: a trade booked after a view is offered in the current view, and the earlier '
         'view offers what it offered before',flush=True)
+
+    # A trade valued after a business day is in neither that day's read nor an allocation recorded on it, though its booking
+    # is known. A route day in February is read and allocated on 1 January, with one trade booked at the December frame and
+    # one at the 15 January frame at its receipt point. A valuation input the reader cannot see, or a definition not in effect
+    # on the day, cannot be produced for one trade alone here: every gas trade is booked on the one declared gas bundle, whose
+    # inputs are known before any trade on it, and the route's own source is refused on a day the bundle does not cover.
+    late_route=route_on('2021-02-10')
+    def obligation(trade):return next(r['obligationId'] for r in rows(trade)['rows'] if r['day']=='2021-02-10')
+    def shown(on):return json.dumps(c.call(gas+'/read',dict(context={**business,'effectiveOn':on},scopeId=late_route['routeId'])))
+    seen=book('2021-02-09','2021-02-12')['tradeId'];seen_obligation=obligation(seen)
+    offered=choices(knowing('2021-01-01'),late_route)
+    assert [r['obligationId'] for r in offered if r['tradeId']==seen]==[seen_obligation],offered
+    late=book('2021-02-09','2021-02-12',running)['tradeId'];late_obligation=obligation(late)
+    current=[r for r in choices(knowing(),late_route) if r['tradeId']==late]
+    assert [r['obligationId'] for r in current]==[late_obligation],current
+    assert choices(knowing('2021-01-01'),late_route)==offered
+    # The workbench read names the trade from the day it is valued and not before.
+    assert current[0]['tradeReference'] in shown('2021-01-15')
+    assert not any(value in shown('2021-01-01') for value in (late,late_obligation,current[0]['tradeReference'])) and seen_obligation in shown('2021-01-01')
+    print('PASS route allocation choices follow their read\'s business day: a trade valued after it is not offered or named, and the trades valued '
+        'before are offered as they were',flush=True)
+
+    # Naming that trade's obligation in an allocation on 1 January refuses by name. Allocating a trade valued before is
+    # recorded with it at the node, and the choices the service reads again after the write do not roll it back.
+    named=allocate(late_route,[(late_obligation,1,'2021-02-10')],on='2021-01-01',expected=(409,422))
+    assert named['code']=='gas_quantity_trade',named
+    recorded=allocate(late_route,[(seen_obligation,1,'2021-02-10')],on='2021-01-01')
+    assert recorded['outcome']['changed'] and not recorded['acknowledgement'],recorded
+    after=json.loads(shown('2021-01-01'))
+    assert [p['id'] for p in after['facts']['plans']]==[late_route['allocationPlanId']],after['facts']['plans']
+    assert late_obligation not in json.dumps(after)
+    print('PASS route allocations by business day: naming a trade valued after the day refuses by name, and an allocation of a trade valued before '
+        'is recorded beside it',flush=True)
