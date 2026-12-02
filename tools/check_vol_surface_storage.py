@@ -10,7 +10,7 @@ from uuid import uuid4
 MODEL = 'smile_quadratic_log_moneyness_v1'
 POLICY = 'american_futures_option_crr_v1'
 FORMULA = 'european_futures_option_black76_v1'
-RECORD = 'trading.record_vol_surface_revision(uuid,uuid,uuid,jsonb,date,text,text,uuid,uuid,timestamptz,uuid[],jsonb,text)'
+RECORD = 'trading.record_vol_surface_revision(uuid,uuid,uuid,jsonb,date,text,text,uuid,uuid,timestamptz,uuid[],jsonb,text,uuid,integer,uuid)'
 
 
 def run_checks(query, manifest):
@@ -29,6 +29,18 @@ def run_checks(query, manifest):
     first_surface, second_surface = {'synthetic': 'first fit', 'sensitivities': selection}, {'synthetic': 'second fit', 'sensitivities': selection}
     first_frame = str(uuid4())
 
+    from seed_vol_surface_definitions import publish_definition
+    existing_on = query(
+        f"SELECT concat_ws('|',v.definition_id,v.version,s.id) FROM market_data.vol_surface_definition_versions v "
+        f"JOIN market_data.vol_surface_shock_defaults s ON(s.catalog_id,s.definition_id,s.definition_version,s.revision)=(v.catalog_id,v.definition_id,v.version,1) "
+        f"WHERE(v.catalog_id,v.reference_catalog_id,v.reference_revision_id,v.product_code,v.state)=('{catalog}','{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','nymex_on','published') "
+        f"ORDER BY v.publication_order LIMIT 1;")
+    if existing_on:
+        default_def_id, default_def_version, default_shock_id = existing_on.split('|')
+    else:
+        published_on = publish_definition(query, manifest, 'nymex_on', 'nymex_on_storage_default', 'NYMEX ON Storage Default')
+        default_def_id, default_def_version, default_shock_id = published_on['id'], str(published_on['version']), published_on['shockDefault']['id']
+
     def check(name, condition, actual=None):
         assert condition, f'{name}: {actual}'
         print('PASS ' + name, flush=True)
@@ -36,7 +48,8 @@ def run_checks(query, manifest):
     def digest(surface):
         return hashlib.sha256(json.dumps(surface, sort_keys=True).encode()).hexdigest()
 
-    def record(request, inputs, surface, sha=None, frame=first_frame, close=None, valuation=frame_at, model=MODEL, null=None, policy=POLICY, key=None):
+    def record(request, inputs, surface, sha=None, frame=first_frame, close=None, valuation=frame_at, model=MODEL, null=None, policy=POLICY, key=None,
+               surface_definition=default_def_id, surface_definition_version=default_def_version, shock_default=default_shock_id):
         """The internal recording a risk worker's finish path makes, run here as the owning connection, at a working
         snapshot unless a close is named; `null` names one argument passed as SQL NULL."""
         arguments = {'catalog': f"'{catalog}'", 'actor': f"'{actor}'", 'request': f"'{request}'", 'product': f"'{key or product}'::jsonb",
@@ -44,7 +57,10 @@ def run_checks(query, manifest):
                      'close': f"'{close}'" if close else 'NULL',
                      'valuation_at': f"'{valuation}'::timestamptz",
                      'inputs': 'ARRAY[' + ','.join(f"'{o}'" for o in inputs) + ']::uuid[]', 'surface': f"'{json.dumps(surface)}'::jsonb",
-                     'digest': f"'{sha or digest(surface)}'"}
+                     'digest': f"'{sha or digest(surface)}'",
+                     'surface_definition': f"'{surface_definition}'::uuid",
+                     'surface_definition_version': f"{surface_definition_version}::integer",
+                     'shock_default': f"'{shock_default}'::uuid"}
         if null is not None:
             arguments[null] = 'NULL'
         return f"SELECT trading.record_vol_surface_revision({','.join(arguments.values())})"
@@ -91,16 +107,28 @@ def run_checks(query, manifest):
     # A revision is recorded under the numerical policy of its product's exercise style, and under no other (D449). The
     # example's products are American and its reference rows are sealed, so the second product is stated as European for
     # one rolled-back transaction, with the sealed rows' guards set aside for that one change only.
+    eur_def_id, eur_shock_id = str(uuid4()), str(uuid4())
     def as_european(statement):
         return ("SET LOCAL session_replication_role=replica;UPDATE ref_data.futures_option_products SET exercise_style='european' "
                 f"WHERE(catalog_id,revision_id,code)=('{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','nymex_lo');"
-                f"SET LOCAL session_replication_role=origin;{statement}")
+                "SET LOCAL session_replication_role=origin;"
+                f"INSERT INTO market_data.vol_surface_definitions VALUES('{catalog}','{eur_def_id}','nymex_lo_eur_probe');"
+                f"INSERT INTO trading.publications SELECT '{catalog}',coalesce(max(publication_order),0)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';"
+                f"INSERT INTO market_data.vol_surface_definition_versions VALUES('{catalog}','{eur_def_id}',1,1,'published','NYMEX LO Eur Probe',"
+                f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','nymex_lo','{MODEL}','{FORMULA}',"
+                f"(SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}'),clock_timestamp(),pg_current_xact_id());"
+                f"INSERT INTO trading.publications SELECT '{catalog}',coalesce(max(publication_order),0)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';"
+                f"INSERT INTO market_data.vol_surface_shock_defaults VALUES('{catalog}','{eur_shock_id}','{eur_def_id}',1,1,NULL,'absolute',0.01,NULL,"
+                f"(SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}'),'{actor}','{uuid4()}','European probe');"
+                f"{statement}")
     check('an American product\'s revision is refused under the formula\'s policy',
           refused(record(str(uuid4()), first_inputs, first_surface, policy=FORMULA), 'vol_surface_input'))
-    european = query('BEGIN;' + as_european(record(str(uuid4()), first_inputs, first_surface, policy=FORMULA, key=other_product)) + ';ROLLBACK;')
+    european = query('BEGIN;' + as_european(record(str(uuid4()), first_inputs, first_surface, policy=FORMULA, key=other_product,
+                                                   surface_definition=eur_def_id, surface_definition_version='1', shock_default=eur_shock_id)) + ';ROLLBACK;')
     check('a European product\'s revision is recorded under the formula\'s policy', json.loads(european.splitlines()[0]).get('revision'), european)
     check('a European product\'s revision is refused under the tree\'s policy', query('BEGIN;' + as_european(rejection(
-        'PERFORM ' + record(str(uuid4()), first_inputs, first_surface, key=other_product).removeprefix('SELECT '), 'vol_surface_input')) + 'ROLLBACK;') is not None)
+        'PERFORM ' + record(str(uuid4()), first_inputs, first_surface, key=other_product,
+                            surface_definition=eur_def_id, surface_definition_version='1', shock_default=eur_shock_id).removeprefix('SELECT '), 'vol_surface_input')) + 'ROLLBACK;') is not None)
     check('the stored table admits the two solver policies and no other', query(
         "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='trading.vol_surface_revisions'::regclass AND conname='vol_surface_revisions_solver_policy_check';")
         .count('_futures_option_') == 2)
@@ -173,7 +201,8 @@ def run_checks(query, manifest):
           and refused(record(uuid4(), first_inputs, first_surface, close=uuid4()), 'vol_surface_input'))
     null_codes = {'product': 'vol_surface_product', 'model': 'vol_model_unknown'}
     # A null close is a working snapshot's, so it is not among the refused nulls.
-    for argument in ('catalog', 'actor', 'request', 'product', 'business_date', 'model', 'policy', 'frame', 'valuation_at', 'inputs', 'surface', 'digest'):
+    for argument in ('catalog', 'actor', 'request', 'product', 'business_date', 'model', 'policy', 'frame', 'valuation_at', 'inputs', 'surface', 'digest',
+                     'surface_definition', 'surface_definition_version', 'shock_default'):
         check(f'a recording with a null {argument} is refused', refused(record(uuid4(), first_inputs, first_surface, null=argument),
                                                                         null_codes.get(argument, 'vol_surface_input')))
     check('no runtime, worker or authenticator role can record directly',
