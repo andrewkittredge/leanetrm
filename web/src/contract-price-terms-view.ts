@@ -1,7 +1,7 @@
 import {referenceName,friendly,displayName,distinctChoices} from './market-view.js';
 import {userTime} from './user-time-display.js';
 import {authoringLabel,publicationIndicesFor} from './price-authoring-model.js';
-import {authoringSession,button,choices,element,field,group,help,input,resultTable,rules,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
+import {authoringSession,button,choices,element,field,group,help,resultTable,rules,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
 import {contractPriceStatusRows,type ContractPriceStatus} from './contract-price-status.js';
 
 type Terms={settlement:string;publication?:{id:string;version:number}|null;index?:{code:string}|null;observationRule:string;pendingPolicy:string;projectionPolicy?:string|null};
@@ -123,7 +123,7 @@ export function setupContractPriceTerms(host:HTMLElement,o:PriceAuthoringOptions
   if(!selected||!source||!scope.value||scope.value==='contract'&&!contract.value||!mapping.value||!settlement.value||!observation.value||!pending.value)throw Error('Select the curve, scope, mapping convention, settlement source and assessment rules.');
   const p=catalog?.publications.find(p=>`${p.id}:${p.version}`===publication.value);
   if(publicationSettlement()&&(!p||!index.value))throw Error('Choose the exact publication version and compatible index.');
-  let mappings=mapping.value==='explicit_contracts_v1'?Array.from(maps.children).map(row=>({targetContractId:row.querySelector<HTMLSelectElement>('[data-mapping="target"]')!.value,sourceContractId:row.querySelector<HTMLSelectElement>('[data-mapping="source"]')!.value})):[];
+  const mappings=mapping.value==='explicit_contracts_v1'?Array.from(maps.children).map(row=>({targetContractId:row.querySelector<HTMLSelectElement>('[data-mapping="target"]')!.value,sourceContractId:row.querySelector<HTMLSelectElement>('[data-mapping="source"]')!.value})):[];
   if(mappings.some(m=>!m.targetContractId||!m.sourceContractId))throw Error('Choose both contracts for every mapping.');
   return {snapshotId:o.snapshot(),curveId:selected.id,version:selected.version,terms:{nodeId:source.nodeId,scope:scope.value,contractId:scope.value==='contract'?contract.value:null,mapping:mapping.value,mappings,
    settlement:settlement.value,publicationId:publicationSettlement()?p!.id:null,publicationVersion:publicationSettlement()?p!.version:null,index:publicationSettlement()?index.value:null,
@@ -165,6 +165,6 @@ export function setupContractPriceTerms(host:HTMLElement,o:PriceAuthoringOptions
   const exception=Array.from(scope.options).find(option=>option.value==='contract')!;exception.disabled=!source?.terms;exception.textContent=source?.terms?'One contract · exception':'One contract · save a default rule first';
   save.disabled=o.busy()||session.blocked()||!source||!allowed();preview.disabled=o.busy()||!source;refreshStates.disabled=o.busy()||session.blocked()||!source;contractField.hidden=scope.value!=='contract';maps.hidden=mapping.value!=='explicit_contracts_v1';addMap.hidden=maps.hidden||scope.value==='contract';publicationFields.hidden=!publicationSettlement();projection.closest('label')!.hidden=!publicationSettlement();
  }
- session.changed(sync);session.saved(async(_value,command)=>{await load();status.textContent='Pricing terms saved. The curve retains this exact rule and its contract exceptions.';});
+ session.changed(sync);session.saved(async()=>{await load();status.textContent='Pricing terms saved. The curve retains this exact rule and its contract exceptions.';});
  return {load,sync(){session.sync();},unsaved:session.unsaved,leave:session.leave,reset(){catalog=undefined;selected=undefined;source=undefined;session.reset();choices(curve,[]);choices(node,[]);current.replaceChildren();resolved.replaceChildren();priceStates.replaceChildren();sync();}};
 }

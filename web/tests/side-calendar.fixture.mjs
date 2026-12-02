@@ -2,7 +2,6 @@
 export async function sideCalendarChecks(){
  const results=[],check=(name,passed)=>results.push({name,passed:!!passed});
  const change=(field,value)=>{field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));};
- const refused=read=>{try{read();return false;}catch{return true;}};
  const host=document.createElement('main');document.body.append(host);
  const {componentEditor}=await import('/ppa-components.js');
  const {calendarKey}=await import('/side-calendar.js');
@@ -44,7 +43,7 @@ export async function sideCalendarChecks(){
  const calendarRows=['alpha','beta'].map(code=>({definitionRevisionId:'definition',code,reference:ref(code)}));
  const swapCatalog={bookingActor:{name:'Synthetic trader'},books:[],legalEntities:[],counterparties:[],commodities:[{code:'power',name:'Power'}],context:{contextId:'00000000-0000-0000-0000-000000000001',effectiveOn:'2020-12-18',knownAt:'2026-01-01T00:00:00Z'},canBook:true,indices:[index],sideCalendars:catalog.sideCalendars,paymentCalendars:calendarRows,paymentOptions:catalog.paymentOptions,
   scheduledOptions:{implementation:'scheduled_financial_swap_v1',priceApplication:'period_average_times_period_quantity_v1',powerQuantities:[{definitionRevisionId:'definition',specification:ref('power'),unit:'MW',commodity:'power'}],clocks:[{definitionRevisionId:'definition',reference:ref('clock'),label:'Synthetic clock'}]},entryTemplate:{payment},factorOptions:{}};
- let jobs=[],captured;
+ const jobs=[];let captured;
  const flush=async()=>{for(let n=0;n<16;n++){await Promise.resolve();await Promise.all(jobs.splice(0));}};
  const set=async(field,value)=>{change(field,value);await flush();};
  const labelled=(parent,label)=>[...parent.querySelectorAll('select,input')].find(field=>field.labels[0]?.textContent===label);

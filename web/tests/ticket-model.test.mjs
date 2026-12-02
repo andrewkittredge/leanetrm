@@ -16,7 +16,7 @@ const looked={value:'4.5',source:{kind:'market',label:'Market close'}};
 
 test('a retained suggestion follows the new source while a manually chosen value survives',()=>{
  const d={...description,sides:description.sides.map(k=>k.kind==='cash'?{...k,initial:1,fields:[...k.fields,f('direction','Direction',{choices:'directions',dependsOn:['source']})]}:k)};
- let s=newTicket(d),side='cash-1';
+ const side='cash-1';let s=newTicket(d);
  const choices=['pay','receive'].map(value=>({value,label:value}));
  const suggestion=value=>({value,source:{kind:'suggestion',label:'Suggested direction'}});
  s=resolveChoice(s,side,'direction',choices,undefined,suggestion('pay'));

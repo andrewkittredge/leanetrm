@@ -129,7 +129,7 @@ type Identity={label:string;code:string;revision:string;catalog?:string};
 function distinct(entries:ReadonlyMap<string,Identity>,word:string|null):Map<string,string>{
   const sharing=new Map<string,string[]>();
   for(const [key,{label}] of entries)sharing.set(label,[...(sharing.get(label)??[]),key]);
-  return new Map([...entries].map(([key,{label,code,revision}])=>{
+  return new Map([...entries].map(([key,{label,code}])=>{
     const colliding=sharing.get(label)!.map(k=>entries.get(k)!);if(colliding.length===1)return [key,label];
     const own=new Set(colliding.map(e=>e.revision)).size===colliding.length,identity=(e:Identity)=>own?e.revision:`${e.catalog}:${e.revision}`;
     const short=shortIds(colliding.map(identity));

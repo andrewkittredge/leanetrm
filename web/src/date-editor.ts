@@ -316,10 +316,10 @@ export function setupDateEditor(run:(work:()=>Promise<void>)=>Promise<void>,api:
   get('curve-dates-retry').onclick=()=>{if(!isBusy()&&pending.command)void run(()=>send(pending.command!));};
   get('curve-dates-discard').onclick=()=>{if(isBusy())return;pending.clear();storePending();contractState();};
   get('curve-dates-new').onclick=()=>{if(isBusy()||!library.canEdit)return;contractSelected=undefined;contractDirty=false;curveForm.reset();get('curve-dates-rows').replaceChildren();clearCurve();contractState();};
-  get('curve-dates-reload').onclick=()=>void run(async()=>{const id=contractSelected?.id,version=contractSelected?.version;await load();const fresh=library.contextContracts.find(v=>v.id===id);if(fresh)openContract(fresh);});
+  get('curve-dates-reload').onclick=()=>void run(async()=>{const id=contractSelected?.id;await load();const fresh=library.contextContracts.find(v=>v.id===id);if(fresh)openContract(fresh);});
   async function leave(page:'schedules'|'configuration',otherEdits=false){
     const edited=page==='schedules'?dateEdits.edited()||otherEdits:contractDirty&&!pending.command;
-    if(!edited)return true;if(leaveQuestion)return false;const asking=leaveQuestion=new AbortController();let discard=false;
+    if(!edited)return true;if(leaveQuestion)return false;const asking=leaveQuestion=new AbortController();let discard:boolean;
     try{discard=await askInPanel(get('schedules-page'),{text:'This entry has unsaved changes. Leaving discards those edits; an unconfirmed command stays retained.',keep:'Keep editing',go:'Discard edits'})(asking.signal);}finally{if(leaveQuestion===asking)leaveQuestion=undefined;}
     if(discard){if(page==='schedules'){dateEdits.clear();selected=undefined;form.reset();versionLabel();}else{contractDirty=false;contractSelected=undefined;curveForm.reset();get('curve-dates-rows').replaceChildren();contractState();}}return discard;
   }

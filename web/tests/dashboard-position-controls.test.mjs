@@ -1,3 +1,4 @@
+/* global Option -- a stand-in this file installs on globalThis */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setupPositions} from '../dist/dashboard-positions.js';

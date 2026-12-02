@@ -3,7 +3,7 @@ import {validatePcaHybrid,type PcaHybridPolicy,type PcaHybridCapabilities,type P
 import {validateHistoryPrices,type HistoryManifest,type HistoryRequest} from './factor-history.js';
 import {validateSampleCoverage,type SampleRiskView} from './historical-risk.js';
 import type {ParametricView} from './parametric-risk.js';
-import type {RiskFactor,ExcludedPosition} from './risk-report.js';
+import type {ExcludedPosition} from './risk-report.js';
 import type {ChartSpec} from './chart-view.js';
 import {sameTradeSelection} from './risk-scope.js';
 import {exactNumber} from './exact-number.js';

@@ -12,9 +12,10 @@ export type Walkthrough={ordinal:number;agentLabel:string;plan:{pageReport:PageR
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v:unknown,keys:string[])=>object(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
-const plain=(v:unknown,max=200)=>typeof v==='string'&&v.length<=max&&!/[\u0000-\u001f\u007f-\u009f]/.test(v);
+const plain=(v:unknown,max=200)=>typeof v==='string'&&v.length<=max&&!/\p{Cc}/u.test(v);
 export function readWalkthrough(value:unknown,readTarget:(v:unknown)=>Target):Walkthrough{
   const fail=()=>{throw Error('The assistant sent an unreadable presentation plan.');};
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- an untrusted record: each field read below is checked before use.
   if(!exact(value,['ordinal','agentLabel','plan']))return fail();const v=value as Record<string,any>,p=v.plan;
   if(!Number.isSafeInteger(v.ordinal)||v.ordinal<1||!plain(v.agentLabel)||!exact(p,['pageReport','context','steps'])||!object(p.pageReport)||!plain(p.pageReport.page,64)
     ||!Array.isArray(p.steps)||p.steps.length<1||p.steps.length>12)return fail();

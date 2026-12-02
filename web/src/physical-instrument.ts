@@ -1,7 +1,7 @@
 import {displayPaymentDate} from './payment-date.js';
 import type {TermSection} from './position-panel.js';
 import {priceUnit} from './desk-model.js';
-import {displayInstant,displayExactInstant,friendly,referenceName,displayName,distinctChoices} from './market-view.js';
+import {displayExactInstant,friendly,referenceName,displayName,distinctChoices} from './market-view.js';
 export function renderPhysicalSections(host:HTMLElement,sections:readonly TermSection[]){
  const root=document.createElement('div');root.className='physical-instrument';
  for(const section of sections){const box=document.createElement('section');box.className='side-panel-section';const title=document.createElement('h3');title.textContent=section.title;const list=document.createElement('dl');list.className='side-terms-list';for(const [name,value,exact] of section.rows){const row=document.createElement('div');row.className='side-term';row.dataset.field=name;const key=document.createElement('dt'),text=document.createElement('dd');key.textContent=name;text.textContent=value;if(exact!==undefined)text.title=exact;row.append(key,text);list.append(row);}box.append(title,list);root.append(box);}
@@ -53,7 +53,7 @@ function gasCashoutRows(member:GasInstrumentFacts['components'][number],source:s
   ['Statements used',choice('statement_policy',{final_statement_balance_v1:'Final only',reported_statement_balance_v1:'Provisional and final'})]];
 }
 const gasConvention=(code:string)=>({daily_published_index_v1:'Daily published index',named_index_daily_v1:'Daily published index',named_index_monthly_v1:'Monthly published index',point_publications_v1:'Point publications',next_month_day_utc_v1:'Day of following month · UTC'} as Record<string,string>)[code]??friendly(code);
-export function gasInstrumentSections(f:GasInstrumentFacts,zone:string):TermSection[]{
+export function gasInstrumentSections(f:GasInstrumentFacts):TermSection[]{
  const quote=(p:GasInstrumentFacts['physical'][number]|undefined)=>p?.currency!=null&&p.unit!=null&&p.multiplier!=null?priceUnit({currency:String(p.currency),unit:String(p.unit),quoteMultiplier:String(p.multiplier)}):'Unavailable';
  if(!f.components.length)return [...f.physical.map(p=>({title:'Physical delivery',rows:[['Pipeline',referenceName(p.pipeline_name==null?undefined:String(p.pipeline_name),String(p.pipeline_code))],['Zone',referenceName(p.zone_name==null?undefined:String(p.zone_name),String(p.zone_code))],['Delivery point',referenceName(p.point_name==null?undefined:String(p.point_name),String(p.point_code))],['Product',referenceName(p.product_name==null?undefined:String(p.product_name),String(p.product_code))],['Direction',Number(f.head.direction)===1?'Receive':'Deliver'],['Delivery',`${p.delivery_from} to ${p.delivery_to} · exclusive`],['Quantity basis',friendly(f.head.quantity_basis)],['Quantity',`${f.head.quantity} ${p.unit}`],['Pricing reference',String(p.curve_name)]] as [string,string][]})),
   {title:'Fixed consideration',rows:[['Fixed unit price',String(f.head.fixed_price)],['Price unit',quote(f.physical[0])],['Payment',displayPaymentDate(String(f.head.payment_at))],['Usage fee',f.head.usage_fee===null?'None':String(f.head.usage_fee)]]}];

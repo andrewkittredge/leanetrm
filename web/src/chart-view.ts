@@ -113,7 +113,7 @@ export function chartOptions(spec:ChartSpec,size?:{width:number}){
     grid:horizontal?{top:8,right:12,bottom:texts?8:24,left:16,containLabel:true}:{top:spec.series.length>1?56:36,right:28,bottom:zoom?80:48,left:36,containLabel:true},
     legend:{show:spec.series.length>1,top:4,type:'scroll',textStyle:{color:theme['text-2'],fontSize:11},inactiveColor:theme['text-disabled'],pageIconColor:theme['text-2'],pageIconInactiveColor:theme['text-disabled'],pageTextStyle:{color:theme['text-3']}},
     tooltip:{trigger:'axis',confine:true,renderMode:'html',backgroundColor:theme['surface-3'],borderColor:theme['border-strong'],padding:12,textStyle:{color:theme.text,fontSize:12},axisPointer:{type:spec.kind==='bar'?'shadow':'line'},formatter:(items:{seriesIndex:number;dataIndex:number}[])=>items.map(item=>{
-      const series=spec.series[item.seriesIndex],category=categories[item.dataIndex],point=points[item.seriesIndex].get(category);
+      const category=categories[item.dataIndex],point=points[item.seriesIndex].get(category);
       return escape(publicText(`${point?.label??category} · ${seriesName(item.seriesIndex)}: ${point?.y??'Unavailable'} ${spec.unit}${point?.text!==undefined?' · '+point.text:''}`));
     }).join('<br>')},
     xAxis:horizontal?valueAxis:categoryAxis,
@@ -131,7 +131,7 @@ export function chartOptions(spec:ChartSpec,size?:{width:number}){
     yAxis:{type:'category',data:spec.series.map((_,i)=>seriesName(i)),axisLabel:{color:theme['text-2'],fontSize:11,width:180,overflow:'truncate'},axisLine:{show:false},axisTick:{show:false},splitArea:{show:true,areaStyle:{color:[theme['surface-2'],theme['surface-2']]}}},
     // The caller states whether a positive coordinate is a gain or a loss; plotting never changes its sign.
     visualMap:{min:negative?-(magnitude||1):0,max:magnitude||1,calculable:true,orient:'horizontal',left:'center',bottom:zoom?32:10,itemHeight:150,itemWidth:10,text:['Higher','Lower'],textStyle:{color:theme['text-3'],fontSize:10},inRange:{color:negative?[polarity[tone(-1)],theme['surface-3'],polarity[tone(1)]]:ramps[spec.positiveTone==='loss'?'loss':'magnitude']}},
-    tooltip:{...option.tooltip,trigger:'item',formatter:(item:{value:number[]})=>{const [x,y]=item.value,series=spec.series[y],point=points[y].get(categories[x]);return escape(publicText(`${point?.label??categories[x]} · ${seriesName(y)}: ${point?.y??'Unavailable'} ${spec.unit}`));}},
+    tooltip:{...option.tooltip,trigger:'item',formatter:(item:{value:number[]})=>{const [x,y]=item.value,point=points[y].get(categories[x]);return escape(publicText(`${point?.label??categories[x]} · ${seriesName(y)}: ${point?.y??'Unavailable'} ${spec.unit}`));}},
     series:[{type:'heatmap',data:cells,itemStyle:{borderWidth:3,borderColor:theme.surface,borderRadius:4},emphasis:{itemStyle:{borderColor:theme.text,borderWidth:2}},label:{show:cells.length<=48,fontSize:11,rich:{light:{color:theme.text},dark:{color:theme.bg}},formatter:(item:{value:number[]})=>{const [x,y,coordinate]=item.value,value=points[y].get(categories[x])?.y??'';return value.length<=12?`{${Math.abs(coordinate)>magnitude*darkLabelFrom?'dark':'light'}|${value}}`:'';}}}],
   };
 }

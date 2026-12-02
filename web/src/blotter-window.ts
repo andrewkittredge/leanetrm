@@ -1,4 +1,4 @@
-import {attachReadReferences,readReferenceHeaders,retainedKnowledge} from './read-references.js';
+import {attachReadReferences,readReferenceHeaders} from './read-references.js';
 import {hydrateRiskReport} from './risk-report-artifact.js';
 import {workspaceView} from './workspace-view.js';
 import {coalescedRead} from './coalesced-read.js';

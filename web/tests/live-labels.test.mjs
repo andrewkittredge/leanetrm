@@ -15,7 +15,7 @@ test('reference clock and calendar identifiers have readable separators',()=>{
 
 test('gas side names and exact reference names are presentation only',()=>{
  const facts={head:{},physical:[{slot:0,pipeline_code:'pipe_a',pipeline_name:'Northern pipeline',zone_code:'zone_a',zone_name:'Northern zone',point_code:'point_a',point_name:'Delivery point A',product_code:'natural_gas',product_name:'Natural gas',unit:'MMBtu',currency:'USD',multiplier:'1',curve_name:'Regional gas'}],components:[{slot:0,code:'purchase_delivery',role:'physical',direction:1,quantity_basis:'per_operating_day',delivery_from:'2027-01-01',delivery_to:'2027-02-01',independent_quantity:'1.000000000000000001'},{slot:1,code:'purchase_payment',role:'consideration',direction:-1,source_slot:0,stage:'delivery',price:'2.000000000000000001',payment_at:'2027-02-02T00:00:00Z'}]};
- const before=structuredClone(facts),sections=gasInstrumentSections(facts,'UTC');
+ const before=structuredClone(facts),sections=gasInstrumentSections(facts);
  assert.equal(sections[0].title,'Purchase Delivery');assert.equal(sections[1].title,'Purchase Payment');
  assert.deepEqual(sections[0].rows.find(r=>r[0]==='Pipeline'),['Pipeline','Northern pipeline']);
  assert.equal(sections[1].rows.find(r=>r[0]==='Quantity source')[1],'Purchase Delivery');

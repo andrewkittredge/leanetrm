@@ -1,7 +1,7 @@
 import {evidenceView} from './evidence-display.js';
 import {zonedField} from './user-time.js';
 import {userTime} from './user-time-display.js';
-import {authoringLabel,latestPublications,publicationVersion,utcMicrosecondText} from './price-authoring-model.js';
+import {latestPublications,publicationVersion,utcMicrosecondText} from './price-authoring-model.js';
 import {authoringSession,button,choices,element,field,group,help,input,resultTable,rules,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
 import {renderDataGrid,emptyGridLayout} from './data-grid.js';
 import {formatReferenceAddress} from './reference-address.js';

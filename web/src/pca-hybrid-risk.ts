@@ -51,7 +51,7 @@ export function validatePcaCalibration(v:MonteCarloView,p:PcaHybridPolicy,c:PcaH
   !scaledNormBound(c.reconstructionError,c.matrixNorm)||!scaledNormBound(c.eigenResidual,c.matrixNorm)||!bounded(c.orthogonalityError,BigInt(d),1000000000000n)||!bounded(c.retainedVarianceShare,1000000000000n+BigInt(d),1000000000000n)||!Array.isArray(c.samples)||!covers(c.samples.map(s=>s.id),ids)||c.samples.some(s=>!vector(s.scores,k)||!nonnegative(s.residualNorm)||!bounded(s.reconstructionError,BigInt(d),1000000000000n))))throw bad();
 }
 export function validatePcaPlan(v:MonteCarloView,p:PcaHybridPolicy,fit:PcaHybridView['fit']){
- const d=v.factors.length,k=p.retainedComponents,exposures=v.exposures.map(e=>e.id),bad=pcaEvidenceError;
+ const d=v.factors.length,k=p.retainedComponents,bad=pcaEvidenceError;
  if(!fit||!vector(fit.nativeSteps,d)||!fit.nativeSteps.every(positive)||!matrix(fit.pcDirections,k,d)||!matrix(fit.projection,k,d)||![fit.directionError,fit.projectionError].every(x=>bounded(x,1n,10000000000n))||fit.scenarioCount!==6*d+6*k*k)throw bad();
 }
 export function validatePcaFit(v:MonteCarloView,p:PcaHybridPolicy,fit:PcaHybridView['fit'],values:PcaHybridView['finiteDifferenceValues']){

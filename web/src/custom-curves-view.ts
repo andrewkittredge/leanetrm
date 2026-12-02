@@ -320,7 +320,7 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
  /** Follows the page's width; a page out of view is arranged when it is next read, so a resize elsewhere does not redraw it. */
  function place(){if(!host.hidden)dock.relayout();}
  async function load(){dock.relayout();clearActivation();clearPreview();const request=guard();catalog=undefined;library.replaceChildren();templates.replaceChildren();operations.replaceChildren();properties.replaceChildren();canvas.replaceChildren();code.value='';name.value='';sync();notifyMarketScope();const loaded=await readCatalog();if(!current(request))return;if(loaded.kindsVersion!==kindsVersion)throw Error('The curve library is inconsistent. Refresh and try again.');catalog=loaded;discarded=false;if(selected&&!catalog.recipes.some(recipe=>recipe.id===selected?.id&&recipe.version===selected.version)){opened=false;definition=empty();layout={};selected=undefined;selectedNode='';dirty=false;effectiveCurve=undefined;}try{const stored=sessionStorage.getItem(storageKey());pending.command=stored?{...JSON.parse(stored),uncertain:true}:undefined;}catch{pending.clear();}renderLibrary();renderPalette();formulaButton.hidden=!catalog.formulaSupported;render();notifyMarketScope();}
- async function reloadSelected(){const request=guard(),id=selected?.id,version=selected?.version;await load();if(!current(request)||!id)return;const fresh=catalog?.contextRecipes.find(recipe=>recipe.id===id);if(fresh)await openSavedRecipe(fresh);}
+ async function reloadSelected(){const request=guard(),id=selected?.id;await load();if(!current(request)||!id)return;const fresh=catalog?.contextRecipes.find(recipe=>recipe.id===id);if(fresh)await openSavedRecipe(fresh);}
  let shownTemplate='';
  function setTemplate(code:string){templates.value=code;shownTemplate=code;}
  function openTemplate(template:Template){openDefinition(template.definition,{},undefined,'outputs');setTemplate(template.code);templateHelp.textContent=template.description??template.unavailableReason??'';dirty=true;renderStatus();}
@@ -791,7 +791,7 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
   // A question already open is shown again, with focus on its answer that keeps, so that the second request is not lost in silence.
   if(question){prompt.querySelector<HTMLElement>('button.secondary')?.focus();return false;}
   const trigger=document.activeElement as HTMLElement|null,asking=question=new AbortController();
-  let going=false;
+  let going:boolean;
   try{going=await askInPanel(host,{text:questions[scope],keep:'Keep editing',go:'Discard edits'})(asking.signal);}finally{if(question===asking)question=undefined;}
   if(trigger&&trigger!==document.body&&trigger.isConnected)trigger.focus({preventScroll:true});
   return going&&!asking.signal.aborted;

@@ -65,6 +65,7 @@ export async function withBrowserPage(page,body){
   // A cleanup failure is reported beside the test's own failure, never in its place. A browser that cannot be confirmed stopped
   // keeps its profile. The server closes either way, so it does not keep the test file's process alive.
   try{await stopOwnedBrowserGroup(chrome);await rm(directory,{recursive:true,force:true});}
+  // eslint-disable-next-line no-unsafe-finally -- deliberate: this throw carries the test's own failure beside the cleanup's.
   catch(error){throw failure?new AggregateError([failure,error],'The browser test failed, and so did its cleanup.',{cause:failure}):error;}
   finally{await new Promise(r=>server.close(r));}
  }

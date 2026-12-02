@@ -4,7 +4,7 @@ import {retainedKnowledge} from './read-references.js';
 import {sideCalendar,referenceCalendarChoices,type SideCalendar,type SideCalendarPolicy} from './side-calendar.js';
 import {decorateSideCard,sideAddButton,alignSideCard,prepareSideDeck} from './side-card.js';
 import type {ContractObservationSource} from './contract-observation-ticket.js';
-import {explainUnavailableValue,markUnavailableValue,renderChangeReview,unavailableValueLabel,type ChangeReview} from './saved-trade-terms.js';
+import {renderChangeReview,type ChangeReview} from './saved-trade-terms.js';
 import {priceSourceElement,priceSourceNote,renderCloseOut,type CloseOutShown,type SwapCloseOut} from './close-out-draft.js';
 import {mountScheduledFloatingEditor,type ScheduledFloatingTerms} from './scheduled-floating-editor.js';
 import {tradeAnnotations,type Annotation} from './trade-annotations.js';
@@ -150,7 +150,6 @@ export function setupScheduledSwapEditor(options:{api:Api;act:(work:()=>Promise<
  const powerQuantities=()=>catalog!.scheduledOptions.powerQuantities.filter(q=>q.definitionRevisionId===market.value);
  const factorChoices=(slot:number)=>[...new Map(availableQuotes(slot).flatMap(i=>i.quantityChoices).map(q=>[JSON.stringify(q.specification),q])).values()];
  function populateFactor(saved?:Factor){factorFields.hidden=!factorContract();secondCommodity.parentElement!.hidden=!factorContract();for(const [field,slot,value] of [[factorNumerator,1,saved?.numeratorQuantity],[factorDenominator,0,saved?.denominatorQuantity]] as const){field.replaceChildren(new Option('Choose…',''),...factorChoices(slot).map(q=>new Option(q.unit,JSON.stringify(q.specification))));field.value=value?JSON.stringify(value):'';}factorValue.value=saved?.value??'';}
- const key=(i:Index)=>JSON.stringify([i.definitionRevisionId,i.curve,i.index]);
  function paymentEditor(host:HTMLElement,calendar:SideCalendar,initial?:PaymentInput|null,kept=false){
   const p=node('fieldset');p.append(node('legend','Payment rule'));host.append(p);p.append(node('p','Monthly frequency. Payment rules generate dates independently of quantity and price observations.'));
   const rule=select(p,'Payment date rule',catalog!.paymentOptions.rules,initial?.rule),days=input(p,'Lag days','number',initial?.days?.toString()),day=input(p,'Day of following month','number',initial?.dayOfMonth?.toString());

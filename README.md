@@ -779,6 +779,8 @@ Read the [project instructions](AGENTS.md), [architecture](docs/architecture.md)
 
 - `python3 tools/check_standalone.py` checks dependency boundaries.
 - Add `--check` to the preview command to run the HTTP integration checks, then clean up.
+- `npm run lint --prefix web` lints the web project's TypeScript source, build
+  scripts and test modules with ESLint; `npm test` runs it first.
 - `npm test --prefix web` runs presentation checks, including isolated browser-control
   checks when `CHROME_BIN` names an installed browser. The complete verification
   command passes its explicit `--browser` selection to these checks.

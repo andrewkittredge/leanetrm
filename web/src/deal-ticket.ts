@@ -151,9 +151,9 @@ function summary(s:TicketSummary){
  return box;
 }
 
-function measures(m:GasMeasures,currency:string,instant:(at:string)=>string){
+function measures(m:GasMeasures,currency:string){
  const box=el('div','ticket-summary ticket-measures');box.append(el('span','ticket-summary-title','Measures'));
- for(const {label,value} of measureLines(m,currency,instant)){const line=el('div','ticket-summary-line');line.append(el('span',undefined,label));if(value)line.append(el('span','ticket-number',value));box.append(line);}
+ for(const {label,value} of measureLines(m,currency)){const line=el('div','ticket-summary-line');line.append(el('span',undefined,label));if(value)line.append(el('span','ticket-number',value));box.append(line);}
  return box;
 }
 
@@ -478,7 +478,7 @@ export function renderTicket(host:HTMLElement,o:TicketView){
  if(o.swingContract&&!o.swingRights?.length&&o.quantityUnit)root.append(swingContractDetails(o.swingContract,o.quantityUnit,o.instant,o.knownAt,o.mode==='booked'?o.actions?.recordSwing:undefined));
  o.exerciseAction?.(root);
  if(o.unassessedDays)root.append(el('p','ticket-incomplete',incompleteText(o.unassessedDays)));
- if(o.measures){if(!o.currency)throw Error('The trade measures require their currency.');root.append(measures(o.measures,o.currency,o.instant));}
+ if(o.measures){if(!o.currency)throw Error('The trade measures require their currency.');root.append(measures(o.measures,o.currency));}
  if(o.presentation!=='terms')root.append(panel);
  const planned=upcoming(o);
  if(!o.presentation)root.append(...planned?[planned]:[],foot(o));

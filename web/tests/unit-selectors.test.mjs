@@ -1,3 +1,4 @@
+/* global document -- a stand-in this file installs on globalThis */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setupUnitConverter} from '../dist/units-view.js';

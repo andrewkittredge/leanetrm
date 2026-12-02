@@ -17,11 +17,11 @@ function select<T>(rows:T[],key:(r:T)=>string,label:(r:T)=>string){const n=el('s
 function button(text:string,handler:()=>void){const b=el('button',text);b.type='button';b.className='secondary';b.onclick=handler;return b;}
 
 export function setupFacilityTrades(root:HTMLElement,o:Options){
- let generation=0,reportGeneration=0,dirty=false,directory:Directory|undefined,active='',from='',to='';
- const reset=()=>{generation++;directory=undefined;active=from=to='';root.replaceChildren();dirty=false;};
+ let generation=0,reportGeneration=0,dirty=false,active='',from='',to='';
+ const reset=()=>{generation++;active=from=to='';root.replaceChildren();dirty=false;};
  async function load(profileId?:string){
   const g=++generation,context=o.context();root.replaceChildren();dirty=false;
-  const d=await o.api<Directory>('desk/facilities',{context});if(g!==generation)return;directory=d;
+  const d=await o.api<Directory>('desk/facilities',{context});if(g!==generation)return;
   const bar=el('div');bar.className='schedule-fields';root.append(el('h2','Facility trades and volumes'),bar);
   const picker=field(bar,'Facility profile',select(d.profiles,p=>p.id,p=>p.name+' · '+p.kind));
   if(profileId!==undefined)active=profileId;

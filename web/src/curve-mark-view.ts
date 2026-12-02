@@ -7,7 +7,7 @@ import {carryReadReferences,readReferences} from './read-references.js';
 import {checkPasteDraft,setupMarkPaste} from './curve-mark-paste.js';
 import {correlationScale} from './curve-mark-charts.js';
 import {setupMarkGrid} from './curve-mark-grid.js';
-import {markDetail,setupMarkInspector} from './curve-mark-inspector.js';
+import {setupMarkInspector} from './curve-mark-inspector.js';
 import {
  addressId,currentMarkFence,isUtcInstant,keyId,keyLabel,markFence,markPath,markPolicy,requireCapture,requireHistory,requireReceipt,requireReview,
  requireSetup,requireStatus,requireValidation,restoreMarkCommand,sameInstant,sourceId,

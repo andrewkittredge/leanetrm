@@ -5,7 +5,7 @@ import {sideOffers,sideStructure,type SideStructure} from './swap-side-composer.
 import {sideAddButton,sideCardHeader} from './side-card.js';
 import {mountPriceSettlement,type PriceSettlement,type SettlementIndex} from './price-settlement.js';
 import {explainUnavailableValue,markUnavailableValue,renderChangeReview,unavailableValueLabel,type ChangeReview} from './saved-trade-terms.js';
-import {allocations,deliveryProducts,quantityBases,renderScheduledReview,retainedIntervals,setupScheduledSwapEditor,type QuantityReview,type Scheduled} from './scheduled-swap-editor.js';
+import {allocations,deliveryProducts,quantityBases,setupScheduledSwapEditor,type QuantityReview,type Scheduled} from './scheduled-swap-editor.js';
 import {lifecycleMeasures,setupSwapSettlement} from './swap-settlement.js';
 import {renderSwapTradePayments,renderSwapPricingRows,swapPaymentQuote,sideDirection} from './swap-trade-review.js';
 import {mountIntervalDataWidget} from './interval-data-widget.js';
@@ -17,18 +17,17 @@ import {draftValuation} from './draft-valuation.js';
 import type {DraftMarket} from './curve-shapes.js';
 import {bookingAllowed} from './new-trade.js';
 import {mountSwapSideEditor,mountFirstFloatingEditor,arrangeSwapSections} from './swap-side-editor.js';
-import {dealFormatEditor,dealFormats,type DealFormats} from './deal-format-editor.js';
+import {dealFormatEditor,dealFormats} from './deal-format-editor.js';
 import {tradeAnnotations,bookingRows,historyBooking,type PartyCatalog,type Trader,type Annotation} from './trade-annotations.js';
 import {createScheduleDatePicker} from './schedule-date-picker.js';
 import type {Context} from './date-editor.js';
-import {PaymentDateRule,PaymentDayBasis,DateAdjustment,Discounting,type Choice,type PaymentInput,type PaymentOptions} from './swap-contract.js';
+import {PaymentDateRule,Discounting,type Choice,type PaymentInput,type PaymentOptions} from './swap-contract.js';
 import {minus,priceUnit,type CurveShape,type Holding,type HoldingFormats} from './desk-model.js';
 import type {AmendState,DetailRead,DetailView,TermSection} from './position-panel.js';
 import {trackEdits} from './edit-tracking.js';
 import {priceSourceElement,priceSourceNote,renderCloseOut,type CloseOutShown,type SwapCloseOut} from './close-out-draft.js';
 import {projectionKeyLabel,projectionReference,type CustomProjection,type ProjectionChoice} from './swap-projections.js';
 import {referenceName,publicText,displayInstant,deliveryLabel,curveName,friendly,timeLabels,displayName} from './market-view.js';
-import {renderRegularTable} from './regular-table.js';
 import type {RequestCommand} from './pending-command.js';
 import {setupSwapObservationControls} from './swap-observations-view.js';
 import type {SamplingChoice,ObservationInspection,ObservationOptions,ObservationSchedule} from './swap-observations.js';
@@ -272,19 +271,6 @@ function renderSchedules(host:HTMLElement,value:Valuation,c:ScheduleContext){
   const evidence=document.createElement('details'),evidenceLabel=document.createElement('summary'),evidenceBody=document.createElement('pre');evidenceLabel.textContent='Exact price lookups, observation lineage and discount inputs';evidenceBody.className='swap-evidence';evidenceBody.textContent=evidenceText(side.payments.map(p=>({paymentDate:p.paymentDate,discountMappingId:p.discountMappingId,discountCurve:p.discountCurve,discountPolicy:p.discountPolicy,pillars:p.pillars,resets:p.resets.map(r=>({from:r.from,to:r.to,spread:r.spread,lookup:r.lookup,lineage:r.lineage,fixingState:r.fixingState,fixing:r.fixing}))})),{timeZone:c.zone});evidence.append(evidenceLabel,evidenceBody);section.append(evidence);
  }
  return widgets;
-}
-/**
- * The valuation and schedules of a single-period swap revision as the position panel's read view shows them, in `host` after its terms,
- * in the deal's own display formats. Returns what takes them down.
- */
-function renderValuation(host:HTMLElement,detail:Detail,valuation:Valuation,deal:DealFormats,zone:string,busy:()=>boolean):()=>void{
- const terms=detail.state.terms,catalog=detail.catalog,pair=terms.swapType==='financial_floating_floating',index=retainedIndex(catalog,terms,terms.floating);
- const c:ScheduleContext={pair,index,sourceOf:side=>side.kind==='floating'&&pair&&side.slot===0?retainedIndex(catalog,terms,terms.firstFloating!):index,text:deal.text,zone,busy};
- const section=document.createElement('section'),heading=document.createElement('h3'),schedules=document.createElement('div');
- section.className='side-panel-section swap-valuation';heading.textContent='Valuation & schedules';schedules.className='swap-side-schedules';
- section.append(heading,factList(valuationFacts(valuation,index,c.text)),schedules);host.append(section);
- const widgets=renderSchedules(schedules,valuation,c);
- return()=>{for(const widget of widgets)widget.dispose();};
 }
 /** What the read view of a swap position works with beside its read: the page's busy state and action, and the position's settlement view. */
 export type SwapReadOptions={busy:()=>boolean;act:(work:()=>Promise<void>)=>Promise<void>;settle:()=>void};

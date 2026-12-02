@@ -114,7 +114,7 @@ test('a coming-soon side kind and tab are greyed, disabled and tagged, with thei
 test('a looked-up value shows its chip, and an offered value is accepted only by its button',()=>{
  let state=applyLookup(newTicket(description),'leg-1','point',{value:'P-7',source:{kind:'reference',label:'Hub list'}});
  state=applyLookup(state,'leg-1','price',{value:'3.25',source:{kind:'market',label:'Hub A · close 2041-01-02'}});
- let accepted=[];
+ const accepted=[];
  let host=draw({state,on:{...noEvents(),accept:(side,field)=>accepted.push([side,field])}});
  const point=all(host).find(n=>n.dataset.field==='point');
  assert.equal(one(point,'ticket-chip').textContent,'Hub list');assert.equal(controls(point)[0].value,'P-7');

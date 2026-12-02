@@ -17,7 +17,7 @@ const labels:Record<string,string>={instrumentType:'Instrument type',measure:'Va
 const canonical=(v:unknown):string=>JSON.stringify(v,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value);
 /** The commodity a group names, as the backend's reference defines it; a group that names none is an error, not a default. */
 function commodity(group:PivotGroup){const named=group.commodity as {code?:unknown;name?:unknown}|undefined;if(typeof named?.code!=='string'||typeof named.name!=='string')throw Error('A pivot group did not name its commodity.');return named as {code:string;name:string};}
-function identity(group:PivotGroup,dimension:string,zone='UTC'){return dimension==='instrumentType'?group.instrumentType:dimension==='market'?group.market:dimension==='commodity'?commodity(group).code:group[dimension+'Id'];}
+function identity(group:PivotGroup,dimension:string){return dimension==='instrumentType'?group.instrumentType:dimension==='market'?group.market:dimension==='commodity'?commodity(group).code:group[dimension+'Id'];}
 /** How a pivot group names its place on a dimension. */
 export function groupLabel(group:PivotGroup,dimension:string,zone='UTC'){return dimension==='contract'?deliveryLabel(String(group.deliveryFrom),String(group.deliveryTo),zone):dimension==='market'?String(group.marketLabel??curveName(group.market)):dimension==='instrumentType'?friendly(String(group.instrumentType)):dimension==='commodity'?commodity(group).name:String(group[dimension]??'');}
 export function pivotMatrix(groups:PivotGroup[],dimensions:string[],splitBy:string[],measures:string[],zone='UTC'){

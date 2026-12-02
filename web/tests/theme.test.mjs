@@ -59,7 +59,7 @@ test('each curve kind is a fill of 6:1 or better on every surface under an icon 
 // The sign-in page is served before the application's stylesheet may be read, so it states the theme's colours itself.
 test('the sign-in page is drawn in the theme\'s colours',()=>{
  const source=readFileSync(new URL('../../src/OpenEtrm.Api/HostedAuthentication.cs',import.meta.url),'utf8');
- const style=/MapGet\("\/style\.css",\(\)=>Results\.Content\(\"\"\"([\s\S]*?)\"\"\"/.exec(source)?.[1];
+ const style=/MapGet\("\/style\.css",\(\)=>Results\.Content\("""([\s\S]*?)"""/.exec(source)?.[1];
  assert.ok(style,'the sign-in stylesheet was not found');assert.match(style,/:root\{color-scheme:dark\}/);
  const theme=new Set(tokenNames.filter(name=>/^#[0-9a-f]{3,6}$/i.test(token(name))).map(token));
  const stated=[...new Set(style.replace(/\/\*[\s\S]*?\*\//g,'').match(/#[0-9a-f]{3,8}\b/gi))];

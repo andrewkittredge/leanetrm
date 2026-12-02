@@ -18,7 +18,7 @@ const inconsistent=()=>Error('The agent grants are inconsistent. Refresh them.')
 // What a grant lets its agent read, named by the permission each read needs, in a fixed order; and the one thing a grant
 // may let it write, saving curve drafts under the person's own market-definition authoring (D260).
 const reads:[string,string][]=[['ReadTrades','trades'],['ReadTradeParties','trade parties'],['ReadMarketData','market data'],['ReadJobs','your jobs']];
-const draftsPermission='WriteMarketDefinitions',drafts='prepare curve drafts for approval',saves='prepares curve drafts for approval';
+const draftsPermission='WriteMarketDefinitions',saves='prepares curve drafts for approval';
 function writesDrafts(permissions:string[]){
   if(new Set(permissions).size!==permissions.length||!permissions.every(p=>p===draftsPermission||p==='UseAssistantWorkspace'||reads.some(([code])=>code===p)))throw inconsistent();
   return permissions.includes(draftsPermission);

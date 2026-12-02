@@ -87,7 +87,7 @@ export function createAsyncReadClient(options:AsyncReadClientOptions){
   const clientId=crypto.randomUUID();
   let channel:Channel|undefined,closed=false,state:AsyncReadConnectionState='idle';
   const cancellations=new Map<AbortController,ReturnType<typeof setTimeout>>();
-  function observe(callback:(()=>void)|undefined){try{callback?.();}catch{}}
+  function observe(callback:(()=>void)|undefined){try{callback?.();}catch{/* An observer's failure never reaches the read it observes. */}}
   function setState(next:AsyncReadConnectionState){if(state!==next){state=next;observe(()=>options.onState?.(next));}}
   function cancelTransports(){for(const [controller,timer] of cancellations){clearTimeout(timer);controller.abort();}cancellations.clear();}
   function active(current:Channel){return current.alive&&channel===current;}

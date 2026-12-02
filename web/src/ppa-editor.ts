@@ -9,7 +9,7 @@ import {ppaSideLabel,ppaSideName,ppaMeasureLabel,ppaRoundingLabel,ppaPendingActu
 import {latestFrame,frameAt} from './context-defaults.js';
 import {componentEditor,choices,code,selectChoices} from './ppa-components.js';
 import {ReviewedPpaCommand,shownExact,exactText,labelText,measureRows,scheduleValueDate,quantityLabel} from './ppa-view.js';
-import type {Catalog,Frame,Terms,Quantity,Template,MemberTemplate,Editor,Preview,Head,Binding} from './ppa-contract.js';
+import type {Catalog,Frame,Terms,Quantity,MemberTemplate,Editor,Preview,Head,Binding} from './ppa-contract.js';
 import {clockLabel,deliveryMonth,displayExactInstant,displayInstant,friendly,type ClockRow,displayName} from './market-view.js';
 import {renderPricing,type PricingResult} from './ppa-pricing.js';
 import {sideAddButton,prepareSideDeck} from './side-card.js';
@@ -73,7 +73,7 @@ export function setupPpa(options:Options){
  const show=(id:string,on:boolean)=>get(id).hidden=!on;
  const table=(id:string,headers:string[],rows:(string|HTMLElement)[][])=>{
   const target=get(id);target.replaceChildren();const t=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody');const tr=document.createElement('tr');for(const h of headers){const c=document.createElement('th');c.scope='col';c.textContent=h;tr.append(c);}head.append(tr);
-  for(const row of rows){const tr=document.createElement('tr');for(const cell of row){const td=document.createElement('td');typeof cell==='string'?td.textContent=cell:td.append(cell);tr.append(td);}body.append(tr);}t.append(head,body);target.append(t);
+  for(const row of rows){const tr=document.createElement('tr');for(const cell of row){const td=document.createElement('td');if(typeof cell==='string')td.textContent=cell;else td.append(cell);tr.append(td);}body.append(tr);}t.append(head,body);target.append(t);
  };
  function clearResults(){nativeRows?.dispose();nativeRows=undefined;periodGrid?.destroy();periodGrid=undefined;show('ppa-pricing',false);get('ppa-pricing').replaceChildren();show('ppa-preview-detail',false);get('ppa-preview-rows').replaceChildren();show('ppa-result',false);for(const id of ['ppa-measures','ppa-breakdown','ppa-periods','ppa-receipt','ppa-result-scope'])get(id).replaceChildren();}
 
@@ -137,7 +137,7 @@ export function setupPpa(options:Options){
   else if(kind==='accredited')q.assets=assets;else throw Error('Choose a catalog quantity source.');const retained=amending?amendTerms?.memberships.find(m=>m.side.quantity.hourlyProfile)?.side.quantity.hourlyProfile:undefined;if(kind==='profile'&&retained)q.hourlyProfile=cloneRead(retained);return q;
  }
  function terms():Terms{
-  const c=catalog!,q=composed()?undefined:quantity(),discount=value('ppa-discount'),{snapshotId,...selectedRevisions}=pin();
+  const q=composed()?undefined:quantity(),discount=value('ppa-discount'),{snapshotId,...selectedRevisions}=pin();
   const revisions=amending&&amendTerms?{definitionRevisionId:amendTerms.definitionRevisionId,referenceCatalogId:amendTerms.referenceCatalogId,referenceRevisionId:amendTerms.referenceRevisionId}:selectedRevisions;
   const memberships=components.map(component=>{const member=component.read(q!);if(!component.template.quantityKinds.includes(member.side.quantity.kind)&&!component.template.linkedSlots.length)throw Error(`${ppaSideLabel(component.template.role)} requires ${component.template.quantityKinds.map(friendly).join(' or ')} quantities.`);return member;});
   const needsAssets=memberships.some(m=>['volume','accredited'].includes(m.side.quantity.kind));const chosenAssets=selected('ppa-assets'),oldAssets=amendTerms?.normalizationAssets;const normalizationAssets=needsAssets?(oldAssets&&oldAssets.length===chosenAssets.length&&oldAssets.every(a=>chosenAssets.includes(a))?[...oldAssets]:chosenAssets):[];

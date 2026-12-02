@@ -18,7 +18,7 @@ import {readGasStorageView} from './gas-storage-view.js';
 import type {ProductTickets,TicketProduct} from './product-tickets.js';
 import {readPpaView} from './ppa-trade-view.js';
 import {openPositionWindow,type PositionWindowSelection} from './position-window-selection.js';
-import {readPositionFacts,readPositionFactsPage,appendPositionFacts,requirePricedFacts,type PositionFacts} from './position-facts.js';
+import {readPositionFacts,readPositionFactsPage,requirePricedFacts,type PositionFacts} from './position-facts.js';
 import {amountText,prepareAmountDisplay} from './amount-display.js';
 import {type PartyCatalog,type Trader} from './trade-annotations.js';
 import {setupSwapEditor,readSwapView} from './swap-editor.js';
@@ -166,7 +166,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   let entryAuthority:Pick<Catalog,'canBook'|'bookingUnavailableReason'>|undefined;
   // The independently authorized first page gives an initial view of booked facts while values are pending. The priced read must
   // still hold its bindings; facts never become provisional financial rows or enter totals, selection, risk or export.
-  let facts:PositionFacts|undefined,factsRequest:Record<string,unknown>|undefined,pricingRead:Promise<void>=Promise.resolve(),pricingController:AbortController|undefined;
+  let facts:PositionFacts|undefined,pricingRead:Promise<void>=Promise.resolve(),pricingController:AbortController|undefined;
   const factPageSize=64;
   // Rows and totals wait for the complete valuation. Streamed batches update progress only; a failed read has Retry:
   // the valuation, or the count of the positions read beside it.
@@ -207,7 +207,6 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   let pendingShapes=new Set<string>();
   let requestShape:((holding:Holding)=>void)|undefined;
   const pending=new PendingCommand();
-  let earlierSwap:ReturnType<typeof retiredSwapRequest>|undefined;
   // Price before booking draws the curve of each market the draft is for: from the desk's own read when it holds the curve, and otherwise
   // from one read of that curve, kept until the desk reads again.
   const drafts=draftShapes({
@@ -376,7 +375,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // A request whose outcome is not known is kept with its Check status and Retry in a card on the page, above the panes, whatever the details
   // show, so that nothing leaves the person with no way to find out what became of it.
   const retained=get('futures-pending');
-  earlierSwap=retiredSwapRequest(retained,{api,actor:options.profile,command:()=>pending.command,busy,act,
+  const earlierSwap=retiredSwapRequest(retained,{api,actor:options.profile,command:()=>pending.command,busy,act,
     resolved:async command=>{pending.clear();uncertain=false;store();sync();await settled(command);},
     dismissed:()=>{pending.clear();uncertain=false;store();options.notice('The earlier unrecorded settlement request was dismissed. Review new actions in Lifecycle.');sync();}});
   // A PPA or physical gas request whose outcome is not known offers its reconciliation beside the futures and swap request's card.
@@ -1165,7 +1164,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     // closes; anything else the details hold closes now.
     const keepDetails=keepGrid&&panel.current()?.kind==='position';
     if(keepGrid){if(!keepDetails)table?.selectRow(null);markStale(staleReason);}else markStale(null);
-    pivotFocus=null;cancelRead();facts=undefined;factsRequest=undefined;arrived=[];showLoad(undefined);get('futures-page').dataset.pricingState='empty';delete get('futures-page').dataset.pricingContext;readInputs=undefined;readPlace=undefined;chartState=undefined;drawn=undefined;lens='values';ladderTable=undefined;ladderShown=undefined;inline=undefined;preparing=undefined;lensFor=undefined;booking.reset();editor.reset();swapEditor.reset();risk.reset();catalog=undefined;holdings=undefined;summaries=undefined;shapes=undefined;drafts.reset();table=undefined;if(!keepDetails)deskPanel.reset();lastReadRequest=undefined;text('header-calculation-time','');
+    pivotFocus=null;cancelRead();facts=undefined;arrived=[];showLoad(undefined);get('futures-page').dataset.pricingState='empty';delete get('futures-page').dataset.pricingContext;readInputs=undefined;readPlace=undefined;chartState=undefined;drawn=undefined;lens='values';ladderTable=undefined;ladderShown=undefined;inline=undefined;preparing=undefined;lensFor=undefined;booking.reset();editor.reset();swapEditor.reset();risk.reset();catalog=undefined;holdings=undefined;summaries=undefined;shapes=undefined;drafts.reset();table=undefined;if(!keepDetails)deskPanel.reset();lastReadRequest=undefined;text('header-calculation-time','');
     // The summary strip kept is drawn stale now: a read for the priced contracts reads no position count, which would draw it.
     if(keepGrid)drawStrip();
     if(!keepGrid){clearDeskCharts(get('blotter-chart'));get('blotter-chart-card').hidden=true;get('blotter-books').replaceChildren();get('blotter-portfolios').replaceChildren();workspace.clear();clearDesk();text('futures-summary','Choose a market date to inspect holdings.');}
@@ -1426,7 +1425,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     // A Blotter in a window of its own is read there; one that keeps only its retained request reads nothing.
     if(tie?.out()||retainedOnly)return;
     // A read awaiting its values has only its book scope to change; its other controls belong to the view.
-    if(!live)factsRequest=undefined;
+    
     const account=owner;restore();if(!viewsLoaded)await loadViews();view=parseBlotterViews(JSON.stringify([!holdings&&loading?{...view,bookIds:selected('blotter-books'),portfolioIds:selected('blotter-portfolios')}:readView()]))[0];const source=options.source();
     if(source.context&&!source.context.contextId)throw Error('Select a retained historical context before reading holdings.');
     snapshot=source.snapshotId;
@@ -1475,7 +1474,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
           requireCurrentRead(started,scope);
           const read=readPositionFacts(page,factPageSize);
           if(read.context.contextId!==directory.context.contextId||read.context.effectiveOn!==directory.context.effectiveOn||read.context.knownAt!==directory.context.knownAt||read.asOf!==directory.asOf)throw Error('The position facts returned a different directory context. Refresh the Blotter.');
-          facts=read;factsRequest=query;if(get('futures-page').hidden||holdings)return;
+          facts=read;if(get('futures-page').hidden||holdings)return;
           if(loading?.state==='reading')showLoad({state:'valuing',total:read.total});
           get('desk').hidden=false;drawStrip();drawFactsPreview();if(!keep)options.onReadContext(read.asOf,read.context.knownAt);sync();
         })().catch(error=>{countFailed=error;throw error;});
@@ -1536,7 +1535,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
         const reportRequest={context:{...request,convention:'trading_workspace_v1',...retainedKnowledge(selected)},view:selectedView};lastReadRequest=reportRequest;
         readPlace=carryReadReferences({contextId:selected.contextId,asOf:combined.blotter.asOf,snapshotId:request.snapshotId,bookIds:[...selectedView.bookIds],portfolioIds:[...selectedView.portfolioIds]},selected);
         try{viewControls();acceptValuedRows(holdings.holdings.slice(arrived.length));if(serverVersion)await (table??ladderTable)?.updated();}catch(error){({catalog,holdings,summaries,shapes,lastReadRequest,readPlace}=previous);throw error;}
-        facts=undefined;factsRequest=undefined;readInputs=inputs;showLoad(undefined);
+        facts=undefined;readInputs=inputs;showLoad(undefined);
         if(view.mode==='trades')loadShapes(started,scope,source,live);
         await loadChart(reportRequest,started,scope);requireCurrentRead(started,scope);if(get('futures-page').hidden)return;
         get('futures-page').dataset.pricingContext=selected.contextId;get('futures-page').dataset.pricingState='complete';

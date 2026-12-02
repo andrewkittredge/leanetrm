@@ -74,7 +74,7 @@ export function renderDataGrid(host:HTMLElement,key:string,scope:string,headers:
   // Rows kept on screen while they no longer state the current read, with the reason.
   const staleNote=el('p');staleNote.className='table-stale-note';staleNote.setAttribute('role','status');staleNote.hidden=true;
   const filterPanel=el('div');filterPanel.className='grid-column-filters';filterPanel.hidden=true;filterPanel.id='column-filters-'+key;toggle.setAttribute('aria-controls',filterPanel.id);
-  let selects=new Map<number,HTMLSelectElement|HTMLInputElement>();
+  const selects=new Map<number,HTMLSelectElement|HTMLInputElement>();
   // The column filters offer the values of the rows the grid holds, so they are drawn again whenever its rows or visible columns change.
   function drawFilters(){
     selects.clear();

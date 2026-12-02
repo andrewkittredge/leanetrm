@@ -6,7 +6,7 @@ type PriceState={nodeId:string;curveCode:string;targetContractId:string;sourceCo
 export type ContractPriceStatus={snapshotId:string;curveId:string;version:number;rows:PriceState[]};
 const labels={projected:'Projected',awaiting_publication:'Awaiting publication',final:'Final published price',publication_schedule_missing:'Publication schedule missing'};
 /** Present the server's saved-price states. No date comparison, fixing selection or fallback price runs in the browser. */
-export function contractPriceStatusRows(response:ContractPriceStatus,request:ContractPriceStatusRequest,contracts:{id:string;label:string}[],instant:(value:string)=>string|HTMLElement=value=>value,indexLabel=(code:string,publication:{id:string;version:number})=>referenceName(undefined,code)):(string|HTMLElement|null)[][]{
+export function contractPriceStatusRows(response:ContractPriceStatus,request:ContractPriceStatusRequest,contracts:{id:string;label:string}[],instant:(value:string)=>string|HTMLElement=value=>value,indexLabel=(code:string,_publication:{id:string;version:number})=>referenceName(undefined,code)):(string|HTMLElement|null)[][]{
  if(!response||response.snapshotId!==request.snapshotId||response.curveId!==request.curveId||response.version!==request.version||!Array.isArray(response.rows)||
   response.rows.some(row=>!row||!Object.hasOwn(labels,row.state)||!row.nodeId||!row.targetContractId||!row.sourceContractId||!row.deliveryFrom||!row.deliveryTo||typeof row.selectedAsDependency!=='boolean'||
    (row.state==='final'?typeof row.fixingPrice!=='string'||!row.releaseId||!row.occurrenceId||!row.publishedAt:row.fixingPrice!==null)))

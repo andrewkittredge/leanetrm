@@ -1,4 +1,4 @@
-import {deliveryLabel,publicText,friendly,displayName,distinctChoices} from './market-view.js';
+import {deliveryLabel,publicText,displayName,distinctChoices} from './market-view.js';
 import {action as button,element as el,optionSeriesLabel,listedChain,optionProductPicker,readOptionProducts,type ListedSeries,type OptionListings} from './option-directory.js';
 import {chainRows,measureReason,type Cell,type ChainSide} from './options-chain.js';
 import {positionTable,type OptionPositionsRead} from './options-positions.js';

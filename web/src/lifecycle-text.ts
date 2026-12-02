@@ -23,7 +23,7 @@ export const words=(value:string|null|undefined)=>{if(!value)return '—';const 
 
 /** The unrealized and realized unsettled measures and their labelled sum as separate figures, with the discounting basis both state;
  *  the expected cash follows, undiscounted and by due date, and is marked as not added to the sum. */
-export function measureLines(m:GasMeasures,currency:string,instant:(at:string)=>string):MeasureLine[]{
+export function measureLines(m:GasMeasures,currency:string):MeasureLine[]{
  const amount=(value:string)=>`${numberText(value)} ${currency}`;
  return [{label:measureTexts.Unrealized,value:amount(m.unrealized)},{label:measureTexts.RealizedUnsettled,value:amount(m.realizedUnsettled)},{label:m.label,value:amount(m.total)},
   {label:'Discounting',value:m.discounting},{label:'Expected cash by due date · not added to the total',value:''},

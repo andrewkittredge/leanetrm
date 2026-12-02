@@ -27,7 +27,7 @@ import {setupCurveDefinitionEditor} from './curve-definition-editor.js';
 import {setupNativeCurveInspector} from './native-curve-inspector.js';
 import {askCloseChoice,closeLink,closeLinkHref,type CloseTarget} from './close-choice.js';
 import {streamBlotter} from './blotter-stream.js';
-import {attachReadReferences,carryReadReferences,readReferenceHeaders,retainedKnowledge} from './read-references.js';
+import {attachReadReferences,readReferenceHeaders,retainedKnowledge} from './read-references.js';
 import {setupPhysicalLng} from './physical-lng-editor.js';
 import {setupPhysicalCrude} from './physical-crude-editor.js';
 import {productTickets} from './product-tickets.js';
@@ -83,7 +83,7 @@ import {renderRegularTable,clearTableFilters} from './regular-table.js';
 import {type CurveWorkbook,curveWorkbook,rateWorkbook,renderWorkbook} from './curve-workbook.js';
 import {type PricingGraph,pricingGraph,pricingEquation} from './pricing-view.js';
 import {renderPricingGraph} from './pricing-graph-view.js';
-import {weekendDays,displayName,type Row,type Frame,type Workspace,type CurveResult,type Point,type ReferenceDisplay,type ReferenceRevision,displayReferenceRows,referenceLabel,presentedReferences,val,publicText,friendly,curveName,setCurveNames,exactRow,indexedRow,commodityName,displayInstant,deliveryMonth,frameOptions,quoteUnit,publicColumns,timeLabels,allCurves,displayDate,pointDate,pointIdentity,deliveryLabel,historyPriceLabel,summaryTiles,contractCountText,priceSourceInputIds} from './market-view.js';
+import {weekendDays,displayName,type Row,type Frame,type Workspace,type CurveResult,type Point,type ReferenceDisplay,type ReferenceRevision,displayReferenceRows,referenceLabel,presentedReferences,val,publicText,friendly,curveName,setCurveNames,exactRow,indexedRow,commodityName,displayInstant,frameOptions,quoteUnit,publicColumns,timeLabels,allCurves,displayDate,pointDate,pointIdentity,deliveryLabel,historyPriceLabel,summaryTiles,contractCountText,priceSourceInputIds} from './market-view.js';
 import {dataSections,keylessCategories,referenceGroups} from './data-sections.js';
 import {renderReferenceItem,renderIndexPublications,type IndexPublication} from './reference-detail.js';
 import {publicationsOfIndex} from './price-authoring-model.js';
@@ -1064,7 +1064,7 @@ async function openReferenceItem(address:ReferenceAddress){
   const heading={list:{name:section.name,address:listAddress(table,search)},facts:[['As of',context?`${displayDate(context.effectiveOn)}${context.knownAt?`, as known at ${instant(context.knownAt)}`:''}`:'Working data']] as const};
   const current=()=>workspace===owner&&!contextDirty&&page==='reference'&&referenceTable===table;
   // The display version the page read showed, which the editor's read must match.
-  let shownVersion=0;
+  let shownVersion:number;
   try{
     if(table==='futures_products'){
       const read=await api<FuturesProductRead&{context:Context|null;profile:string}>('reference/futures-product?'+new URLSearchParams({code}));
@@ -1301,7 +1301,7 @@ $('show-inactive-contracts').onchange=()=>void act(async()=>{
  if(!await persist(true))throw Error('The contract view preference was not confirmed. Retry or reload your profile.');
  await build();
 });
-$('preferences-form').onsubmit=event=>{event.preventDefault();void (async()=>{if(busy)return;if((['lifecycle','physical-operations'].includes(page)||page==='market'&&pointTraderMark.unsaved())&&!await mayLeaveForDialog('The preferences were not changed'))return;await profileAction($('profile-save'),async()=>{const zone=select('zone').value;if(!validTimeZone(zone))throw Error('Choose a valid time zone.');const selected=select('snapshot').value,zoneChanged=zone!==prefs.timeZone;prefs.timeZone=zone;if(zoneChanged){scheduleWorkspace?.calendar.reset();dateEditor.invalidatePreview();workspaceCloses=undefined;closeCheckDue=true;}await prepareAmountDisplay({points:result?.points,historyData},request=>transport<string[]>('amounts/display',request),decimalTick());prefs.browseBy=select('preferred-browse').value as Preferences['browseBy'];prefs.assistantHidden=!$<HTMLInputElement>('show-assistant').checked;prefs.assistantSearchHistory=$<HTMLInputElement>('assistant-search-history').checked;if(!await persist(true))throw Error('Your preferences were not confirmed. Retry Save or reload your profile.');if(can('ReadMarketData'))try{await closeConventionDefaults.save(select('default-close-session').value||null);}catch(error){throw Error('Display preferences were saved, but the default close convention was not confirmed. Retry Save preferences. '+errorMessage(error));}assistant.sync();if(navigation){renderFrames(selected);renderContext();renderPrices();renderReference();schedules.refresh();dateEditor.refresh();curveDefinitions.refresh();pointTraderMark.refresh();power.refresh();}renderTimeZones();touProducts.refresh();customCurves.refresh();riskJobs.refresh();jobs.refresh();if(page==='lifecycle')await lifecycle.refresh();if(page==='physical-operations')await physicalOperations.refresh();facilities.refresh();administration.refresh();aiSettings.refresh();parties.refresh();intervalSeries.refresh();intervalCurves.refresh();ppa.refresh();crude.sync();futures.refreshDisplay();refreshUserTimes(document,prefs.timeZone);$<HTMLDialogElement>('profile-dialog').close();});})();};
+$('preferences-form').onsubmit=event=>{event.preventDefault();void (async()=>{if(busy)return;if((['lifecycle','physical-operations'].includes(page)||page==='market'&&pointTraderMark.unsaved())&&!await mayLeaveForDialog('The preferences were not changed'))return;await profileAction($('profile-save'),async()=>{const zone=select('zone').value;if(!validTimeZone(zone))throw Error('Choose a valid time zone.');const selected=select('snapshot').value,zoneChanged=zone!==prefs.timeZone;prefs.timeZone=zone;if(zoneChanged){scheduleWorkspace?.calendar.reset();dateEditor.invalidatePreview();workspaceCloses=undefined;closeCheckDue=true;}await prepareAmountDisplay({points:result?.points,historyData},request=>transport<string[]>('amounts/display',request),decimalTick());prefs.browseBy=select('preferred-browse').value as Preferences['browseBy'];prefs.assistantHidden=!$<HTMLInputElement>('show-assistant').checked;prefs.assistantSearchHistory=$<HTMLInputElement>('assistant-search-history').checked;if(!await persist(true))throw Error('Your preferences were not confirmed. Retry Save or reload your profile.');if(can('ReadMarketData'))try{await closeConventionDefaults.save(select('default-close-session').value||null);}catch(error){throw Error('Display preferences were saved, but the default close convention was not confirmed. Retry Save preferences. '+errorMessage(error),{cause:error});}assistant.sync();if(navigation){renderFrames(selected);renderContext();renderPrices();renderReference();schedules.refresh();dateEditor.refresh();curveDefinitions.refresh();pointTraderMark.refresh();power.refresh();}renderTimeZones();touProducts.refresh();customCurves.refresh();riskJobs.refresh();jobs.refresh();if(page==='lifecycle')await lifecycle.refresh();if(page==='physical-operations')await physicalOperations.refresh();facilities.refresh();administration.refresh();aiSettings.refresh();parties.refresh();intervalSeries.refresh();intervalCurves.refresh();ppa.refresh();crude.sync();futures.refreshDisplay();refreshUserTimes(document,prefs.timeZone);$<HTMLDialogElement>('profile-dialog').close();});})();};
 function setHostMode(mode:string){
   if(mode!=='hosted-pilot'&&mode!=='local-synthetic-preview')throw Error('The workspace mode could not be verified. Please refresh.');
   hostedPilot=mode==='hosted-pilot';
@@ -1337,7 +1337,7 @@ async function loadIdentity(initialAccess?:unknown){
   }
   await loadProfile();renderTimeZones();assistant.reset();
   // Navigation follows current permissions; the backend still authorizes every operation.
-  const read=can('ReadMarketData'),author=read&&(can('WriteMarketDefinitions')||can('SealMarketDefinitions'));
+  const read=can('ReadMarketData');
   for(const group of sidebarGroups){
     for(const page of group.pages)$('nav-'+page).hidden=!pageAvailable(page,permissions);
     groupNode(group.id).hidden=!group.pages.some(page=>pageAvailable(page,permissions));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateMonteCarlo} from '../dist/monte-carlo-risk.js';
-import {pcaHybridProfile,pcaHybridFallbackPolicy,pcaHybridLegacyPolicy,pcaCharts} from '../dist/pca-hybrid-risk.js';
+import {pcaHybridFallbackPolicy,pcaHybridLegacyPolicy,pcaCharts} from '../dist/pca-hybrid-risk.js';
 import {chartOptions} from '../dist/chart-view.js';
 import {pcaHybridReport as fixture} from './pca-hybrid-fixture.mjs';
 test('PCA / hybrid reader and charts retain complete qualification, residuals and measured work',()=>{

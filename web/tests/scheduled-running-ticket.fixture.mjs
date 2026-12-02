@@ -17,7 +17,7 @@ export async function runningTicketChecks(){
   paymentOptions:{implementation:'payment_rule_v1',frequencies:[{value:'monthly',label:'Monthly'}],rules:[{value:'day_of_following_month',label:'Following month'}],dayBases:[],shortMonths:[{value:'last_day',label:'Last day'}],adjustments:['following','unadjusted'].map(value=>({value,label:value}))},
   scheduledOptions:{implementation:'scheduled_financial_swap_v1',priceApplication:'period_average_times_period_quantity_v1',powerQuantities:[],clocks:[]},entryTemplate:{payment},factorOptions:{}};
  const months=(from,to)=>{const periods=[];for(let at=new Date(from+'T00:00:00Z');at<new Date(to+'T00:00:00Z');){const next=new Date(at);next.setUTCMonth(next.getUTCMonth()+1);periods.push({deliveryFrom:at.toISOString().slice(0,10),deliveryTo:next.toISOString().slice(0,10)});at=next;}return periods;};
- let jobs=[],captured,asked=0;
+ const jobs=[];let captured,asked=0;
  const flush=async()=>{for(let n=0;n<16;n++){await Promise.resolve();await Promise.all(jobs.splice(0));}};
  const set=async(field,value)=>{change(field,value);await flush();};
  const labelled=(parent,label)=>[...parent.querySelectorAll('select,input')].find(field=>field.labels[0]?.textContent===label);

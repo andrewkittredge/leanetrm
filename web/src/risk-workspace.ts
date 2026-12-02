@@ -36,7 +36,7 @@ export function setupRiskWorkspace(o:Options){
  let tradeChoices=new Map<string,Trade>(),tradesReady=false,allTradesAvailable=false,totalTrades=0,nextTradeOffset:number|null=null,maxTrades=256;
  let scopeController:AbortController|undefined;
  let pricingChoices:PricingChoice[]=[],pricing:PricingChoice|undefined,pricingReady=false,pricingInitialized=false;
- let history:ReturnType<typeof setupFactorHistory>|undefined,economic:ReturnType<typeof setupEconomicRisk>|undefined,view:RiskView='risk',entering=false;
+ let economic:ReturnType<typeof setupEconomicRisk>|undefined,view:RiskView='risk',entering=false;
  const storedKey=()=>`openetrm.risk.workspace.submission.${o.identity()}`;
  const parentsValid=()=>!!directory&&directory.books.length>0&&scope.bookIds.every(id=>directory!.books.some(b=>b.id===id&&(!scope.portfolioIds.length||scope.portfolioIds.includes(b.portfolio_id))))&&scope.portfolioIds.every(id=>directory!.books.some(b=>b.portfolio_id===id));
  const pricingValid=()=>pricingReady&&!!pricing&&pricingChoices.some(choice=>choice.id===pricing!.id&&JSON.stringify(choice.pricingPolicy)===JSON.stringify(pricing!.pricingPolicy))&&(!pricing.wholeBooksOnly||scope.tradeIds===null);
@@ -109,7 +109,7 @@ export function setupRiskWorkspace(o:Options){
    o.view('risk');get<HTMLButtonElement>('risk-workspace-export').disabled=o.busy()||!economic?.canDownload();
   }});
  engine=setupRisk({api:reportApi,act:o.act,busy:o.busy,failed:o.failed,failureCleared:o.failureCleared,zone:o.zone,profile:o.identity,canRun:o.canRun,canRecordShockDefaults:o.canRecordShockDefaults,prefix,onDenied:reset,onChange:changed,ranNow:()=>{if(!host.hidden&&(view==='risk-var'||view==='risk-scenarios'))o.view('risk');},edited:o.changed,scope:requestScope});
- history=setupFactorHistory({api:catalogApi,act:o.act,busy:o.busy,identity:o.identity,scope:requestScope,instant:o.instant,unconfirmed:()=>!!engine?.unconfirmed()||!!economic?.unconfirmed()||unreadRecovery,async calculate(request,metadata,queued,signal){
+ const history=setupFactorHistory({api:catalogApi,act:o.act,busy:o.busy,identity:o.identity,scope:requestScope,instant:o.instant,unconfirmed:()=>!!engine?.unconfirmed()||!!economic?.unconfirmed()||unreadRecovery,async calculate(request,metadata,queued,signal){
   const version=epoch,startedView=view;
   if(unreadRecovery)throw Error('Inspect Reports and runs before resolving the unreadable retained submission.');
   if(!await leave()||version!==epoch||signal?.aborted)return;

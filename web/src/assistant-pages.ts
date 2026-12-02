@@ -1,5 +1,5 @@
 import {cloneRead} from './read-references.js';
-import {tradingInstrumentTypes,type TradingInstrumentType} from './trading-instrument-types.js';
+import {type TradingInstrumentType} from './trading-instrument-types.js';
 // The pages as the assistant panel sees them (docs/ai-assistant.md §7.3, §8, §10.1, D191): the report an ask sends for
 // what a page shows, Looking at, which says exactly that, the context an ask pins, when a navigation target moves the
 // page, the places a move left for Back, and the plain lines the conversation shows. None of them names an identifier.

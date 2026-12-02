@@ -185,7 +185,7 @@ export function setupSidePanel(host:HTMLElement,o:{unsaved:()=>boolean;confirmLe
   async function ask(asker:(abandoned:AbortSignal)=>Promise<boolean>):Promise<boolean>{
     if(question)return false;
     const asking=question=new AbortController();
-    let going=false;
+    let going:boolean;
     try{going=await asker(asking.signal);}finally{if(question===asking)question=undefined;}
     return going&&!asking.signal.aborted;
   }

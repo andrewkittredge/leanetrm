@@ -24,10 +24,10 @@ test('indexed gas overview keeps native index, spread and payment terms without 
  const f={head:{},physical:[{slot:0,unit:'MMBtu',currency:'USD',multiplier:'1'}],components:[{slot:0,code:'gas',role:'physical',direction:1,independent_quantity:'100'},
   {slot:1,code:'index payment',role:'indexed_consideration',direction:-1,source_slot:0,stage:'delivery',price:null,payment_at:null}],indexedCash:[
   {slot:'1',index_code:'synthetic_daily_index',index_name:'Regional daily assessment',observation_convention:'daily_published_index_v1',payment_convention:'next_month_day_utc_v1',payment_day:'10',spread:'0.000000000000000001',projection_id:null}]};
- const rows=gasInstrumentSections(f,'UTC')[1].rows;
+ const rows=gasInstrumentSections(f)[1].rows;
  for(const expected of [['Pricing index','Regional daily assessment'],['Spread','0.000000000000000001'],['Observation convention','Daily published index'],['Payment convention','Day of following month · UTC'],['Payment day','10']])assert.deepEqual(rows.find(([label])=>label===expected[0]),expected);
  assert.equal(rows.some(([label])=>['Fixed unit price','Payment'].includes(label)),false);
- assert.throws(()=>gasInstrumentSections({...f,indexedCash:[]},'UTC'),/indexed.*terms/i);
+ assert.throws(()=>gasInstrumentSections({...f,indexedCash:[]}),/indexed.*terms/i);
 });
 
 test('retained independent gas charges show the authored amount or rate and their own payment coordinates',()=>{
@@ -49,11 +49,11 @@ test('cash-out overview shows reported-balance terms and the named daily payment
   balance_side:'owed_to_us',cashout_profile:'daily_index_cashout_v1',statement_basis:'daily_imbalance_v1',account_netting:'net_accounts_v1',statement_policy:'final_statement_balance_v1'};
  const facts={head:{},physical:[{slot:0,unit:'MMBtu',currency:'USD',multiplier:'1'}],components:[{slot:0,code:'gas',role:'physical',direction:1,independent_quantity:'100'},member],
   indexedCash:[{slot:'1',index_code:'synthetic_daily_index',observation_convention:'named_index_daily_v1',payment_convention:'next_month_day_utc_v1',payment_day:'15',spread:'0',projection_id:null}]};
- const rows=Object.fromEntries(gasInstrumentSections(facts,'America/Chicago')[1].rows);
+ const rows=Object.fromEntries(gasInstrumentSections(facts)[1].rows);
  assert.equal(rows.Side,'Imbalance cash-out');assert.equal(rows['Quantity source'],'gas · reported service-account balance');
  assert.equal(rows['Statements used'],'Final only');assert.equal(rows['A statement reports'],"That day's imbalance");
  assert.equal(rows['Several accounts'],'Net them, then settle');assert.equal(rows['Payment day'],'15');
  assert.equal(rows['Pricing index'],'Synthetic Daily Index');assert.doesNotMatch(JSON.stringify(rows),/synthetic_daily_index|named_index_daily_v1|next_month_day_utc_v1/);
  assert.equal(rows['Forecast projection'],'Named index curve');assert.equal(rows.Payment,undefined);assert.equal(rows['Fixed unit price'],undefined);
- assert.throws(()=>gasInstrumentSections({...facts,components:[facts.components[0],{...member,statement_policy:null}]},'UTC'),/cash-out.*terms/i);
+ assert.throws(()=>gasInstrumentSections({...facts,components:[facts.components[0],{...member,statement_policy:null}]}),/cash-out.*terms/i);
 });

@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {transform} from 'esbuild';
 
 const source=await readFile(new URL('../src/futures-view.ts',import.meta.url),'utf8');
-const actual=source.match(/  function riskChanged\(\)\{[^]*?\n  \}/)?.[0];
+const actual=source.match(/ {2}function riskChanged\(\)\{[^]*?\n {2}\}/)?.[0];
 assert.ok(actual,'The Blotter Risk completion handler must be present.');
 const script=(await transform(actual,{loader:'ts',target:'es2022'})).code;
 function harness(){
