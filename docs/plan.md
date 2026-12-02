@@ -3,8 +3,8 @@
 D507 proposes a Settlements sidebar group: one bitemporal read of determined
 obligations and recorded cash from every product's native ledger, by exact
 currency, with payer and payee, and later received documents and broker
-statements. It is a proposed design with three owner selections outstanding;
-nothing is implemented. See [the delivery sequence](#settlements-view-d507).
+statements. It is a proposed design; the owner's legal and control selection is
+outstanding under interim controls, and nothing is implemented. See [the delivery sequence](#settlements-view-d507).
 
 D503 divides a swing period coupled by a per-period total or a changed-day count
 that the effective day cuts: the amendment states each binding's own limits for
@@ -3466,8 +3466,9 @@ applied cash, and outstanding and due as each source reports them. The view
 does not derive a balance with a second algorithm, and where a source has no
 payment-to-obligation matching the line says so. Realized P&L is a P&L measure
 under each report's recognition policy; totalling it beside cash would count the
-same money twice. Proposed: it stays out of these totals and a line links to its
-P&L report. D507 open selection 1.
+same money twice. It stays out of these totals and a line links to its P&L
+report. The owner's "realized" means actual amounts as opposed to forecasts
+(D507), which determined and cash already are.
 
 Coverage. Every response states which source families it includes for the
 scope, which it does not, and how many items have no amount yet. The page never
@@ -3558,8 +3559,8 @@ margin adoption.
 
 | Phase | Deliverable | Gate |
 | --- | --- | --- |
-| S0 — Selections and contract | The owner's three open D507 selections recorded. The inventory above confirmed row by row. `docs/settlements.md` states the line shape, counting, sign and party rules and the coverage statement, with independent synthetic examples for two unlike sources | Examples reviewed before code; decisions updated |
-| S1 — Read contract on two sources | Native read operations over the shared recorded-cash layer and financial swaps, including same-trade and cross-trade net cash. Context, legal entity, counterparty, currency, trade, book and money-date filters; keyset paging; per-currency totals under a stated bound; coverage statement. The Settlements sidebar group and page with shared tables, row details and links to owning operations. The Settlements reader role | Cases ST01–ST12 below; independent review of authorization and temporal behavior; a stated read workload |
+| S0 — Selections and contract | The owner's remaining D507 selection recorded, or its interim controls confirmed. Whether S1 includes the gas custody and transport financial cash that shares the recorded-cash layer, or names it in the coverage statement. The inventory above confirmed row by row. `docs/settlements.md` states the line shape, counting, sign and party rules and the coverage statement, with independent synthetic examples for two unlike sources | Examples reviewed before code; decisions updated |
+| S1 — Read contract on two sources | The first sources the owner selected (D507): native read operations over the shared recorded-cash layer for futures variation margin, listed-option premium and commissions, and over financial swaps, including same-trade and cross-trade net cash. Context, legal entity, counterparty, currency, trade, book and money-date filters; keyset paging; per-currency totals under a stated bound; coverage statement. The Settlements sidebar group and page with shared tables, row details and links to owning operations. The Settlements reader role | Cases ST01–ST12 below; independent review of authorization and temporal behavior; a stated read workload |
 | S2 — Remaining native sources | One adapter per increment: gas billing; gas cash-out and paired imbalance; owned gas, loans and operator claims; physical futures delivery; crude; LNG | Each adapter's independent example; every balance equals its source's own page; the coverage statement names no excluded family that holds accepted cash |
 | S3 — Received documents | Document reader, writer and permissions over the existing content-addressed store; manual entry of a received-document record; list and details; reviewed matches to lines with visible variance. PDF only | Idempotent re-upload; a re-scan is a revision; a document changes no obligation or cash; historical reads; the retention selection closed |
 | S4 — Agent proposals | An agent reads a stored document and proposes fields and candidate matches for review | Document input qualified through the provider adapters or local extraction; explicit provider admission; adversarial review of instructions embedded in documents; the manual path passes with no provider |

@@ -10161,8 +10161,8 @@ time, and a migration would invent all three.
 Owner-directed requirements, 2026-12-02. Nothing here is implemented: no table,
 operation, page, permission or role exists for this decision. The proposed
 implementation is P46, and the [plan](plan.md#settlements-view-d507) holds its
-contract, source inventory, delivery sequence and acceptance cases. Three
-selections at the end remain the owner's.
+contract, source inventory, delivery sequence and acceptance cases. One
+selection at the end remains the owner's.
 
 Agreed requirements. Operations staff get one sidebar entry that funnels all
 settled and realized financial amounts into one place, with a single view of
@@ -10225,18 +10225,17 @@ Selected by the owner, 2026-12-02:
   documents are kept and no delete operation is built. An agent reads a stored
   document only where an administrator has admitted that use for the provider;
   it is off otherwise. Settlement permissions stay as they are.
+- Realized amounts. By "realized" the owner means actual, final amounts as
+  opposed to forecasts. Determined obligations and recorded cash are those
+  amounts. Realized P&L is not totalled in this view; a line links to its P&L
+  report.
+- First sources. Futures variation margin, listed-option premium and
+  commissions from the shared recorded-cash layer, and financial swaps with
+  same-trade and cross-trade net cash.
 
-The owner asked for realized amounts in the view. P46 proposes to keep realized
-P&L out of this view's totals. That stays open as selection 1 and is not decided
-against the owner here.
+Authority is workspace-wide today ([security](security.md)). Giving Settlements
+readers selected books only would be a separate authorization decision.
 
-Selections that remain the owner's:
-
-1. Whether realized P&L stays out of this view's totals, with a link from each
-   line to its P&L report.
-2. Which source families come first. Authority is workspace-wide today
-   ([security](security.md)); giving Settlements readers selected books only
-   would be a separate authorization decision.
-3. The retention, deletion, provider-routing and separation-of-duties questions
-   listed in the plan, which need the owner and counsel. The interim controls
-   above apply until then.
+Selection that remains the owner's: the retention, deletion, provider-routing
+and separation-of-duties questions listed in the plan, which need the owner and
+counsel. The interim controls above apply until then.
