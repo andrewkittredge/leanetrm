@@ -4,8 +4,9 @@ Status: the first increment is built under D470, the second under D471, the
 third under D472, recorded payments across bindings under D475 and D476, and
 lifecycle billing across bindings under D477, delivery operations on an
 amended trade under D480, amending a trade with operations under D481, and
-amending a trade with exercise or daily quantity rights under D500, and
-dividing a cut swing period by stated limits under D503. It
+amending a trade with exercise or daily quantity rights under D500,
+dividing a cut swing period by stated limits under D503, and sharing its budget
+across the bindings under D508. It
 specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
@@ -125,9 +126,11 @@ Each is a structured refusal that changes nothing.
 | `gas_amendment_billed` | A cash determination exists for a gas day on or after the effective day (D471; the first increment refused any determination or bill) |
 | `gas_amendment_operational` | The trade has service accounts, delivery operations, facility links or transport allocations |
 | `gas_amendment_rights` | An exercise group holds days on both sides of the effective day (D500; the first increment refused any right, and D500 a cut coupled swing period) |
-| `gas_amendment_swing_split` | A swing period coupled by a per-period total or a changed-day count holds days on both sides of the effective day, and a binding's statement of its own limits for it is missing, unexpected or malformed, or states paired totals less than one planning step apart (D503) |
+| `gas_amendment_swing_split` | A swing period coupled by a per-period total or a changed-day count holds days on both sides of the effective day, and a binding's statement of its own limits for it is missing, unexpected or malformed, or states paired totals less than one planning step apart (D503), or a shared budget names another day or is chosen where nothing is cut (D508) |
 | `gas_amendment_swing_feasibility` | The kept binding's stated limits for the cut period admit no feasible completion, with or without the elections recorded for its days (D503) |
 | `gas_amendment_swing_extension` | A period in question is the right's whole term, cut now or by an earlier amendment, and the successor's swing source runs past its last day, which the message names (D503) |
+| `gas_amendment_swing_budget` | A cut coupled period that may be shared is given neither stated limits nor a shared budget (`swingBudget`), or both (`sharedSwingPeriod`), or a period already shared is given a statement, which it names (D508) |
+| `gas_amendment_swing_shared` | A shared budget is chosen for a period an earlier amendment divided by statements, or the successor does not restate the cut right unchanged, on the same physical terms of its swing source, gas setup and held daily quantity, on every remaining day of the period and no later day of its month, or a binding holds an exercise right; the preview and the amendment refuse alike, naming the field that differs (D508; refusals selected by the owner on 2026-12-02) |
 | `gas_amendment_elected` | An election is recorded on an instrument the trade still holds for a swing day on or after the effective day, or for an exercise group holding one, and no withdrawal of it is in force at the amendment's instant (D500) |
 | `gas_amendment_cashout_basis` | The stated terms carry a cash-out on a side still running at the effective day with another statement basis (D497) |
 | `gas_amendment_charge` | The effective day falls inside a row of a retained charge (D491; the first increment refused a day inside the charge's whole period) |
@@ -328,7 +331,8 @@ pool still refuses with `gas_operations_pool_continuity`.
 - Dividing an exercise group at the effective day. Rights whose periods the
   effective day does not cut carry across an amendment (D500), as a cash-out
   does (D497), and a cut swing period is divided by the limits each binding
-  states (D503); a budget shared across the bindings is not.
+  states (D503) or kept as one budget the bindings share (D508). Turning a
+  shared budget into stated shares later is not.
 - Restating a started day, a termination, and a change of book alone without
   a new instrument.
 - A profit and loss column for the impact of amendments.

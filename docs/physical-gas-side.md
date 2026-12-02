@@ -457,7 +457,8 @@ binding is a position, valued over its own days.
 
 Current refusals include quantities or cash determinations for days on or after
 the effective day, exercise groups the effective day would cut, a cut coupled
-swing period without each binding's stated limits (D503), and cuts inside
+swing period held neither by each binding's stated limits (D503) nor by one
+shared budget (D508), and cuts inside
 retained charge rows. Payments and operational links are not blanket refusals:
 D475 and D480–D481 below define their paid-period, future-operation, current-plan
 and service-pool constraints.
@@ -537,6 +538,42 @@ for each statement and a button that fills the suggested totals for review. A
 booked successor reopens in the ticket without its stated first period, which a
 later amendment states afresh; its swing action shows each period's applied
 limits.
+
+Instead of statements, the amendment may keep the cut period as one budget
+shared by the bindings (D508): the right's own totals and changed-day count over
+every day the bindings govern, with all their elections. It chooses one or the
+other explicitly, `sharedSwingPeriod` naming the period by the cut binding's
+first day of it; neither, or both, refuses with `gas_amendment_swing_budget`.
+`tickets/amend-split` names the budgets the amendment may choose (`budgets`). A
+period already shared stays shared when it is cut again, across three or more
+bindings, and a statement of it refuses; a period an earlier amendment divided
+by statements cannot be shared later (`gas_amendment_swing_shared`). The
+successor shares the budget only by restating the cut right unchanged, on the
+same physical terms of its swing source and held daily quantity, on every
+remaining day of the period and no later day of its month, and neither binding
+may hold an exercise right; otherwise the amendment refuses with
+`gas_amendment_swing_shared`. The owner selected these refusals on 2026-12-02,
+with turning a shared budget into stated shares refused for now. Its cash terms may differ: each day is priced by its own
+binding's Sides. Its first period then has no limits of its own, and the
+amendment's preview values it in the budget with the earlier bindings cut at
+the effective day. An election on any of the bindings
+draws on the one budget and refuses when no completion remains across all their
+open days. Each binding values the period once over all its days, its own open
+days with its own Sides and the others' with theirs in the same scenario, and
+is attributed exactly the share of that value its gas days bear to the period's:
+cut at 16 January, 15/31 to the kept binding and 16/31 to the successor, for
+base, up and down values alike, with no rounding and no remainder. Elected days
+stay in their own binding's Side amounts. With the January terms restated
+unchanged, the two shares add up to an uncut twin's swing value, and the two
+bindings to its whole value. The swing report states the period's whole value
+and the binding's share. Once a deadline in the period passes without an
+election on any binding, the period is unassessed on all of them: no value or
+share is counted, and each binding's days of it count as unassessed, each named
+with the reason `shared_period_unassessed`, so a cut trade can report more
+unassessed days than an uncut one. The preview and the amendment apply the same
+restatement check and refuse a successor that does not restate the right with
+`gas_amendment_swing_shared`, naming the field; the split read offers the budgets
+the period's structure allows, whatever the terms.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves
