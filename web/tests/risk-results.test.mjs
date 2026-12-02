@@ -117,6 +117,13 @@ test('a report that values no option states no option policy, and one that value
   [`${stated(optionPolicy)} · European series: numerical policy ${european.numericalPolicy} · calibration fallback ${european.calibrationFallback}`]);
  for(const partial of [{numericalPolicy:european.numericalPolicy},{...european,calibrationFallback:''},'european_futures_option_black76_v1',[]])
   assert.deepEqual(optionValuation(run([valuingOptions({...optionPolicy,european:partial})])),['Option valuation policy not recorded'],'nothing stands in for a European member the report does not state in full');
+ const surfaceOptPolicy={...optionPolicy,scenarioPolicy:'vol_surface_bound_v1'};
+ const surfaceCalibrations=[
+  {mode:'solved',surface:{bindingId:'b1',definitionId:'d1',definitionVersion:1,surfaceRevisionId:'s1'}},
+  {mode:'option_settlement_at_intrinsic_v1',surface:{bindingId:'b1',definitionId:'d1',definitionVersion:1,surfaceRevisionId:'s1'}},
+ ];
+ assert.deepEqual(optionValuation(run([valuingOptions(surfaceOptPolicy,{scenarioPolicy:'vol_surface_bound_v1',optionCalibrations:surfaceCalibrations})])),
+  [`${stated(surfaceOptPolicy)} · bound surface: 2 series across 1 surface revision`]);
 });
 test('a retained run opens as the scope’s current report only at the selected close and under the pricing policy the backend says is the stated one',()=>{
  const read=o=>job('read',{result:report([factor('jan',[total()])]),underStatedPricingPolicy:true,...o});
@@ -129,6 +136,8 @@ test('a retained run opens as the scope’s current report only at the selected 
 test('an explicitly selected pricing policy requires the backend report comparison for that exact choice',()=>{
  const saved={result:report([]),underStatedPricingPolicy:true,statedPricingPolicyId:'base'};
  assert.equal(opensAsCurrent(saved,'s1','native-gas-v1'),false);
+ assert.equal(opensAsCurrent(saved,'s1','surface-bound-v1'),false);
+ assert.equal(opensAsCurrent({...saved,underStatedPricingPolicy:false,statedPricingPolicyId:'surface-bound-v1'},'s1','surface-bound-v1'),true);
  assert.equal(opensAsCurrent({...saved,underStatedPricingPolicy:false,statedPricingPolicyId:'native-gas-v1'},'s1','native-gas-v1'),true);
  assert.equal(opensAsCurrent({...saved,statedPricingPolicyId:undefined},'s1','base'),false);
 });

@@ -7,6 +7,8 @@ import {
  volShockDefaultText,
  volShockDefaultInput,
  volSurfaceDefinitionRows,
+ volSurfaceBindingRows,
+ volSurfaceProductKey,
  volSurfaceDefinitionChoiceLabel,
  parseSurfaceDefinitionValue,
 } from '../dist/vol-surface-definitions-model.js';
@@ -58,8 +60,32 @@ test('definition table rows and choice labels present readable fields with zero 
  assert.equal(parseSurfaceDefinitionValue(''),null);
 });
 
+test('product binding table rows format bound and unbound option products without raw ids',()=>{
+ const on={referenceCatalogId:REF_CAT,referenceRevisionId:REF_REV,code:'nymex_on',name:'NYMEX Henry Hub Natural Gas Option',exerciseStyle:'american'};
+ const lo={referenceCatalogId:REF_CAT,referenceRevisionId:REF_REV,code:'nymex_lo',name:'NYMEX Crude Oil Option',exerciseStyle:'american'};
+ const states=new Map([
+  [volSurfaceProductKey(on),{
+   status:'bound',headRevision:1,
+   selected:{
+    id:'55555555-5555-4555-8555-555555555555',product:on,revision:1,previousId:null,
+    definition:{id:DEF_ID,version:1,code:'nymex_on_default',name:'NYMEX Natural Gas Option Surface',model:'smile_quadratic_log_moneyness_v1',solverPolicy:'american_futures_option_crr_v1'},
+    effectiveAt:null,knownAt:'2026-10-16T16:00:01Z',reason:'Initial binding',
+   },
+  }],
+  [volSurfaceProductKey(lo),{status:'unbound',headRevision:0,selected:null}],
+ ]);
+ const rows=volSurfaceBindingRows([on,lo],states,iso=>iso,true);
+ assert.deepEqual(rows,[
+  ['NYMEX Henry Hub Natural Gas Option','nymex_on','American','Bound','NYMEX Natural Gas Option Surface · v1','1','From the product\'s start'],
+  ['NYMEX Crude Oil Option','nymex_lo','American','Unbound','—','—','—'],
+ ]);
+ const noCloseRows=volSurfaceBindingRows([on],new Map(),iso=>iso,false);
+ assert.equal(noCloseRows[0][3],'No close selected');
+ assert.doesNotMatch(rows.flat().join(' '),/smile_quadratic_log_moneyness_v1|american_futures_option_crr_v1/);
+});
+
 const page='<link rel="stylesheet" href="/app.css"><section id="vol-surface-definitions-page"></section>';
-test('Surface definitions renders in the shared filterable table, saves drafts, requires explicit publish shock, and records dated revisions without raw ids',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
+test('Surface definitions renders definitions and product bindings in shared filterable tables, saves drafts, requires explicit publish shock, and records dated revisions without raw ids',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
  const result=await evaluate(`(async()=>{
   const {setupVolSurfaceDefinitionEditor}=await import('/vol-surface-definitions.js');
   const calls=[],errors=[];
@@ -71,16 +97,24 @@ test('Surface definitions renders in the shared filterable table, saves drafts, 
   const defId='40000000-0000-4000-8000-000000000004';
   const rev1Id='50000000-0000-4000-8000-000000000005';
   const rev2Id='60000000-0000-4000-8000-000000000006';
-  let canEdit=true,canPublish=false;
+  const bind1Id='70000000-0000-4000-8000-000000000007';
+  let canEdit=true,canPublish=false,holdDefs=null,failNextBindingHistory=false,forceMoreProducts=false;
   const defs=[];
   const revisions=[{id:rev1Id,owner:{catalogId,definitionId:defId,version:1},revision:1,previousId:null,default:{basis:'absolute',amount:'0.01'},effectiveAt:null,knownAt:'2026-10-16T16:00:00Z',reason:'Published with the volatility surface definition.'}];
+  const bindingRevisions=[];
   const api=async(path,body)=>{
    calls.push({path,body});
    if(path.startsWith('reference/catalog')){
+    const offset=Number(new URLSearchParams(path.split('?')[1]).get('offset')??'0');
+    const code=offset===0?'nymex_on':'nymex_extra_'+offset;
     return {definitionRevisionId:'d',referenceRevision:{catalogId:refCatalog,revisionId:refRevision},
-     rows:[{catalog_id:refCatalog,revision_id:refRevision,code:'nymex_on',name:'NYMEX Henry Hub Natural Gas Option',exercise_style:'american'}],hasMore:false};
+     rows:[{catalog_id:refCatalog,revision_id:refRevision,code,name:offset===0?'NYMEX Henry Hub Natural Gas Option':'Synthetic Option '+offset,exercise_style:'american'}],
+     offset,pageSize:1,hasMore:forceMoreProducts};
    }
-   if(path==='vol-surface-definitions')return {catalogId,definitions:structuredClone(defs),canEdit,canPublish};
+   if(path==='vol-surface-definitions'){
+    if(holdDefs){const gate=holdDefs;holdDefs=null;await gate;}
+    return {catalogId,definitions:structuredClone(defs),canEdit,canPublish};
+   }
    if(path==='vol-surface-definitions/save'){
     const next={id:body.id??defId,version:1,generation:(body.generation??0)+1,state:'draft',code:body.definition.code,name:body.definition.name,
      product:{...body.definition.product,name:'NYMEX Henry Hub Natural Gas Option',exerciseStyle:'american'},
@@ -106,11 +140,27 @@ test('Surface definitions renders in the shared filterable table, saves drafts, 
     revisions.unshift({id:rev2Id,owner:body.command.owner,revision:2,previousId:rev1Id,default:body.command.default,effectiveAt:body.command.effectiveAt,knownAt:'2026-10-16T16:05:00Z',reason:body.command.reason});
     return {requestId:body.command.requestId,id:rev2Id,owner:body.command.owner,revision:2,effectiveAt:body.command.effectiveAt,default:body.command.default,changed:true};
    }
+   if(path==='vol-surface-bindings/setup'){
+    return {context:{effectiveOn:'2026-10-16',knownThrough:10,knownAt:'2026-10-16T16:00:01Z',contextId:'ctx'},asOf:'2026-10-16T16:00:00Z',canEdit:canPublish,
+     states:body.products.map(product=>({stated:product,product,status:bindingRevisions.length?'bound':'unbound',selected:bindingRevisions[0]??null,headRevision:bindingRevisions[0]?.revision??0}))};
+   }
+   if(path==='vol-surface-bindings/history'){
+    if(failNextBindingHistory){failNextBindingHistory=false;throw Error('Simulated history failure');}
+    return {product:body.product,revisions:structuredClone(bindingRevisions),hasMore:false};
+   }
+   if(path==='vol-surface-bindings/record'){
+    const def=defs.find(x=>x.id===body.command.definition.id&&x.version===body.command.definition.version);
+    const rev={id:bind1Id,product:body.command.product,revision:bindingRevisions.length+1,previousId:bindingRevisions[0]?.id??null,
+     definition:{id:def.id,version:def.version,code:def.code,name:def.name,model:def.model,solverPolicy:def.solverPolicy},
+     effectiveAt:body.command.effectiveAt,knownAt:'2026-10-16T16:06:00Z',reason:body.command.reason};
+    bindingRevisions.unshift(rev);
+    return {requestId:body.command.requestId,id:rev.id,product:rev.product,revision:rev.revision,definition:rev.definition,effectiveAt:rev.effectiveAt,changed:true};
+   }
    if(path==='time/parse')return {instant:'2026-10-16T16:00:00Z'};
    throw Error('Unexpected '+path);
   };
   const editor=setupVolSurfaceDefinitionEditor({
-   api,run:async fn=>{await fn();},snapshotId:()=>'snap',zone:()=>'UTC',isBusy:()=>false,authoringUnavailable:()=>null,
+   api,run:async fn=>{try{await fn();}catch{}},snapshotId:()=>'snap',zone:()=>'UTC',isBusy:()=>false,authoringUnavailable:()=>null,
   });
   document.getElementById('vol-surface-definitions-page').append(editor.element);
   await editor.load();
@@ -156,12 +206,49 @@ test('Surface definitions renders in the shared filterable table, saves drafts, 
   $('#vol-surface-shock-reason').value='Desk calibration step';
   $('#vol-surface-shock-record').click();await wait(80);
   const recCall=calls.find(c=>c.path==='vol-surface-shock-defaults/record');
+
+  // Product bindings grid: open nymex_on, verify target definition starts blank, refuse blank submit, then bind rev 1.
+  const bindingGridPresent=!!$('#vol-surface-binding-list .tabulator');
+  $('#vol-surface-binding-list .tabulator-row').click();await wait(60);
+  const bindingDefStartsBlank=$('#vol-surface-binding-definition').value==='';
+  $('#vol-surface-binding-record').click();await wait(20);
+  const blankBindingCalls=calls.filter(c=>c.path==='vol-surface-bindings/record').length;
+  $('#vol-surface-binding-definition').value=defId+'|1';
+  $('#vol-surface-binding-from-start').checked=true;
+  $('#vol-surface-binding-from-start').dispatchEvent(new Event('change'));
+  $('#vol-surface-binding-reason').value='Bind ON desk surface for valuation';
+  $('#vol-surface-binding-record').click();await wait(80);
+  const bindingRecCall=calls.find(c=>c.path==='vol-surface-bindings/record');
+  const bindingHistoryPresent=!!$('#vol-surface-binding-history .tabulator');
   const pageText=document.getElementById('vol-surface-definitions-page').innerText;
 
-  // Finding #6: refresh() re-renders cached history synchronously with zero extra network requests.
-  const histCallsBeforeRefresh=calls.filter(c=>c.path==='vol-surface-shock-defaults/history').length;
+  // M4: opening a binding clears any prior effective timestamp and keeps the form hidden if history load fails.
+  $('#vol-surface-binding-effective').value='2026-10-16 16:00';
+  failNextBindingHistory=true;
+  $('#vol-surface-binding-list .tabulator-row').click();await wait(50);
+  const bindingEffectiveCleared=$('#vol-surface-binding-effective').value==='';
+  const bindingFormHiddenOnFail=$('#vol-surface-binding-form').hidden;
+
+  // L4: hitting the 10-page product cap surfaces the truncation notice.
+  forceMoreProducts=true;
+  await editor.load();
+  const truncationNoticeVisible=!$('#vol-surface-binding-truncated').hidden;
+  forceMoreProducts=false;
+
+  // M4: reset() invalidates an in-flight load() so stale data never paints after reset.
+  let releaseLoad;
+  holdDefs=new Promise(r=>{releaseLoad=r;});
+  const staleLoad=editor.load();
+  editor.reset();
+  releaseLoad();
+  await staleLoad;
+  const resetStayedEmpty=!editor.read()&&!$('#vol-surface-def-list .tabulator')&&$('#vol-surface-binding-truncated').hidden;
+  await editor.load({id:defId,version:1});
+
+  // Finding #6: refresh() re-renders cached histories synchronously with zero extra network requests.
+  const histCallsBeforeRefresh=calls.filter(c=>c.path==='vol-surface-shock-defaults/history'||c.path==='vol-surface-bindings/history').length;
   editor.refresh();
-  const histCallsAfterRefresh=calls.filter(c=>c.path==='vol-surface-shock-defaults/history').length;
+  const histCallsAfterRefresh=calls.filter(c=>c.path==='vol-surface-shock-defaults/history'||c.path==='vol-surface-bindings/history').length;
 
   // Finding #7: published definition with null knownFrom still displays Published (never Draft).
   defs[0].knownFrom=null;
@@ -179,8 +266,19 @@ test('Surface definitions renders in the shared filterable table, saves drafts, 
    historyGridPresent,
    recAmount:recCall?.body?.command?.default?.amount,
    recReason:recCall?.body?.command?.reason,
+   bindingGridPresent,
+   bindingDefStartsBlank,
+   blankBindingCalls,
+   bindingDefId:bindingRecCall?.body?.command?.definition?.id,
+   bindingReason:bindingRecCall?.body?.command?.reason,
+   bindingHistoryPresent,
+   bindingEffectiveCleared,
+   bindingFormHiddenOnFail,
+   truncationNoticeVisible,
+   resetStayedEmpty,
    hasRawIds:/smile_quadratic_log_moneyness_v1|american_futures_option_crr_v1/.test(pageText),
    showsUpdated:pageText.includes('±0.02 (±2.00 vol pts)'),
+   showsBound:pageText.includes('NYMEX ON Desk · v1'),
    refreshNetworkCalls:histCallsAfterRefresh-histCallsBeforeRefresh,
    pendingPublishedMeta:/^Published · pending knowledge certification/.test(pendingMeta),
    errors,
@@ -197,8 +295,19 @@ test('Surface definitions renders in the shared filterable table, saves drafts, 
   historyGridPresent:true,
   recAmount:'0.02',
   recReason:'Desk calibration step',
+  bindingGridPresent:true,
+  bindingDefStartsBlank:true,
+  blankBindingCalls:0,
+  bindingDefId:'40000000-0000-4000-8000-000000000004',
+  bindingReason:'Bind ON desk surface for valuation',
+  bindingHistoryPresent:true,
+  bindingEffectiveCleared:true,
+  bindingFormHiddenOnFail:true,
+  truncationNoticeVisible:true,
+  resetStayedEmpty:true,
   hasRawIds:false,
   showsUpdated:true,
+  showsBound:true,
   refreshNetworkCalls:0,
   pendingPublishedMeta:true,
   errors:[],
