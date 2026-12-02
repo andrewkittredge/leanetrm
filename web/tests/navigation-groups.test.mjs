@@ -151,11 +151,11 @@ test('physical work has its own sidebar workspace under Scheduling',()=>{
 });
 
 test('every setup page belongs to Reference Data',()=>{
- for(const page of ['custom-curves','configuration','schedules','power','parties','gas-setup','crude-setup','curve-definitions'])assert.equal(pageGroup(page),'Reference Data');
+ for(const page of ['custom-curves','configuration','schedules','power','parties','gas-setup','crude-setup','curve-definitions','vol-surface-definitions'])assert.equal(pageGroup(page),'Reference Data');
 });
 test('console and sidebar pages expose only their authorized native readers',()=>{
- const reach=permissions=>[...allPages,'custom-curves','configuration','schedules','power','parties','gas-setup','crude-setup','curve-definitions'].filter(page=>pageAvailable(page,permissions)).sort();
- const market=['dashboard','market','delivery','interval-series','curve-marks','interval-curves','reference','jobs','custom-curves','configuration','schedules','power','gas-setup','crude-setup','curve-definitions'];
+ const reach=permissions=>[...allPages,'custom-curves','configuration','schedules','power','parties','gas-setup','crude-setup','curve-definitions','vol-surface-definitions'].filter(page=>pageAvailable(page,permissions)).sort();
+ const market=['dashboard','market','delivery','interval-series','curve-marks','interval-curves','reference','jobs','custom-curves','configuration','schedules','power','gas-setup','crude-setup','curve-definitions','vol-surface-definitions'];
  assert.deepEqual(reach(['ReadMarketData']),[...market].sort());
  assert.deepEqual(reach(['ReadMarketData','ReadTrades']),[...market,'lifecycle','physical-operations','facilities','facilities-crude','new-trade','futures','options','vol-surfaces','rec-inventory'].sort());
  assert.deepEqual(reach(['ReadMarketData','ReadTradeParties']),[...market,'parties'].sort());

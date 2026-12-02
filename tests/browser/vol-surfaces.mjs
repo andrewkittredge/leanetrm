@@ -83,9 +83,68 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await persona('viewer');
   await check('the page is not listed for a market reader without Read trades',"document.querySelector('#nav-vol-surfaces')?.hidden===true");
 
+  // D507 Increment 1: Surface definitions live under Reference Data › Curves and require no ReadTrades.
+  const surfDefTab="!!document.querySelector('#nav-vol-surface-definitions')?.offsetParent&&"+idle;
+  await click('[data-area="curves"]');await wait(surfDefTab,30000);
+  await click('#nav-vol-surface-definitions');await wait("!document.querySelector('#vol-surface-definitions-page').hidden&&!!document.querySelector('#vol-surface-def-list .tabulator-row')&&"+idle,30000);
+  await check('a market reader without Read trades opens Surface definitions in the shared filterable table with readable labels and no authoring controls',
+   `!document.querySelector('#vol-surface-definitions-page').hidden&&document.querySelector('#page-title').textContent==='Surface definitions'&&
+    document.querySelector('#page-section').textContent==='REFERENCE DATA'&&!!document.querySelector('#vol-surface-def-list .tabulator')&&
+    document.querySelector('#vol-surface-def-new').hidden&&
+    /NYMEX Natural Gas Option Surface/.test(document.querySelector('#vol-surface-def-list').innerText)&&
+    !/smile_quadratic_log_moneyness_v1|american_futures_option_crr_v1/.test(document.querySelector('#vol-surface-def-list').innerText)`,
+   "[document.querySelector('#page-title')?.textContent,document.querySelector('#vol-surface-def-list')?.innerText]");
+
+  await persona('editor');
+  await check('an editor without Read trades cannot open Vol surfaces but can author Surface definition drafts',
+   "document.querySelector('#nav-vol-surfaces')?.hidden===true");
+  await click('[data-area="curves"]');await wait(surfDefTab,30000);
+  await click('#nav-vol-surface-definitions');await wait("!document.querySelector('#vol-surface-definitions-page').hidden&&!!document.querySelector('#vol-surface-def-list .tabulator-row')&&"+idle,30000);
+  await click('#vol-surface-def-new');
+  await click('#vol-surface-def-save');
+  await check('saving a blank surface definition refuses with an explicit message',
+   "!document.querySelector('#vol-surface-def-error').hidden&&/Complete code, name/.test(document.querySelector('#vol-surface-def-error').textContent)");
+  await set('#vol-surface-def-code','nymex_on_browser_draft');
+  await set('#vol-surface-def-name','NYMEX Natural Gas Browser Draft');
+  await evaluate("(()=>{const s=document.querySelector('#vol-surface-def-product');s.value=[...s.options].find(o=>o.value.endsWith('|nymex_on')).value;s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await set('#vol-surface-def-model','smile_quadratic_log_moneyness_v1');
+  await set('#vol-surface-def-solver','american_futures_option_crr_v1');
+  await click('#vol-surface-def-save');
+  await wait("/Saved draft version 1/.test(document.querySelector('#vol-surface-def-status')?.textContent??'')&&"+idle,30000);
+  await check('editor saves a draft surface definition without Read trades and is offered no Publish control',
+   "document.querySelector('#vol-surface-def-publish').hidden&&/NYMEX Natural Gas Browser Draft/.test(document.querySelector('#vol-surface-def-list').innerText)");
+
+  await persona('approver');
+  await check('an approver without Read trades cannot open Vol surfaces but can publish Surface definitions and record dated shock revisions',
+   "document.querySelector('#nav-vol-surfaces')?.hidden===true");
+  await click('#nav-market');await wait("!!document.querySelector('#example')&&"+idle,30000);
+  await click('#example');await wait("!!document.querySelector('#snapshot').value&&"+idle,30000);
+  await click('[data-area="curves"]');await wait(surfDefTab,30000);
+  await click('#nav-vol-surface-definitions');await wait("!document.querySelector('#vol-surface-definitions-page').hidden&&/NYMEX Natural Gas Browser Draft/.test(document.querySelector('#vol-surface-def-list')?.innerText??'')&&"+idle,30000);
+  await evaluate("[...document.querySelectorAll('#vol-surface-def-list .tabulator-row')].find(r=>r.textContent.includes('nymex_on_browser_draft')).click()");
+  await wait("!document.querySelector('#vol-surface-def-publish').hidden&&"+idle,30000);
+  await check('publishing a surface definition leaves the initial default volatility shock blank and refuses until one is entered',
+   "document.querySelector('#vol-surface-def-publish-shock').value===''");
+  await click('#vol-surface-def-publish');
+  await check('publishing without a default volatility shock shows a structured refusal',
+   "!document.querySelector('#vol-surface-def-error').hidden&&/default volatility shock/i.test(document.querySelector('#vol-surface-def-error').textContent)");
+  await set('#vol-surface-def-publish-shock','0.01');
+  await click('#vol-surface-def-publish');
+  await wait("/Published version 1/.test(document.querySelector('#vol-surface-def-status')?.textContent??'')&&!!document.querySelector('#vol-surface-def-shock-history .tabulator-row')&&"+idle,30000);
+  await check('publishing succeeds atomically and displays the shock revision history in the shared table',
+   "/±0\\.01 \\(±1\\.00 vol pts\\)/.test(document.querySelector('#vol-surface-shock-status').textContent)&&!!document.querySelector('#vol-surface-def-shock-history .tabulator')");
+  await set('#vol-surface-shock-amount','0.02');
+  await evaluate("(()=>{const c=document.querySelector('#vol-surface-shock-from-start');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await set('#vol-surface-shock-reason','Browser calibration step');
+  await click('#vol-surface-shock-record');
+  await wait("/±0\\.02 \\(±2\\.00 vol pts\\)/.test(document.querySelector('#vol-surface-shock-status')?.textContent??'')&&"+idle,30000);
+  await check('approver records a dated 0.02 default shock revision and the history grid retains both revisions',
+   "/revision 2/.test(document.querySelector('#vol-surface-shock-status').textContent)&&document.querySelectorAll('#vol-surface-def-shock-history .tabulator-row').length===2");
+
   // A reader who may not fit sees the surface's state and no fit action.
   await persona('risk');
   await check('the page is listed in Markets for a reader of market data and trades',listed);
+  await click('#nav-market');await wait("!!document.querySelector('#example')&&"+idle,30000);
   await click('#example');await click('#nav-vol-surfaces');
   await settled(`document.querySelectorAll('.vol-product-card').length>1&&${idle}`,30000);
   const cards="[...document.querySelectorAll('.vol-product-card')].map(c=>[c.dataset.product,c.dataset.state,c.getAttribute('aria-pressed'),c.textContent])";
@@ -138,7 +197,8 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
 
   // The native authority check leaves a failed fit after revoking the trader's permission;
   // the browser fixture then restores that permission, so a new calibration is offered beside the retained failure.
-  await persona('trader');await click('#example');await click('#nav-vol-surfaces');
+  await persona('trader');await click('#nav-market');await wait("!!document.querySelector('#example')&&"+idle,30000);
+  await click('#example');await click('#nav-vol-surfaces');
   await choose('nymex_lo');
   const failed=await lastRead();
   await check('a calibrator is offered Calibrate at this close, with the failed job\'s explanation shown',
@@ -147,8 +207,15 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
     !!document.querySelector('#vol-fit-failure').offsetParent&&document.querySelector('#vol-fit-failure').textContent.includes('Access changed after submission. Review current access before trying again.')`,
    "[document.querySelector('#vol-fit-status')?.textContent,document.querySelector('#vol-fit-here')?.textContent,document.querySelector('#vol-fit-failure')?.textContent]");
 
-  // Calibrating submits a job. Its response is lost after the backend queued it: the request is kept and retried under its own id.
-  // A working snapshot has no close convention, so the person names the clock one day is counted on; nothing is chosen for them.
+  // Calibrating submits a job. Nothing is silently chosen: both the published surface definition and the working-snapshot clock are explicit.
+  await click('#vol-fit-here');
+  await check('calibrating without choosing a published surface definition refuses and submits nothing',
+   `${calls('vol-surfaces/fit')}.length===0&&document.querySelector('#vol-surface-definition').value===''&&/Choose a published surface definition/.test(document.querySelector('#vol-fit-failure').textContent)`,
+   "[document.querySelector('#vol-surface-definition')?.value,document.querySelector('#vol-fit-failure')?.textContent]");
+  const readsBeforeDef=await evaluate(`${calls('vol-surfaces/read')}.length`);
+  await evaluate("(()=>{const s=document.querySelector('#vol-surface-definition');s.value=[...s.options].find(o=>o.textContent.includes('NYMEX Crude Oil Option Surface')).value;s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await settled(`${calls('vol-surfaces/read')}.length>${readsBeforeDef}&&${calls('vol-surfaces/read')}.at(-1).status===200&&!!${calls('vol-surfaces/read')}.at(-1).body.surfaceDefinition&&${idle}`,30000);
+  const offeredRead=await lastRead();
   await click('#vol-fit-here');
   await check('calibrating at a working snapshot asks for a clock and submits nothing until one is chosen',
    `${calls('vol-surfaces/fit')}.length===0&&document.querySelector('#vol-fit-clock').value===''&&/Choose the clock/.test(document.querySelector('#vol-fit-failure').textContent)`,
@@ -157,12 +224,14 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await evaluate('window.loseNextFit=true');await click('#vol-fit-here');
   await settled(`${calls('vol-surfaces/fit')}.length===1&&!document.querySelector('#vol-fit-retry').hidden`,30000);
   const lost=await evaluate(`${calls('vol-surfaces/fit')}.at(-1)`);
-  // The fit states its sensitivity selection in full: the selection the read offered, sent back unchanged, with the clock chosen.
+  // The fit states its surface definition and sensitivity selection in full: the selection the read offered, sent back unchanged, with the clock chosen.
   const selection=lost.body.sensitivities??{};
-  await check('Calibrate submits the product, the model and the offered sensitivity selection with the chosen clock at the selected close under a fresh request id',
-   q(Object.keys(lost.body).sort().join()==='definitionRevisionId,model,product,requestId,sensitivities,snapshotId'&&lost.body.definitionRevisionId===failed.body.definitionRevisionId&&lost.body.product==='nymex_lo'&&lost.body.model===model&&
-    JSON.stringify({...selection,clock:undefined})===JSON.stringify({...failed.answer.sensitivities.offered,clock:undefined})&&selection.clock?.code==='UTC'&&failed.answer.sensitivities.clockRequired===true&&
-    lost.body.snapshotId===unfitted.body.context.snapshotId&&/^[0-9a-f-]{36}$/.test(lost.body.requestId)&&lost.status===200&&['queued','running'].includes(lost.answer.state)));
+  await check('Calibrate submits the product, the model, the surface definition and the offered sensitivity selection with the chosen clock at the selected close under a fresh request id',
+   q(Object.keys(lost.body).sort().join()==='definitionRevisionId,model,product,requestId,sensitivities,snapshotId,surfaceDefinition'&&lost.body.definitionRevisionId===failed.body.definitionRevisionId&&lost.body.product==='nymex_lo'&&lost.body.model===model&&
+    JSON.stringify(lost.body.surfaceDefinition)===JSON.stringify(offeredRead.body.surfaceDefinition)&&
+    JSON.stringify({...selection,clock:undefined})===JSON.stringify({...offeredRead.answer.sensitivities.offered,clock:undefined})&&selection.clock?.code==='UTC'&&offeredRead.answer.sensitivities.clockRequired===true&&
+    lost.body.snapshotId===unfitted.body.context.snapshotId&&/^[0-9a-f-]{36}$/.test(lost.body.requestId)&&lost.status===200&&['queued','running'].includes(lost.answer.state)),
+   q([lost.body,offeredRead.body.surfaceDefinition,offeredRead.answer.sensitivities]));
   await check('a lost calibration response keeps the request to retry, and offers no fresh calibration meanwhile',
    "!!document.querySelector('#vol-fit-retry').offsetParent&&!document.querySelector('#vol-fit').offsetParent&&document.querySelector('#vol-fit-here')?.disabled===true&&/not confirmed/.test(document.querySelector('#vol-fit-failure').textContent)",
    "[document.querySelector('#vol-fit-retry').hidden,document.querySelector('#vol-fit').hidden,document.querySelector('#vol-fit-here')?.disabled,document.querySelector('#vol-fit-failure').textContent]");
@@ -202,14 +271,18 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await evaluate("delete document.hidden;delete document.visibilityState");
   // The served worker allows a fit 300 s, which a slow hosted runner can need most of; one page wait is at most 60 s.
   const fitShown=`${ready}==='fitted'&&${calls('vol-surfaces/read')}.at(-1).answer.state==='fitted'`;
-  for(let waited=60000;;waited+=60000){try{await settled(fitShown,60000);break;}catch(error){if(waited>=300000)throw error;}}
+  const maxFitWait=Number(process.env.OPENETRM_BROWSER_FIT_WAIT_MS??300000);
+  for(let waited=60000;;waited+=60000){try{await settled(fitShown,60000);break;}catch(error){if(waited>=maxFitWait)throw error;}}
   await check('the page went on checking back until the job finished and then showed its surface',`${calls('vol-surfaces/read')}.at(-1).answer.job?.state==='completed'&&${calls('vol-surfaces/read')}.at(-1).answer.job.id===${q(submitted.answer.jobId)}`);
   const before=await evaluate(`${calls('vol-surfaces/read')}.length`);
   await new Promise(resolve=>setTimeout(resolve,3500));
   await check('once the job finished the page stops checking back',`${calls('vol-surfaces/read')}.length===${before}`);
   const fitted=(await lastRead()).answer;
-  await check('the fitted surface offers Recalibrate and states where it was calibrated and when it became known',
-   `document.querySelector('#vol-fit')?.textContent==='Recalibrate'&&/^Calibrated at Working snapshot · .* · known from /.test(document.querySelector('#vol-fit-status').textContent)&&!document.querySelector('#vol-fit-failure')?.textContent`);
+  await check('the fitted surface offers Recalibrate and states where it was calibrated, its definition, its default shock and when it became known',
+   `document.querySelector('#vol-fit')?.textContent==='Recalibrate'&&/^Calibrated at Working snapshot · .* · known from /.test(document.querySelector('#vol-fit-status').textContent)&&
+    /NYMEX Crude Oil Option Surface v1/.test(document.querySelector('#vol-fit-status').textContent)&&
+    /Default shock ±0\\.01 \\(±1\\.00 vol pts\\) \\(rev 1\\)/.test(document.querySelector('#vol-fit-status').textContent)&&
+    !document.querySelector('#vol-fit-failure')?.textContent`);
   // The finished calibration adds this close to the product's closes and the library: its chip is the current one, and its card is calibrated here.
   await settled(`!!document.querySelector('.vol-close-chip[aria-current=true]')&&${card('nymex_lo')}.dataset.state==='here'`,15000);
   await check('the new surface is the current chip of the product\'s closes, and its card says calibrated here',
