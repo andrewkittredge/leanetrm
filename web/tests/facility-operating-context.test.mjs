@@ -46,6 +46,29 @@ test('the operating-date action refuses a missing explicit date and cannot run o
  await assert.rejects(button.onclick(),/Facilities/i);assert.deepEqual(calls,[]);
 });
 
+test('Apply in Facilities working mode uses current knowledge unless As of details is open or knowledge was edited',async()=>{
+ const keep=source.match(/const keepCurrentBusinessDate=[^\n]+/)?.[0];
+ const applyHandler=source.match(/\$\('apply-view-context'\)\.onclick=[^\n]+/)?.[0];
+ assert.ok(keep,'keepCurrentBusinessDate predicate must exist');
+ assert.ok(applyHandler,'apply-view-context click handler must exist');
+ const asOf={open:false},applyBtn={},calls=[];
+ const ctx={page:'facilities',knowledgeEdited:false,historicalContext:()=>undefined,
+  $:id=>id==='as-of-context'?asOf:applyBtn,leaving:work=>work(),
+  useBusinessDateCurrent:async()=>calls.push('current-business-date'),
+  applyContext:async()=>calls.push('apply-historical'),
+  loadContextPage:async()=>calls.push('load-context-page')};
+ vm.createContext(ctx);
+ vm.runInContext((await transform(keep+'\n'+applyHandler,{loader:'ts',target:'es2022'})).code,ctx);
+ await applyBtn.onclick();
+ assert.deepEqual(calls,['current-business-date'],'collapsed working Facilities Apply keeps current knowledge');
+ calls.length=0;asOf.open=true;
+ await applyBtn.onclick();
+ assert.deepEqual(calls,['apply-historical','load-context-page'],'opened As of details Apply enters historical view');
+ calls.length=0;asOf.open=false;ctx.knowledgeEdited=true;
+ await applyBtn.onclick();
+ assert.deepEqual(calls,['apply-historical','load-context-page'],'edited knowledge cutoff Apply enters historical view');
+});
+
 test('the explicit operating-date actions remain usable in the normal phone header',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><main style="margin-left:0">'+html.match(/<header>[^]*?<\/header>/)[0]+'</main>',async(evaluate,command)=>{
  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await evaluate("document.querySelector('#context-toolbar').hidden=false;document.querySelector('#context-actions').hidden=false;document.querySelector('#use-business-date-current').hidden=false;document.querySelector('#market-close-controls').hidden=true;document.querySelector('#business-date-field').hidden=false;document.querySelector('#date-context-on').type='date';document.querySelector('#date-context-on').value='2021-01-15';document.querySelector('#as-of-context').open=true;document.querySelector('#date-context').hidden=false;document.querySelector('#close-session-control').hidden=true");
