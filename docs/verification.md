@@ -88,9 +88,10 @@ volatility of 0.6 and no elections is valued by the joint lattice, which
 branches, at 3 300.380132980117363 as an uncut twin, and each binding of a
 shared January counts exactly 15/31 and 16/31 of that value; a risk job gives
 each binding exactly its days' share of the twin's base, up and down values, up
-differing from down. No rounding tolerance is used. The split read, the preview
-and the write ask one restatement check, `trading.gas_swing_restatement_refusal`,
-on the amendment's own terms: the successor taking the other side of the gas now
+differing from down. No rounding tolerance is used. The preview and the write
+ask one restatement check, `trading.gas_swing_restatement_refusal`, on the
+amendment's own terms (the split read names the budgets the period's structure
+allows, whatever the terms): the successor taking the other side of the gas now
 refuses with `gas_amendment_swing_shared` on `physicalSides` at the preview as
 at the write. In the risk job at the 31 January frame, the blocked January's
 kept binding names each of its 15 unassessed days with the reason
@@ -106,6 +107,33 @@ missing assessment; and that successor's decided January read
 joint lattice already handled marks on a peer's days; with the peer's open days
 left unmarked as a mutation, it fails there, the kept binding's position being
 unavailable for `exercise_marks`.
+
+After a third review, a native preview of an amendment sharing the January with
+a daily minimum of `1,000` refuses with `swing_right` on `dailyMinimum`, as the
+same amendment stating shares does, and the native writer's amendment refusal
+returns none for it, leaving it to the right's writer, which asks the same
+definition of a well-formed quantity (`trading.gas_swing_malformed_quantity`).
+The ticket's preview and amendment refuse it on `swing_daily_min` with or without
+a shared budget. The writer's restatement check refuses a swing source with no
+last day on `physicalSides`; the native preview and the ticket refuse such a
+source first as an incomplete term (`gas_input`). A successor that raises the
+maximum or drops the right refuses on `swingRights` and one on a source from 16
+to 24 January on `physicalSides`; a native preview naming another definition
+revision, another gas setup or an exercise right refuses on
+`definitionRevisionId`, `gasSetupId` or `exerciseRights`, and the ticket's
+amendment naming another definition revision on `definitionRevisionId`. The
+split read is not a restatement check: its `budgets` names what the period's
+structure allows. With January volatility 0.6 and the successor at 3.05, both
+bindings value the shared January at 2 502.352925015809222, strictly between
+twins of January at 3 (3 300.380132980117363) and at 3.05
+(1 749.888429145629038), and count 15/31 and 16/31 of it. Before these fixes,
+on `8aa14a5e`: the native preview with `1,000` failed with a server error and
+the writer's amendment refusal raised `22P02`; the source with no last day
+passed the restatement check; and the new field refusals already held, pinning
+that behaviour. The priced volatile check passed there too; valuing a peer's
+open days at the binding's own price as a mutation fails it, the kept binding
+valuing the January at 3 300.380132980117363 and the successor at
+1 749.888429145629038.
 
 Before the change the new API check failed where a cut January stating nothing
 was refused with D503's `gas_amendment_swing_split` on `keptSwingPeriod`, and

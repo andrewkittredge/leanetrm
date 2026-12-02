@@ -570,9 +570,10 @@ and the binding's share. Once a deadline in the period passes without an
 election on any binding, the period is unassessed on all of them: no value or
 share is counted, and each binding's days of it count as unassessed, each named
 with the reason `shared_period_unassessed`, so a cut trade can report more
-unassessed days than an uncut one. The preview, the split read and the
-amendment apply the same restatement check and refuse a successor that does not
-restate the right with `gas_amendment_swing_shared`, naming the field.
+unassessed days than an uncut one. The preview and the amendment apply the same
+restatement check and refuse a successor that does not restate the right with
+`gas_amendment_swing_shared`, naming the field; the split read offers the budgets
+the period's structure allows, whatever the terms.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves

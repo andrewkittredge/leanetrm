@@ -745,7 +745,8 @@ profile's lifecycle and explicit no-discounting policy are unchanged.
   period (`budgets`, D507): `stated` and `shared` for a period the binding cut
   now holds under the right's own limits, `shared` alone for a period already
   shared (`cut.shared`) and `stated` alone for one an earlier amendment divided
-  by statements. Where `shared` is offered the section asks how the cut period
+  by statements. `budgets` lists what the period's structure allows, not whether
+  the current terms restate the right. Where `shared` is offered the section asks how the cut period
   is held, with neither choice selected, and sends nothing until one is chosen;
   the statement fields and the suggestion appear only once statements are
   chosen. A shared budget sends `swingSplit: {periodFrom, shared: true}`, and
@@ -755,8 +756,8 @@ profile's lifecycle and explicit no-discounting policy are unchanged.
   amendment can be made from that choice alone. An amendment that states shares
   and shares the budget, or neither, refuses with `gas_amendment_swing_budget`;
   one whose successor does not restate the cut right refuses with
-  `gas_amendment_swing_shared` on the field that differs, in the split read, the
-  preview and the amendment alike.
+  `gas_amendment_swing_shared` on the field that differs, in the preview and the
+  amendment alike.
 - There is one gas ticket. A single-point trade opens as the composition of one
   physical side it is: `physical-1` with its retained path, term, direction,
   quantity and basis; `cash-1`, paid by the side that receives the gas; and,

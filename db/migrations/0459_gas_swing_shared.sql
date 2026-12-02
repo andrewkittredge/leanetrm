@@ -110,8 +110,19 @@ LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
   'bindings',jsonb_agg(DISTINCT k.instrument_id)) FROM kept k HAVING count(*)>0
 $$;
 
+-- The first of a swing right's quantity terms that its writer does not admit, or null: the planning step and daily limits
+-- always, and the totals when given, each a JSON string of a nonnegative decimal. The writer refuses by this field, and the
+-- restatement check below leaves a malformed term to it (D507).
+CREATE FUNCTION trading.gas_swing_malformed_quantity(term jsonb) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
+ SELECT k FROM unnest(ARRAY['planningStep','dailyMinimum','dailyMaximum','totalMinimum','totalMaximum']) WITH ORDINALITY u(k,n)
+ WHERE NOT(k IN('totalMinimum','totalMaximum') AND term->>k IS NULL)
+  AND(jsonb_typeof(term->k) IS DISTINCT FROM 'string' OR(term->>k ~ '^(0|[1-9][0-9]{0,23})([.][0-9]{1,18})?$') IS NOT TRUE)
+ ORDER BY n LIMIT 1
+$$;
+
 -- Why the successor of an amendment that shares a cut period does not restate the cut right, or null (D507). It is read
--- from the amendment's own terms, so the split read, the preview and the write all apply this one check:
+-- from the amendment's own terms, so the preview and the write apply this one check:
 --   swingRights: the right's holder, daily minimum and maximum, planning step, limit period, totals and basis, changed-day
 --     count and rule, quantity policy, planning and deadline rules and lead, and pricing model, day count, numerical policy
 --     and marks convention, with no first period of its own;
@@ -137,7 +148,10 @@ BEGIN
  IF EXISTS(SELECT 1 FROM trading.gas_exercise_rights x WHERE(x.catalog_id,x.instrument_id)=(catalog,r.instrument_id))
   OR jsonb_typeof(body->'exerciseRights')='array' AND jsonb_array_length(body->'exerciseRights')>0
  THEN RETURN jsonb_build_object('code','gas_amendment_swing_shared','field','exerciseRights');END IF;
- IF jsonb_typeof(term) IS DISTINCT FROM 'object' OR nullif(term->'firstPeriod','null') IS NOT NULL
+ IF jsonb_typeof(term) IS DISTINCT FROM 'object' THEN RETURN jsonb_build_object('code','gas_amendment_swing_shared','field','swingRights');END IF;
+ -- A malformed quantity is the right's writer's to refuse, by its field, as without a shared budget.
+ IF trading.gas_swing_malformed_quantity(term) IS NOT NULL THEN RETURN NULL;END IF;
+ IF nullif(term->'firstPeriod','null') IS NOT NULL
   OR(term->>'holder',term->>'limitPeriod',term->>'totalBasis',term->>'countRule',term->>'planRule',term->>'deadlineRule',term->>'leadHours')
    IS DISTINCT FROM(r.holder,r.limit_period,r.total_basis,r.count_rule,r.plan_rule,r.time_rule,r.lead_hours::text)
   OR term->>'changeCount' IS DISTINCT FROM r.change_count::text
@@ -158,7 +172,7 @@ BEGIN
   OR(source->>'pipeline',source->>'zone',source->>'deliveryPoint',source->>'product',source->>'quantityBasis',source->>'quantityPolicy')
    IS DISTINCT FROM(a.pipeline_code::text,a.zone_code::text,a.point_code::text,a.product_code::text,a.quantity_basis,a.quantity_policy)
   OR(source->>'quantity')::numeric IS DISTINCT FROM a.independent_quantity OR base IS DISTINCT FROM kept_quantity
-  OR(source->>'deliveryFrom')::date IS DISTINCT FROM effective OR last_day<period_end
+  OR(source->>'deliveryFrom')::date IS DISTINCT FROM effective OR last_day IS NULL OR last_day<period_end
   OR last_day>period_end AND(r.limit_period='term' OR date_trunc('month',period_end+1)=date_trunc('month',period_end))
  THEN RETURN jsonb_build_object('code','gas_amendment_swing_shared','field','physicalSides');END IF;
  IF(body->>'definitionRevisionId')::uuid IS DISTINCT FROM a.definition_revision_id
@@ -169,7 +183,8 @@ BEGIN
 END$$;
 
 -- The first refusal of a running amendment's swing statements and budget choice for the period it cuts, read from its
--- terms, or null: the split read, the preview and the write all ask this.
+-- terms, or null; with a shared budget chosen, also the restatement check. The preview and the write ask this of the
+-- amendment's terms; the split read asks it of terms that choose no budget.
 CREATE FUNCTION trading.gas_swing_amendment_refusal(catalog uuid,trade uuid,effective date,cut jsonb,body jsonb) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT coalesce(trading.gas_swing_budget_refusal(cut,body->'keptSwingPeriod',body->'swingRights'->0,
@@ -192,8 +207,9 @@ BEGIN
   coalesce(root.period_from,(cut->>'periodStart')::date));
 END$$;
 
--- The split read also names the budgets the amendment may choose, refuses as the amendment would and, where the period may
--- be shared, gives the shared period the preview values.
+-- The split read also names the budgets the period's structure allows the amendment to choose, not whether its terms restate
+-- the right, refuses the terms' statements as the amendment would and, where the period may be shared, gives the shared
+-- period the preview values.
 DROP FUNCTION security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb,jsonb);
 CREATE FUNCTION security.gas_swing_split(catalog uuid,trade uuid,expected integer,binding uuid,valuation timestamptz,effective date,body jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog SET jit=off AS $$
@@ -213,6 +229,7 @@ DO $access$BEGIN
  ALTER FUNCTION trading.gas_swing_shared_days(uuid,uuid,integer) OWNER TO openetrm_security_owner;
  ALTER FUNCTION trading.gas_swing_budgets(jsonb) OWNER TO openetrm_security_owner;
  ALTER FUNCTION trading.gas_swing_budget_refusal(jsonb,jsonb,jsonb,jsonb,jsonb) OWNER TO openetrm_security_owner;
+ ALTER FUNCTION trading.gas_swing_malformed_quantity(jsonb) OWNER TO openetrm_security_owner;
  ALTER FUNCTION trading.gas_swing_restatement_refusal(uuid,uuid,date,jsonb,jsonb) OWNER TO openetrm_security_owner;
  ALTER FUNCTION trading.gas_swing_amendment_refusal(uuid,uuid,date,jsonb,jsonb) OWNER TO openetrm_security_owner;
  ALTER FUNCTION trading.save_gas_swing_shared(uuid,uuid,integer,date,jsonb) OWNER TO openetrm_security_owner;
@@ -220,7 +237,8 @@ DO $access$BEGIN
  ALTER FUNCTION security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb) OWNER TO openetrm_security_owner;
  REVOKE ALL ON FUNCTION trading.gas_swing_shared_days(uuid,uuid,integer),trading.gas_swing_budgets(jsonb),
   trading.gas_swing_budget_refusal(jsonb,jsonb,jsonb,jsonb,jsonb),trading.save_gas_swing_shared(uuid,uuid,integer,date,jsonb),
-  trading.gas_swing_restatement_refusal(uuid,uuid,date,jsonb,jsonb),trading.gas_swing_amendment_refusal(uuid,uuid,date,jsonb,jsonb),
+  trading.gas_swing_malformed_quantity(jsonb),trading.gas_swing_restatement_refusal(uuid,uuid,date,jsonb,jsonb),
+  trading.gas_swing_amendment_refusal(uuid,uuid,date,jsonb,jsonb),
   trading.gas_swing_shared_proposal(uuid,uuid,integer,date,jsonb),
   security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb) FROM PUBLIC;
  GRANT EXECUTE ON FUNCTION security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb) TO openetrm_runtime;
@@ -287,8 +305,16 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
    WHERE(e.catalog_id,e.trade_id)=(catalog,trade)
    WINDOW chain AS (PARTITION BY e.instrument_id,e.day ORDER BY e.revision)$a$))),
   -- A successor's first period held in a shared budget takes no standalone totals at admission; its booking work counts the
-  -- right's changed days there and leaves totals to the budget (D507).
+  -- right's changed days there and leaves totals to the budget (D507). Its quantity terms are admitted by the one definition
+  -- the restatement check also asks.
   ('trading.save_gas_swing(uuid,uuid,uuid,jsonb,timestamp with time zone)','624fc0bedab37ce55f171e91a5209d65b91b146ef7fa93abcd193e760a8e9618',jsonb_build_array(
+    jsonb_build_array($b$ FOREACH key IN ARRAY ARRAY['planningStep','dailyMinimum','dailyMaximum','totalMinimum','totalMaximum'] LOOP
+  IF key IN('totalMinimum','totalMaximum') AND term->>key IS NULL THEN CONTINUE;END IF;
+  IF jsonb_typeof(term->key) IS DISTINCT FROM 'string' OR (term->>key ~ '^(0|[1-9][0-9]{0,23})([.][0-9]{1,18})?$') IS NOT TRUE
+  THEN RAISE EXCEPTION 'swing_right' USING DETAIL=jsonb_build_object('field',key)::text;END IF;
+ END LOOP;$b$,
+     $a$ key=trading.gas_swing_malformed_quantity(term);
+ IF key IS NOT NULL THEN RAISE EXCEPTION 'swing_right' USING DETAIL=jsonb_build_object('field',key)::text;END IF;$a$),
     jsonb_build_array($b$first_group boolean;length integer;$b$,$a$first_group boolean;first_shared boolean;length integer;$a$),
     jsonb_build_array($b$'countRule','quantityPolicy','firstPeriod'];$b$,$a$'countRule','quantityPolicy','firstPeriod','firstShared'];$a$),
     jsonb_build_array($b$ first_period=nullif(term->'firstPeriod','null');$b$,

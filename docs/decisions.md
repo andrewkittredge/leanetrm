@@ -10251,7 +10251,10 @@ only its own days.
 
 The ticket asks how the cut period is held, offering the budgets the split read
 names (`budgets`) with none selected, shows the statement fields only once
-statements are chosen and, for a shared budget, says how it is valued.
+statements are chosen and, for a shared budget, says how it is valued. The split
+read's `budgets` lists what the period's structure allows, not whether the
+amendment's current terms restate the right: the preview and the amendment
+enforce the restatement.
 
 Refusals selected by the owner on 2026-12-02. Each refuses with a structured
 error:
@@ -10267,8 +10270,8 @@ error:
   (`gas_amendment_swing_shared`): the period offers statements only, as in D503.
 - A successor that does not restate the cut right unchanged, as the one
   restatement check (`trading.gas_swing_restatement_refusal`) compares the
-  amendment's terms with the cut right, for the split read, the preview and the
-  write alike: the swing right's holder, daily minimum and maximum, planning
+  amendment's terms with the cut right, for the preview and the write alike: the
+  swing right's holder, daily minimum and maximum, planning
   step, limit period, totals and total basis, changed-day count and count rule,
   quantity policy, planning rule, deadline rule and lead, and its pricing model,
   day count, numerical policy and marks convention, with no first period of its
@@ -10279,7 +10282,9 @@ error:
   later day of the period's month (`physicalSides`); the definition revision, so
   the same valuation assignment (`definitionRevisionId`); and the gas setup
   (`gasSetupId`), each refusing with `gas_amendment_swing_shared` on that
-  field. One valuation of one
+  field. A malformed quantity of the right is left to the right's own refusal by
+  its field (`swing_right`), as without a shared budget, and a swing source with
+  no last day holds no day of the period (`physicalSides`). One valuation of one
   budget needs the same right, curve and held reference quantity on every day;
   a successor that reshapes or drops the right, or holds other days, states
   shares instead. Its cash terms, such as a fixed price, and the right's covered
