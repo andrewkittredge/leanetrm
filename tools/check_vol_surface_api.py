@@ -779,13 +779,14 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         publish_choices(original, changed['id'])
         c.call('profile', {'profile': 'trader'})
 
-    # D507 Increment 1 end-to-end HTTP checks: editor saves draft without ReadTrades, approver publishes atomically with
-    # required absolute shock default and records a dated 0.02 revision without ReadTrades, D375 historical cutoff preserves
-    # 0.01, and trader fits under 0.02 driving D408 analytics without hardcoding 0.01.
+    # D507 Increment 1 end-to-end HTTP checks on 2026-10-14 (leaving 2026-10-16 single-definition for downstream browser suites):
+    # editor saves draft without ReadTrades, approver publishes atomically with required absolute shock default and records a dated
+    # 0.02 revision without ReadTrades, D375 historical cutoff preserves 0.01, D238 fit retry survives shock-default change, trader
+    # fits under 0.02 driving D408 analytics without hardcoding 0.01, and omitting surfaceDefinition with two definitions returns definitionRequired.
     fresh_scenario()
-    target_at = frame['at']
+    target_at = '2026-10-14T16:00:00Z'
     def session_frame():
-        return next(f for f in c.call('workspace')['frames'] if f['at'] == target_at and not f.get('close'))
+        return next(f for f in c.call('workspace')['frames'] if f['at'].replace('+00:00', 'Z') == target_at and not f.get('close'))
 
     c.call('profile', {'profile': 'editor'})
     editor_frame = session_frame()
@@ -824,6 +825,8 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
           and desk_pub['state'] == 'published' and desk_pub['shockDefault']['default'] == {'basis': 'absolute', 'amount': '0.01'},
           (no_shock, desk_pub))
 
+    c.call('profile', {'profile': 'approver'})
+    approver_frame = session_frame()
     desk_owner = {'catalogId': catalog, 'definitionId': desk_id, 'version': 1}
     setup_before = c.call('vol-surface-shock-defaults/setup', {'snapshotId': approver_frame['id'], 'owners': [desk_owner]})
     ctx_at_001 = setup_before['context']
@@ -846,16 +849,18 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
           (setup_before, rev2, setup_after, historical_read_001))
 
     c.call('profile', {'profile': 'trader'})
-    frame = session_frame()
+    day14_frame = session_frame()
     desk_sel = {'id': desk_id, 'version': 1}
-    desk_unfitted = read(surface_definition=desk_sel)
-    check('read for desk definition offers active 0.02 volatility bump and refuses 0.01 bump on fit',
+    desk_unfitted = read(snapshot=day14_frame['id'], surface_definition=desk_sel)
+    check('read for desk definition offers active 0.02 volatility bump and refuses 0.01 bump on fresh fit',
           desk_unfitted['state'] == 'notFitted' and desk_unfitted['sensitivities']['offered']['volatilityBump'] == '0.02'
-          and fit(surface_definition=desk_sel, sensitivities=SENSITIVITIES, expected=422)['code'] == 'vol_surface_shock_default_mismatch',
+          and fit(snapshot=day14_frame['id'], surface_definition=desk_sel, sensitivities=SENSITIVITIES, expected=422)['code'] == 'vol_surface_shock_default_mismatch',
           desk_unfitted['sensitivities'])
-    desk_fit_job = fit(surface_definition=desk_sel, sensitivities={**SENSITIVITIES, 'volatilityBump': '0.02'})
+    desk_fit_req_id = str(uuid4())
+    desk_fit_job = fit(snapshot=day14_frame['id'], request=desk_fit_req_id, surface_definition=desk_sel, sensitivities={**SENSITIVITIES, 'volatilityBump': '0.02'})
     run_worker()
-    desk_fitted = read(surface_definition=desk_sel)
+    desk_fitted = read(snapshot=day14_frame['id'], surface_definition=desk_sel)
+    frame = next(f for f in c.call('workspace')['frames'] if f['at'].startswith(DAY) and not f.get('close'))
     default_fitted = read()
     check('fit under 0.02 default shock completes with 0.02 D408 analytics bump and distinct revision from 0.01 default',
           desk_fitted['state'] == 'fitted' and desk_fitted['job']['id'] == desk_fit_job['jobId']
@@ -865,6 +870,24 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
           and desk_fitted['surface']['sensitivities']['volatilityBump'] == '0.02'
           and default_fitted['surface']['sensitivities']['volatilityBump'] == '0.01',
           (desk_fitted['shockDefault'], desk_fitted['surface']['sensitivities'], default_fitted['surface']['sensitivities']))
+
+    # D238 HTTP fit retry after a subsequent shock-default revision (0.03) still returns desk_fit_job; mismatched payload conflicts (409).
+    c.call('profile', {'profile': 'approver'})
+    approver_frame = session_frame()
+    setup_rev2 = c.call('vol-surface-shock-defaults/setup', {'snapshotId': approver_frame['id'], 'owners': [desk_owner]})
+    c.call('vol-surface-shock-defaults/record', {
+        'context': setup_rev2['context'], 'asOf': approver_frame['at'],
+        'command': {'requestId': str(uuid4()), 'owner': desk_owner, 'expectedRevision': 2,
+                    'default': {'basis': 'absolute', 'amount': '0.03'}, 'effectiveAt': approver_frame['at'], 'reason': 'Subsequent bump update'}
+    })
+    c.call('profile', {'profile': 'trader'})
+    day14_frame = session_frame()
+    frame = next(f for f in c.call('workspace')['frames'] if f['at'].startswith(DAY) and not f.get('close'))
+    replayed_002 = fit(snapshot=day14_frame['id'], request=desk_fit_req_id, surface_definition=desk_sel, sensitivities={**SENSITIVITIES, 'volatilityBump': '0.02'})
+    conflict_003 = fit(snapshot=day14_frame['id'], request=desk_fit_req_id, surface_definition=desk_sel, sensitivities={**SENSITIVITIES, 'volatilityBump': '0.03'}, expected=409)
+    check('D238 HTTP fit retry survives subsequent 0.03 shock-default revision while mismatched payload under same requestId conflicts (409)',
+          replayed_002['jobId'] == desk_fit_job['jobId'] and conflict_003['code'] == 'risk_job_conflict',
+          (desk_fit_job, replayed_002, conflict_003))
 
     # The fitter loses PublishMarketData after submitting and before the worker runs; this also restores the trader's own roles.
     revoked = fit(product=UNFITTED)

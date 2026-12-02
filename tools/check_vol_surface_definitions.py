@@ -336,8 +336,8 @@ try:
           and [r['revision'] for r in hist_p2['revisions']] == [3, 2, 1] and hist_p2['hasMore'] is False)
 
     # 6. Fit submission pinning, worker attempt fencing, and refit after dated default shock revision.
-    def fit_frame(ctx):
-        return {'contextId': ctx, 'id': str(uuid4()), 'at': frame_at, 'observationIds': pins, 'curveContracts': {},
+    def fit_frame(ctx, frame_id=None):
+        return {'contextId': ctx, 'id': frame_id or str(uuid4()), 'at': frame_at, 'observationIds': pins, 'curveContracts': {},
                 'frozenObservationIds': [], 'businessDate': day, 'sourceInputs': None, 'resolvesLatestCorrection': False,
                 'source': {'definitionRevisionId': manifest['revisionId'], 'referenceCatalogId': ref_catalog, 'referenceRevisionId': ref_revision}}
 
@@ -451,6 +451,65 @@ try:
           as_user_refused('trader',
               f"PERFORM security.read_vol_surface('{catalog}','{manifest['revisionId']}',{jlit(product_on)},'{day}','{MODEL}',NULL,'{frame_at}'::timestamptz,{legacy_pins_sql},'{def_id}',2)",
               'vol_surface_definition_source', prefix=scope(ctx_after_fit2)))
+
+    # Finding #1: omitting surfaceDefinition when multiple distinct definitions exist (legacy + nymex_on_alt) refuses rather than choosing arbitrarily.
+    check('reading without surfaceDefinition refuses with vol_surface_definition_ambiguous when both legacy and defined surfaces exist',
+          as_user_refused('trader',
+              f"PERFORM security.read_vol_surface('{catalog}','{manifest['revisionId']}',{jlit(product_on)},'{day}','{MODEL}',NULL,'{frame_at}'::timestamptz,{legacy_pins_sql},NULL,NULL)",
+              'vol_surface_definition_ambiguous', prefix=scope(ctx_after_fit2)))
+
+    # Finding #2: D238 replay of submit_vol_surface_fit survives a subsequent shock-default revision; conflict still refuses; fresh stale fails.
+    replay_op, replay_frame_id = str(uuid4()), str(uuid4())
+    req_002 = alt_request(alt_shock2, 2, '0.02')
+    job_r = json.loads(as_user('trader', scope(ctx_after_fit2) +
+        f"SELECT risk.submit_vol_surface_fit('{catalog}','{replay_op}','{ctx_after_fit2}','{manifest['revisionId']}','{frame_at}',{jlit(req_002)},{jlit(fit_frame(ctx_after_fit2, replay_frame_id))})::text;"))
+    alt_rev3 = json.loads(as_user('approver',
+        f"SELECT security.record_vol_surface_shock_default('{catalog}','{ctx_after_fit2}','{frame_at}'::timestamptz,"
+        f"{jlit({'requestId': str(uuid4()), 'owner': alt_owner, 'expectedRevision': 2, 'default': {'basis': 'absolute', 'amount': '0.03'}, 'effectiveAt': frame_at, 'reason': 'Triple vol bump'})})::text;"))
+    ctx_after_rev3 = capture('trader')
+    replay_lookup = json.loads(as_user('trader', scope(ctx_after_rev3) +
+        f"SELECT risk.vol_surface_fit_replay('{catalog}','{replay_op}')::text;", end='ROLLBACK'))
+    job_r_replay = json.loads(as_user('trader', scope(ctx_after_rev3) +
+        f"SELECT risk.submit_vol_surface_fit('{catalog}','{replay_op}','{ctx_after_rev3}','{manifest['revisionId']}','{frame_at}',{jlit(req_002)},{jlit(fit_frame(ctx_after_rev3, replay_frame_id))})::text;"))
+    req_003 = alt_request(alt_rev3['id'], 3, '0.03')
+    check('D238 fit retry survives a later shock-default revision while mismatched payload conflicts and fresh stale refuses',
+          replay_lookup['summary']['jobId'] == job_r['jobId']
+          and replay_lookup['request']['shockDefault']['amount'] == '0.02'
+          and job_r_replay['jobId'] == job_r['jobId']
+          and as_user_refused('trader',
+              f"PERFORM risk.submit_vol_surface_fit('{catalog}','{replay_op}','{ctx_after_rev3}','{manifest['revisionId']}','{frame_at}',{jlit(req_003)},{jlit(fit_frame(ctx_after_rev3, replay_frame_id))})",
+              'risk_job_conflict', prefix=scope(ctx_after_rev3))
+          and as_user_refused('trader',
+              f"PERFORM risk.submit_vol_surface_fit('{catalog}','{uuid4()}','{ctx_after_rev3}','{manifest['revisionId']}','{frame_at}',{jlit(req_002)},{jlit(fit_frame(ctx_after_rev3))})",
+              'vol_surface_shock_default_stale', prefix=scope(ctx_after_rev3)),
+          (replay_lookup, job_r_replay))
+
+    # Finding #3: unconditional volatilityBump check on admission and worker finish (missing or mismatched bump is refused).
+    req_no_bump = {**req_003, 'sensitivities': {'policy': 'synthetic_selection'}}
+    check('submit_vol_surface_fit refuses missing volatilityBump unconditionally',
+          as_user_refused('trader',
+              f"PERFORM risk.submit_vol_surface_fit('{catalog}','{uuid4()}','{ctx_after_rev3}','{manifest['revisionId']}','{frame_at}',{jlit(req_no_bump)},{jlit(fit_frame(ctx_after_rev3))})",
+              'vol_surface_shock_default_mismatch', prefix=scope(ctx_after_rev3)))
+    held_r = json.loads(worker("SELECT risk.claim(30,'synthetic_def_engine_v1')::text;"))
+    assert held_r['jobId'] == job_r['jobId']
+    bad_surf_mismatch = {'synthetic': 'mismatch', 'sensitivities': {'policy': 'synthetic_selection', 'volatilityBump': '0.01'}, 'expiries': [], 'series': []}
+    bad_surf_nobump = {'synthetic': 'nobump', 'sensitivities': {'policy': 'synthetic_selection'}, 'expiries': [], 'series': []}
+    finish_mismatch_sql = f"PERFORM risk.finish_vol_surface_fit('{held_r['jobId']}','{held_r['leaseToken']}',{legacy_pins_sql},{jlit(bad_surf_mismatch)},'{digest(bad_surf_mismatch)}',{jlit(measures)})"
+    finish_nobump_sql = f"PERFORM risk.finish_vol_surface_fit('{held_r['jobId']}','{held_r['leaseToken']}',{legacy_pins_sql},{jlit(bad_surf_nobump)},'{digest(bad_surf_nobump)}',{jlit(measures)})"
+    check('finish_vol_surface_fit refuses surface whose volatilityBump omits or contradicts the pinned shock default',
+          query(f"SET SESSION AUTHORIZATION synthetic_def_worker;BEGIN;"
+                f"{rejection(finish_mismatch_sql, 'vol_surface_input')}"
+                f"{rejection(finish_nobump_sql, 'vol_surface_input')}"
+                f"ROLLBACK;") is not None)
+    # Also verify risk.vol_surface_fit_job refuses ambiguity when two definitions have jobs at the same location.
+    job_def1 = json.loads(as_user('trader', scope(ctx_after_rev3) +
+        f"SELECT risk.submit_vol_surface_fit('{catalog}','{uuid4()}','{ctx_after_rev3}','{manifest['revisionId']}','{frame_at}',"
+        f"{jlit(fit_request(1, shock_rev4_id, 4, '0.02'))},"
+        f"{jlit(fit_frame(ctx_after_rev3))})::text;"))
+    check('risk.vol_surface_fit_job refuses with vol_surface_definition_ambiguous when multiple definitions have jobs and surfaceDefinition is omitted',
+          job_def1['jobId'] is not None and as_user_refused('trader',
+              f"PERFORM risk.vol_surface_fit_job('{catalog}','{manifest['revisionId']}',{jlit(product_on)},'{day}','{MODEL}',NULL,'{frame_at}'::timestamptz,{legacy_pins_sql},NULL,NULL)",
+              'vol_surface_definition_ambiguous', prefix=scope(ctx_after_rev3)))
 
 finally:
     if startup_attempted:

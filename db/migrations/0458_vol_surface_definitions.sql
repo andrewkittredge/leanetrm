@@ -761,7 +761,7 @@ BEGIN
   OR d.revision IS DISTINCT FROM(job.request#>>'{shockDefault,revision}')::integer
   OR d.basis IS DISTINCT FROM(job.request#>>'{shockDefault,basis}')
   OR trim_scale(d.amount)::text IS DISTINCT FROM(job.request#>>'{shockDefault,amount}')
-  OR(job.request->'sensitivities' ? 'volatilityBump' AND job.request->'sensitivities'->>'volatilityBump' IS DISTINCT FROM trim_scale(d.amount)::text)
+  OR job.request->'sensitivities'->>'volatilityBump' IS DISTINCT FROM trim_scale(d.amount)::text
  THEN RAISE EXCEPTION 'risk_job_input'; END IF;
  RETURN jsonb_build_object(
   'definition',jsonb_build_object('id',v.definition_id,'version',v.version,'code',def_row.code,'name',v.name,
@@ -807,6 +807,11 @@ BEGIN
   OR(sdef.reference_catalog_id,sdef.reference_revision_id,sdef.product_code)<>(p.catalog_id,p.revision_id,p.code)
   OR sdef.model_id<>model OR sdef.solver_policy<>policy
   OR sdefault.effective_at IS NOT NULL AND sdefault.effective_at>record_vol_surface_revision.valuation_at
+  OR surface->'sensitivities'->>'volatilityBump' IS DISTINCT FROM trim_scale(sdefault.amount)::text
+  OR(surface ? 'surfaceDefinition' AND surface->'surfaceDefinition'<>'null'::jsonb
+   AND(surface#>>'{surfaceDefinition,id}' IS DISTINCT FROM sdef.definition_id::text OR surface#>>'{surfaceDefinition,version}' IS DISTINCT FROM sdef.version::text))
+  OR(surface ? 'shockDefault' AND surface->'shockDefault'<>'null'::jsonb
+   AND(surface#>>'{shockDefault,revisionId}' IS DISTINCT FROM sdefault.id::text OR surface#>>'{shockDefault,amount}' IS DISTINCT FROM trim_scale(sdefault.amount)::text))
  THEN RAISE EXCEPTION 'vol_surface_input' USING ERRCODE='P0001'; END IF;
  PERFORM pg_advisory_xact_lock(730849102);
  SELECT * INTO command FROM trading.vol_surface_commands c WHERE(c.catalog_id,c.request_id)=(catalog,request);
@@ -849,6 +854,30 @@ BEGIN
  END IF;
  INSERT INTO trading.vol_surface_commands VALUES(catalog,request,actor,frame,revision,outcome);
  RETURN outcome;
+END$$;
+
+CREATE FUNCTION risk.vol_surface_fit_replay(catalog uuid,operation uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE c security.request_contexts;job risk.jobs;
+BEGIN
+ PERFORM 1 FROM security.epoch FOR SHARE;
+ SELECT * INTO c FROM security.request_contexts WHERE backend_pid=pg_backend_pid() AND transaction_id=pg_current_xact_id_if_assigned()
+  AND runtime_login=session_user AND expires_at>clock_timestamp();
+ IF c.id IS NULL OR NOT security.has_permission('PublishMarketData') OR NOT security.trading_access(catalog,'ReadTrades')
+  OR NOT security.market_access(catalog,'ReadMarketData') OR EXISTS(SELECT 1 FROM security.principals x WHERE x.id=c.actor_id AND x.kind='agent')
+ THEN RAISE EXCEPTION 'risk_job_denied' USING ERRCODE='42501'; END IF;
+ IF operation IS NULL OR operation='00000000-0000-0000-0000-000000000000'::uuid THEN RAISE EXCEPTION 'risk_job_input'; END IF;
+ SELECT j.* INTO job FROM risk.jobs j
+  WHERE(j.tenant_id,j.workspace_id,j.actor_id,j.request_id)=(c.tenant_id,c.workspace_id,c.actor_id,operation);
+ IF NOT FOUND THEN
+  SELECT j.* INTO job FROM risk.vol_surface_fit_requests q JOIN risk.jobs j ON j.id=q.job_id
+   WHERE(q.tenant_id,q.workspace_id,q.actor_id,q.request_id)=(c.tenant_id,c.workspace_id,c.actor_id,operation);
+ END IF;
+ IF job.id IS NULL THEN RETURN NULL; END IF;
+ IF job.catalog_id IS DISTINCT FROM catalog OR job.request->>'convention' IS DISTINCT FROM 'vol_surface_fit_v1' THEN
+  RAISE EXCEPTION 'risk_job_conflict';
+ END IF;
+ RETURN jsonb_build_object('summary',risk.summary(job),'request',job.request);
 END$$;
 
 CREATE OR REPLACE FUNCTION risk.submit_vol_surface_fit(catalog uuid,operation uuid,context uuid,revision uuid,valuation_at timestamptz,request jsonb,frame jsonb)
@@ -929,19 +958,8 @@ BEGIN
  IF(sdef.reference_catalog_id,sdef.reference_revision_id,sdef.product_code)<>(p.catalog_id,p.revision_id,p.code)
   OR sdef.model_id<>request->>'model' OR sdef.solver_policy<>request->>'solverPolicy'
  THEN RAISE EXCEPTION 'risk_job_input'; END IF;
- -- Verify the pinned shock default is the active revision for this definition at (valuation_at, context).
- shock_owner.catalog_id=catalog;shock_owner.definition_id=def_id;shock_owner.definition_version=def_version;
- SELECT (k.d).* INTO active_shock FROM market_data.known_vol_surface_shock_defaults(catalog,context,shock_owner) k
-  WHERE(k.d).effective_at IS NULL OR(k.d).effective_at<=valuation_at
-  ORDER BY(k.d).revision DESC LIMIT 1;
- IF active_shock.id IS NULL THEN RAISE EXCEPTION 'vol_surface_shock_default_source' USING ERRCODE='42501'; END IF;
- IF active_shock.id IS DISTINCT FROM shock_id OR active_shock.revision IS DISTINCT FROM shock_rev
-  OR active_shock.basis IS DISTINCT FROM shock_basis OR trim_scale(active_shock.amount)::text IS DISTINCT FROM shock_amount
- THEN RAISE EXCEPTION 'vol_surface_shock_default_stale'; END IF;
- IF request->'sensitivities' ? 'volatilityBump'
-  AND request->'sensitivities'->>'volatilityBump' IS DISTINCT FROM trim_scale(active_shock.amount)::text
- THEN RAISE EXCEPTION 'vol_surface_shock_default_mismatch'; END IF;
- -- The request identity is serialized with every risk job's, so it names one job of either kind.
+ -- D238: check exact replay for this request identity BEFORE checking current active shock freshness so retries
+ -- survive subsequent shock-default revisions.
  PERFORM pg_advisory_xact_lock(hashtextextended(c.tenant_id::text||c.workspace_id::text||c.actor_id::text||operation::text,730849136));
  SELECT j.* INTO job FROM risk.jobs j WHERE(j.tenant_id,j.workspace_id,j.actor_id,j.request_id)=(c.tenant_id,c.workspace_id,c.actor_id,operation);
  IF NOT FOUND THEN
@@ -957,6 +975,17 @@ BEGIN
   THEN RAISE EXCEPTION 'risk_job_denied' USING ERRCODE='42501'; END IF;
   RETURN risk.summary(job);
  END IF;
+ -- Fresh admission: verify the pinned shock default is the active revision for this definition at (valuation_at, context).
+ shock_owner.catalog_id=catalog;shock_owner.definition_id=def_id;shock_owner.definition_version=def_version;
+ SELECT (k.d).* INTO active_shock FROM market_data.known_vol_surface_shock_defaults(catalog,context,shock_owner) k
+  WHERE(k.d).effective_at IS NULL OR(k.d).effective_at<=valuation_at
+  ORDER BY(k.d).revision DESC LIMIT 1;
+ IF active_shock.id IS NULL THEN RAISE EXCEPTION 'vol_surface_shock_default_source' USING ERRCODE='42501'; END IF;
+ IF active_shock.id IS DISTINCT FROM shock_id OR active_shock.revision IS DISTINCT FROM shock_rev
+  OR active_shock.basis IS DISTINCT FROM shock_basis OR trim_scale(active_shock.amount)::text IS DISTINCT FROM shock_amount
+ THEN RAISE EXCEPTION 'vol_surface_shock_default_stale'; END IF;
+ IF request->'sensitivities'->>'volatilityBump' IS DISTINCT FROM trim_scale(active_shock.amount)::text
+ THEN RAISE EXCEPTION 'vol_surface_shock_default_mismatch'; END IF;
  -- One admission at a time per key and caller, so two requests sent at once share one job.
  PERFORM pg_advisory_xact_lock(hashtextextended(c.tenant_id::text||c.workspace_id::text||c.actor_id::text||catalog::text||p.catalog_id::text||p.revision_id::text
   ||p.code||'|'||(request->>'businessDate')||'|'||(request->>'model'),730849138));
@@ -1043,6 +1072,18 @@ BEGIN
      AND v.state='published' AND(v.reference_catalog_id,v.reference_revision_id,v.product_code)=(p.catalog_id,p.revision_id,p.code)
      AND v.model_id=model AND security.vol_surface_definition_visible(catalog,surface_definition,surface_version))
   THEN RAISE EXCEPTION 'vol_surface_definition_source' USING ERRCODE='P0001'; END IF;
+ ELSIF(SELECT count(*) FROM(
+   SELECT 1 FROM trading.vol_surface_revisions r
+   WHERE(r.catalog_id,r.reference_catalog_id,r.reference_revision_id,r.product_code,r.effective_on,r.model_id,r.valuation_at)
+    =(catalog,p.catalog_id,p.revision_id,p.code,business_date,model,read_vol_surface.valuation_at)
+    AND r.definition_revision_id=definition
+    AND security.vol_surface_source_visible(catalog,definition,p.catalog_id,p.revision_id)
+    AND security.vol_surface_location_visible(catalog,definition,close,read_vol_surface.valuation_at,pins)
+    AND r.close_id IS NOT DISTINCT FROM close
+    AND NOT EXISTS(SELECT 1 FROM trading.vol_surface_inputs i WHERE(i.catalog_id,i.revision_id)=(r.catalog_id,r.id) AND i.observation_id<>ALL(pins))
+    AND security.trading_visible(r.catalog_id,r.publication_order,r.effective_on::timestamp AT TIME ZONE 'UTC')
+   GROUP BY r.surface_definition_id,r.surface_definition_version) d)>1 THEN
+  RAISE EXCEPTION 'vol_surface_definition_ambiguous' USING ERRCODE='P0001';
  END IF;
  SELECT * INTO head FROM trading.vol_surface_revisions r
   WHERE(r.catalog_id,r.reference_catalog_id,r.reference_revision_id,r.product_code,r.effective_on,r.model_id,r.valuation_at)
@@ -1161,6 +1202,17 @@ BEGIN
  IF security.vol_surface_source_visible(catalog,definition,product_key.catalog_id,product_key.revision_id) IS NOT TRUE
   OR security.vol_surface_location_visible(catalog,definition,close,vol_surface_fit_job.valuation_at,pins) IS NOT TRUE
  THEN RETURN NULL; END IF;
+ IF surface_definition IS NULL AND(SELECT count(*) FROM(
+   SELECT 1 FROM risk.jobs j
+   WHERE j.catalog_id=catalog AND(j.tenant_id,j.workspace_id,j.actor_id)=(c.tenant_id,c.workspace_id,c.actor_id)
+    AND j.revision_id=definition
+    AND j.request->>'convention'='vol_surface_fit_v1' AND j.request->'product'=product
+    AND j.request->>'businessDate'=to_char(business_date,'YYYY-MM-DD') AND j.request->>'model'=model
+    AND j.valuation_at=vol_surface_fit_job.valuation_at AND(j.frame->>'originCloseId')::uuid IS NOT DISTINCT FROM close
+    AND(SELECT array_agg(x::uuid ORDER BY x::uuid) FROM jsonb_array_elements_text(j.frame->'observationIds') x)=(SELECT array_agg(p ORDER BY p) FROM unnest(pins) p)
+   GROUP BY j.request#>>'{surfaceDefinition,id}',j.request#>>'{surfaceDefinition,version}') d)>1 THEN
+  RAISE EXCEPTION 'vol_surface_definition_ambiguous' USING ERRCODE='P0001';
+ END IF;
  SELECT jsonb_build_object('id',j.id,'state',j.state,'errorCode',j.error_code) INTO result FROM risk.jobs j
   WHERE j.catalog_id=catalog AND(j.tenant_id,j.workspace_id,j.actor_id)=(c.tenant_id,c.workspace_id,c.actor_id)
    AND j.revision_id=definition
@@ -1204,6 +1256,7 @@ DO $$DECLARE f regprocedure; BEGIN
   'security.vol_surface_shock_default_status(uuid,uuid)'::regprocedure,
   'risk.read_vol_surface_fit_definition(uuid,uuid)'::regprocedure,
   'trading.record_vol_surface_revision(uuid,uuid,uuid,jsonb,date,text,text,uuid,uuid,timestamp with time zone,uuid[],jsonb,text,uuid,integer,uuid)'::regprocedure,
+  'risk.vol_surface_fit_replay(uuid,uuid)'::regprocedure,
   'risk.submit_vol_surface_fit(uuid,uuid,uuid,uuid,timestamp with time zone,jsonb,jsonb)'::regprocedure,
   'risk.finish_vol_surface_fit(uuid,uuid,uuid[],jsonb,text,jsonb)'::regprocedure,
   'security.read_vol_surface(uuid,uuid,jsonb,date,text,uuid,timestamp with time zone,uuid[],uuid,integer)'::regprocedure,
@@ -1227,6 +1280,7 @@ GRANT EXECUTE ON FUNCTION
  security.vol_surface_shock_default_history(uuid,uuid,timestamp with time zone,jsonb,integer,integer),
  security.record_vol_surface_shock_default(uuid,uuid,timestamp with time zone,jsonb),
  security.vol_surface_shock_default_status(uuid,uuid),
+ risk.vol_surface_fit_replay(uuid,uuid),
  risk.submit_vol_surface_fit(uuid,uuid,uuid,uuid,timestamp with time zone,jsonb,jsonb),
  security.read_vol_surface(uuid,uuid,jsonb,date,text,uuid,timestamp with time zone,uuid[],uuid,integer),
  security.vol_surface_library(uuid,uuid,uuid,uuid,text,text,uuid,timestamp with time zone,uuid[],integer,integer,uuid,integer),

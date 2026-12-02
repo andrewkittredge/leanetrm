@@ -25,7 +25,7 @@ def run_checks(query, manifest):
     observations = query(f"SELECT string_agg(id::text,',' ORDER BY id) FROM(SELECT id FROM market_data.observations WHERE catalog_id='{catalog}' AND observed_at<='{frame_at}' ORDER BY id LIMIT 3)x;").split(',')
     first_inputs, second_inputs = observations[:2], observations[1:]
     # A stored surface states the sensitivity selection it was computed under; these two share one.
-    selection = {'policy': 'synthetic_selection'}
+    selection = {'policy': 'synthetic_selection', 'volatilityBump': '0.01'}
     first_surface, second_surface = {'synthetic': 'first fit', 'sensitivities': selection}, {'synthetic': 'second fit', 'sensitivities': selection}
     first_frame = str(uuid4())
 
@@ -250,11 +250,13 @@ def run_checks(query, manifest):
     check('nothing was recorded by the refused and rolled-back checks', counts() == f"{int(settled.split('|')[0]) + 1}|{int(settled.split('|')[1]) + 1}", counts())
 
     # The selection is an input: the same observations under another selection are another fact, not a conflicting refit.
-    check('a surface that states no sensitivity selection is refused',
+    check('a surface that states no sensitivity selection or mismatched volatilityBump is refused',
           refused(record(uuid4(), first_inputs, {'synthetic': 'first fit'}), 'vol_surface_input')
-          and refused(record(uuid4(), first_inputs, {'synthetic': 'first fit', 'sensitivities': 'synthetic_selection'}), 'vol_surface_input'))
+          and refused(record(uuid4(), first_inputs, {'synthetic': 'first fit', 'sensitivities': 'synthetic_selection'}), 'vol_surface_input')
+          and refused(record(uuid4(), first_inputs, {'synthetic': 'first fit', 'sensitivities': {'policy': 'synthetic_selection'}}), 'vol_surface_input')
+          and refused(record(uuid4(), first_inputs, {'synthetic': 'first fit', 'sensitivities': {'policy': 'synthetic_selection', 'volatilityBump': '0.02'}}), 'vol_surface_input'))
     settled = counts()
-    other_surface = {'synthetic': 'first fit', 'sensitivities': {'policy': 'synthetic_other_selection'}}
+    other_surface = {'synthetic': 'first fit', 'sensitivities': {'policy': 'synthetic_other_selection', 'volatilityBump': '0.01'}}
     reselected = json.loads(query(record(uuid4(), first_inputs, other_surface) + ';'))
     newest = capture()
     check('the same inputs under another sensitivity selection record a new revision, which a later cutoff reads and an earlier one does not',

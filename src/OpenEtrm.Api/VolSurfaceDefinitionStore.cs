@@ -147,6 +147,7 @@ internal sealed class VolSurfaceDefinitionStore(PreviewDatabase database)
         "vol_surface_definition_conflict" => "This volatility surface definition or request changed. Reload it or retry the exact original command.",
         "vol_surface_definition_context" => "Select a certified knowledge cutoff for reading volatility surface definitions.",
         "vol_surface_definition_required" => "Select an exact published volatility surface definition version.",
+        "vol_surface_definition_ambiguous" => "Multiple volatility surfaces exist for this product at this close. Select an explicit surface definition.",
         "vol_surface_definition_source" => "Select a published volatility surface definition that is visible and known at the selected context.",
         "vol_surface_definition_mismatch" => "The selected volatility surface definition does not match this product, model and solver policy.",
         _ => "Supply a valid code, name, exact listed option product, volatility model and matching solver policy."

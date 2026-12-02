@@ -91,6 +91,8 @@ internal static class VolSurfaceDefinitionApiChecks
             if (string.IsNullOrWhiteSpace(VolSurfaceDefinitionStore.Refusal(code)))
                 throw new Exception($"Missing refusal message for '{code}'.");
         }
+        if (string.IsNullOrWhiteSpace(VolSurfaceDefinitionStore.Refusal("vol_surface_definition_ambiguous")))
+            throw new Exception("Missing refusal message for 'vol_surface_definition_ambiguous'.");
         foreach (var code in new[]
         {
             "vol_surface_shock_default_denied", "vol_surface_shock_default_source", "vol_surface_shock_default_context",

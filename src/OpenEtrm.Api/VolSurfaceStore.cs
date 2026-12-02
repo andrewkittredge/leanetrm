@@ -139,21 +139,44 @@ internal static class VolSurfaceStore
         if(defProd.Id("referenceCatalogId")!=manifest.ReferenceCatalogId||defProd.Id("referenceRevisionId")!=manifest.ReferenceRevisionId||
             defProd.Text("code")!=body.Product||defRow.Text("model")!=body.Model||defRow.Text("solverPolicy")!=solverPolicy)
             throw new MarketDataException("vol_surface_definition_mismatch",VolSurfaceDefinitionStore.Refusal("vol_surface_definition_mismatch"));
-        var shockStates=await VolSurfaceShockDefaultStore.ReadActive(connection,manifest.CatalogId,contextId,view.Frame.At,
-            [new VolSurfaceShockOwner(manifest.CatalogId,defId,defVersion)],ct);
-        var activeShock=shockStates.SingleOrDefault()?.Selected
-            ??throw new MarketDataException("vol_surface_shock_default_required",VolSurfaceShockDefaultStore.Refusal("vol_surface_shock_default_required"));
-        // The sensitivity selection (whose volatility bump must match the active surface default shock) and the clock
-        // its one calendar day is counted on are pinned here, with the fit's other inputs.
-        var sensitivities=OptionSurfaceAnalytics.Pin(body.Sensitivities,
-            view.Frame.Close is {} recorded?await CloseConventions.Read(connection,manifest.CatalogId,recorded,ct):null,
-            activeShock.Default.Amount!);
+        var closeConvention=view.Frame.Close is {} recorded?await CloseConventions.Read(connection,manifest.CatalogId,recorded,ct):null;
+        // D238: check whether this request identity already admitted a fit job BEFORE resolving current active shock defaults,
+        // so retrying an unconfirmed submission still receives its original job even if a newer shock revision was recorded meanwhile.
+        JsonNode? replay=null;
+        await using(var replayCmd=ScheduleStore.Command(connection,"SELECT risk.vol_surface_fit_replay($1,$2)::text",manifest.CatalogId,body.RequestId))
+        {
+            if(await replayCmd.ExecuteScalarAsync(ct) is string rawReplay)replay=JsonNode.Parse(rawReplay);
+        }
+        JsonObject shockDefaultNode;
+        string expectedBump;
+        if(replay is not null)
+        {
+            var priorShock=replay["request"]?["shockDefault"]?.AsObject()
+                ??throw new MarketDataException("risk_job_conflict","This request identity already belongs to different risk inputs.");
+            expectedBump=priorShock["amount"]!.GetValue<string>();
+            shockDefaultNode=(JsonObject)priorShock.DeepClone();
+        }
+        else
+        {
+            var shockStates=await VolSurfaceShockDefaultStore.ReadActive(connection,manifest.CatalogId,contextId,view.Frame.At,
+                [new VolSurfaceShockOwner(manifest.CatalogId,defId,defVersion)],ct);
+            var activeShock=shockStates.SingleOrDefault()?.Selected
+                ??throw new MarketDataException("vol_surface_shock_default_required",VolSurfaceShockDefaultStore.Refusal("vol_surface_shock_default_required"));
+            expectedBump=activeShock.Default.Amount!;
+            shockDefaultNode=new JsonObject{["id"]=activeShock.Id,["revision"]=activeShock.Revision,["basis"]=activeShock.Default.Basis,["amount"]=activeShock.Default.Amount};
+        }
+        // The sensitivity selection (whose volatility bump must match the active — or originally admitted replay — shock default)
+        // and the clock its one calendar day is counted on are pinned here, with the fit's other inputs.
+        JsonNode sensitivities;
+        try{sensitivities=OptionSurfaceAnalytics.Pin(body.Sensitivities,closeConvention,expectedBump);}
+        catch(MarketDataException ex) when(replay is not null&&ex.Code=="vol_surface_shock_default_mismatch")
+        {throw new MarketDataException("risk_job_conflict","This request identity already belongs to different risk inputs.");}
         var request=new JsonObject{["convention"]=Convention,["engineVersion"]=RiskJobs.EngineVersion,["product"]=Product(manifest,body.Product),
             ["businessDate"]=BusinessDate(view),["model"]=body.Model,["solverPolicy"]=solverPolicy,
             ["futuresConvention"]=manifest.FuturesConvention,
             ["sensitivities"]=sensitivities,
             ["surfaceDefinition"]=new JsonObject{["id"]=defId,["version"]=defVersion},
-            ["shockDefault"]=new JsonObject{["id"]=activeShock.Id,["revision"]=activeShock.Revision,["basis"]=activeShock.Default.Basis,["amount"]=activeShock.Default.Amount}};
+            ["shockDefault"]=shockDefaultNode};
         var frame=RetainedFrames.Record(selected.Frame with{SwapMarketSelections=null});
         await using var command=ScheduleStore.Command(connection,"SELECT risk.submit_vol_surface_fit($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb)::text",
             manifest.CatalogId,body.RequestId,contextId,manifest.RevisionId,view.Frame.At,request.ToJsonString(),frame.ToJsonString(RiskJobs.Json));
@@ -168,8 +191,10 @@ internal static class VolSurfaceStore
         var selection=AxisSelection(body);
         SurfaceAxes.Points(selection);
         var (manifest,key)=await Locate(connection,database,view,body.Product,body.Model,body.DefinitionRevisionId,body.SurfaceDefinition,ct);
-        var stored=await Value(connection,StoredSurface,key,ct);
-        var job=await Value(connection,StoredFitJob,key,ct);
+        var (stored,surfaceAmbiguous)=await ValueOrAmbiguous(connection,StoredSurface,key,body.SurfaceDefinition is null,ct);
+        var (job,jobAmbiguous)=await ValueOrAmbiguous(connection,StoredFitJob,key,body.SurfaceDefinition is null,ct);
+        var ambiguous=surfaceAmbiguous||jobAmbiguous;
+        if(ambiguous){stored=null;job=null;}
         var (definitions,byKey)=await ProductDefinitions(connection,manifest,view.Context.ContextId!.Value,view.Frame.At,body.Product,body.Model,ct);
         var (selectedDef,offered)=OfferedSelection(body.SurfaceDefinition,byKey);
         JsonObject? revision=null;
@@ -192,7 +217,9 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
         return new JsonObject{["snapshotId"]=view.Frame.Id,["definitionRevisionId"]=manifest.RevisionId,["model"]=body.Model,
             ["referenceRevision"]=JsonSerializer.SerializeToNode(reference,Json),["priceUnit"]=labels.Price(priceUnit),
             ["priceUnitReference"]=JsonSerializer.SerializeToNode(new{priceUnit.Currency,priceUnit.Quantity,multiplier=priceUnit.Multiplier.ToString()},Json),
-            ["solverPolicy"]=stored?["solverPolicy"]?.DeepClone()??SolverPolicy(await ExerciseStyle(connection,manifest,body.Product,ct)),["state"]=stored is null?"notFitted":"fitted",
+            ["solverPolicy"]=stored?["solverPolicy"]?.DeepClone()??SolverPolicy(await ExerciseStyle(connection,manifest,body.Product,ct)),
+            ["state"]=ambiguous?"definitionRequired":stored is null?"notFitted":"fitted",
+            ["ambiguous"]=ambiguous,
             ["legacy"]=stored?["legacy"]?.GetValue<bool>()??false,
             ["surfaceDefinition"]=stored?["surfaceDefinition"]?.DeepClone(),
             ["shockDefault"]=stored?["shockDefault"]?.DeepClone(),
@@ -225,7 +252,10 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
     internal static async Task<object> Axes(NpgsqlConnection connection,PreviewDatabase database,TradingView view,VolSurfaceAxesRequest body,CancellationToken ct)
     {
         var (manifest,key)=await Locate(connection,database,view,body.Product,body.Model,body.DefinitionRevisionId,body.SurfaceDefinition,ct);
-        var stored=await Value(connection,StoredSurface,key,ct);
+        var (stored,surfaceAmbiguous)=await ValueOrAmbiguous(connection,StoredSurface,key,body.SurfaceDefinition is null,ct);
+        var (job,jobAmbiguous)=await ValueOrAmbiguous(connection,StoredFitJob,key,body.SurfaceDefinition is null,ct);
+        var ambiguous=surfaceAmbiguous||jobAmbiguous;
+        if(ambiguous){stored=null;job=null;}
         var surface=DecodeProjectionInputs(stored?["content"]);
         var declared=SurfaceAxes.TryDeclare(surface,out var axes);
         var requiresRefit=stored is not null && !declared;
@@ -238,11 +268,10 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
             var listed=data.ReferenceRows("futures_option_products","code",body.Product).Single();
             axes=SurfaceAxes.Declare(new(body.Model,[],[],[]){PlotInputs=new(VolSurfaceFit.StrikeUnit(data,listed),SolverPolicy(listed.Text("exercise_style")),SurfaceAxes.NumericalPolicy,NormalDistribution.ImplementationId)});
         }
-        var job=await Value(connection,StoredFitJob,key,ct);
         var (definitions,byKey)=await ProductDefinitions(connection,manifest,view.Context.ContextId!.Value,view.Frame.At,body.Product,body.Model,ct);
         var (selectedDef,offered)=OfferedSelection(body.SurfaceDefinition,byKey);
         return new JsonObject{["snapshotId"]=view.Frame.Id,["definitionRevisionId"]=manifest.RevisionId,["model"]=body.Model,
-            ["initialAxis"]=SurfaceAxes.LogMoneyness,["axes"]=JsonSerializer.SerializeToNode(axes,Json),["requiresRefit"]=requiresRefit,["job"]=job,
+            ["initialAxis"]=SurfaceAxes.LogMoneyness,["axes"]=JsonSerializer.SerializeToNode(axes,Json),["requiresRefit"]=requiresRefit,["ambiguous"]=ambiguous,["job"]=job,
             ["legacy"]=stored?["legacy"]?.GetValue<bool>()??false,
             ["surfaceDefinition"]=stored?["surfaceDefinition"]?.DeepClone(),
             ["shockDefault"]=stored?["shockDefault"]?.DeepClone(),
@@ -254,6 +283,7 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
     }
 
     // The stored surface itself for a product at the view's location, or none: what another read scales or draws from.
+    // Multiple definitions calibrated at the same close raise vol_surface_definition_ambiguous (HTTP 422) rather than choosing arbitrarily.
     internal static async Task<VolSurfaceResult?> Surface(NpgsqlConnection connection,PreviewDatabase database,TradingView view,string product,string model,
         Guid? definitionRevisionId,CancellationToken ct)=>
         (await Value(connection,StoredSurface,(await Locate(connection,database,view,product,model,definitionRevisionId,null,ct)).Key,ct))?["content"].Deserialize<VolSurfaceResult>(Json);
@@ -278,7 +308,24 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
     private static async Task<JsonNode?> Value(NpgsqlConnection connection,string sql,object[] arguments,CancellationToken ct)
     {
         await using var command=ScheduleStore.Command(connection,sql,arguments);
-        return await command.ExecuteScalarAsync(ct) is string text?JsonNode.Parse(text):null;
+        return await command.ExecuteScalarAsync(ct) is string raw?JsonNode.Parse(raw):null;
+    }
+    private static async Task<(JsonNode? Value,bool Ambiguous)> ValueOrAmbiguous(NpgsqlConnection connection,string sql,object[] arguments,bool allowAmbiguous,CancellationToken ct)
+    {
+        if(!allowAmbiguous)return(await Value(connection,sql,arguments,ct),false);
+        await using(var save=ScheduleStore.Command(connection,"SAVEPOINT vol_surface_ambiguous_probe"))await save.ExecuteNonQueryAsync(ct);
+        try
+        {
+            var value=await Value(connection,sql,arguments,ct);
+            await using(var release=ScheduleStore.Command(connection,"RELEASE SAVEPOINT vol_surface_ambiguous_probe"))await release.ExecuteNonQueryAsync(ct);
+            return(value,false);
+        }
+        catch(PostgresException ex) when(ex.SqlState=="P0001"&&ex.MessageText=="vol_surface_definition_ambiguous")
+        {
+            await using(var rollback=ScheduleStore.Command(connection,"ROLLBACK TO SAVEPOINT vol_surface_ambiguous_probe;RELEASE SAVEPOINT vol_surface_ambiguous_probe"))
+                await rollback.ExecuteNonQueryAsync(CancellationToken.None);
+            return(null,true);
+        }
     }
 
     // The surfaces stored at or before the view's bound context, the view's own first and then newest business date first, each
