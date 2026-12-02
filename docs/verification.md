@@ -117,7 +117,7 @@ check that a Side row spanning several days gives a peer's open day the same
 amount in each binding's valuation (this follows from the linear per-unit terms
 admission requires, and the twin checks agree, but no check isolates it);
 turning a shared budget into stated shares, which
-refuses until the owner selects a policy; and `--gas-swing-workload-check`,
+the owner's policy refuses for now; and `--gas-swing-workload-check`,
 whose 365-day job stops at the 60-second worker limit on this container without
 the change too.
 

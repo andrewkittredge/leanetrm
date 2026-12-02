@@ -4,11 +4,11 @@ D506, pending merge, lets a running amendment keep a cut swing period as one
 budget of the right's own limits shared by the bindings, chosen explicitly
 instead of statements. Elections on any binding draw on it,
 and each binding values the period once over all its days and is attributed
-exactly its share by gas days, in base, up and down risk. Remaining: turning a
-shared budget into stated shares at a later amendment, which is refused until
-the owner selects a policy; a share of a term whose successor runs past its
-end; a shared budget for bindings with exercise rights; and dividing an
-exercise group.
+exactly its share by gas days, in base, up and down risk. Its refusals are the
+owner's selected policy of 2026-12-02. Remaining: turning a shared budget into
+stated shares at a later amendment, refused for now and open to revisiting; a
+share of a term whose successor runs past its end; and dividing an exercise
+group.
 
 D503 divides a swing period coupled by a per-period total or a changed-day count
 that the effective day cuts: the amendment states each binding's own limits for

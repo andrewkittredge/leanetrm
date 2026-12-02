@@ -10105,7 +10105,8 @@ cadence is policy, not product behavior, until a consumer needs one.
 Extends D457, D470, D500 and D503. Policy selected by the owner on 2026-12-01:
 each cut coupled period's budget is chosen by the amendment, with no default;
 the shared right is valued once and split by gas days; elections draw on the one
-budget.
+budget. The refusals listed at the end were selected by the owner on
+2026-12-02.
 
 Where D503 asks for statements, the amendment now chooses explicitly between
 them and one shared budget: the right's own period limits, its totals and its
@@ -10190,10 +10191,11 @@ The ticket asks how the cut period is held, offering the budgets the split read
 names (`budgets`) with none selected, shows the statement fields only once
 statements are chosen and, for a shared budget, says how it is valued.
 
-Refused until the owner selects a policy. These cases are not part of the
-selected policy; each fails closed with a structured refusal:
+Refusals selected by the owner on 2026-12-02. Each refuses with a structured
+error:
 
-- Turning a shared budget into stated shares at a later amendment. A period
+- Turning a shared budget into stated shares at a later amendment, refused for
+  now; the owner may revisit it. A period
   already shared offers a shared budget only, which stays one budget across
   every binding that governs its days, three or more; a statement of it refuses
   with `gas_amendment_swing_budget`, naming it. No binding of a shared budget
@@ -10201,18 +10203,23 @@ selected policy; each fails closed with a structured refusal:
   bindings an earlier amendment cut.
 - Sharing a period an earlier amendment divided by statements
   (`gas_amendment_swing_shared`): the period offers statements only, as in D503.
-- A successor that does not restate the cut right unchanged (holder, daily
-  range, planning step, limit period, totals and basis, count and rule,
-  quantity policy, planning and deadline rules and lead, and pricing model and
-  numerical policy) with no first period of its own; that changes the physical
-  terms of its swing source (direction, ratio, location, valuation assignment
-  and definition, quantity basis and policy, daily quantity), the gas setup or
-  the trade quantity; or whose swing source does not start on the effective day
-  and hold every remaining day of the period and no later day of the period's
-  month (`gas_amendment_swing_shared`, at the write). One valuation of one
+- A successor that does not restate the cut right unchanged, as the write's
+  restatement check (`trading.save_gas_swing_shared`) compares it: the swing
+  right's holder, daily minimum and maximum, planning step, limit period,
+  totals and total basis, changed-day count and count rule, quantity policy,
+  planning rule, deadline rule and lead, and its pricing model, day count,
+  numerical policy and marks convention, with no first period of its own (it
+  holds `first_shared` alone); its swing source's direction, ratio, receipt
+  ratio, valuation assignment and definition revision, pipeline, zone, point,
+  product, quantity basis, quantity policy and daily quantity; the gas setup;
+  and the trade quantity of the revision that booked it. Its swing source must
+  start on the effective day and hold every remaining day of the period and no
+  later day of the period's month (`gas_amendment_swing_shared`, at the
+  write). One valuation of one
   budget needs the same right, curve and held reference quantity on every day;
   a successor that reshapes or drops the right, or holds other days, states
-  shares instead. Its cash terms, such as a fixed price, are not compared.
+  shares instead. Its cash terms, such as a fixed price, and the right's covered
+entries are not compared: each day is priced by its own binding's Sides.
 - A shared budget when either binding holds an exercise right
   (`gas_amendment_swing_shared`).
 

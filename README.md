@@ -525,11 +525,11 @@ master or the hosted release.
 - **Shared swing budgets across running amendments:** instead of stating each
   binding's limits for a cut swing period (D503), an amendment may keep it as
   one budget of the right's own limits shared by the bindings; it chooses one
-  or the other explicitly. Elections on
-  any binding draw on that budget, and each binding values the period once over
-  all its days and is attributed exactly its share by gas days, in base, up and
-  down risk. Turning a shared budget into stated shares later remains future
-  work. See [gas contracts](docs/physical-gas-side.md#running-amendments-d470)
+  or the other explicitly. Elections on any binding draw on that budget, and
+  each binding values the period once over all its days and is attributed
+  exactly its share by gas days, in base, up and down risk. Turning a shared
+  budget into stated shares later is refused for now under the owner's policy.
+  See [gas contracts](docs/physical-gas-side.md#running-amendments-d470)
   and D506 in [decisions](docs/decisions.md).
 
 ## In progress

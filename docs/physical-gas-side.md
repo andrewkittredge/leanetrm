@@ -552,8 +552,8 @@ successor shares the budget only by restating the cut right unchanged, on the
 same physical terms of its swing source and held daily quantity, on every
 remaining day of the period and no later day of its month, and neither binding
 may hold an exercise right; otherwise the amendment refuses with
-`gas_amendment_swing_shared`. These limits fail closed until the owner selects
-a policy for them. Its cash terms may differ: each day is priced by its own
+`gas_amendment_swing_shared`. The owner selected these refusals on 2026-12-02,
+with turning a shared budget into stated shares refused for now. Its cash terms may differ: each day is priced by its own
 binding's Sides. Its first period then has no limits of its own, and the
 amendment's preview values it in the budget with the earlier bindings cut at
 the effective day. An election on any of the bindings
