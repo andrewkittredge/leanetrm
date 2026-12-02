@@ -55,6 +55,25 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
  const root=document.getElementById('option-page')!;root.classList.add('option-ticket');root.dataset.ownControls='';
  const status=el('p','side-panel-status');status.setAttribute('role','status');
  const form=el('form'),fields=el('fieldset','option-fields'),edits=trackEdits(form);
+ form.noValidate=true;
+ const clearFieldErrors=()=>{for(const node of form.querySelectorAll('.ticket-error'))node.remove();for(const node of form.querySelectorAll('[aria-invalid="true"]'))node.removeAttribute('aria-invalid');};
+ const setFieldError=(id:string,message:string)=>{
+  const control=document.getElementById(id) as HTMLElement|null;
+  if(!control)return;
+  control.setAttribute('aria-invalid','true');
+  const host=control.closest('.option-row')??control.closest('label')??control.parentElement;
+  if(!host)return;
+  let note=host.querySelector<HTMLElement>('.ticket-error');
+  if(!note){note=el('span','ticket-error');note.setAttribute('role','alert');host.append(note);}
+  note.textContent=message;
+ };
+ const clearControlError=(target:EventTarget|null)=>{
+  if(!(target instanceof HTMLElement))return;
+  target.removeAttribute('aria-invalid');
+  (target.closest('.option-row')??target.closest('label')??target.parentElement)?.querySelector('.ticket-error')?.remove();
+ };
+ form.addEventListener('input',e=>clearControlError(e.target));
+ form.addEventListener('change',e=>clearControlError(e.target));
  const trade=section('Trade'),terms=el('div');terms.id='option-trade-terms';trade.append(terms,soon('Custom trade fields','Custom trade fields are coming soon.'));
  const contract=section('Contract'),selects=Object.fromEntries(optionLevels.map(level=>[level,el('select')])) as Record<OptionLevel,HTMLSelectElement>;
  for(const level of optionLevels)contract.append(row(`option-${level}`,levelLabels[level],selects[level]));
@@ -137,11 +156,31 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
  form.onsubmit=event=>{
   event.preventDefault();
   if(!catalog||pending.command)return;
+  clearFieldErrors();
   const allowed=bookingAllowed(catalog);if(!allowed.enabled){said.textContent=allowed.reason;return;}
-  const chosen=optionChoices(catalog,pick).series;if(!chosen){said.textContent='Choose the exchange, commodity, underlying future, call or put and strike.';return;}
-  if(!side.value){said.textContent='Choose buy or sell.';return;}
+  const chosen=optionChoices(catalog,pick).series;
+  let firstInvalid:HTMLElement|null=null;
+  const fail=(id:string,message:string)=>{setFieldError(id,message);if(!firstInvalid)firstInvalid=document.getElementById(id);};
+  if(!chosen){
+   const missing=optionLevels.find(level=>!pick[level])??'strike';
+   fail(`option-${missing}`,'Choose the exchange, commodity, underlying future, call or put and strike.');
+  }
+  if(!side.value)fail('option-side','Choose buy or sell.');
+  if(!lots.value.trim())fail('option-lots','Enter the number of lots.');
+  if(!premium.value.trim())fail('option-premium','Enter the option premium.');
+  if(!paid.value)fail('option-premium-date','Choose the premium payment date.');
+  if(!style.value)fail('option-premium-style','Choose the premium style.');
+  const bookEl=document.getElementById('option-book') as HTMLSelectElement|null;
+  if(!bookEl?.value)fail('option-book','Choose a book.');
+  const legalEl=document.getElementById('option-legal-entity') as HTMLSelectElement|null;
+  if(legalEl?.required&&!legalEl.value)fail('option-legal-entity','Choose a legal entity.');
+  const cptyEl=document.getElementById('option-counterparty') as HTMLSelectElement|null;
+  if(cptyEl?.required&&!cptyEl.value)fail('option-counterparty','Choose a counterparty.');
+  const clearingEl=document.getElementById('option-clearing-broker') as HTMLSelectElement|null;
+  if(clearingEl?.required&&!clearingEl.value)fail('option-clearing-broker','Choose a clearing broker.');
+  if(firstInvalid){said.textContent='Fix the highlighted fields before booking.';(firstInvalid as HTMLElement).focus();return;}
   pending.begin('options/book',{...annotations.read(),...brokers.read(),snapshotId:o.source().snapshotId,convention:optionConvention,knowledgeMode:'current',bookId:(document.getElementById('option-book') as HTMLSelectElement).value,
-   definitionRevisionId:chosen.definitionRevisionId,series:chosen.series,side:side.value,lots:lots.value,premium:premium.value,premiumPaymentDate:paid.value||null,premiumStyle:style.value||null},undefined,'Futures option booking');
+   definitionRevisionId:chosen!.definitionRevisionId,series:chosen!.series,side:side.value,lots:lots.value,premium:premium.value,premiumPaymentDate:paid.value||null,premiumStyle:style.value||null},undefined,'Futures option booking');
   retain();void send();
  };
  retry.onclick=()=>void send();
@@ -152,7 +191,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
   catch(error){said.textContent=`The booking status could not be read: ${reason(error)}`;}
   finally{sync();}
  })();
- function reset(){catalog=undefined;pick={...noOptionPick};surface.hidden=true;surface.onclick=null;sending=false;pending.clear();form.reset();annotations.reset();edits.clear();said.textContent='';status.textContent='';sync();}
+ function reset(){catalog=undefined;pick={...noOptionPick};surface.hidden=true;surface.onclick=null;sending=false;pending.clear();clearFieldErrors();form.reset();annotations.reset();edits.clear();said.textContent='';status.textContent='';sync();}
  return {root,reset,
   async begin(){
    reset();

@@ -90,17 +90,17 @@ public sealed partial class SwapStore(PreviewDatabase database)
   if(new[]{body.FirstFloating,body.Floating}.OfType<SwapFloatingInput>().Any(side=>side.FirstFixingAt is not null))throw Error("swap_fixing_read_only","Fixing dates come from the selected index convention and cannot be supplied as trade terms.");
   _=One(data.References["commodities"].Where(c=>c.Text("code")==body.Commodity));
  }
- private FloatingSide ResolveFloating(PreviewData data,SwapFloatingInput b,string? commodity,Guid? id)
+ private FloatingSide ResolveFloating(PreviewData data,SwapFloatingInput b,string? commodity,Guid? id,string sideLabel="Floating side")
  {
   if(b.ContractObservations is not null)throw Error("contract_observation_scope","Contract observations require an explicit scheduled swap.");
-  var parameters=ResolveFloatingPeriod(data,b,commodity);
+  var parameters=ResolveFloatingPeriod(data,b,commodity,sideLabel:sideLabel);
   return new(id??Guid.NewGuid(),parameters.Settlement!,parameters.Quote,parameters.UnitQuantity,[parameters.Period],parameters.CalendarPolicy);
  }
- private ResolvedFloatingSwapPeriod ResolveFloatingPeriod(PreviewData data,SwapFloatingInput b,string? commodity,JsonElement? retained=null,SideCalendarPolicy? parentPolicy=null)
+ private ResolvedFloatingSwapPeriod ResolveFloatingPeriod(PreviewData data,SwapFloatingInput b,string? commodity,JsonElement? retained=null,SideCalendarPolicy? parentPolicy=null,string sideLabel="Floating side")
  {
-  var policy=parentPolicy??SideCalendarPolicies.Resolve(data,b.CalendarPolicy);
-  if(parentPolicy is not null&&b.CalendarPolicy is not null)throw Error("side_calendar_conflict","Supply one policy on the whole Side, without nested period policies.");
-  policy.RequirePurposes(true,true,true);
+  var policy=parentPolicy??SideCalendarPolicies.Resolve(data,b.CalendarPolicy,sideLabel);
+  if(parentPolicy is not null&&b.CalendarPolicy is not null)throw Error("side_calendar_conflict",$"{sideLabel}: supply one policy on the whole Side, without nested period policies.");
+  policy.RequirePurposes(true,true,true,sideLabel);
   if(b.ContractObservations is not null)return ResolveContractObservationPeriod(data,b,commodity,retained,policy);
   var averaging=StoredAveraging(Sampling(b));
   var curve=One(data.Definitions["curves"].Where(c=>c.Text("code")==b.Curve));
@@ -137,11 +137,11 @@ public sealed partial class SwapStore(PreviewDatabase database)
   var parameters=ResolveFixedPeriod(data,input,quote);
   return new(id??Guid.NewGuid(),new FlatPrice(parameters.Price),parameters.Quote,parameters.UnitQuantity,[parameters.Period],parameters.CalendarPolicy);
  }
- private ResolvedFixedSwapPeriod ResolveFixedPeriod(PreviewData data,SwapFixedInput input,QuoteSpecification quote,SideCalendarPolicy? parentPolicy=null)
+ private ResolvedFixedSwapPeriod ResolveFixedPeriod(PreviewData data,SwapFixedInput input,QuoteSpecification quote,SideCalendarPolicy? parentPolicy=null,string sideLabel="Fixed side")
  {
-  var policy=parentPolicy??SideCalendarPolicies.Resolve(data,input.CalendarPolicy);
-  if(parentPolicy is not null&&input.CalendarPolicy is not null)throw Error("side_calendar_conflict","Supply one policy on the whole Side, without nested period policies.");
-  policy.RequirePurposes(true,false,true);
+  var policy=parentPolicy??SideCalendarPolicies.Resolve(data,input.CalendarPolicy,sideLabel);
+  if(parentPolicy is not null&&input.CalendarPolicy is not null)throw Error("side_calendar_conflict",$"{sideLabel}: supply one policy on the whole Side, without nested period policies.");
+  policy.RequirePurposes(true,false,true,sideLabel);
   if(input.Currency!=quote.Currency.Code)throw Error("swap_definition","The fixed currency must match the exact floating quote.");
   var price=new UnitPrice(ExactDecimal.Parse(Required(input.Price)),PriceUnit.FromQuote(quote));
   var quantity=new Quantity(ExactDecimal.Parse("1"),quote.Quantity);
@@ -158,9 +158,9 @@ public sealed partial class SwapStore(PreviewDatabase database)
   if(body.Convention!=Convention||body.KnowledgeMode is not("current" or "retained")||body.Discounting is null||body.Floating is null)
    throw Error("swap_input","Select explicit side terms, quantity, direction and discounting policy.");
   if(body.DefinitionRevisionId!=data.DefinitionRevision.RevisionId)throw Error("swap_definition","Select the exact supported definition revision.");
-  var floating=ResolveFloating(data,body.Floating,body.Commodity,floatingId);
+  var floating=ResolveFloating(data,body.Floating,body.Commodity,floatingId,body.FirstFloating is not null?"Second floating side":"Floating side");
   Side first;
-  if(body.FirstFloating is {} firstFloating)first=ResolveFloating(data,firstFloating,body.Commodity,fixedId);
+  if(body.FirstFloating is {} firstFloating)first=ResolveFloating(data,firstFloating,body.Commodity,fixedId,"First floating side");
   else
   {
    first=ResolveFixed(data,body.Fixed!,floating.Quote,fixedId);

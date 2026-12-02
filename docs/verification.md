@@ -2,13 +2,13 @@
 
 ## Shared swing budgets across a running amendment (D507)
 
-Run on 1 December 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with the
-swing split (0454, D503), on which this change was built as migration 0455
-and D504. Master then took 0455 to 0457 and D504 to D506 for the access log,
-access reviews and close risk curve defaults, and this change is now 0458 and
-D507. All data is
-synthetic. These are local results, not production activation.
+Run on 1 and 2 December 2026 in a Linux container limited to four processors,
+with .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with
+the swing split (0454, D503), on which this change was built as migration 0455
+and D504. Master then took 0455 to 0458 and D504 to D506 for the access log,
+access reviews, close risk curve defaults and operating facility reverts, and
+this change is now 0459 and D507. All data is synthetic. These are local
+results, not production activation.
 
 The gas swing check books the coupled January of D503 (1 000 a day, 900 to
 1 100 in steps of 100, 29 000 to 32 000 for the period, 10 changed days),
@@ -129,7 +129,7 @@ These ran on `9f8f4fcb`, the tree merged with master's close risk curve defaults
 and renumbered to 0458 and D507. Earlier, on the tree with a 360-second browser
 limit, the gas swing browser check printed 213 passes and then reached that
 limit during the split amendment, the workflow now holding a second amendment;
-the limit is 480 seconds. Before the review, on `3a9ffe6b`, the gas exercise
+master has since raised the limit to 600 seconds. Before the review, on `3a9ffe6b`, the gas exercise
 check passed its 110 checks and the risk group its 1,135; they were not run
 again after it, whose valuation change adds a shared period's unassessed days,
 none without one. This record is the only later

@@ -1501,11 +1501,9 @@ def main():
                     def browse_swing(fixture):
                         target=temporary/'browser-target.json'
                         target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'facility':fixture}))
-                        # The swing workflow ends with two running amendments, one stating each binding's limits and one
-                        # sharing the budget (D507), each opened, previewed and saved through the ticket.
                         try:
                             subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--gas-swing'],
-                                cwd=ROOT,env=env,check=True,timeout=480)
+                                cwd=ROOT,env=env,check=True,timeout=600)
                         finally:
                             if evidence:=os.environ.get('OPENETRM_SWING_BROWSER_EVIDENCE'):
                                 destination=Path(evidence).resolve();destination.mkdir(parents=True,exist_ok=True)

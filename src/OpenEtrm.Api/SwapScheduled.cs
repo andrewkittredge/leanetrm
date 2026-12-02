@@ -76,8 +76,9 @@ public sealed partial class SwapStore
             throw Error("scheduled_swap_input","Use a fixed/floating or floating/floating composition; each side has one pricing kind.");
         if(sides.Any(side=>side.Periods.Any(period=>period.Fixed?.CalendarPolicy is not null||period.Floating?.CalendarPolicy is not null)))
             throw Error("side_calendar_conflict","Calendar policy belongs to the whole Side; period rules cannot supply another policy.");
-        var calendars=sides.Select(s=>SideCalendarPolicies.Resolve(data,s.CalendarPolicy)).ToArray();
-        for(var n=0;n<sides.Length;n++)calendars[n].RequirePurposes(true,sides[n].Periods[0].Floating is not null,true);
+        var sideLabels=new[]{sides[0].Periods[0].Fixed is not null?"Fixed side":"First floating side","Second floating side"};
+        var calendars=sides.Select((s,n)=>SideCalendarPolicies.Resolve(data,s.CalendarPolicy,sideLabels[n])).ToArray();
+        for(var n=0;n<sides.Length;n++)calendars[n].RequirePurposes(true,sides[n].Periods[0].Floating is not null,true,sideLabels[n]);
         if(factorContract?input.Factor is null||sides[0].Periods.Any(p=>p.Floating is null)||sides[0].Basis=="factor_of_first_side_v1"||sides[1].Basis!="factor_of_first_side_v1":input.Factor is not null)
             throw Error("quantity_factor","Choose the explicit factor contract, two floating sides, authored first-side quantities and derived second-side quantities.");
         if(input.Factor is {} selectedFactor&&selectedFactor.UnitConversionImplementation!=UnitConverter.Implementation)throw Error("quantity_factor","Select the supported pinned unit-conversion implementation.");
