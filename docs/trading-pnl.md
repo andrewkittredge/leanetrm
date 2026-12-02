@@ -20,9 +20,12 @@ heat-rate calls, are explicit scenarios, not automatic smile movement. Their
 existence does not supply general portfolio volatility/skew attribution. The
 approved roadmap for surface-backed valuation, sticky-moneyness dynamics and
 fixed-strike versus fixed-moneyness volatility attribution is recorded in
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
-([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md),
-not yet built). See [listed options](futures-options.md),
+[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
+Increment 1 surface definitions and dated absolute default shocks are implemented
+locally on branch `vol-surface-definitions` under
+[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+while Increments 2–7 remain planned). See [listed options](futures-options.md),
 [surfaces](vol-surfaces.md) and [heat-rate marks](heat-rate-call-option.md#marks).
 
 ## Physical gas and accounting boundaries

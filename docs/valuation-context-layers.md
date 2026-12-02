@@ -406,9 +406,13 @@ executable surface provider must bind it explicitly through the same input
 contract before a “surface shock” can affect PV; the approved design for
 surface-backed valuation, parent-multiplicative relative volatility shifts and
 smooth-model sticky-moneyness transport is recorded in
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
-([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md),
-not yet built). Recalibration from shocked market quotes is another explicit
+[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
+Increment 1 surface definitions and dated absolute defaults are implemented
+locally on branch `vol-surface-definitions` under
+[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+while surface-backed valuation and Increments 2–7 remain planned). Recalibration
+from shocked market quotes is another explicit
 dependency path with its own cost and failure policy; it must not silently replace
 held-IV risk. Neither path requires an option branch in the risk engine.
 

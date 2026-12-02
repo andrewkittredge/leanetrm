@@ -10155,15 +10155,18 @@ the server, and a partial loop leaves no single outcome. Backfilling defaults in
 migration: a default is a dated fact with an author, a reason and a knowledge
 time, and a migration would invent all three.
 
-## D507 — Volatility surfaces as priced market objects (approved design, not yet implemented)
+## D507 — Volatility surfaces as priced market objects
 
 Approved design contract, decided by the owner on 2026-12-01. See the
 [design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md) and the
 [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md).
-Nothing in this record is implemented or qualified: D304's view-only rule, D408's
-fixed 0.01 volatility bump and `option_implied_volatility_held_v1` remain the
-shipped behavior until each increment is implemented and qualified with its own
-decision, checks and pull request.
+Increment 1 (surface definitions, dated absolute default shocks and D408 option
+analytics consumption) is implemented locally on branch `vol-surface-definitions`
+under [D508](#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+(not yet merged or deployed). Increments 2–8 remain planned work;
+D304's view-only rule for booked option valuation and
+`option_implied_volatility_held_v1` remain the shipped behavior until Increment 2
+is implemented and qualified with its own decision, checks and pull request.
 
 A volatility surface becomes a versioned market object for one exact futures option
 product at one close, in the same sense as a price curve:
@@ -10182,6 +10185,7 @@ product at one close, in the same sense as a price curve:
   requires its first default shock atomically; subsequent changes are dated
   revisions in `market_data.vol_surface_shock_defaults` (D502 pattern) rather than
   new definition versions. Settings enter only with their consumer: Increment 1
+  ([D508](#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch))
   introduces `model`, `solverPolicy` and `absolute` default shocks and switches
   D408 option analytics from the hardcoded 0.01 to that pinned default.
   Pre-definition stored surfaces remain immutable legacy history; migrations
@@ -10212,10 +10216,11 @@ product at one close, in the same sense as a price curve:
   contract, never across seasonal delivery months; arbitrage checks require an
   explicit `report` or `refuse` choice on the definition.
 - **Delivery sequence.** Increment 1 (definitions, absolute defaults and D408
-  analytics) → Increment 2 (per-product binding and opt-in surface-backed
-  valuation with exact `option_implied_volatility_held_v1` parity, solver-policy
-  parity and `inputsRevised` staleness refusal) → Increment 4 (parallel absolute
-  and relative surface shocks, portfolio vega/relative vega, D408 relative default
+  analytics — implemented locally on branch `vol-surface-definitions`, D508) →
+  Increment 2 (per-product binding and opt-in surface-backed valuation with exact
+  `option_implied_volatility_held_v1` parity, solver-policy parity and
+  `inputsRevised` staleness refusal) → Increment 4 (parallel absolute and
+  relative surface shocks, portfolio vega/relative vega, D408 relative default
   and `PriceSteps` refresh) → scheduled close-triggered fitting (reusing the D493
   close-sweep pattern before books adopt surface-backed valuation by default) →
   Increment 3 (sticky moneyness) → Increment 5 (model-parameter and per-slice
@@ -10239,4 +10244,76 @@ interpolation or arbitrage settings before their consumers exist, or backfilling
 authored definitions and defaults in a migration. Skipping Increment 2's
 valuation parity gate before dynamics or portfolio shocks, or bundling scheduled
 fitting into Increment 2.
+
+## D508 — Volatility surface definitions and dated absolute default shocks (local branch)
+
+Status: **implemented locally on branch `vol-surface-definitions` (2026-12-02)**;
+not yet merged or deployed. Implements Increment 1 of
+[D507](#d507--volatility-surfaces-as-priced-market-objects) via migration
+`0458_vol_surface_definitions.sql`.
+
+Decided and implemented:
+
+- **Versioned surface definitions and dated defaults in `market_data`.**
+  `market_data.vol_surface_definitions`, `vol_surface_definition_versions`,
+  `vol_surface_definition_requests`, `vol_surface_shock_defaults` and
+  `vol_surface_shock_default_commands` store immutable identity, versioned drafts
+  and published definitions (`model_id`, `solver_policy` matching the exact
+  referenced `futures_option_products.exercise_style`), and dated `absolute`
+  default volatility shocks (positive decimals, at most 18 fractional digits,
+  exact half-step divisibility, canonicalized). Draft authoring requires
+  `WriteMarketDefinitions`; atomic publication with a required revision-1 default
+  shock and subsequent dated default revisions require `SealMarketDefinitions`;
+  reading published definitions and shock defaults requires `ReadMarketData`.
+  None of these operations requires `ReadTrades`.
+- **Populated upgrade continuity without fabricated definitions.** Migration
+  `0458_vol_surface_definitions.sql` adds nullable
+  `(surface_definition_id, surface_definition_version, shock_default_id)` columns
+  with all-null-or-all-non-null integrity to `trading.vol_surface_revisions`.
+  Existing pre-0458 revisions stay intact and immutable as explicitly labeled
+  legacy surfaces; migrations create no synthetic definitions or defaults (preview
+  seeding publishes explicit synthetic demo definitions separately).
+- **D408 option analytics consumption and worker fencing.** `POST /api/vol-surfaces/fit`
+  requires an explicit published `surfaceDefinition: {id, version}`, resolves the
+  active shock default revision at `(valuation_at, context)` and pins both
+  identities in the job request. `sensitivities.volatilityBump` must match the
+  pinned active default unconditionally at admission and at worker completion
+  (`vol_surface_shock_default_mismatch` / `vol_surface_input`), removing D408's
+  hardcoded `0.01` restriction. In the worker, `risk.read_vol_surface_fit_definition`
+  verifies the pinned definition and shock default under an active attempt lease
+  and current actor authority; `openetrm_risk_worker` holds no direct table grants
+  or runtime reader grants on the new `market_data` tables. Changing the dated
+  shock default produces a distinct `trading.vol_surface_revisions` row on refit
+  while earlier cutoffs retain the earlier default and surface.
+- **D238 fit retry across shock-default revisions.** `risk.vol_surface_fit_replay`
+  and `risk.submit_vol_surface_fit` check exact request-id replay before current
+  active-shock freshness so retrying an unconfirmed fit after a newer shock
+  revision still returns its original job; mismatched replay payloads refuse with
+  `409 risk_job_conflict`, while fresh submissions naming a superseded shock
+  refuse with `vol_surface_shock_default_stale`.
+- **Explicit multi-definition ambiguity refusal.** When `surfaceDefinition` is
+  omitted and more than one distinct definition identity (including legacy) has a
+  stored surface or fit job at the same close/instant, `security.read_vol_surface`
+  and `risk.vol_surface_fit_job` raise `vol_surface_definition_ambiguous` rather
+  than picking arbitrarily. Option chain/strategy consumers (`VolSurfaceStore.Surface`)
+  propagate HTTP 422; `VolSurfaceStore.Read` and `VolSurfaceStore.Axes` probe
+  inside a PostgreSQL `SAVEPOINT` and return `state: "definitionRequired"`,
+  `ambiguous: true` with `definitions` populated so the caller selects an explicit
+  definition.
+- **Workbench presentation.** **Reference Data → Curves → Surface definitions**
+  renders definitions and shock revision history in the shared filterable table
+  (`data-grid.ts`) with readable names (no raw model or solver identifiers) and
+  no `ReadTrades` gate. **Vol surfaces** adds an explicit published definition
+  selector (never auto-selected), displays definition/shock/legacy/ambiguity
+  notices, and passes the selected definition and offered active shock default on
+  calibration.
+
+Rejected. Letting `VolSurfaceStore.Read` silently pick the newest or sole
+calibrated definition when multiple definitions exist at the same close. Checking
+current active shock freshness before D238 replay (which broke retries whenever a
+shock revision landed between admission and retry). Catching PostgreSQL ambiguity
+exceptions inside `ReadBound` without a `SAVEPOINT` (which left the transaction
+aborted with `25P02`). Falling back silently to `'american'` exercise style in
+frontend helpers when catalog metadata omits `exercise_style`.
+
 

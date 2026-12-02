@@ -528,13 +528,18 @@ The sensitivities are the option model's own; Risk reports keep theirs.
 - **Volatility.** Stored volatility surfaces under a versioned vol model, with
   rich/cheap and their graphics, are shipped for viewing as
   [volatility surfaces](vol-surfaces.md) (D304), and each fit stores its series'
-  value, delta, gamma, vega and theta for the Options page (D408). Valuing
-  options from the surface, surface-owned volatility shocks and defaults,
+  value, delta, gamma, vega and theta for the Options page (D408). Governed
+  surface definitions and dated absolute default volatility shocks driving D408
+  option analytics are implemented locally on branch `vol-surface-definitions`
+  ([D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+  Increment 1 of
+  [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)).
+  Valuing options from the surface, surface-owned portfolio volatility shocks,
   sticky-moneyness dynamics, interpolated values for unsettled series and
-  scheduled fitting are designed in
-  [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
-  ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md))
-  and not yet built. Strategies on one expiry and their
+  scheduled fitting remain planned increments in
+  [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)
+  ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
+  Strategies on one expiry and their
   payoff are analysed and drawn (D409); strategies across expiries, futures
   legs, saved strategies and booking a strategy in one action remain. The shared valuation layer
   supports held calibrated-series IV and weighted-node shocks with explicit

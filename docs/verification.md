@@ -1,5 +1,62 @@
 # Local verification and continuous integration
 
+## Volatility surface definitions and dated absolute default shocks (D508, local)
+
+Verified on 2 December 2026 on local branch `vol-surface-definitions` (branched
+from `cfd2a0f`, with migration `0458_vol_surface_definitions.sql` and decision
+[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Google Chrome. All database and browser
+scenarios ran against isolated disposable PostgreSQL clusters and synthetic
+examples.
+
+| Check | Result |
+| --- | --- |
+| Release build (`dotnet build src/OpenEtrm.Api -c Release`, `OpenEtrm.Api.Checks`, `OpenEtrm.MarketData.Checks`) | Passed, 0 warnings, 0 errors |
+| Standalone dependency boundaries (`python3 tools/check_standalone.py`) | Passed |
+| Managed market-data checks (`dotnet run --no-build --project tests/OpenEtrm.MarketData.Checks -c Release -- --vol-surface-definitions`) | Passed |
+| Managed API checks (`dotnet run --no-build --project tests/OpenEtrm.Api.Checks -c Release --` for `--vol-surface-definitions`, `--option-sensitivity-request`, `--option-strategy-request`, `--option-position-analytics`, `--assistant-workspace`) | All passed |
+| Repository Python unit tests (`python3 -m unittest discover -s tests`) | 236 passed (including migration identity with `0458_vol_surface_definitions.sql` and `tests/test_check_all.py`) |
+| Stock database schema (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173 combined-schema checks passed with migrations through `0458_vol_surface_definitions.sql` |
+| Native surface definitions, dated defaults, worker fencing and populated upgrade (`python3 tools/check_vol_surface_definitions.py --pg-bin /usr/lib/postgresql/19/bin`) | 44 passed: pre-0458 legacy continuity with zero fabricated definitions/defaults, `ReadMarketData`/`WriteMarketDefinitions`/`SealMarketDefinitions` without `ReadTrades`, atomic publish with required absolute default, D238 save/publish/shock-default/fit replay and conflict, D375 cutoffs and paged history, worker lease/actor fencing, unconditional `volatilityBump` checks, and `vol_surface_definition_ambiguous` refusal |
+| Native admission expiry (`python3 tools/check_vol_surface_admission_expiry.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed (3/3) |
+| Native fit authority and migration guard (`python3 tools/check_risk_fit_authority.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed (25/25) |
+| End-to-end storage + Release HTTP API + live `--risk-worker once` definitions suite (`check_vol_surface_storage` plus live editor/approver/trader HTTP and worker checks against disposable PostgreSQL 19) | Passed: all 54 `check_vol_surface_storage` checks plus editor/approver without `ReadTrades`, dated `0.02` shock default revision and D375 cutoff, D238 fit retry across a newer `0.03` shock revision (`409 risk_job_conflict` on payload mismatch), real risk worker calibrating `nymex_on` with `0.02` D408 analytics, `SAVEPOINT`-protected `definitionRequired` ambiguity over HTTP, and revoked-authority job failure |
+| Frontend build and Node unit checks (`npm run build --prefix web` and `npm test --prefix web`) | Build passed; 1,865 unit tests passed, 0 failed (860 browser-only tests skipped when `CHROME_BIN` is unset) |
+| Isolated headless Chrome component checks (`CHROME_BIN=/usr/bin/google-chrome node --test web/tests/vol-surface-definitions.test.mjs web/tests/vol-surface-browser.test.mjs`) | All 4 `vol-surface-definitions` checks passed (shared Tabulator grid, blank publish shock refusal, dated revision, synchronous `refresh()`, pending `Published` label); all 15 `vol-surface-browser` checks passed across focused runs (explicit definition selector, `requiresRefit` recovery exit, legacy notice, `definitionRequired` ambiguity, 3D singleton, zero raw IDs; occasional 20 s cold-start CDP `Runtime.evaluate` stalls occurred under sequential multi-process launches on the 2-vCPU VM) |
+| Live end-to-end Chrome browser suite (`tests/browser/vol-surfaces.mjs` against disposable PostgreSQL 19, Release `OpenEtrm.Api` and live `--risk-worker serve` with 480 s worker/wait budget on 2 vCPUs) | **71 vol surfaces browser checks passed** (exit 0): 11 `Surface definitions` checks (`viewer`, `editor`, `approver` without `ReadTrades`) plus 60 `Vol surfaces` checks through live `nymex_lo` calibration, 3D light/dark themes, quick-delta axes, `inputsRevised`, unsettled expiry gaps, 375 px phone-width fit (zero horizontal scroll), unlisted product refusal and historical read-only view |
+
+Independent adversarial review inspected the migration, SQL security boundary,
+API stores, D408 analytics, worker fencing and frontend modules. Findings fixed
+and verified with regression checks:
+
+- Omitting `surfaceDefinition` when multiple definitions (including legacy) exist
+  at a close now raises `vol_surface_definition_ambiguous` in SQL (`security.read_vol_surface`,
+  `risk.vol_surface_fit_job`), propagates HTTP 422 on option chain/strategy reads,
+  and returns explicit `state: "definitionRequired"` (`ambiguous: true`) via a
+  PostgreSQL `SAVEPOINT` on `VolSurfaceStore.Read` / `Axes` rather than picking
+  arbitrarily or leaving the transaction aborted (`25P02`).
+- D238 fit retries now resolve `risk.vol_surface_fit_replay` before checking
+  current active-shock freshness so retrying an unconfirmed fit after a newer
+  shock-default revision still returns its originally admitted job while
+  conflicting payloads return `409 risk_job_conflict`.
+- `volatilityBump` equality against the pinned shock default is now enforced
+  unconditionally at submission (`submit_vol_surface_fit`), worker verification
+  (`read_vol_surface_fit_definition`) and revision recording
+  (`record_vol_surface_revision`), removing `? 'volatilityBump'` bypasses.
+- Frontend fixes: selecting a published definition exits `requiresRefit`
+  recovery; missing product `exercise_style` no longer falls back silently to
+  `'american'`; row-open and reload actions route through `run(...)` with
+  stale-request guards and a synchronous zero-network `refresh()`; newly published
+  definitions with null `knownFrom` render `Published · pending knowledge certification`;
+  duplicate close chips disambiguate definitions/legacy; and `.vol-fit-clock select`
+  constrains width to fit 375 px mobile viewports with zero horizontal scroll.
+
+Not run locally on this 2-vCPU VM: full single-command `tools/run_preview.py --exchange-check`
+(staged instead across the isolated storage, HTTP/worker and full live Chrome
+`vol-surfaces.mjs` runs above to stay inside per-command wall-clock limits),
+`tests/browser/options.mjs`, and unrelated CI browser groups.
+
 ## Close risk sized by curve defaults (D506, local)
 
 Verified on 1 December 2026 on the PR branch after merging master (`1e1546ce`),

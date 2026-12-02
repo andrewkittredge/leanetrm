@@ -75,11 +75,14 @@ Currency-specific yield curves and discounted USD/GBP/EUR/CAD synthetic examples
 are implemented. FX translation, cross-currency settlement, quanto/compo products
 and an AECO consumer remain open. Volatility smiles, option calibration/Greeks,
 monthly vol/correlation marking, historical covariance and PCA are implemented
-within their separate contracts. Surface-driven booked valuation, surface-owned
-volatility shocks and defaults, smooth-model sticky-moneyness resampling and full
-skew/volatility/rate/correlation P&L explain are not yet built; the approved
-surface roadmap is recorded in
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
+within their separate contracts, and governed volatility surface definitions with
+dated absolute default shocks driving D408 option analytics are implemented locally
+on branch `vol-surface-definitions`
+([D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)).
+Surface-driven booked valuation, surface-owned portfolio volatility shocks,
+smooth-model sticky-moneyness resampling and full skew/volatility/rate/correlation
+P&L explain remain planned work in
+[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
 See [currency scope](currency-and-price-units.md),
 [volatility scope](vol-surfaces.md) and [P&L scope](trading-pnl.md).
@@ -3154,32 +3157,40 @@ curves that have none. Remaining, each its own increment with its own checks:
    preflight and the report, then admit `curve_default` there too.
 
 2. **Volatility surfaces as priced market objects and volatility defaults
-   (D507, designed, not yet built).** Approved in
-   [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
+   (D507; Increment 1 on branch under D508).** Approved in
+   [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)
    ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
    [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md)).
    Delivery sequence:
-   - **Increment 1:** versioned surface definitions and dated `absolute` default
-     shocks in `market_data`, with D408 option analytics consuming the pinned
-     default shock.
-   - **Increment 2:** certified per-product surface bindings and opt-in
-     surface-backed valuation with exact `option_implied_volatility_held_v1`
-     parity, solver-policy parity and `inputsRevised` staleness refusal.
-   - **Increment 4:** parallel `absolute` and `relative` surface shocks
-     (`relative_annualized_volatility_parent_multiplicative_v1`), portfolio `vega`
-     and `relativeVega`, D408 `relative` defaults and `PriceSteps` refresh under
-     volatility layers.
-   - **Scheduled close-triggered fitting:** close-sweep fitting per session and
-     enrolled product/definition (D493 pattern) before books adopt surface-backed
-     valuation by default.
-   - **Increment 3:** smooth-model sticky moneyness (`sticky_moneyness_model_v1`),
-     wing rule and dynamics-named Greeks.
-   - **Increments 5–8:** model-parameter and per-slice vegas; SVI with discrete
-     and continuous butterfly checks and same-underlying calendar checks;
-     over-the-counter coordinates with same-underlying time interpolation; and
-     curve volatility marks plus explicit structured-transaction extrinsic
-     bindings (gas exercise/swing, heat-rate calls, storage and toll extrinsic)
-     sharing `PricingInputs.Volatility` so structured extrinsic positions and
+   - **Increment 1 (implemented locally on branch `vol-surface-definitions`,
+     [D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+     migration `0458_vol_surface_definitions.sql`; not yet merged or deployed):**
+     versioned surface definitions and dated `absolute` default shocks in
+     `market_data` (`ReadMarketData` / `WriteMarketDefinitions` /
+     `SealMarketDefinitions` without `ReadTrades`), D408 option analytics
+     consuming the pinned default shock, worker attempt fencing, D238 fit retry
+     across shock revisions, explicit multi-definition ambiguity refusal, and
+     **Reference Data → Curves → Surface definitions**.
+   - **Increment 2 (planned):** certified per-product surface bindings
+     and opt-in surface-backed valuation with exact
+     `option_implied_volatility_held_v1` parity, solver-policy parity and
+     `inputsRevised` staleness refusal.
+   - **Increment 4 (planned):** parallel `absolute` and `relative`
+     surface shocks (`relative_annualized_volatility_parent_multiplicative_v1`),
+     portfolio `vega` and `relativeVega`, D408 `relative` defaults and
+     `PriceSteps` refresh under volatility layers.
+   - **Scheduled close-triggered fitting (planned):** close-sweep
+     fitting per session and enrolled product/definition (D493 pattern) before
+     books adopt surface-backed valuation by default.
+   - **Increment 3 (planned):** smooth-model sticky moneyness
+     (`sticky_moneyness_model_v1`), wing rule and dynamics-named Greeks.
+   - **Increments 5–8 (planned):** model-parameter and per-slice
+     vegas; SVI with discrete and continuous butterfly checks and
+     same-underlying calendar checks; over-the-counter coordinates with
+     same-underlying time interpolation; and curve volatility marks plus
+     explicit structured-transaction extrinsic bindings (gas exercise/swing,
+     heat-rate calls, storage and toll extrinsic) sharing
+     `PricingInputs.Volatility` so structured extrinsic positions and
      listed-option hedges reprice together under one surface shock.
    Parallel rate risk remains a separate increment.
 3. **Other consumers.** Saved risk run definitions, the trading P&L report's

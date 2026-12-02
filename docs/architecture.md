@@ -77,10 +77,21 @@ D507 records the approved design contract for
 versioned surface definitions and dated default shocks in `market_data`, certified
 per-product bindings, attempt-fenced worker verification, parent-multiplicative
 relative shifts, smooth-model sticky-moneyness transport and same-underlying
-calendar/time bounds. This is a design contract, not an implementation: D304's
-view-only rule, D408's fixed 0.01 bump and `option_implied_volatility_held_v1`
-remain the shipped behavior until each increment is implemented and qualified. See
-the [decision](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented).
+calendar/time bounds. Increment 1 is implemented locally on branch
+`vol-surface-definitions` under
+[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+(migration `0458_vol_surface_definitions.sql`): governed surface definitions and
+dated absolute default volatility shocks in `market_data` (`ReadMarketData` /
+`WriteMarketDefinitions` / `SealMarketDefinitions` without `ReadTrades`), D408
+option analytics consuming the pinned active default shock, attempt-fenced worker
+verification, D238 fit retry across shock revisions, and explicit
+`vol_surface_definition_ambiguous` / `definitionRequired` refusal when multiple
+definitions share a close. Increments 2–8 remain planned work; D304's
+view-only rule for booked option valuation and
+`option_implied_volatility_held_v1` remain the shipped behavior until Increment 2
+is implemented and qualified. See
+[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects) and
+[volatility surfaces](vol-surfaces.md).
 
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
 states: per currency, unpaid and paid commission beside gross execution P&L or

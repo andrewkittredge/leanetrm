@@ -91,8 +91,12 @@ exercise rights and heat-rate calls. Listed-option portfolio price shocks hold t
 volatility and do not resample an analytical smile. Correlation shocks and general
 surface-driven portfolio risk remain unsupported; the approved roadmap for
 surface-owned volatility shocks, defaults and sticky-moneyness dynamics is recorded
-in [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
-([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md), not yet built).
+in [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
+Increment 1 surface definitions and dated absolute default shocks for D408 option
+analytics are implemented locally on branch `vol-surface-definitions` under
+[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+while portfolio surface shocks and Increments 2–7 remain planned).
 A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be
 implemented as an arbitrary date property override.
@@ -292,12 +296,15 @@ refused with `409`. It needs a working view. The Risk view's
 curve-default table reviews and records the curves its targets are priced from
 that state none, and `tools/curve_shock_backfill.py` calls it against a preview.
 
-Saved run definitions keep their saved sizes, and the trading P&L report and option
-sensitivities keep their request-level bumps; moving option sensitivities and
-surface-owned volatility defaults is designed in
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
-([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md),
-not yet built) and moving the remaining consumers is later work
+Saved run definitions keep their saved sizes, and the trading P&L report keeps
+its request-level bumps. On branch `vol-surface-definitions`, option surface
+sensitivities consume each published surface definition's dated `absolute`
+default volatility shock ([D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+Increment 1 of
+[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects));
+portfolio surface volatility shocks and relative defaults remain planned
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)),
+and moving the remaining consumers is later work
 ([plan](plan.md#curve-owned-shock-defaults-d502)).
 
 Both holding detail and book summaries retain rational base/up/down values,

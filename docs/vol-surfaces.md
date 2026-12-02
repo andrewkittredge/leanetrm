@@ -15,16 +15,58 @@ dynamics and skew attribution remain open. See [scenario policy](futures-options
 and [P&L explain](trading-pnl.md#current-explain-and-volatility-policy).
 
 Status: local implementation, verified as recorded in
-[verification](verification.md#volatility-surfaces-d304). This is not a production
-activation record. The decision is [D304](decisions.md); D356 keys each surface to
-its close and adds the surface library.
+[verification](verification.md#volatility-surface-definitions-and-dated-absolute-default-shocks-d508-local)
+and [D304 verification](verification.md#volatility-surfaces-d304). This is not a
+production activation record. The base decision is [D304](decisions.md); D356 keys
+each surface to its close and adds the surface library;
+[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+(local branch `vol-surface-definitions`, Increment 1 of
+[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)) adds
+versioned surface definitions, dated absolute default volatility shocks and D408
+default-shock consumption.
 
 A volatility surface shows, for one listed futures option product at one close, the
 implied volatility of every series, a fitted smile per expiry, and how far
-each series sits from that smile (its rich/cheap). It is a view: option valuation,
-risk and close do not read it. Each option series is still calibrated to its own
-settlement and held under `option_implied_volatility_held_v1`, as described in
+each series sits from that smile (its rich/cheap). It remains a view for booked
+option valuation until Increment 2: ordinary booked-option PV, risk and close do
+not read it yet. Each option series is still calibrated to its own settlement and
+held under `option_implied_volatility_held_v1`, as described in
 [futures options](futures-options.md#valuation).
+
+## Surface definitions and dated default shocks (D508, local branch)
+
+**Surface definitions** live under **Reference Data → Curves → Surface definitions**
+(`market_data.vol_surface_definitions`, `vol_surface_definition_versions`,
+`vol_surface_shock_defaults`, migration `0458_vol_surface_definitions.sql`). They
+govern the model, solver policy and default volatility shock independently of trade
+visibility:
+
+- **Permissions (no `ReadTrades`).** Reading published definitions and shock
+  defaults requires `ReadMarketData` (drafts are visible to `WriteMarketDefinitions`
+  and `SealMarketDefinitions`). Saving drafts requires `WriteMarketDefinitions`.
+  Publishing a definition version with its required initial absolute default shock
+  and recording subsequent dated shock-default revisions require
+  `SealMarketDefinitions`.
+- **Immutable versions, mutable dated shock defaults.** Each definition version
+  pins one exact `futures_option_products` row, one supported vol model
+  (`smile_quadratic_log_moneyness_v1`) and the solver policy matching the product's
+  exercise style (`american_futures_option_crr_v1` for American,
+  `european_futures_option_black76_v1` for European). Publishing requires an
+  explicit positive, half-divisible `absolute` default volatility shock (at most
+  18 fractional digits, canonicalized). Subsequent shock changes append dated
+  revisions (`effectiveAt`, `reason`, D238 request-id idempotency, D375 knowledge
+  cutoffs) without minting a new definition version.
+- **Endpoints.** `GET /api/vol-surface-definitions`,
+  `POST /api/vol-surface-definitions/save`, `POST /api/vol-surface-definitions/publish`,
+  and `POST /api/vol-surface-shock-defaults/{setup,read,history,record,status}`.
+- **Shared tables and readable labels.** Both the definition library and each
+  published definition's shock revision history render in the shared filterable
+  table (`data-grid.ts`) with readable model, solver-policy and volatility-point
+  labels rather than raw implementation identifiers.
+- **Populated upgrade continuity.** Migration `0458_vol_surface_definitions.sql`
+  fabricates no synthetic definitions or defaults. Pre-0458 stored revisions remain
+  immutable legacy history labeled explicitly as legacy on read; preview seeding
+  publishes explicit synthetic demo definitions separately.
 
 ## The page
 
@@ -34,7 +76,7 @@ snapshot) and knowledge context selected in the shared header, and has:
 
 - a header naming that close by its session and business day, for example
   *Houston EOD · Fri, Oct 16, 2026*, or a working snapshot by its instant, with the
-  vol model shown read-only;
+  vol model shown read-only and a link to **Surface definitions**;
 - a shelf of product cards, one per `futures_option_products` row of the reference
   data in force at the context, each saying **Calibrated here** (with its fitted
   expiries and series), **Latest ·** the newest close it is calibrated at, or **Not
@@ -45,12 +87,21 @@ snapshot) and knowledge context selected in the shared header, and has:
   from each fit's stored level and broken where an expiry is not fitted, over a
   card per expiry with its level, slope, fit points and residual, or why it is
   not fitted. A point or a card brings that expiry's smile into view;
+- an explicit **Surface definition** selector listing the product's published
+  definitions with their active default volatility shock at the selected close
+  (nothing is selected silently); calibrating without choosing one refuses locally
+  and submits nothing. When multiple calibrated definitions (including legacy)
+  exist at the same close and no definition is selected, the read returns explicit
+  `definitionRequired` (`ambiguous: true`) and prompts for a selection;
 - where a fit is offered at a working snapshot, a **One day counted on** choice
   of clock with nothing chosen for the person; calibrating without one asks for it;
 - in the selected series' readout, **Open chain**, which opens the series' row
   on [Options](futures-options.md#reads-and-entry-points);
-- for the chosen product, its calibration state with *Recalibrate* where allowed,
-  and **Calibrated at**: a chip per close the product has a surface at, newest first;
+- for the chosen product, its calibration state (naming the definition version,
+  pinned default shock revision, legacy status where applicable, or revised-input
+  / updated-default notices) with *Recalibrate* where allowed, and **Calibrated at**:
+  a chip per close the product has a surface at, newest first (disambiguated by
+  definition or *Legacy* whenever multiple surfaces share a close);
 - a legend for rich/cheap.
 
 A surface belongs to the close it was fitted at, so the page never shows another
@@ -272,16 +323,21 @@ or the code of why there is none. `priceBump` is the nominal futures bump used.
 - **Selection.** A fit states `{policy, bump, volatilityBump, clock}`: policy
   `option_sensitivities_layers_v1`; `bump` as a trading P&L report states its
   factor bump (`ticks`, `priceSteps`, `absoluteTolerance`,
-  `deltaRelativeTolerance`, `gammaRelativeTolerance`); `volatilityBump` `0.01`;
-  and `clock`, null at a recorded close and one of the offered clock rules at a
-  working snapshot. The read returns `sensitivities.offered`, `clocks` and
-  `clockRequired` for the page to send back; nothing is filled in.
+  `deltaRelativeTolerance`, `gammaRelativeTolerance`); `volatilityBump` matching
+  the selected published surface definition's active `absolute` default shock
+  revision at the frame's valuation instant and captured context (D508, replacing
+  the prior hardcoded `0.01`); and `clock`, null at a recorded close and one of
+  the offered clock rules at a working snapshot. When an explicit published
+  surface definition is selected, the read returns `sensitivities.offered`,
+  `clocks` and `clockRequired` for the page to send back; nothing is filled in.
 - **What the surface states.** `sensitivities` on the surface echoes the
   selection with `clockSource` (`close_convention` or `request`), `clockZone`
-  and `dayTo`, the instant theta's day runs to. Each series also has
-  `inTheMoney`, and each expiry `atTheMoneyStrike` (the listed strike nearest the
-  underlying settlement, the higher of two equally near) and `daysToExpiry`
-  (the model's own year fraction as days).
+  and `dayTo`, the instant theta's day runs to, and `surfaceDefinition` /
+  `shockDefault` identify the pinned definition version and shock-default
+  revision. Each series also has `inTheMoney`, and each expiry
+  `atTheMoneyStrike` (the listed strike nearest the underlying settlement, the
+  higher of two equally near) and `daysToExpiry` (the model's own year fraction
+  as days).
 - **Missing codes.** `option_at_intrinsic`, `sensitivity_unstable`,
   `option_sensitivity_clock`, `valuation_time_coverage`, or the code a refused
   sample raised. A series that did not calibrate has no analytics. A pinned
@@ -294,8 +350,10 @@ or the code of why there is none. `priceBump` is the nominal futures bump used.
   whole and double bumps), a base for each of the three sampled requests and
   the day's sample. The expiries are valued in parallel.
 - **Identity.** A refit is compared with the latest revision of the same
-  location and the same stated selection (migration
-  `0341_vol_surface_sensitivities.sql`).
+  location, surface definition version, shock-default revision and stated
+  selection (migrations `0341_vol_surface_sensitivities.sql` and
+  `0458_vol_surface_definitions.sql`). Recording a new dated shock default and
+  recalibrating records a new revision rather than `vol_surface_nondeterministic`.
 
 These are the option model's own figures for the [Options page](futures-options.md#reads-and-entry-points).
 They enter no Risk, VaR or P&L report.
@@ -303,10 +361,13 @@ They enter no Risk, VaR or P&L report.
 ## Stored revisions
 
 A surface is stored as an immutable, bitemporal revision (migration
-`0186_vol_surfaces.sql`):
+`0186_vol_surfaces.sql`; extended by `0458_vol_surface_definitions.sql`):
 
 - **Business key.** The exact product version (reference catalog, reference revision
-  and code, by foreign key), the settlement business date and the vol model.
+  and code, by foreign key), the settlement business date, the vol model, and
+  (for post-0458 revisions) the exact published `(surface_definition_id,
+  surface_definition_version)`. Pre-0458 revisions retain null definition and
+  shock-default columns as immutable legacy history.
 - **Location (D356, migration `0212_vol_surface_closes.sql`).** The recorded close the
   surface was fitted at (`close_id`, by foreign key to `market_data.market_closes`,
   which names its session and business day), or none for a working snapshot, and the
@@ -326,11 +387,13 @@ A surface is stored as an immutable, bitemporal revision (migration
   states no `knownFrom` until a capture certifies it.
 - **Contents.** The resolved frame identity, the frame's valuation instant
   (`valuation_at`), the exact observation revisions the calibration consumed
-  (`trading.vol_surface_inputs`), the solver policy, the surface as JSON and a
-  digest. The solver policy is the one of the product's exercise style: the table
-  admits the two ids, and the recording accepts for a product only its own
-  (migration 0398). The `market_data.guard_knowledge_receipt()` trigger refuses updates and
-  deletes.
+  (`trading.vol_surface_inputs`), the pinned published surface definition version
+  and shock-default revision (`surface_definition_id`, `surface_definition_version`,
+  `shock_default_id`, all non-null on post-0458 fits), the solver policy, the
+  surface as JSON and a digest. The solver policy is the one of the product's
+  exercise style: the table admits the two ids, and the recording accepts for a
+  product only its own (migration 0398). The `market_data.guard_knowledge_receipt()`
+  trigger refuses updates and deletes.
   - The pinned observations are every observation the calibration read: each
     series' option settlement, its underlying futures settlement, and the
     discount-curve points behind each series' discount factor to expiry.
@@ -344,12 +407,13 @@ Recording follows D238:
 
 - A request identity returns its first outcome; the same identity with different
   contents is refused with `vol_surface_input`.
-- The inputs of a revision are its valuation instant and its pinned observations.
-  If the key's latest revision at the same close (or working snapshot) and valuation
-  instant has the same inputs, sensitivity selection, retained plot-input policy
-  and content, it is returned and nothing new is stored. The same inputs under
-  those same policies with different content are refused with
-  `vol_surface_nondeterministic`. An explicit new plot-input policy records a new
+- The inputs of a revision are its valuation instant, its pinned observations and
+  its pinned surface definition and shock-default revision. If the key's latest
+  revision at the same close (or working snapshot) and valuation instant has the
+  same inputs, sensitivity selection, retained plot-input policy and content, it
+  is returned and nothing new is stored. The same inputs under those same policies
+  with different content are refused with `vol_surface_nondeterministic`. An
+  explicit new plot-input policy or a newer shock-default revision records a new
   revision while preserving the old one.
 - Different inputs, for example after a settlement or a discount-curve point is
   revised, or a fit at another valuation instant, record a new revision with its
@@ -358,40 +422,58 @@ Recording follows D238:
 
 A read returns the latest revision of the key at the context's close (or working
 snapshot) and valuation instant, whose inputs the frame pins, visible at the bound
-context, ordered by publication
-order, never by row order. It never falls back to another date, another session's
-close, the close a newer one replaced, another instant of the day or another model. It also states whether any pinned observation, settlement or
-discount-curve point, has a newer revision known at that context (`inputsRevised`);
-the read never refits.
+context, ordered by publication order, never by row order. When `surfaceDefinition`
+is omitted and more than one distinct definition identity (including legacy) exists
+at that location, the database raises `vol_surface_definition_ambiguous` rather
+than choosing arbitrarily. It never falls back to another date, another session's
+close, the close a newer one replaced, another instant of the day or another model.
+It also states whether any pinned observation, settlement or discount-curve point,
+has a newer revision known at that context (`inputsRevised`); the read never refits.
 
 ## Fit jobs
 
 A fit is a background job of kind `vol_surface_fit_v1` on the retained risk-job
 queue (`risk.jobs`), next to portfolio risk, under the same lease, attempt,
-cancellation and security-generation rules (migration `0187_vol_surface_jobs.sql`).
-There is no separate queue, service or cache.
+cancellation and security-generation rules (migrations `0187_vol_surface_jobs.sql`
+and `0458_vol_surface_definitions.sql`). There is no separate queue, service or
+cache.
 
 - **`POST /api/vol-surfaces/fit`** takes `{requestId, snapshotId, product, model,
-  sensitivities}` and returns `{jobId, state}`. `sensitivities` states the
-  [option analytics](#option-analytics) selection in full and is refused with
-  `option_sensitivity_policy` when it is absent or unsupported. It is admitted only over working data, at the
-  context captured for the working frame; the submit operation itself refuses a
-  context not captured from current knowledge with `historical_read_only`. It
-  holds a share lock on the catalog's knowledge clock, so a later certification
-  waits for the submit to commit rather than superseding its context first.
-  Admission pins the frame, the exact product version, the business date, the
-  model, the solver policy, the engine version and the actor. A request that names
-  another style's solver policy than its product's is refused with `risk_job_input`.
-- The same request identity returns its first job. A queued or running job of the
-  same person for the same key and pinned frame is returned instead of a second one.
+  surfaceDefinition, sensitivities}` and returns `{jobId, state}`.
+  `surfaceDefinition` (`{id, version}`) is required and must name a published
+  definition version visible at the captured context whose product, model and
+  solver policy match. `sensitivities` states the
+  [option analytics](#option-analytics) selection in full, with `volatilityBump`
+  matching the active shock-default revision unconditionally (refused with
+  `vol_surface_shock_default_mismatch`, `option_sensitivity_policy` or
+  `request_format` when absent, mismatched or unsupported). Admission runs only
+  over working data, at the context captured for the working frame; the submit
+  operation itself refuses a context not captured from current knowledge with
+  `historical_read_only`. It holds a share lock on the catalog's knowledge clock,
+  so a later certification waits for the submit to commit rather than superseding
+  its context first. Admission pins the frame, the exact product version, the
+  business date, the model, the solver policy, the exact published surface
+  definition version, the active shock-default revision, the engine version and
+  the actor.
+- The same request identity returns its first job (D238): `risk.vol_surface_fit_replay`
+  and `risk.submit_vol_surface_fit` resolve exact retries before checking current
+  active-shock freshness, so an unconfirmed submission retried after a newer shock
+  revision still returns its original job, while a conflicting payload returns
+  `409 risk_job_conflict` and a fresh submission using a superseded shock refuses
+  with `vol_surface_shock_default_stale`. A queued or running job of the same
+  person for the same key and pinned frame is returned instead of a second one.
   Native admission rechecks all three required authorities before returning,
   including after an advisory-lock wait. An expired token refuses with
   `risk_job_denied` and records no reuse alias (migration `0188`).
-- A risk worker claims the job, rechecks the actor's authority, reads the pinned
-  inputs, fits, and records the revision in the transaction that completes the job.
-  That completion is fenced by the attempt's lease and rechecks the actor's
-  authority and the security generation, so a lost lease or lost authority records
-  nothing. A worker build claims only jobs admitted under its own engine version.
+- A risk worker claims the job, rechecks the actor's authority and verifies the
+  pinned definition version and shock-default revision through the attempt-fenced
+  `risk.read_vol_surface_fit_definition`, reads the pinned inputs, fits, and
+  records the revision in the transaction that completes the job. Both the worker
+  fenced reader and completion verify the attempt's lease, current actor authority
+  and security generation, and completion unconditionally verifies that the
+  recorded surface's `volatilityBump` matches the pinned shock default. A lost
+  lease or lost authority records nothing. A worker build claims only jobs
+  admitted under its own engine version.
 - A fit that fails records nothing and finishes the job `failed` with its code.
   Deterministic refusals at completion (`vol_surface_nondeterministic`,
   `vol_surface_input` and others) fail the job rather than being retried.
@@ -405,43 +487,60 @@ through the same operation.
 
 ## Reading
 
-**`POST /api/vol-surfaces/read`** takes `{context, product, model, axis, points}`, where `context`
-is the trading read context the option operations use (`snapshotId`, convention
+**`POST /api/vol-surfaces/read`** takes `{context, product, model, axis, points}`
+and optionally `surfaceDefinition: {id, version}`, where `context` is the trading
+read context the option operations use (`snapshotId`, convention
 `futures_option_premium_v1`, `knowledgeMode` and, for a historical view,
-`contextId`). It returns `snapshotId`, `model`, `solverPolicy`, `state` (`fitted` or
-`notFitted`), the `revision` (`id`, `knownFrom`, `actor`, `inputsRevised`), the
-caller's newest fit `job` for the key (`id`, `state`, `errorCode`), `canFit` and the
-`surface`. The business date is always the context's own; the database refuses any
-other date with `vol_surface_context`. The close and instant are those of the
+`contextId`). It returns `snapshotId`, `model`, `solverPolicy`, `state` (`fitted`,
+`notFitted` or `definitionRequired`), `ambiguous`, `legacy`, `surfaceDefinition`,
+`shockDefault`, `definitions` (published definitions for the product with their
+active shock defaults at the context), `selectedDefinition`, the `revision`
+(`id`, `knownFrom`, `actor`, `inputsRevised`), the caller's newest fit `job` for
+the key (`id`, `state`, `errorCode`), `canFit`, `sensitivities` (`offered` when a
+published definition with an active shock default is selected) and the `surface`.
+The business date is always the context's own; the database refuses any other date
+with `vol_surface_context`. When `surfaceDefinition` is omitted and more than one
+definition identity exists at the close, `VolSurfaceStore.Read` and `Axes` probe
+inside a PostgreSQL `SAVEPOINT` and return `state: "definitionRequired"`,
+`ambiguous: true` (`surface: null`, `job: null`) with `definitions` populated;
+option chain/strategy callers (`VolSurfaceStore.Surface`) propagate HTTP 422
+`vol_surface_definition_ambiguous`. The close and instant are those of the
 context's frame. A replaced close stays readable as history and reads its own
 surface; the header never offers it, and a fit there is new work, refused with
 `close_replaced` (D334).
 
-**`POST /api/vol-surfaces/library`** takes `{context, model, offset}` and, optionally,
-`product`. It lists, newest business date first, the latest revision of each product
-at each close (or working snapshot) and instant on or before the context's business
-date and known at its cutoff: `revision`, `product`, `productName`, `closeId`,
-`businessDate`, `valuationAt`, `knownFrom`, `close` (`session`, `businessDate`,
-`inForce`, or null for a working snapshot), `here`, and `expiries`, `fittedExpiries`
-and `series` counts. `here` marks the surface a read at the context's own close,
-instant and pins returns; those rows come first, so a page shows them whatever the
-library's size. A surface whose close the reader cannot see is left out. Pages hold
-48 surfaces; `hasMore` says whether more follow. It also returns `canFit`. The page
-reads it whole for the cards, and per product for the chips.
+**`POST /api/vol-surfaces/library`** takes `{context, model, offset}` and,
+optionally, `product` and `surfaceDefinition: {id, version}`. It lists, newest
+business date first, the latest revision of each product (and definition identity)
+at each close (or working snapshot) and instant on or before the context's
+business date and known at its cutoff: `revision`, `product`, `productName`,
+`closeId`, `businessDate`, `valuationAt`, `knownFrom`, `close` (`session`,
+`businessDate`, `inForce`, or null for a working snapshot), `here`, `legacy`,
+`surfaceDefinition`, `shockDefault`, and `expiries`, `fittedExpiries` and `series`
+counts. `here` marks the surface a read at the context's own close, instant and
+pins returns; those rows come first, so a page shows them whatever the library's
+size. A surface whose close the reader cannot see is left out. Pages hold 48
+surfaces; `hasMore` says whether more follow. It also returns `canFit`. The page
+reads it whole for the cards, and per product (filtered by the selected definition
+when one is chosen) for the chips.
 
 ## Permissions
 
 | Operation | Needs |
 | --- | --- |
-| Read a stored surface, and the page | `ReadMarketData` and `ReadTrades` |
+| Read published surface definitions and shock defaults, and **Surface definitions** | `ReadMarketData` (no `ReadTrades`) |
+| Read draft surface definitions | `ReadMarketData` plus `WriteMarketDefinitions` or `SealMarketDefinitions` (no `ReadTrades`) |
+| Save a surface definition draft | `WriteMarketDefinitions` (no `ReadTrades`) |
+| Publish a surface definition (with initial default shock) and record dated shock-default revisions | `SealMarketDefinitions` (no `ReadTrades`) |
+| Read a stored surface, and **Vol surfaces** | `ReadMarketData` and `ReadTrades` |
 | Submit a fit job | `PublishMarketData`, `ReadTrades` and `ReadMarketData`, in the current workspace |
-| Run and record a fit (worker, as the job's actor) | the same three, rechecked before the fit and at completion |
+| Run and record a fit (worker, as the job's actor) | the same three, rechecked under live attempt lease before the fit and at completion |
 
-Reading needs `ReadTrades` because revisions ride the trading visibility protocol.
-Fitting needs `ReadTrades` because the currency's discount default is read through a
-trading read. A historical context is refused with `historical_read_only`. Agent
-principals are refused at admission, and agents have no fit operation; the page is
-one the assistant does not read.
+Reading stored surfaces needs `ReadTrades` because revisions ride the trading
+visibility protocol. Fitting needs `ReadTrades` because the currency's discount
+default is read through a trading read. A historical context is refused with
+`historical_read_only`. Agent principals are refused at admission, and agents
+have no fit operation; the page is one the assistant does not read.
 
 ## States and errors
 
@@ -450,6 +549,8 @@ The page states:
 - **No option products** at the context, **no product matches** a search, or
   **choose an option product**.
 - **Reading the surface…**
+- **Multiple surfaces calibrated at** the close (`definitionRequired`), prompting
+  the person to choose an explicit published surface definition above.
 - **Not calibrated at** the close, with *Calibrate at* that close for a person who
   may fit in the current workspace, and *Open* the newest close the product is
   calibrated at. Others see that calibrating needs Publish market data and Read
@@ -461,9 +562,11 @@ The page states:
   final result is shown: completion can follow the preceding read's knowledge
   cutoff. This stays within the selected product and context; historical cutoffs
   remain pinned, and a fresh read that still has no surface stays not calibrated.
-- **Calibrated at** the close, with its knowledge time, or **Inputs revised after
-  this fit** with *Recalibrate*. A failed or cancelled last job is shown with its
-  code.
+- **Calibrated at** the close, with its definition version, default shock revision
+  and knowledge time, plus **Legacy surface (pre-definition)** where applicable,
+  **Active default shock updated** when a newer shock revision exists, or
+  **Inputs revised after this fit** with *Recalibrate*. A failed or cancelled last
+  job is shown with its code.
 - **Each gap expiry** names its reason, and each cell without rich/cheap names its
   series' outcome.
 - **A structured error**, for example a product that the context's reference data
@@ -478,14 +581,23 @@ Request-level codes:
 | Code | Meaning |
 | --- | --- |
 | `vol_model_unknown` | The model is not a supported vol model |
+| `vol_surface_definition` | Invalid surface definition code, name, version, model or exercise-style/solver-policy pairing |
+| `vol_surface_definition_required` | A fit or selection omitted or malformed the required published surface definition identity |
+| `vol_surface_definition_source` | The referenced surface definition version is unknown, unpublished (draft) or not visible at the context |
+| `vol_surface_definition_mismatch` | The selected surface definition does not match the product, model or solver policy |
+| `vol_surface_definition_ambiguous` | Multiple distinct surface definition identities (including legacy) exist at the close and `surfaceDefinition` was omitted |
+| `vol_surface_shock_default` | Invalid volatility shock default basis, precision, positivity, half-step divisibility or revision time |
+| `vol_surface_shock_default_required` | Publishing a surface definition or fitting without an active absolute default volatility shock |
+| `vol_surface_shock_default_mismatch` | The fit's `sensitivities.volatilityBump` does not match the definition's active default shock |
+| `vol_surface_shock_default_stale` | A fresh fit referenced a superseded shock-default revision or a shock revision expected a stale head |
 | `vol_surface_product` | The product is not an option product of this market, or not readable |
 | `vol_surface_context` | The context states no business date or was not captured, the read's date is not the context's, or it names no valuation instant |
 | `vol_surface_no_settlements` | The frame has no settlement of any live listed series of the product |
 | `option_expired` | Every listed series of the product is at or past its expiry |
 | `discount_coverage` | No live listed series' expiry is covered by the discount curve |
-| `vol_surface_input` | A malformed request, request identity reuse with other contents, an inconsistent fit input, or a surface that states no sensitivity selection |
+| `vol_surface_input` | A malformed request, request identity reuse with other contents, an inconsistent fit input, or a surface that states no sensitivity selection or contradicts its pinned shock default |
 | `option_sensitivity_policy` | The fit states no supported sensitivity selection, names a clock at a recorded close, or names none or an unoffered one at a working snapshot |
-| `vol_surface_nondeterministic` | A refit at the same valuation instant and pinned observations produced different content |
+| `vol_surface_nondeterministic` | A refit at the same valuation instant, definition, shock default and pinned observations produced different content |
 | `historical_read_only` | A fit was requested from a historical context, or at a context not captured from current knowledge |
 | `discount_curve_missing` | The currency has no discount default |
 
@@ -505,29 +617,30 @@ observations, not a performance qualification; see
 ## Remaining work
 
 The approved roadmap for promoting surfaces to priced market objects is recorded
-in [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented),
+in [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects),
 its [design specification](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)
 and the [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md).
-None of those increments is implemented yet; D304's view-only rule, D408's fixed
-0.01 volatility bump and `option_implied_volatility_held_v1` remain the shipped
-behavior.
+**Increment 1** (governed surface definitions, dated absolute default shocks and
+D408 default consumption) is implemented locally on branch
+`vol-surface-definitions` under
+[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+(not yet merged or deployed). Increments 2–8 remain planned work;
+D304's view-only rule for booked option valuation and
+`option_implied_volatility_held_v1` remain the shipped behavior.
 
-- **Surface definitions and absolute default shocks (Increment 1, designed).**
-  Versioned surface definitions and dated default shocks in `market_data`, with
-  D408 option analytics consuming the definition's pinned absolute default shock.
-- **Valuing options from the surface (Increment 2, designed).** Certified
+- **Valuing options from the surface (Increment 2, planned).** Certified
   per-product bindings, opt-in surface-backed valuation with exact
   `option_implied_volatility_held_v1` parity, solver-policy parity and staleness
   refusal; no interpolated value for an unsettled series yet, and no change to
   option valuation, Risk or close today.
-- **Broader volatility risk (Increments 4, 3 and 5, designed).** Explicit joint
+- **Broader volatility risk (Increments 4, 3 and 5, planned).** Explicit joint
   scenarios can shift supported declared volatility inputs, including
   listed-option implied volatilities. Ordinary price shocks hold those
   volatilities. Stored vega on the Options page does not establish a general
   portfolio vega report, relative vega, sticky-moneyness dynamics, model-parameter
   vegas, volatility-history VaR or separate volatility/skew P&L attribution; these
   remain open.
-- **Scheduled fitting (designed, after Increment 4)** after each close: a fit
+- **Scheduled fitting (planned, after Increment 4)** after each close: a fit
   triggered by a close being recorded, for an explicitly configured, versioned
   list of products and surface definitions per session, run as a named service
   principal (reusing the D493 close-sweep pattern). A session with nothing
@@ -536,9 +649,10 @@ behavior.
   day or session needs an explicit sticky-strike or sticky-moneyness policy and
   time decay, and rich/cheap against another day's smile measures the market's move,
   not mispricing.
-- **Heavier vol models and off-anchor coordinates (Increments 6–7, designed)**,
+- **Heavier vol models and off-anchor coordinates (Increments 6–8, planned)**,
   such as SVI with discrete/continuous butterfly and same-underlying calendar
-  checks, unlisted strike/expiry interpolation, and later SABR, local or
+  checks, unlisted strike/expiry interpolation, curve volatility marks and
+  explicit structured-transaction bindings, and later SABR, local or
   stochastic volatility.
 - **Agent fit access.** Agents cannot submit fits, and the assistant does not read
   the page.

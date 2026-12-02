@@ -411,13 +411,22 @@ statement reconciliation and financial-accounting work for each.
   events never write actual settlements or payments; event-aware parametric risk
   remains open. See [economic horizon risk](docs/lifecycle-delivery.md#economic-horizon)
   and [projection contracts](docs/lifecycle-projection.md).
-- **Volatility fitting and option analytics:** calibrate each listed series to
-  its settlement; fit a quadratic log-moneyness smile per expiry, with fit residuals,
-  term structure, rich/cheap heat maps and linked 3D views. Background fit jobs
-  retain inputs, revisions and per-series delta/gamma/vega/theta. The option strategy
-  view combines legs on one expiry/underlying and accepts an explicit volatility
-  shift. Fitted surfaces are analytical, not the source for booked-option PV.
-  See [volatility surfaces](docs/vol-surfaces.md) and [listed options](docs/futures-options.md).
+- **Volatility fitting, surface definitions and option analytics:** calibrate each
+  listed series to its settlement; fit a quadratic log-moneyness smile per expiry,
+  with fit residuals, term structure, rich/cheap heat maps and linked 3D views.
+  Background fit jobs retain inputs, revisions and per-series
+  delta/gamma/vega/theta. On branch `vol-surface-definitions`
+  ([D508](docs/decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+  Increment 1 of
+  [D507](docs/decisions.md#d507--volatility-surfaces-as-priced-market-objects)),
+  **Reference Data → Curves → Surface definitions** governs versioned surface
+  definitions and dated `absolute` default volatility shocks in `market_data`
+  without requiring `ReadTrades`, and D408 option analytics consume each
+  definition's pinned active default shock. The option strategy view combines legs
+  on one expiry/underlying and accepts an explicit volatility shift. Fitted
+  surfaces remain analytical until Increment 2, not yet the source for booked-option
+  PV. See [volatility surfaces](docs/vol-surfaces.md) and
+  [listed options](docs/futures-options.md).
 - **Correlation and stochastic risk modeling:** aligned historical factors feed
   explicit sample covariance/correlation estimation, parametric risk, correlated
   Gaussian Monte Carlo and PCA/loadings/residual diagnostics. Separately authored
@@ -586,12 +595,15 @@ contracts and independent examples; see [NGL coverage](docs/parcel-cargo-account
 **FX-linked products and fuller P&L attribution:** currency-specific yield curves
 are implemented, but FX translation, cross-currency commodity settlement and
 quanto/compo products are not. A CAD-linked index payable in USD needs explicit
-FX terms; a currency label alone selects no payoff. Surface-backed option
-valuation, surface-owned volatility shocks and defaults, skew/smile dynamics and
-separate volatility, correlation and rate effects in P&L explain remain open
-(approved surface design in
-[D507](docs/decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented),
-not yet built). See [currency scope](docs/currency-and-price-units.md),
+FX terms; a currency label alone selects no payoff. Governed volatility surface
+definitions and dated absolute default shocks driving D408 option analytics are
+implemented locally on branch `vol-surface-definitions`
+([D508](docs/decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch));
+surface-backed option valuation, surface-owned portfolio volatility shocks,
+skew/smile dynamics and separate volatility, correlation and rate effects in P&L
+explain remain planned increments in
+[D507](docs/decisions.md#d507--volatility-surfaces-as-priced-market-objects).
+See [currency scope](docs/currency-and-price-units.md),
 [volatility surfaces](docs/vol-surfaces.md) and
 [P&L scope](docs/trading-pnl.md#current-explain-and-volatility-policy).
 

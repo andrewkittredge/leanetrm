@@ -8,6 +8,8 @@
 
 **Tech Stack:** C# / .NET 10 (`OpenEtrm.MarketData`, `OpenEtrm.Api`), stock PostgreSQL 19, TypeScript (`web/`), Python preview/HTTP checks, Chromium browser checks.
 
+**Status:** **Implemented locally on branch `vol-surface-definitions` (2026-12-02)** as migration `0458_vol_surface_definitions.sql` and decision [D508](../../decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch); not yet merged or deployed.
+
 **Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md) (D507)
 
 ## Global Constraints
@@ -44,10 +46,10 @@
 - `VolSurfaceShockOwner(Guid CatalogId, Guid DefinitionId, int Version)` and `VolSurfaceShockResolution` (`configured` / `missing`).
 
 **Steps:**
-- [ ] Write failing checks in `VolSurfaceDefinitionChecks.cs`: valid/invalid codes, unknown vol model (`vol_model_unknown`), American/European solver-policy mismatch (`vol_surface_definition`), non-positive/non-half-divisible/malformed shock default (`vol_surface_shock_default`), rejection of unimplemented `relative` basis in Increment 1, canonical decimal normalization (`0.0100` → `0.01`).
-- [ ] Run `dotnet run --project tests/OpenEtrm.MarketData.Checks -c Release -- --vol-surface-definitions` and observe expected failure.
-- [ ] Implement `VolSurfaceDefinitions.cs` and `VolSurface.cs` metadata records with zero silent fallbacks.
-- [ ] Run `OpenEtrm.MarketData.Checks` (new suite + existing `--vol-surface` and `--curve-shock-defaults` suites) and verify green; commit with `git commit -s`.
+- [x] Write failing checks in `VolSurfaceDefinitionChecks.cs`: valid/invalid codes, unknown vol model (`vol_model_unknown`), American/European solver-policy mismatch (`vol_surface_definition`), non-positive/non-half-divisible/malformed shock default (`vol_surface_shock_default`), rejection of unimplemented `relative` basis in Increment 1, canonical decimal normalization (`0.0100` → `0.01`).
+- [x] Run `dotnet run --project tests/OpenEtrm.MarketData.Checks -c Release -- --vol-surface-definitions` and observe expected failure.
+- [x] Implement `VolSurfaceDefinitions.cs` and `VolSurface.cs` metadata records with zero silent fallbacks.
+- [x] Run `OpenEtrm.MarketData.Checks` (new suite + existing `--vol-surface` and `--curve-shock-defaults` suites) and verify green; commit with `git commit -s`.
 
 ---
 
@@ -80,10 +82,10 @@
      - Refit identity comparison includes `(surface_definition_id, surface_definition_version, shock_default_id)` alongside existing inputs and sensitivity selection: changing the default shock revision creates a new surface revision rather than `vol_surface_nondeterministic`.
 
 **Steps:**
-- [ ] Write failing disposable PostgreSQL checks in `tools/check_vol_surface_definitions.py` covering: draft save (`WriteMarketDefinitions`), publish without default refused, atomic publish with first default (`SealMarketDefinitions` without `ReadTrades`), replay/conflict (D238), dated default revisions and historical knowledge-cutoff reads (D375), exercise-style/solver-policy refusal, worker fenced read (valid lease vs expired lease vs revoked actor), fit job pinning and refit after default revision change, and populated-upgrade preservation of pre-0458 rows.
-- [ ] Run focused check against disposable PostgreSQL 19 and observe expected missing-table/function failure.
-- [ ] Implement `db/migrations/0458_vol_surface_definitions.sql`.
-- [ ] Run `check_vol_surface_definitions.py`, `check_vol_surface_storage.py`, `check_vol_surface_admission_expiry.py`, and populated-upgrade checks; commit with `git commit -s`.
+- [x] Write failing disposable PostgreSQL checks in `tools/check_vol_surface_definitions.py` covering: draft save (`WriteMarketDefinitions`), publish without default refused, atomic publish with first default (`SealMarketDefinitions` without `ReadTrades`), replay/conflict (D238), dated default revisions and historical knowledge-cutoff reads (D375), exercise-style/solver-policy refusal, worker fenced read (valid lease vs expired lease vs revoked actor), fit job pinning and refit after default revision change, and populated-upgrade preservation of pre-0458 rows.
+- [x] Run focused check against disposable PostgreSQL 19 and observe expected missing-table/function failure.
+- [x] Implement `db/migrations/0458_vol_surface_definitions.sql`.
+- [x] Run `check_vol_surface_definitions.py`, `check_vol_surface_storage.py`, `check_vol_surface_admission_expiry.py`, and populated-upgrade checks; commit with `git commit -s`.
 
 ---
 
@@ -111,10 +113,10 @@
   - Reads (`/read`, `/axes`, `/library`) support reading by published definition version (and clearly mark pre-0458 legacy fits without a definition as legacy/refit-required rather than hiding them).
 
 **Steps:**
-- [ ] Write failing API and HTTP tests covering: full definition lifecycle for `market_data_editor` and `market_data_approver` (without `ReadTrades`), denial of unprivileged accounts, D408 fit with default `0.01` matching existing pinned analytics exactly, D408 fit with non-`0.01` default (e.g. `0.02`) using `0.02` in finite-difference sampling and recording a distinct revision after a dated default revision, refusal when request bump disagrees with active default, and historical cutoff read returning the earlier default and earlier surface.
-- [ ] Run focused API and Python HTTP checks and capture expected failures.
-- [ ] Implement stores, routes, analytics integration, worker verification, and preview demo seeding.
-- [ ] Run managed checks, `check_vol_surface_definitions.py`, `check_vol_surface_api.py`, and `check_vol_surface_fit.py`; commit with `git commit -s`.
+- [x] Write failing API and HTTP tests covering: full definition lifecycle for `market_data_editor` and `market_data_approver` (without `ReadTrades`), denial of unprivileged accounts, D408 fit with default `0.01` matching existing pinned analytics exactly, D408 fit with non-`0.01` default (e.g. `0.02`) using `0.02` in finite-difference sampling and recording a distinct revision after a dated default revision, refusal when request bump disagrees with active default, and historical cutoff read returning the earlier default and earlier surface.
+- [x] Run focused API and Python HTTP checks and capture expected failures.
+- [x] Implement stores, routes, analytics integration, worker verification, and preview demo seeding.
+- [x] Run managed checks, `check_vol_surface_definitions.py`, `check_vol_surface_api.py`, and `check_vol_surface_fit.py`; commit with `git commit -s`.
 
 ---
 
@@ -133,10 +135,10 @@
 - On **Vol surfaces**, select a published definition for the product, display the active default shock revision and the exact shock step echoed in D408 analytics, and send the explicit definition + offered active default shock on *Calibrate* / *Recalibrate* (nothing silently filled in). Legacy pre-definition surfaces display an explicit notice offering calibration under a published definition.
 
 **Steps:**
-- [ ] Write failing unit tests in `web/tests/vol-surface-definitions.test.mjs` and browser assertions in `tests/browser/vol-surfaces.mjs` (editor saves draft, approver without `ReadTrades` publishes with required default and records a dated default revision, trader/reader sees active default and calibrated analytics step, legacy/missing definition states render clearly).
-- [ ] Run `npm test --prefix web` and browser check to capture failures.
-- [ ] Implement presentation modules and wire into Vol surfaces.
-- [ ] Run `npm test --prefix web` and Chromium browser checks (`tests/browser/vol-surfaces.mjs`, `tests/browser/options.mjs` if affected); commit with `git commit -s`.
+- [x] Write failing unit tests in `web/tests/vol-surface-definitions.test.mjs` and browser assertions in `tests/browser/vol-surfaces.mjs` (editor saves draft, approver without `ReadTrades` publishes with required default and records a dated default revision, trader/reader sees active default and calibrated analytics step, legacy/missing definition states render clearly).
+- [x] Run `npm test --prefix web` and browser check to capture failures.
+- [x] Implement presentation modules and wire into Vol surfaces.
+- [x] Run `npm test --prefix web` and Chromium browser checks (`tests/browser/vol-surfaces.mjs`, `tests/browser/options.mjs` if affected); commit with `git commit -s`.
 
 ---
 
@@ -146,6 +148,6 @@
 - Update `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/decisions.md` (new Increment 1 decision number, referencing D507), `docs/verification.md` (actual recorded checks only), `README.md`, and update status line of `docs/superpowers/specs/2026-12-01-vol-surface-market-objects-design.md`.
 
 **Steps:**
-- [ ] Run full relevant verification suites (`tools/check_standalone.py`, `OpenEtrm.MarketData.Checks`, `OpenEtrm.Api.Checks`, `npm test --prefix web`, disposable PostgreSQL 19 native/HTTP/worker/populated-upgrade/browser checks via `tools/run_preview.py` and `tools/check_all.py`).
-- [ ] Obtain independent adversarial review covering authorization (approver without `ReadTrades`, editor denied publish), worker lease/actor fencing, temporal/knowledge-cutoff resolution, D238 replay/conflict, non-`0.01` D408 numerical verification, and populated-upgrade integrity. Resolve all findings with red/green checks.
-- [ ] Update documentation and decision/verification records with actual measured results; inspect complete staged diff (`git diff --cached`), confirm no credentials/logs/temp files, and commit with `git commit -s`.
+- [x] Run full relevant verification suites (`tools/check_standalone.py`, `OpenEtrm.MarketData.Checks`, `OpenEtrm.Api.Checks`, `npm test --prefix web`, disposable PostgreSQL 19 native/HTTP/worker/populated-upgrade/browser checks).
+- [x] Obtain independent adversarial review covering authorization (approver without `ReadTrades`, editor denied publish), worker lease/actor fencing, temporal/knowledge-cutoff resolution, D238 replay/conflict, non-`0.01` D408 numerical verification, and populated-upgrade integrity. Resolve all findings with red/green checks.
+- [x] Update documentation and decision/verification records (D508, migration `0458_vol_surface_definitions.sql`) with actual measured results; inspect complete staged diff (`git diff --cached`), confirm no credentials/logs/temp files, and commit with `git commit -s`.
