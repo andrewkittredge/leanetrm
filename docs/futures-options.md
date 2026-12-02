@@ -171,8 +171,8 @@ volatility is held while futures factors are shocked, so delta and gamma come fr
 the shared base/up/down revaluations rather than from recalibration. The volatility
 is recomputed from the pinned base inputs on every run, never stored as an
 observation; a retained risk job recomputes it and refuses a different result with
-`risk_option_calibration`. On local branch `vol-surface-valuation`
-([D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
+`risk_option_calibration`. On pending PR #441 (`vol-surface-definitions`,
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
 portfolio Risk also offers explicit opt-in `vol_surface_bound_v1`
 (`surface-bound-v1`), which supplies each listed series' anchor volatility or
 intrinsic-fallback status from the product's certified bound surface revision with
@@ -548,10 +548,10 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   Certified per-product surface bindings and explicit opt-in surface-backed
   option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) with bit-for-bit
   `option_implied_volatility_held_v1` parity, solver-policy parity, staleness
-  refusal and pinned worker replay are implemented locally on branch
-  `vol-surface-valuation`
-  ([D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
-  Increment 2 of D512; not yet pushed, merged or deployed).
+  refusal and pinned worker replay are implemented on pending PR #441
+  (`vol-surface-definitions`, merged from PR #448,
+  [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+  Increment 2 of D512; not yet merged or deployed).
   Surface-owned portfolio volatility shocks, sticky-moneyness dynamics,
   interpolated values for unsettled series and scheduled close-triggered fitting
   remain planned increments in

@@ -7,7 +7,7 @@ using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
 
-// Increment 1 (D508) API-layer contract checks without a database:
+// Increment 1 (D512) API-layer contract checks without a database:
 // - surface definition save/publish normalization and refusal mapping,
 // - dated volatility shock default normalization and refusal mapping,
 // - D408 OptionSurfaceAnalytics accepting any valid absolute default shock and refusing bump/default mismatch,

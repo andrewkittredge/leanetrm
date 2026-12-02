@@ -44,7 +44,19 @@ class LifecycleOptionClient:
             margin=dict(id=str(uuid4()),definitionRevisionId=m['revisionId'],contractId=source['contract'],settlementCurve=self.mark_curve,referenceCatalogId=m['referenceCatalogId'],referenceRevisionId=m['referenceRevisionId'],
                 currency='usd',fromAt=self.window[0],untilAt=self.window[1],opening='include_opening_instant',increment='0.01',tie='to_even',stage='payment_total',roundingScope='held_binding_difference_payment_total_v1',
                 implementation='dated_futures_margin_policy_v2',delivery=dict(id=template['profile']['id'],revision=1),occurrences=[dict(id=str(uuid4()),at=source['final'],dueAt=source['final'],phase='final')])
-            self.native(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{self.lit(dict(operationId=str(uuid4()),expectedRevision=0,contextId=self.capture(),asOf=self.as_of,policy=margin))});",'editor')
+            added=json.loads(self.query(
+                "WITH added AS(INSERT INTO security.role_permissions "
+                "SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY['ReadTrades','ReadGasOwnedHoldings'])p "
+                "WHERE permission='WriteMarketDefinitions' ON CONFLICT DO NOTHING RETURNING role_id,permission) "
+                "SELECT coalesce(json_agg(added),'[]')::text FROM added;"))
+            try:
+                self.native(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{self.lit(dict(operationId=str(uuid4()),expectedRevision=0,contextId=self.capture(),asOf=self.as_of,policy=margin))});",'editor')
+            finally:
+                if added:
+                    self.query("DELETE FROM security.role_permissions rp USING json_to_recordset('"
+                        +json.dumps(added).replace("'","''")
+                        +"'::json) AS added(role_id uuid,permission text) "
+                        "WHERE(rp.role_id,rp.permission)=(added.role_id,added.permission);")
             self.margin[key]=margin['id']
         self.targets[trade]=dict(handler='listed_option',scopeId=trade,bindingId=source['instrument'])
         for action in ('option.exercise','option.assignment','option.expiry','option.exercise_instruction','option.abandon_instruction'):

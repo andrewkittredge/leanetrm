@@ -13,7 +13,7 @@ using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 
-/// <summary>Exact published volatility surface definition version selected for a read or fit (D508).</summary>
+/// <summary>Exact published volatility surface definition version selected for a read or fit (D512).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VolSurfaceDefinitionSelection([property:JsonRequired]Guid Id,[property:JsonRequired]int Version);
 

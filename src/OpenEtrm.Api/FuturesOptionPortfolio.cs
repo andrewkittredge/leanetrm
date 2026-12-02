@@ -33,7 +33,7 @@ public sealed record FuturesOptionValuationPolicy(string ObservationRole,string 
         FuturesOptionPricing.ScenarioPolicy,ImpliedVolatility.FallbackMode);
     // The policy the Blotter's trading_workspace_v1 convention, the portfolio risk catalog and the trading P&L state.
     public static FuturesOptionValuationPolicy Release2=>Release1 with{European=new(OptionNumericalPolicies.Black76,ImpliedVolatility.DiscountedFallbackMode)};
-    // Explicit opt-in surface-backed option valuation (D508 Increment 2 / D510). Never selected automatically.
+    // Explicit opt-in surface-backed option valuation (D512 Increment 2 / D514). Never selected automatically.
     public static FuturesOptionValuationPolicy SurfaceBound=>Release2 with{ScenarioPolicy=FuturesOptionPricing.SurfaceBoundScenarioPolicy};
     // The American members' numerical policy.
     internal OptionNumericalPolicy Validate()
@@ -256,8 +256,9 @@ internal static class FuturesOptionPortfolio
         =>(await PrepareCalibration(connection,catalog,data,frame,snapshot,options,coDiscountedPayments,policy,ct,businessDate:businessDate,workerSurfaces:workerSurfaces))(ct);
 
     private static async Task<Func<CancellationToken,FuturesOptionCalibrations>> PrepareCalibration(NpgsqlConnection connection,Guid catalog,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
-        IReadOnlyCollection<FuturesOptionInstrument> options,ImmutableArray<SidePaymentKey> coDiscountedPayments,FuturesOptionValuationPolicy policy,CancellationToken ct,BlotterPricing.CalibrationWorkers? workers=null,
-        DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null)
+        IReadOnlyCollection<FuturesOptionInstrument> options,ImmutableArray<SidePaymentKey> coDiscountedPayments,FuturesOptionValuationPolicy policy,CancellationToken ct,
+        BlotterPricing.CalibrationWorkers? workers=null,DateOnly? businessDate=null,
+        ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null)
     {
         ct.ThrowIfCancellationRequested();
         policy.Validate();
@@ -268,10 +269,8 @@ internal static class FuturesOptionPortfolio
         var mappings=new Dictionary<ReferenceKey,CurrencyDiscountCurve?>();
         foreach(var currency in live.Select(o=>o.Currency).Concat(coDiscountedPayments.Select(p=>p.Currency)).Distinct())
             mappings.Add(currency,await SwapStore.CurrencyDefault(connection,catalog,data,frame,currency,ct));
-        (Dictionary<Guid,string> Failures,ImmutableArray<Guid>.Builder UncoveredPayments,
-            ImmutableDictionary<ReferenceKey,CurrencyDefaultDiscounting>.Builder Discounting,
-            Dictionary<Guid,(CurveRequest Underlying,CurveRequest Settlement)> Requests,
-            CurveBuild? Basis,List<FuturesOptionInstrument> Calibrated) PrepareSeries(CancellationToken cancellation)
+        (Dictionary<Guid,string> Failures,ImmutableArray<Guid> UncoveredPayments,ImmutableDictionary<ReferenceKey,CurrencyDefaultDiscounting> Discounting,
+            Dictionary<Guid,(CurveRequest Underlying,CurveRequest Settlement)> Requests,CurveBuild? Basis,List<FuturesOptionInstrument> Calibrated) BuildStage(CancellationToken cancellation)
         {
             cancellation.ThrowIfCancellationRequested();
             var failures=series.Where(o=>snapshot.ValuationAt>=o.Series.Terms.ExpiryAt).ToDictionary(o=>o.Id,_=>"option_expired");
@@ -305,23 +304,22 @@ internal static class FuturesOptionPortfolio
                 var reason=Missing(unvalued,underlying,"option_underlying_missing")??Missing(unvalued,settlement,"option_settlement_missing");
                 if(reason is not null)failures[option.Id]=reason;else calibrated.Add(option);
             }
-            return(failures,uncoveredPayments,discounting,requests,basis,calibrated);
+            return (failures,uncoveredPayments.ToImmutable(),discounting.ToImmutable(),requests,basis,calibrated);
         }
-        (Dictionary<Guid,string> Failures,ImmutableArray<Guid>.Builder UncoveredPayments,
-            ImmutableDictionary<ReferenceKey,CurrencyDefaultDiscounting>.Builder Discounting,
-            Dictionary<Guid,(CurveRequest Underlying,CurveRequest Settlement)> Requests,
-            CurveBuild? Basis,List<FuturesOptionInstrument> Calibrated)? preparedSeries=null;
+        // Under surface-backed valuation, resolve each live product's bound stored surface revision while the authorized
+        // database connection is still active so Calculate remains pure CPU work off the connection.
+        (Dictionary<Guid,string> Failures,ImmutableArray<Guid> UncoveredPayments,ImmutableDictionary<ReferenceKey,CurrencyDefaultDiscounting> Discounting,
+            Dictionary<Guid,(CurveRequest Underlying,CurveRequest Settlement)> Requests,CurveBuild? Basis,List<FuturesOptionInstrument> Calibrated)? preSurface=null;
         Dictionary<ReferenceKey,BoundVolSurface>? boundSurfaces=null;
         var volSurfacePins=ImmutableArray.CreateBuilder<RetainedVolSurfaceBinding>();
         if(policy.ScenarioPolicy==FuturesOptionPricing.SurfaceBoundScenarioPolicy)
         {
-            var pre=PrepareSeries(ct);
-            preparedSeries=pre;
-            if(pre.Calibrated.Count>0)
+            preSurface=BuildStage(ct);
+            if(preSurface.Value.Calibrated.Count>0)
             {
                 boundSurfaces=[];
                 var effectiveDate=businessDate??frame.Time.Date;
-                foreach(var productGroup in pre.Calibrated.GroupBy(o=>o.Series.Product)
+                foreach(var productGroup in preSurface.Value.Calibrated.GroupBy(o=>o.Series.Product)
                     .OrderBy(g=>g.Key.Revision.CatalogId).ThenBy(g=>g.Key.Revision.RevisionId).ThenBy(g=>g.Key.Code,StringComparer.Ordinal))
                 {
                     var productKey=productGroup.Key;
@@ -336,15 +334,16 @@ internal static class FuturesOptionPortfolio
                 }
             }
         }
+        var retainedPins=volSurfacePins.ToImmutable();
         return Calculate;
         FuturesOptionCalibrations Calculate(CancellationToken cancellation)
         {
             cancellation.ThrowIfCancellationRequested();
-            var (failures,uncoveredPayments,discounting,requests,basis,calibrated)=preparedSeries??PrepareSeries(cancellation);
+            var (failures,uncoveredPayments,discounting,requests,basis,calibrated)=preSurface??BuildStage(cancellation);
             // Each series calibrates independently from the same immutable base, so the series run in parallel. Every outcome,
             // failures included, is kept in series-identity order; the first failure that is not one series' own then fails the
             // calibration, exactly as a sequential pass in that order would, and never as a parallel AggregateException.
-            (FuturesOptionInstrument Option,FuturesOptionMarketBinding? Binding,Exception? Error) Calibrate(FuturesOptionInstrument option)
+            (FuturesOptionInstrument Option,FuturesOptionMarketBinding? Binding,Exception? Error) CalibrateOne(FuturesOptionInstrument option)
             {
                 try
                 {
@@ -356,8 +355,8 @@ internal static class FuturesOptionPortfolio
                 }
                 catch(Exception error){return(option,null,error);}
             }
-            var outcomes=workers is null?calibrated.AsParallel().AsOrdered().Select(Calibrate).ToArray():
-                workers.Select(calibrated.ToArray(),Calibrate,cancellation);
+            var outcomes=workers is null?calibrated.AsParallel().AsOrdered().Select(CalibrateOne).ToArray():
+                workers.Select(calibrated.ToArray(),CalibrateOne,cancellation);
             if(outcomes.FirstOrDefault(o=>o.Error is {} error&&!(error is MarketDataException known&&FuturesOptionMarket.Excludable(known.Code))).Error is {} failure)
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
             var bindings=ImmutableDictionary.CreateBuilder<Guid,FuturesOptionMarketBinding>();
@@ -368,8 +367,8 @@ internal static class FuturesOptionPortfolio
                 bindings.Add(option.Id,binding!);
                 settlements.Add(option.Id,basis!.Values.Single(v=>v.Request==requests[option.Id].Settlement).Price.Value);
             }
-            return new(bindings.ToImmutable(),settlements.ToImmutable(),failures.ToImmutableDictionary(),uncoveredPayments.ToImmutable(),discounting.ToImmutable(),
-                basis,requests.ToImmutableDictionary()){VolSurfaceBindings=volSurfacePins.ToImmutable()};
+            return new(bindings.ToImmutable(),settlements.ToImmutable(),failures.ToImmutableDictionary(),uncoveredPayments,discounting,
+                basis,requests.ToImmutableDictionary()){VolSurfaceBindings=retainedPins};
         }
     }
 

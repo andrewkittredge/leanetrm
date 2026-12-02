@@ -83,7 +83,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await persona('viewer');
   await check('the page is not listed for a market reader without Read trades',"document.querySelector('#nav-vol-surfaces')?.hidden===true");
 
-  // D508 Increment 1: Surface definitions live under Reference Data › Curves and require no ReadTrades.
+  // D512 Increment 1: Surface definitions live under Reference Data › Curves and require no ReadTrades.
   const surfDefTab="!!document.querySelector('#nav-vol-surface-definitions')?.offsetParent&&"+idle;
   await click('[data-area="curves"]');await wait(surfDefTab,30000);
   await click('#nav-vol-surface-definitions');await wait("!document.querySelector('#vol-surface-definitions-page').hidden&&!!document.querySelector('#vol-surface-def-list .tabulator-row')&&"+idle,30000);
@@ -141,7 +141,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await check('approver records a dated 0.02 default shock revision and the history grid retains both revisions',
    "/revision 2/.test(document.querySelector('#vol-surface-shock-status').textContent)&&document.querySelectorAll('#vol-surface-def-shock-history .tabulator-row').length===2");
 
-  // D508 Increment 2: Product bindings live on Surface definitions and require no ReadTrades.
+  // D512 Increment 2: Product bindings live on Surface definitions and require no ReadTrades.
   await check('Product bindings grid lists option products in the shared table without raw implementation ids',
    "!!document.querySelector('#vol-surface-binding-list .tabulator')&&/nymex_on/.test(document.querySelector('#vol-surface-binding-list').innerText)&&!/smile_quadratic_log_moneyness_v1|american_futures_option_crr_v1/.test(document.querySelector('#vol-surface-binding-list').innerText)");
   await evaluate("[...document.querySelectorAll('#vol-surface-binding-list .tabulator-row')].find(r=>r.textContent.includes('nymex_on')).click()");

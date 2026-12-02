@@ -402,10 +402,9 @@ is one volatility percentage point. Backend output retains both native derivativ
 units and any explicitly selected per-point display conversion.
 
 Under the default pricing policy (`option_implied_volatility_held_v1`), the stored
-analytical surface is not an option-pricing source. On local branch
-`vol-surface-valuation`
-([D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
-stacked on pending PR #441 `vol-surface-definitions` /
+analytical surface is not an option-pricing source. On pending PR #441
+(`vol-surface-definitions`, merged from PR #448,
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch) and
 [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
 explicit opt-in `vol_surface_bound_v1` supplies listed option anchor volatilities
 through the same `PricingInputs.Volatility` boundary from a certified bound surface

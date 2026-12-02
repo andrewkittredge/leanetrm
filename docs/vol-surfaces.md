@@ -6,8 +6,8 @@ Implemented fitting calibrates listed series to their settlements and fits one
 quadratic log-moneyness smile per expiry, with residual diagnostics, term/3D views,
 background fit jobs and stored per-series Greeks. Default booked-option PV
 continues to use each series' own calibration (`option_implied_volatility_held_v1`);
-on local branch `vol-surface-valuation`
-([D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
+on pending PR #441 (`vol-surface-definitions`,
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
 portfolio Risk also offers explicit opt-in surface-backed valuation
 (`vol_surface_bound_v1` / `surface-bound-v1`) through certified per-product
 surface bindings, matching `option_implied_volatility_held_v1` bit-for-bit on
@@ -33,7 +33,7 @@ each surface to its close and adds the surface library;
 versioned surface definitions, dated absolute default volatility shocks and D408
 default-shock consumption;
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
-(local branch `vol-surface-valuation`, stacked on pending PR #441, Increment 2 of
+(pending PR #441 `vol-surface-definitions`, merged from PR #448, Increment 2 of
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)) adds
 certified per-product surface bindings, opt-in `vol_surface_bound_v1` option
 valuation and immutable worker-fenced surface pinning on retained risk jobs.
@@ -48,7 +48,7 @@ under `option_implied_volatility_held_v1`, as described in
 series' anchor volatility or intrinsic-fallback status from the product's bound
 fitted surface revision instead.
 
-## Surface definitions, dated default shocks and product bindings (D513 pending PR #441; D514 local branch)
+## Surface definitions, dated default shocks and product bindings (D513 / D514 pending PR #441)
 
 **Surface definitions** live under **Reference Data → Curves → Surface definitions**
 (`market_data.vol_surface_definitions`, `vol_surface_definition_versions`,
@@ -94,7 +94,7 @@ of trade visibility:
   labels rather than raw implementation identifiers.
 - **Populated upgrade continuity.** Migrations `0465_vol_surface_definitions.sql`
   and `0466_vol_surface_bindings.sql` fabricate no synthetic definitions, defaults
-  or bindings and add zero new `xid8` columns. Pre-0458 stored revisions remain
+  or bindings and add zero new `xid8` columns. Pre-0465 stored revisions remain
   immutable legacy history labeled explicitly as legacy on read; preview seeding
   publishes explicit synthetic demo definitions separately.
 
@@ -395,8 +395,8 @@ A surface is stored as an immutable, bitemporal revision (migration
 
 - **Business key.** The exact product version (reference catalog, reference revision
   and code, by foreign key), the settlement business date, the vol model, and
-  (for post-0458 revisions) the exact published `(surface_definition_id,
-  surface_definition_version)`. Pre-0458 revisions retain null definition and
+  (for post-0465 revisions) the exact published `(surface_definition_id,
+  surface_definition_version)`. Pre-0465 revisions retain null definition and
   shock-default columns as immutable legacy history.
 - **Location (D356, migration `0212_vol_surface_closes.sql`).** The recorded close the
   surface was fitted at (`close_id`, by foreign key to `market_data.market_closes`,
@@ -419,7 +419,7 @@ A surface is stored as an immutable, bitemporal revision (migration
   (`valuation_at`), the exact observation revisions the calibration consumed
   (`trading.vol_surface_inputs`), the pinned published surface definition version
   and shock-default revision (`surface_definition_id`, `surface_definition_version`,
-  `shock_default_id`, all non-null on post-0458 fits), the solver policy, the
+  `shock_default_id`, all non-null on post-0465 fits), the solver policy, the
   surface as JSON and a digest. The solver policy is the one of the product's
   exercise style: the table admits the two ids, and the recording accepts for a
   product only its own (migration 0398). The `market_data.guard_knowledge_receipt()`
@@ -664,10 +664,10 @@ D408 default consumption) is pending in PR #441 (`vol-surface-definitions`) unde
 (not yet merged or deployed). **Increment 2** (certified per-product surface
 bindings, opt-in `vol_surface_bound_v1` valuation with exact
 `option_implied_volatility_held_v1` parity, solver-policy parity, staleness
-refusal and pinned worker replay) is implemented locally on branch
-`vol-surface-valuation` (stacked on pending PR #441) under
+refusal and pinned worker replay) is combined into pending PR #441
+(`vol-surface-definitions`, merged from PR #448) under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
-(not yet pushed, merged or deployed). Default Risk, close automation and lifecycle
+(not yet merged or deployed). Default Risk, close automation and lifecycle
 projections continue to use `option_implied_volatility_held_v1`; Increments 3–8
 and scheduled close-triggered fitting remain planned work:
 

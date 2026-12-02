@@ -8,7 +8,7 @@
 
 **Tech Stack:** C# / .NET 10 (`OpenEtrm.MarketData`, `OpenEtrm.Api`), stock PostgreSQL 19 (`db/migrations/0466_vol_surface_bindings.sql`), TypeScript (`web/`), Python verification harnesses (`tools/`), headless Chromium (`tests/browser/`).
 
-**Status:** **Implemented and verified locally on branch `vol-surface-valuation`** (stacked on pending PR #441 `vol-surface-definitions` at `e13ad92`, not yet merged or deployed); migration `0466_vol_surface_bindings.sql` and decision `D514`.
+**Status:** **Implemented, verified, and merged into pending PR #441 (`vol-surface-definitions`)** via PR #448 (not yet merged to `master` or deployed); migration `0466_vol_surface_bindings.sql` and decision `D514`.
 
 **Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md#increment-2-valuation-reads-the-surface) (D512)
 
@@ -65,7 +65,7 @@
 
 **Steps:**
 - [x] Write failing disposable PostgreSQL 19 check `tools/check_vol_surface_bindings.py`:
-  - Migration `0460` fabricates zero synthetic bindings and adds zero `xid8` columns.
+  - Migration `0466` fabricates zero synthetic bindings and adds zero `xid8` columns.
   - `ReadMarketData` reads bindings & paged history without `ReadTrades`; `SealMarketDefinitions` records revisions without `ReadTrades`; `WriteMarketDefinitions`, agents, `openetrm_risk_worker`, `NULL` writing flag, historical read-only contexts, and expired `granted_to` deadlines at deferred `COMMIT` are denied (`42501`).
   - Cross-product binding and draft-definition binding are rejected structurally.
   - D238 exact replay (including canonicalized UUID casing) returns identical outcome; conflicting payload raises `vol_surface_binding_request_conflict`; identical current head target is a no-op (`changed: false`); stale `expectedRevision` for a different target raises `vol_surface_binding_stale`.

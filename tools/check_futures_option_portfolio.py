@@ -69,7 +69,6 @@ def run_checks(url, query, manifest, *, run_worker):
     book = catalog['books'][0]['id']
     from lifecycle_option_client import LifecycleOptionClient
     query("INSERT INTO security.role_permissions SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY['ReadGasOwnedHoldings','RecordGasOwnedHoldings','ConfigureGasOwnedHoldings'])p WHERE permission='AmendTrade' ON CONFLICT DO NOTHING;")
-    query("INSERT INTO security.role_permissions SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY['ReadTrades','ReadGasOwnedHoldings'])p WHERE permission='WriteMarketDefinitions' ON CONFLICT DO NOTHING;")
     action_clients={product:LifecycleOptionClient(c,query,manifest,issuer='https://exchange-preview.invalid',context={**booking,'convention':OPTION},as_of=first['at'],business_date='2026-10-13',
         from_at='2026-10-01T00:00:00Z',until_at='2030-01-01T00:00:00Z',mark_curve=curve,carrying='currency_curve_v1')
         for product,curve in [('nymex_on','nymex_ng'),('nymex_lo','nymex_cl')]}

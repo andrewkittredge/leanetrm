@@ -18,7 +18,7 @@ public abstract record OptionCalibration
 public sealed record SolvedVolatility(LatticeDecimal Volatility, LatticeDecimal Residual, int Iterations, LatticeDecimal UpperBound)
     : OptionCalibration;
 
-// Stored solved volatility read from an exact certified volatility surface revision (D508 Increment 2).
+// Stored solved volatility read from an exact certified volatility surface revision (D512 Increment 2).
 // Does not claim bisection iterations or bracket metadata, which a stored surface does not keep.
 public sealed record SurfaceAnchorVolatility(LatticeDecimal Volatility, VolSurfaceAnchorRef Source) : OptionCalibration;
 

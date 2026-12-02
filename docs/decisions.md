@@ -10471,8 +10471,7 @@ Increment 1 (surface definitions, dated absolute default shocks and D408 option
 analytics consumption) is pending in PR #441 (`vol-surface-definitions`) under
 [D513](#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
 (not yet merged or deployed). Increment 2 (certified per-product surface
-bindings and opt-in surface-backed option valuation) is pending in PR #448
-(`vol-surface-valuation`, stacked on PR #441) under
+bindings and opt-in surface-backed option valuation) is combined into pending PR #441 (`vol-surface-definitions`, merged from PR #448) under
 [D514](#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
 (not yet merged or deployed). `option_implied_volatility_held_v1`
 (`base`) remains the default shipped pricing policy; Increments 3–8 and
@@ -10529,8 +10528,8 @@ product at one close, in the same sense as a price curve:
   analytics — pending PR #441 `vol-surface-definitions`, D513) →
   Increment 2 (per-product binding and opt-in surface-backed valuation with exact
   `option_implied_volatility_held_v1` parity, solver-policy parity and
-  `inputsRevised` staleness refusal — pending PR #448
-  `vol-surface-valuation`, D514) → Increment 4 (parallel absolute and
+  `inputsRevised` staleness refusal — pending PR #441
+  `vol-surface-definitions`, merged from PR #448, D514) → Increment 4 (parallel absolute and
   relative surface shocks, portfolio vega/relative vega, D408 relative default
   and `PriceSteps` refresh) → scheduled close-triggered fitting (reusing the D493
   close-sweep pattern before books adopt surface-backed valuation by default) →
@@ -10581,7 +10580,7 @@ Decided and implemented:
   `0465_vol_surface_definitions.sql` adds nullable
   `(surface_definition_id, surface_definition_version, shock_default_id)` columns
   with all-null-or-all-non-null integrity to `trading.vol_surface_revisions`.
-  Existing pre-0458 revisions stay intact and immutable as explicitly labeled
+  Existing pre-0465 revisions stay intact and immutable as explicitly labeled
   legacy surfaces; migrations create no synthetic definitions or defaults (preview
   seeding publishes explicit synthetic demo definitions separately).
 - **D408 option analytics consumption and worker fencing.** `POST /api/vol-surfaces/fit`
@@ -10629,7 +10628,7 @@ frontend helpers when catalog metadata omits `exercise_style`.
 
 ## D514 — Certified per-product volatility surface bindings and opt-in surface-backed option valuation (local branch)
 
-Status: **pending in PR #448 (`vol-surface-valuation`, 2026-12-02, stacked on pending PR #441)**;
+Status: **pending in PR #441 (`vol-surface-definitions`, 2026-12-02, with PR #448 merged into PR #441)**;
 not yet merged or deployed. Implements Increment 2 of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
 `0466_vol_surface_bindings.sql`.

@@ -780,7 +780,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
         publish_choices(original, changed['id'])
         c.call('profile', {'profile': 'trader'})
 
-    # D508 Increment 1 end-to-end HTTP checks on 2026-10-14 (leaving 2026-10-16 single-definition for downstream browser suites):
+    # D512 Increment 1 end-to-end HTTP checks on 2026-10-14 (leaving 2026-10-16 single-definition for downstream browser suites):
     # editor saves draft without ReadTrades, approver publishes atomically with required absolute shock default and records a dated
     # 0.02 revision without ReadTrades, D375 historical cutoff preserves 0.01, D238 fit retry survives shock-default change, trader
     # fits under 0.02 driving D408 analytics without hardcoding 0.01, and omitting surfaceDefinition with two definitions returns definitionRequired.

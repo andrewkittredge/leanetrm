@@ -1,4 +1,4 @@
-// D508 (Increment 1): versioned volatility surface definitions and dated absolute default volatility shocks.
+// D512 (Increment 1): versioned volatility surface definitions and dated absolute default volatility shocks.
 // Presentation only: all validation, solver parity, authority and bitemporal resolution live in OpenEtrm.Api and PostgreSQL.
 import {emptyGridLayout,renderDataGrid} from './data-grid.js';
 import {displayInstant,distinctChoices,friendly,publicText,referenceName} from './market-view.js';
@@ -160,7 +160,7 @@ export function setupVolSurfaceDefinitionEditor(o:{
 
  detail.append(detailTitle,detailMeta,form,shockSection);
 
- // D508 Increment 2 (D510): certified per-product valuation surface bindings (ReadMarketData / SealMarketDefinitions, no ReadTrades).
+ // D512 Increment 2 (D514): certified per-product valuation surface bindings (ReadMarketData / SealMarketDefinitions, no ReadTrades).
  const bindingsSection=el('section');bindingsSection.className='vol-surface-def-detail';bindingsSection.id='vol-surface-bindings-section';
  const bindingsHeading=el('h3','Product bindings');
  const bindingsIntro=el('p','Certified per-product bindings choose which published volatility surface definition supplies anchor volatilities when Risk explicitly opts into surface-backed option valuation. Unbound products are never assigned a default.');

@@ -321,7 +321,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  const failure=el('span','vol-fit-failure');failure.id='vol-fit-failure';
  const retry=button('secondary','Retry the calibration request','vol-fit-retry');
  const note=el('span','vol-fit-note');
- // Explicit published surface definition version selector (D508): nothing is chosen silently for the person.
+ // Explicit published surface definition version selector (D512): nothing is chosen silently for the person.
  const defLabel=el('label','vol-fit-clock'),defSelect=el('select');defSelect.id='vol-surface-definition';
  defLabel.append('Surface definition ',defSelect);defLabel.hidden=true;
  // A working snapshot belongs to no close convention, so its fit names the calendar clock one day of decay is counted on.

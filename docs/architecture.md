@@ -104,10 +104,10 @@ dated absolute default volatility shocks in `market_data` (`ReadMarketData` /
 option analytics consuming the pinned active default shock, attempt-fenced worker
 verification, D238 fit retry across shock revisions, and explicit
 `vol_surface_definition_ambiguous` / `definitionRequired` refusal when multiple
-definitions share a close. Increment 2 is implemented locally on branch
-`vol-surface-valuation` (stacked on pending PR #441) under
+definitions share a close. Increment 2 is combined into pending PR #441
+(`vol-surface-definitions`, merged from PR #448) under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
-(migration `0466_vol_surface_bindings.sql`; not yet pushed, merged or deployed):
+(migration `0466_vol_surface_bindings.sql`; not yet merged or deployed):
 certified per-product surface bindings in `market_data` (`ReadMarketData` /
 `SealMarketDefinitions`, zero `ReadTrades`, zero fabricated bindings), explicit
 opt-in `vol_surface_bound_v1` (`surface-bound-v1`) option valuation keeping
