@@ -99,15 +99,17 @@ internal static class PpaPortfolio
         var instruments=new Dictionary<Guid,PpaInstrument>();
         var retainedSides=new RetainedSideSchedules.ReadScope();
         retained??=new RetainedScheduleStore(data.DefinitionRevision.CatalogId);
+        // The report reads every instrument's retained programs and schedules together; strict consumers read each one.
+        var batch=admission is null?null:await retained.LoadBatch(connection,[..envelopes.Keys],context.ContextId,frame.At,ct);
         async Task ReadInstrument(Guid id)
         {
             var envelope=envelopes[id];
             try
             {
-                var programs=await retained.LoadPrograms(connection,id,context.ContextId,frame.At,ct,recoverMissing:admission is not null);
+                var programs=batch?.Programs(id)??await retained.LoadPrograms(connection,id,context.ContextId,frame.At,ct,recoverMissing:admission is not null);
                 var sideIds=envelope.GetProperty("sideIds").EnumerateArray().ToDictionary(s=>new SideSlot(PpaCompiler.Role(s.Text("role")),s.GetProperty("ordinal").GetInt32()),s=>s.Id("sideId"));
                 terms[id]=SideCalendarPolicies.Retain(terms[id],slot=>programs.Single(p=>p.SideId==sideIds[slot]).Identity.EconomicIdentity);
-                var schedules=await retained.Load(connection,id,context.ContextId,frame.At,ct,recoverMissing:admission is not null);
+                var schedules=batch is not null?await batch.Schedules(connection,id,ct):await retained.Load(connection,id,context.ContextId,frame.At,ct,recoverMissing:admission is not null);
                 // Report exclusions do not waive an admitted instrument's own bound.
                 if(admission is not null)RequirePreparationWork(rows.Where(r=>r.Id("instrument_id")==id),terms);
                 var instrument=PpaCompiler.Compile(data,terms[id],tou,await PpaCompiler.ReadQuantityTypes(connection,data,terms[id],ct),id,
@@ -122,6 +124,11 @@ internal static class PpaPortfolio
         else
         {
             await admission.Definitions([..rows],ReadInstrument);
+            // The batch's decoded bytes are rechecked once, after the last of them and before anything is published.
+            if(batch is not null)
+                try{await batch.RequireAuthority(connection,ct);}
+                catch(RetainedMembershipChangedException error)
+                {throw CloseRiskInputsException.For(rows.Where(r=>r.Id("instrument_id")==error.Instrument),error.Code);}
             rows=[..rows.Where(r=>admission.Includes(r.Id("trade_id")))];
             if(rows.Length==0)return null;
         }

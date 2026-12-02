@@ -91,6 +91,8 @@ public sealed partial class TradingBlotter(PreviewDatabase database,FuturesStore
  internal async Task<BlotterRun> Begin(NpgsqlConnection connection,PreviewData data,InputFrame frame,FuturesBlotterView view,ImmutableArray<FuturesBlotterView> summaries,CancellationToken ct)
  {
   ValidateView(view);ValidateSummaries(view,summaries);
+  // Every product's positions are selected from the one book directory this bound read lists.
+  using var directory=BookScope.Share(connection);
   var tradeView=view with {Mode="trades",GroupBy=[],Measures=[],PivotConvention=null,PriceNumericalPolicy=null};
   var futuresRun=await futures.BlotterRun(connection,data,frame,tradeView,ct);
   var swapRun=await swaps.BlotterRun(connection,data,frame,view.BookIds,view.PortfolioIds,ct);

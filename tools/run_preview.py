@@ -1617,6 +1617,9 @@ def main():
                     target=temporary/'browser-target.json'
                     target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
                     subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--demo-instruments'],cwd=ROOT,env=env,check=True,timeout=240)
+                # It books a long PPA in its own book, so it follows every other check and browser suite of this database.
+                from check_blotter_read_work import run_batch_checks
+                run_batch_checks(url,manifest,query,temporary)
             elif args.live_calculation_check:
                 from check_live_calculation import run_checks as check_live_calculation
                 check_live_calculation(url,manifest,query)
