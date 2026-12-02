@@ -101,6 +101,8 @@ export function applyLookup(s:TicketState,side:string|null,field:string,r:{value
  const current=valuesOf(s,side)[field];
  // A proposal of the value the person already holds is nothing to offer, and withdraws an earlier offer.
  if(current&&!current.looked&&current.value===r.value)return current.offered?withValues(s,side,{...valuesOf(s,side),[field]:{value:current.value}}):s;
+ // Keep the original lookup source label when re-reading the same suggested value.
+ if(current?.looked&&current.value===r.value&&(r.source.label==='Entered price'||r.source.label==='Retained price'))return s;
  const open=!current||current.value===''||current.looked!==undefined;
  const next:FieldValue=open?{value:r.value,looked:r.source}:{value:current.value,offered:{value:r.value,...r.source}};
  return withValues(s,side,{...valuesOf(s,side),[field]:next});

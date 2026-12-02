@@ -43,15 +43,17 @@ export function tradeAnnotations(prefix:string,zone:()=>string,execution?:HTMLEl
  function select(name:string,label:string){const wrap=document.createElement('div'),caption=document.createElement('label'),field=document.createElement('select');field.id=prefix+'-'+name;caption.htmlFor=field.id;caption.textContent=label;field.required=true;wrap.append(caption,field);return{wrap,field};}
  function row(...nodes:HTMLElement[]){const line=document.createElement('div');line.className='trade-annotation-fields';line.append(...nodes);return line;}
  const book=select('book','Book'),trader=input('trader','Trader',true),date=input('trade-date','Trade date',true),executed=input('executed','Execution time',true),entity=select('legal-entity','Legal entity'),party=select('counterparty','Counterparty');
+ date.field.title='Server wall-clock trade date stamped when booked (distinct from the selected market close).';
+ executed.field.title='Server wall-clock booking time stamped when booked (distinct from the selected market close).';
  const provenance=document.createElement('p');provenance.className='field-help';provenance.hidden=true;
  const memoLabel=document.createElement('label'),memo=document.createElement('textarea');memo.id=prefix+'-memo';memoLabel.htmlFor=memo.id;memoLabel.textContent='Memo';memo.maxLength=4000;memo.rows=2;
  if(execution){host.replaceChildren(title,row(book.wrap,entity.wrap),row(trader.wrap),provenance);execution.replaceChildren(row(party.wrap),row(date.wrap,executed.wrap),memoLabel,memo);}
  else host.replaceChildren(title,row(book.wrap,entity.wrap,party.wrap),row(trader.wrap,date.wrap,executed.wrap),provenance,memoLabel,memo);
  let initialMemo:string|null=null,executedAt:string|undefined;
- function refresh(){executed.wrap.querySelector('label')!.textContent='Execution time · '+zone();executed.field.value=executedAt?displayInstant(executedAt,zone()):'Assigned when booked';}
+ function refresh(){executed.wrap.querySelector('label')!.textContent='Execution time · '+zone();executed.field.value=executedAt?displayInstant(executedAt,zone()):'Server clock when booked';}
  return{
   populate(actor:Trader,catalog:PartyCatalog,state?:Partial<Annotation>){
-   trader.field.value=publicText(state?.trader??actor.name);date.field.value=state?.booking?.tradeDate??state?.tradeDate??'Assigned when booked';executedAt=state?.executedAt;refresh();
+   trader.field.value=publicText(state?.trader??actor.name);date.field.value=state?.booking?.tradeDate??state?.tradeDate??'Server clock when booked';executedAt=state?.executedAt;refresh();
    provenance.hidden=state?.bookingFacts?.implementation!=='retained_commit_utc_v1';provenance.textContent=provenance.hidden?'':'Booking time recovered from the retained commit. Trader name captured during the data upgrade.';
    initialMemo=state?.memo??null;memo.value=initialMemo??'';
    const booking=state?.booking??state;

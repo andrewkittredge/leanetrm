@@ -50,7 +50,28 @@ export function setupFuturesBooking(options:{api:Api;act:(work:()=>Promise<void>
  const text=(id:string,value:string)=>{get(id).textContent=publicText(value);};
  // The form is kept on the page's shelf until the panel takes it, and goes back there when it is reset.
  const root=get('futures-new-trade'),shelf=root.parentElement!,form=get<HTMLFormElement>('futures-form'),edits=trackEdits(form,[],options.unsavedChanged);
- let presentationRevision=0;form.addEventListener('input',()=>presentationRevision++);form.addEventListener('change',()=>presentationRevision++);
+ form.noValidate=true;
+ function clearFieldErrors(){
+  for(const node of form.querySelectorAll('.ticket-error'))node.remove();
+  for(const control of form.querySelectorAll<HTMLElement>('[aria-invalid="true"]'))control.removeAttribute('aria-invalid');
+ }
+ function setFieldError(id:string,message:string){
+  const control=document.getElementById(id);
+  if(!control)return;
+  control.setAttribute('aria-invalid','true');
+  const host=control.parentElement??form;
+  let note=host.querySelector<HTMLElement>(`.ticket-error[data-error-for="${id}"]`);
+  if(!note){note=document.createElement('p');note.className='ticket-error';note.dataset.errorFor=id;note.setAttribute('role','alert');host.append(note);}
+  note.textContent=message;
+ }
+ function clearFieldError(target:EventTarget|null){
+  if(!(target instanceof HTMLElement)||!target.id)return;
+  target.removeAttribute('aria-invalid');
+  form.querySelector(`.ticket-error[data-error-for="${CSS.escape(target.id)}"]`)?.remove();
+ }
+ let presentationRevision=0;
+ form.addEventListener('input',e=>{presentationRevision++;clearFieldError(e.target);});
+ form.addEventListener('change',e=>{presentationRevision++;clearFieldError(e.target);});
  const mounted=()=>root.parentElement!==shelf;
  const priced=()=>{const catalog=options.catalog();return catalog?.kind==='priced_contracts'?catalog:undefined;};
  const chosen=()=>priced()?.contracts.find(c=>futuresContractKey(c)===field('futures-contract').value);
@@ -78,11 +99,37 @@ export function setupFuturesBooking(options:{api:Api;act:(work:()=>Promise<void>
   const select=get<HTMLSelectElement>(id);select.replaceChildren(new Option('Choose…',''),...rows.map(r=>new Option(publicText(r.name),r.id)));select.value=rows.some(r=>r.id===value)?value:'';
  }
  field('futures-contract').onchange=()=>{selected=field('futures-contract').value;terms();};
- form.onsubmit=event=>{event.preventDefault();void options.act(async()=>{
+ form.onsubmit=event=>{event.preventDefault();clearFieldErrors();void options.act(async()=>{
   const catalog=priced();if(!catalog?.canBook)throw Error('Return to current inputs with trading authority before booking.');
-  const c=chosen();if(!c)throw Error('Choose the exact dated contract.');
+  const invalid:[string,string][]=[];
+  const c=chosen();if(!c)invalid.push(['futures-contract','Choose a dated futures contract.']);
+  const lots=field('futures-lots').value.trim();
+  if(!lots||!/^-?(0|[1-9]\d*)(\.\d+)?$/.test(lots)||Number(lots)===0)invalid.push(['futures-lots','Enter a non-zero number of lots (positive to buy, negative to sell).']);
+  const price=field('futures-execution').value.trim();
+  if(!price||!/^-?(0|[1-9]\d*)(\.\d+)?$/.test(price))invalid.push(['futures-execution','Enter an exact decimal execution price.']);
+  if(!field('futures-book').value)invalid.push(['futures-book','Choose a book.']);
+  const partyState=annotations.read();
+  if(!partyState.legalEntityId)invalid.push(['futures-legal-entity','Choose a legal entity.']);
+  if(!partyState.counterpartyId)invalid.push(['futures-counterparty','Choose a counterparty.']);
+  const brokerState=brokers.read();
+  if(!brokerState.clearingBrokerId)invalid.push(['futures-clearing-broker','Choose a clearing broker.']);
+  if(invalid.length){
+   for(const [id,msg] of invalid)setFieldError(id,msg);
+   document.getElementById(invalid[0][0])?.focus();
+   throw Error(invalid[0][1]);
+  }
   const {snapshotId,convention}=options.context();
-  await options.book({...annotations.read(),...brokers.read(),snapshotId,convention,knowledgeMode:'current',bookId:field('futures-book').value,definitionRevisionId:c.definitionRevisionId,curve:c.curve,contractId:c.id,lots:field('futures-lots').value,executionPrice:field('futures-execution').value});
+  try{
+   await options.book({...partyState,...brokerState,snapshotId,convention,knowledgeMode:'current',bookId:field('futures-book').value,definitionRevisionId:c!.definitionRevisionId,curve:c!.curve,contractId:c!.id,lots,executionPrice:price});
+  }catch(error){
+   const code=(error as {code?:string}).code;
+   const msg=error instanceof Error?error.message:String(error);
+   if(code==='execution_brokers')setFieldError('futures-clearing-broker',msg);
+   else if(code==='trade_party')setFieldError('futures-counterparty',msg);
+   else if(code==='futures_lot')setFieldError('futures-lots',msg);
+   else if(code==='futures_execution'||code==='futures_price')setFieldError('futures-execution',msg);
+   throw error;
+  }
  });};
  function sync(){
   const catalog=priced(),held=!!options.pending();
@@ -119,7 +166,7 @@ export function setupFuturesBooking(options:{api:Api;act:(work:()=>Promise<void>
   open(){presentationRevision++;options.host().append(root);root.hidden=false;edits.clear();sync();},
   isOpen:()=>!root.hidden&&root.parentElement===options.host(),
   /** Takes the form out of the panel and forgets everything it held: its values, its price and the person's edits. */
-  reset(){presentationRevision++;shelf.append(root);root.hidden=true;instrument.clear();draft.reset();form.reset();edits.clear();selected='';closeOut.replaceChildren();closeOut.hidden=true;priceSource.clear();text('futures-terms','Select a dated contract to see its terms.');sync();},
+  reset(){presentationRevision++;clearFieldErrors();shelf.append(root);root.hidden=true;instrument.clear();draft.reset();form.reset();edits.clear();selected='';closeOut.replaceChildren();closeOut.hidden=true;priceSource.clear();text('futures-terms','Select a dated contract to see its terms.');sync();},
   /**
    * Fills the open form with a close-out the backend drafted: its book, contract, parties, lots and price, each as drafted, for the person to
    * review and book. A draft the form cannot hold as drafted, such as a contract the priced catalog does not offer, is refused, never altered.
