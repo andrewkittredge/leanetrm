@@ -13,14 +13,14 @@ type Editable=Pick<Annotation,'memo'|'legalEntityId'|'legalEntityRevision'|'coun
  */
 export function bookingRows(state:Annotation&{effectiveAt:string},zone:string):(readonly [string,string])[]{
  const booking=state.booking??state;
- return [['Trader',state.trader??'None'],['Effective',displayInstant(state.effectiveAt,zone)],['Trade date',booking.tradeDate??'Not recorded'],
-  ['Executed',state.executedAt?displayInstant(state.executedAt,zone):'Not recorded'],['Legal entity',booking.legalEntity??'None'],['Counterparty',booking.counterparty??'None'],['Memo',state.memo??'None']];
+ return [['Trader',state.trader??'None'],['Effective',displayInstant(state.effectiveAt,zone)],['Trade date · when booked',booking.tradeDate??'Not recorded'],
+  ['Executed · when booked',state.executedAt?displayInstant(state.executedAt,zone):'Not recorded'],['Legal entity',booking.legalEntity??'None'],['Counterparty',booking.counterparty??'None'],['Memo',state.memo??'None']];
 }
 
 /** The booking facts a revision's history lists: its trader, memo, trade date and parties, each said when it is absent. */
 export function historyBooking(state:Annotation):(readonly [string,string])[]{
  const booking=state.booking??state;
- return [['Trader ID',state.traderCode??'None'],['Memo',state.memo??'None'],['Trade date',booking.tradeDate??'Not recorded'],['Legal entity',booking.legalEntity??'None'],['Counterparty',booking.counterparty??'None']];
+ return [['Trader ID',state.traderCode??'None'],['Memo',state.memo??'None'],['Trade date · when booked',booking.tradeDate??'Not recorded'],['Legal entity',booking.legalEntity??'None'],['Counterparty',booking.counterparty??'None']];
 }
 
 /** Offers exact party versions in a select, keeping a retained version the catalog no longer offers as a disabled choice. */

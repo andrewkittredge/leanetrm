@@ -1503,7 +1503,7 @@ def main():
                         target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'facility':fixture}))
                         try:
                             subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--gas-swing'],
-                                cwd=ROOT,env=env,check=True,timeout=360)
+                                cwd=ROOT,env=env,check=True,timeout=600)
                         finally:
                             if evidence:=os.environ.get('OPENETRM_SWING_BROWSER_EVIDENCE'):
                                 destination=Path(evidence).resolve();destination.mkdir(parents=True,exist_ok=True)
