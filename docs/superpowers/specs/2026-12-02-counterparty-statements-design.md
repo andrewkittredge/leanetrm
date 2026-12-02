@@ -62,6 +62,10 @@ native ledger has already determined and rounded.
 - The [settlement plan](../../settlement-plan.md) (P39) covers publication-driven
   fixings, accepted obligations and approvals. This design selects none of its
   open policies and does not depend on them.
+- D507 asks for one view of cash in and out across products and counterparties.
+  Its proposal, P47, is a [cross-product read](../../plan.md#settlements-view-d507)
+  in this workspace that shares Phase C's product adapters and adds the sources
+  Phase C does not list. It adds no table, role or document store.
 
 ## Facts this design builds on
 
