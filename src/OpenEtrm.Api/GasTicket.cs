@@ -309,7 +309,15 @@ public static class GasTicket
  static GasPhysicalRequest PhysicalRequest(TicketSideDraft side,Func<TicketSideDraft,string,string> source,bool swing)
  {
   var v=side.Values;var link=Link(side,source);
-  return new(side.Code,v["pipeline"],v["zone"],v["delivery_point"],v["product"],v["direction"],v["delivery_from"],v["delivery_to"],v["quantity_basis"],Quantity(side,link),link,Forecast(v.GetValueOrDefault("forecast_curve"))){CalendarPolicy=Calendar(side),QuantityPolicy=v.GetValueOrDefault("quantity_policy") switch{"contract"=>null,GasDeliveryQuantityStore.Policy=>GasDeliveryQuantityStore.Policy,_=>throw On(side.Code,"quantity_policy","Choose an offered valuation quantity policy.")}};
+  if(!DateOnly.TryParseExact(v["delivery_from"],"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var from))
+   throw On(side.Code,"delivery_from","Enter a delivery start date as YYYY-MM-DD.");
+  if(!DateOnly.TryParseExact(v["delivery_to"],"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var to))
+   throw On(side.Code,"delivery_to","Enter an exclusive delivery end date as YYYY-MM-DD.");
+  if(to<=from)throw On(side.Code,"delivery_to","The exclusive delivery end must be after the delivery start.");
+  var quantity=Quantity(side,link);
+  if(quantity is not null&&ExactDecimal.Parse(quantity).CompareTo(default)<=0)
+   throw On(side.Code,"quantity","Enter a positive delivery quantity.");
+  return new(side.Code,v["pipeline"],v["zone"],v["delivery_point"],v["product"],v["direction"],v["delivery_from"],v["delivery_to"],v["quantity_basis"],quantity,link,Forecast(v.GetValueOrDefault("forecast_curve"))){CalendarPolicy=Calendar(side),QuantityPolicy=v.GetValueOrDefault("quantity_policy") switch{"contract"=>null,GasDeliveryQuantityStore.Policy=>GasDeliveryQuantityStore.Policy,_=>throw On(side.Code,"quantity_policy","Choose an offered valuation quantity policy.")}};
  }
 
  static readonly JsonSerializerOptions CurveJson=new(JsonSerializerDefaults.Web);

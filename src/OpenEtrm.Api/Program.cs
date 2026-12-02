@@ -120,7 +120,7 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.MessageText.StartsWith("curve_shock_default",StringComparison.Ordinal)||p.MessageText=="curve_shock_owner"
         =>(p.SqlState=="42501"?403:p.MessageText is "curve_shock_default_stale" or "curve_shock_default_request_conflict" or "curve_shock_default_publication"?409:422,
             p.MessageText,CurveShockDefaultStore.Refusal(p.MessageText)),
-    MarketDataException m when m.Code=="curve_mark_request_conflict" => (409,m.Code,m.Message),
+    MarketDataException m when m.Code is "curve_mark_request_conflict" or "curve_shock_default_request_conflict" => (409,m.Code,m.Message),
     MarketDataException m when m.Code=="curve_mark_receipt" => (503,m.Code,m.Message),
     PostgresException p when p.MessageText.StartsWith("curve_mark_",StringComparison.Ordinal)
         =>(p.SqlState=="42501"?403:p.MessageText is "curve_mark_stale" or "curve_mark_request_conflict"?409:422,
@@ -230,6 +230,8 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.MessageText.StartsWith("delivery_workbench_",StringComparison.Ordinal)||p.MessageText.StartsWith("delivery_nomination_batch_",StringComparison.Ordinal)
         =>(p.SqlState=="42501"?403:p.MessageText.Contains("conflict",StringComparison.Ordinal)||p.MessageText.Contains("stale",StringComparison.Ordinal)?409:422,
             p.MessageText,"Review the exact delivery sources, allocation plan, native targets and current authority before recording the operation."),
+    // JSON the API reads but jsonb cannot hold, such as a lone surrogate escape or an out-of-range number (D505).
+    PostgresException p when apiPath.StartsWithSegments("/api/admin/reviews/record")&&p.SqlState is "22P02" or "22003" or "22P05" => (422,"access_review_input",AccessLog.Refusal("access_review_input")),
     PostgresException p when apiPath.StartsWithSegments("/api/delivery/workbench")&&p.SqlState is "23503" or "23514" or "22P02" or "22003" or "22001" or "22008"
         =>(422,"delivery_workbench_input","Supply compatible exact delivery sources, target occurrences, quantities and evidence."),
     PostgresException p when apiPath.StartsWithSegments("/api/delivery/workbench")&&p.SqlState=="23505"
@@ -310,6 +312,7 @@ const string malformed="The request is incomplete or malformed.";
     MarketDataException m when m.Code is "curve_definition_conflict" or "rate_admission_conflict" or "contract_curve_admission_conflict" or "contract_curve_admission_name" => (409,m.Code,m.Message),
     PostgresException p when p.SqlState is "23505" or "40001" && apiPath.StartsWithSegments("/api/custom-curves") => (409,"custom_curve_conflict","This curve or request changed. Reload or reconcile the original request."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="party_conflict" => (409,p.MessageText,"This party or request changed. Reload the latest revision or retry the original request."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText=="party_duplicate_name" => (409,p.MessageText,"Another party of this type already uses this name. Choose a distinct name."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "party_input" or "party_limit" => (422,p.MessageText,"Supply a stable code, name and an effective time at or after the preceding version. Party codes cannot change."),
     MarketDataException m when m.Code=="reference_conflict" => (409,m.Code,m.Message),
     MarketDataException m when m.Code=="reference_item" => (404,m.Code,m.Message),
@@ -402,6 +405,10 @@ const string malformed="The request is incomplete or malformed.";
         => (422,p.MessageText,ModelCatalog.Refusal(p.MessageText)),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="agent_runtime_unavailable" => (503,p.MessageText,ModelCatalog.Refusal(p.MessageText)),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "report_zone_invalid" or "report_range_invalid" => (422,p.MessageText,UsageReports.Refusal(p.MessageText)),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "access_log_zone" or "access_log_range" or "access_log_cursor" => (422,p.MessageText,AccessLog.Refusal(p.MessageText)),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "access_review_input" => (422,p.MessageText,AccessLog.Refusal(p.MessageText)),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "access_review_stale" or "access_review_conflict" => (409,p.MessageText,AccessLog.Refusal(p.MessageText)),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "access_review_not_found" => (404,p.MessageText,AccessLog.Refusal(p.MessageText)),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="amount_format_conflict" => (409,"amount_format_conflict","This deal display changed. Reload its precision controls before saving."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "amount_format" or "futures_lot" => (422,p.MessageText,"Supply exact supported contract lot terms or deal display precision."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "interval_series_conflict" or "interval_series_revision_conflict" => (409,p.MessageText,IntervalSeriesStore.Refusal(p.MessageText)),
@@ -2174,7 +2181,8 @@ var heatRateCalls=new HeatRateCallStore(database,touStore);
 // Booking and marking both act on the working snapshot the caller selected; a historical view is read-only.
 // Terms are resolved under that snapshot's bound context; the write then runs in its own unbound transaction.
 async Task<T> HeatRateCallWrite<TPrepared,T>(HttpContext c,PreviewSession session,FuturesReadRequest context,string permission,
-    Func<NpgsqlConnection,PreviewData,InputFrame,CancellationToken,Task<TPrepared>> prepare,Func<NpgsqlConnection,InputFrame,TPrepared,CancellationToken,Task<T>> write)
+    Func<NpgsqlConnection,PreviewData,InputFrame,CancellationToken,Task<TPrepared>> prepare,Func<NpgsqlConnection,InputFrame,TPrepared,CancellationToken,Task<T>> write,
+    Func<NpgsqlConnection,CancellationToken,Task>? beforeBind=null)
 {
     if(Pin(session).Context is not null||context is null||context.KnowledgeMode!="current")
         throw new MarketDataException("historical_read_only","Return to working data before booking or recording.");
@@ -2183,6 +2191,7 @@ async Task<T> HeatRateCallWrite<TPrepared,T>(HttpContext c,PreviewSession sessio
     {
         var pin=Pin(session,context.SnapshotId);
         if(pin.Context is not null)throw new MarketDataException("historical_read_only","Use the selected working financial snapshot.");
+        if(beforeBind is not null)await beforeBind(connection,ct);
         var view=await TradingView.Capture(connection,new KnowledgeResolver(database.Manifest.CatalogId),pin.RequireFrame(),ct);
         await view.Bind(connection,database.Manifest.CatalogId,ct);
         var frame=view.CalculationFrame;await TradingContext.Bind(connection,database.Manifest.CatalogId,frame,view.Context,ct);
@@ -2193,11 +2202,14 @@ async Task<T> HeatRateCallWrite<TPrepared,T>(HttpContext c,PreviewSession sessio
     },c.RequestAborted);
     return await database.WithIdentity(profile,permission,(connection,ct)=>write(connection,selected.Frame,selected.Prepared,ct),c.RequestAborted);
 }
-api.MapPost("/heat-rate-calls/book",(HttpContext c,HeatRateCallBookRequest body)=>Locked(c,async session=>Results.Ok(
-    await HeatRateCallWrite(c,session,body.Context,"BookTrade",
+api.MapPost("/heat-rate-calls/book",(HttpContext c,HeatRateCallBookRequest body)=>Locked(c,async session=>{
+    ImmutableArray<TouProductVersion> publishedBlocks=[];
+    return Results.Ok(await HeatRateCallWrite(c,session,body.Context,"BookTrade",
         async(connection,data,frame,ct)=>await heatRateCalls.Replay(connection,body,ct) is {} receipt?(Receipt:receipt,Prepared:(HeatRateCallPrepared?)null):
-            (Receipt:(HeatRateCallReceipt?)null,Prepared:await heatRateCalls.Prepare(connection,data,frame,body,ct)),
-        async(connection,frame,prepared,ct)=>prepared.Receipt??await heatRateCalls.Save(connection,frame,body,prepared.Prepared!,ct)))));
+            (Receipt:(HeatRateCallReceipt?)null,Prepared:await heatRateCalls.Prepare(connection,data,frame,body,ct,publishedBlocks)),
+        async(connection,frame,prepared,ct)=>prepared.Receipt??await heatRateCalls.Save(connection,frame,body,prepared.Prepared!,ct),
+        beforeBind:async(connection,ct)=>publishedBlocks=await touStore.Read(connection,ct)));
+}));
 api.MapPost("/heat-rate-calls/status",(HttpContext c,HeatRateCallStatusRequest body)=>Locked(c,session=>
     database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>
     {
@@ -2227,20 +2239,23 @@ api.MapPost("/correlation-marks/record",(HttpContext c,CorrelationMarksRecordReq
 api.MapPost("/curve-marks/read",(HttpContext c,CurveMarksReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("curve_mark_input","Select a financial context."),
     (connection,view,ct)=>tradeReads.ReadBound(connection,view,async()=>await curveMarks.Read(connection,body,ct),ct),
     expectedConvention:PhysicalGasStore.Convention));
-Task<IResult> HeatRateCallRead(HttpContext c,FuturesReadRequest context,Func<NpgsqlConnection,TradingView,CancellationToken,Task<object>> work)=>TradingRead(c,
+Task<IResult> HeatRateCallRead(HttpContext c,FuturesReadRequest context,Func<NpgsqlConnection,TradingView,CancellationToken,Task<object>> work,Func<NpgsqlConnection,TradingReadSelection,CancellationToken,Task>? initialAdmission=null)=>TradingRead(c,
     context??throw new MarketDataException("heat_rate_call_terms","Select the shared financial context."),async(connection,view,ct)=>
     {
         using var visibility=new AsyncReadVisibility();
         var result=await tradeReads.ReadBound(connection,view,()=>work(connection,view,ct),ct);
         await visibility.Seal().Require(connection,ct);return result;
-    },expectedConvention:HeatRateCallStore.Convention);
+    },expectedConvention:HeatRateCallStore.Convention,initialAdmission:initialAdmission);
 api.MapPost("/spread-marks/read",(HttpContext c,SpreadMarksReadRequest body)=>HeatRateCallRead(c,body.Context,
     async(connection,_,ct)=>await heatRateCalls.ReadMarks(connection,body,ct)));
-api.MapPost("/heat-rate-calls/catalog",(HttpContext c,FuturesReadRequest body)=>HeatRateCallRead(c,body,async(connection,view,ct)=>
-{
-    var frame=view.CalculationFrame;
-    return await heatRateCalls.Choices(connection,await MarketInputSelection.Root(database,connection,frame,ct,referenceScope:ReferenceReadScope.AllVisible),frame,ct);
-}));
+api.MapPost("/heat-rate-calls/catalog",(HttpContext c,FuturesReadRequest body)=>{
+    ImmutableArray<TouProductVersion> publishedBlocks=[];
+    return HeatRateCallRead(c,body,async(connection,view,ct)=>
+    {
+        var frame=view.CalculationFrame;
+        return await heatRateCalls.Choices(connection,await MarketInputSelection.Root(database,connection,frame,ct,referenceScope:ReferenceReadScope.AllVisible),frame,ct,publishedBlocks);
+    },initialAdmission:async(connection,selection,ct)=>{if(selection.Working)publishedBlocks=await touStore.Read(connection,ct);});
+});
 api.MapPost("/heat-rate-calls/get",(HttpContext c,HeatRateCallReadRequest body)=>HeatRateCallRead(c,body.Context,
     async(connection,view,ct)=>await heatRateCalls.Read(connection,view.CalculationFrame,body.TradeId,ct)));
 
@@ -3305,6 +3320,47 @@ api.MapGet("/admin",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>
         directory["canCreate"]=JsonSerializer.SerializeToElement(hosted is null);
         return Results.Ok(directory);
     },c.RequestAborted))));
+// The workspace's access log for an explicit period, a page at a time after the last entry read (D504). Values the
+// database cannot carry, such as NUL or a malformed day or instant, are refused here with the database's own codes.
+const int AccessAuditPage=500;
+api.MapGet("/admin/audit",(HttpContext c,string? zone,string? from,string? to,string? afterAt,string? afterSource,string? afterEntry)=>
+{
+    static bool Day(string? text,out DateOnly day)=>DateOnly.TryParseExact(text,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out day);
+    static IResult Refused(string code)=>Results.Json(new{code,message=AccessLog.Refusal(code)},statusCode:422);
+    if(zone is null||zone.Contains('\0'))return Task.FromResult(Refused("access_log_zone"));
+    if(!Day(from,out var first)||!Day(to,out var until))return Task.FromResult(Refused("access_log_range"));
+    DateTimeOffset after=default;
+    if(afterAt is not null&&!DateTimeOffset.TryParse(afterAt,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out after)
+        ||afterSource?.Contains('\0')==true||afterEntry?.Contains('\0')==true)return Task.FromResult(Refused("access_log_cursor"));
+    return Locked(c,session=>database.WithIdentity(Profile(session),"ManageAccess",async(connection,ct)=>
+    {
+        await using var command=new NpgsqlCommand("SELECT security.access_audit($1,$2,$3,$4,$5,$6,$7)::text",connection);
+        command.Parameters.Add(new NpgsqlParameter<string>{TypedValue=zone});
+        command.Parameters.Add(new NpgsqlParameter<DateOnly>{TypedValue=first});
+        command.Parameters.Add(new NpgsqlParameter<DateOnly>{TypedValue=until});
+        command.Parameters.Add(new NpgsqlParameter{Value=afterAt is null?DBNull.Value:after.ToUniversalTime(),NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.TimestampTz});
+        command.Parameters.Add(new NpgsqlParameter{Value=(object?)afterSource??DBNull.Value,NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Text});
+        command.Parameters.Add(new NpgsqlParameter{Value=(object?)afterEntry??DBNull.Value,NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Text});
+        command.Parameters.Add(new NpgsqlParameter<int>{TypedValue=AccessAuditPage});
+        return Results.Ok(JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!));
+    },c.RequestAborted));
+});
+// Access reviews (D505): an administrator confirms the members, access and roles they read, a request identity at a time.
+api.MapGet("/admin/reviews",(HttpContext c,Guid? id)=>Locked(c,session=>database.WithIdentity(Profile(session),"ManageAccess",async(connection,ct)=>
+{
+    await using var command=new NpgsqlCommand("SELECT security.access_reviews($1)::text",connection);
+    command.Parameters.Add(new NpgsqlParameter{Value=id is {} review?review:DBNull.Value,NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Uuid});
+    return Results.Ok(JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!));
+},c.RequestAborted)));
+// PostgreSQL's jsonb cannot carry NUL, so a body with one is refused here as malformed.
+api.MapPost("/admin/reviews/record",(HttpContext c,JsonElement body)=>body.GetRawText().Contains("\\u0000",StringComparison.OrdinalIgnoreCase)
+    ?Task.FromResult<IResult>(Results.Json(new{code="access_review_input",message=AccessLog.Refusal("access_review_input")},statusCode:422))
+    :Locked(c,session=>database.WithIdentity(Profile(session),"ManageAccess",async(connection,ct)=>
+{
+    c.Items["administration_attempted"]=true;
+    await using var command=ScheduleStore.Command(connection,"SELECT security.record_access_review($1::jsonb)::text",body.GetRawText());
+    return Results.Ok(JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!));
+},c.RequestAborted,admission:Admission.Administration)));
 async Task<IResult> AdminMutation(HttpContext c,object body,string action)=>await Locked(c,async session=>
 {
     c.Items["administration_attempted"]=true;

@@ -12,7 +12,7 @@ const openEditor=`(async()=>{
    limits:{maxHoldingsBumps:16,maxBooksBumps:64,maxStress:4,maxParts:4},scenarioTargets:[target],heldContractTargets:[target.id],heldCurveTargets:[],
    heldContractsWithoutTarget:[],heldCurvesWithoutTarget:[],excludedPositions:[],bumpConvention:'synthetic',stressConvention:'synthetic',convention:'synthetic',numericalPolicy:'synthetic',pricingPolicy:{}};
   window.pending=[];window.failures=[];window.cleared=0;window.actions=0;window.risk=(await import('/risk-view.js')).setupRisk({api:async path=>path==='portfolio/risk/catalog'?catalog:path==='portfolio/risk/jobs'?[]:new Promise((resolve,reject)=>pending.push({resolve,reject})),
-   act:async work=>{actions++;await work();},failed:error=>failures.push(error.message),failureCleared:()=>cleared++,busy:()=>false,zone:()=> 'UTC',profile:()=> 'synthetic-reader',canRun:()=>true,scope:()=>scope,onDenied(){},onChange(){}});
+   act:async work=>{actions++;await work();},failed:error=>failures.push(error.message),failureCleared:()=>cleared++,busy:()=>false,zone:()=> 'UTC',profile:()=> 'synthetic-reader',canRun:()=>true,canRecordShockDefaults:()=>false,scope:()=>scope,onDenied(){},onChange(){}});
   document.querySelector('#risk-report').hidden=false;document.body.append(document.querySelector('#risk-report'));
   await risk.open();document.querySelector('input[name=risk-choice][value=held]').click();
   const size=document.querySelector('#risk-size-0');size.focus();size.select();

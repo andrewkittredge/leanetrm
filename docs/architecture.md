@@ -67,6 +67,11 @@ receive one by dated revision. The risk catalog states each target's default or
 why it has none, and the Risk view's presets can use them; requests still carry
 every size. See [curve shock defaults](risk-engine.md#curve-shock-defaults-d502).
 
+D506 lets existing-close risk size each factor by its curves' default shock
+instead of a number of trading ticks. A job with a factor that has no single
+default is refused, naming each such factor; nothing falls back to ticks.
+Generated pilot closes keep ticks until they pin sizes across their phases. See [close sizing](risk-engine.md#curve-shock-defaults-d502).
+
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
 states: per currency, unpaid and paid commission beside gross execution P&L or
 option value, never added to them. A fee or its reversal counts from its
@@ -2946,7 +2951,8 @@ default administrator passwords or production authentication fallbacks. Identity
 federation/MFA and credential recovery require a separately tested integration.
 
 Audit access is itself authorized. Protect audit integrity from ordinary users;
-record exports and administrative changes. Retain public action explanations and
+record exports and administrative changes (the access log records each period
+read, D504). Retain public action explanations and
 tool evidence as appropriate, not secrets or private model reasoning. Define
 retention and redaction policies for prompts, tool payloads and provider logs.
 

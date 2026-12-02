@@ -1,5 +1,43 @@
 # Local verification and continuous integration
 
+## Close risk sized by curve defaults (D506, local)
+
+Verified on 1 December 2026 on the PR branch after merging master (`1e1546ce`),
+with this change as migration 0455 (now 0457), in a Linux x86-64 container limited to four
+processors, with .NET SDK 10.0.402, Node 22.23.5, stock PostgreSQL 19.0 and
+headless Chrome for Testing 158 (run without its sandbox because the container
+runs as root). Database scenarios use isolated disposable resources and
+synthetic data.
+
+| Check | Result |
+| --- | --- |
+| Stock database schema (`tools/check_reference_schema.py --market --security`) | 173 passed, migrations through 0455 (now 0457) applied |
+| Close risk (`--close-risk-check`) | 119 passed; the D506 check refuses a curve-default job while a factor has no default, then pins each curve's 0.02 default and runs it with that bump |
+| Isolated nested risk and durable workers (`--risk-jobs-check --browser-check`) | 454 printed checks and 177 browser checks passed. The D506 checks preview and record first defaults, return the stored outcome to a retry in any curve order or as a review, refuse other ticks, reasons or curve sets under a used identity, and leave each curve one revision; the browser checks cover the Risk Analyst's note, a review by an account holding both roles, a review withdrawn by an edit, and the reviewed identity that Record sends |
+| `dotnet run --project tests/OpenEtrm.Api.Checks -- --close-risk` | Passed, including the D506 policy wire contract: each basis states only its own terms, and only existing-close jobs admit `curve_default` |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --curve-shock-defaults` | Passed |
+| Repository unit checks (`python3 -m unittest discover -s tests`) | 236 passed, including migration identity with 0455 (now 0457) |
+| Frontend build and checks (`npm test --prefix web`) | 2,696 passed, 10 failed. The 10 are the deal-ticket day-quantity browser checks; they fail identically on unmodified master `1e1546ce` in this container and are unrelated to D506 |
+
+After merging master `d09a7bbd`, which took migrations 0455 and 0456 and
+decisions D504 and D505, this change became migration 0457 and decision D506. On
+that tree the builds, 236 repository unit checks (including migration identity),
+173 stock schema checks with migrations through 0457, the managed `--close-risk`
+checks and 42 risk and access frontend checks were rerun and pass; the preview
+suites above were not rerun locally.
+
+Independent adversarial review covered authorization, temporal, idempotency and
+numerical behavior in two rounds, and a third round reviewed the retry fixes.
+Fixed findings: generated pilot closes could not pin defaults across their
+phases, so they keep trading ticks; a changed or differently scoped retry of
+`record-first` was accepted, which a stored request command now refuses; a retry
+reopened its close instead of returning its outcome; the Risk view offered
+recording to sessions that cannot record; and the browser checks did not reach
+the section they checked. Not exercised: the database's refusal of a concurrent
+request under the same identity, a retry after its close is replaced and the
+historical-session refusal. In the browser, Record is answered by a stub; the
+API checks record for real. The full CI groups were not run locally.
+
 ## Cut swing periods across a running amendment (D503)
 
 Run on 1 December 2026 in a Linux container limited to four processors, with
@@ -176,6 +214,34 @@ monthly successor whose swing source starts on the 1st of a month inside a
 term in question; the ticket's split section for a chain amendment in the
 browser; and the booking work of a stated first period near its numerical
 limits.
+## Access reviews (D505, local)
+
+Verified on 1 December 2026 in the same container as the access log below, on
+master `1e1546c` with the access log as migration 0455 and access reviews as 0456,
+with synthetic accounts only. The hosted run includes the access log's checks.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --hosted-check` | Passed, 138 printed checks with migration 0456, including a review recording exactly the confirmed accounts, access and roles once per request identity, a conflicting reuse of the identity, listing and reading reviews, refusals of a stale or altered member list, a renamed account, malformed notes and requests (control characters, over 500 characters, NUL, a lone surrogate, an out-of-range number, extra or missing fields) and 403 for a member without access administration |
+| Frontend checks (`web/tests/access-review.test.mjs`, `web/tests/admin-view-browser.test.mjs`, `web/tests/access-log.test.mjs`) | 16 passed, including the browser check that a confirmation sends exactly the members read |
+| Repository unit checks (`python3 -m unittest discover -s tests`) | Passed on the rebased branch |
+
+Not run here: the full frontend suite after the final change, the hosted browser
+suite and the full CI groups.
+
+## Access log (D504, local)
+
+Verified on 1 December 2026 in a Linux x86-64 container with .NET SDK 10.0.115
+(the container's available SDK; the repository pins 10.0.402), Node 22 and stock
+PostgreSQL 19.0, with synthetic accounts only.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --hosted-check` | Passed, 136 printed checks, run on the earlier master `9c56549` where this migration was numbered 0454, including the access log's refused and accepted password sign-ins and sign-outs in order, 403 for a member without access administration, paging 620 added entries whole across 500-entry pages, recorded period reads, refusals of unknown, POSIX and NUL zones, reversed, overlong and malformed ranges and partial or malformed cursors, a repeated local midnight (America/Havana, 1 November 2026) starting the day at its first occurrence, and a principal's sign-ins kept to its hosted account's workspace |
+| Repository unit checks (`python3 -m unittest discover -s tests`) | 236 passed |
+| Frontend build and checks (`npm test --prefix web`) | 2,693 passed, 11 failed. Ten are the deal-ticket day-quantity browser checks that fail the same way on unmodified master in this container; one could not overwrite a screenshot an earlier run left in `/tmp` under another account |
+
+Not run here: the hosted browser suite and the full CI groups.
 
 ## Curve shock defaults (D502, local)
 
@@ -1049,12 +1115,61 @@ offers exactly what it offered before.
 | `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
 | `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
 
-Not exercised: a trade whose valuation assignment, reference version or setup
-the reader cannot read, or whose valuation definition is not in effect on the
-read's date. Each takes the same `gas_quantity_trade` path as a trade outside
-the view. Nor is an allocation recorded through the service while such a trade
-sits at the node, which the choices read repeated after the write no longer
-rolls back.
+### A trade valued after the business day
+
+Run on 1 December 2026 in the same environment, on master `1e1546ce` with
+migrations through 0454; only checks changed. The gas billing check books two
+trades at the route's receipt point for a route day of 10 February, one at the
+18 December frame and one at the 15 January frame, and reads and allocates the
+route on 1 January. The second trade's booking is known, but it has no revision
+valued by the end of 1 January, so neither that day's read nor an allocation
+recorded on it can see it.
+
+- **Read.** The 1 January choices are exactly those offered before the second
+  trade was booked; it is offered from 15 January. The delivery workbench read
+  of 1 January names neither the trade, its obligation nor its trade reference;
+  the read of 15 January names its reference.
+- **Allocation beside it.** Allocating the first trade on 1 January is recorded
+  and remains the route's allocation in that day's read. The choices the service
+  reads again after the write do not roll it back.
+- **Naming it.** An allocation on 1 January naming the second trade's
+  obligation refuses with `gas_quantity_trade`, in review and when recorded.
+
+Each check failed when the function it depends on was patched on a scratch copy
+just before it:
+
+| Patch | Failure |
+| --- | --- |
+| Choices read re-raises `gas_quantity_trade` (0437's catch reverted), before the reads | The 1 January read after the second booking is refused with `gas_quantity_trade` |
+| The same, before the allocations, with the form's owner read on 15 January | Naming the obligation still refuses with `gas_quantity_trade`; allocating the first trade is refused with `gas_quantity_trade` by the choices read the service repeats after the write, and nothing is recorded |
+| The write's target resolution reports any raised refusal as `delivery_workbench_target` | Naming the obligation refuses with `delivery_workbench_target` |
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 152 printed checks; 150 before these checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+
+Not producible by a public operation: a trade whose valuation assignment,
+reference version or setup a reader with trade and market access cannot read,
+or whose valuation definition alone is not in effect on the read's date. Gas
+trades are booked on the deployment's declared gas definition bundle, and the
+gas setup editor authors setups only for it; no API or agent operation creates
+or seals a definition bundle or changes its applicability period. A setup and
+its assignments are published, and the bundle sealed, before any trade on them
+is booked, so a view that knows the trade knows them. Reference access is a
+workspace scope, not a per-trade one. For such a reader these inputs are
+therefore visible for every candidate trade or for none. On a day outside the
+bundle's applicability period the route's own source refuses first: an
+exploratory read on 1 January 2022 of a January 2021 route was refused with
+`gas_transport_route_source` before any candidate was considered. Producing one
+such trade beside visible ones needs a deployment that declares a second gas
+bundle with another applicability period; no preview fixture declares one.
+These trades are refused by the same `gas_quantity_trade` check as the trade
+above.
 
 ## Operation paths across a running gas amendment (D481)
 

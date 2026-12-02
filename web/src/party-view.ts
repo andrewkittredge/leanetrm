@@ -10,7 +10,7 @@ type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Party={id:string;revision:number;code:string;name:string;effectiveAt:string;knownAt?:string};
 type Directory={versions:Party[];canEdit:boolean};
 export function knownPartyRejection(code:string|undefined):boolean{
- return !!code&&['party_conflict','party_input','party_limit','trade_party','access_denied','request_format','request_too_large','request_token','historical_read_only','definition_rejected'].includes(code);
+ return !!code&&['party_conflict','party_duplicate_name','party_input','party_limit','trade_party','access_denied','request_format','request_too_large','request_token','historical_read_only','definition_rejected'].includes(code);
 }
 export function setupPartyEditors(o:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;profile:()=>string;source:()=>string}){
  const desk=setupBilateralDesk(o),commissions=setupBrokerCommissions(o);
