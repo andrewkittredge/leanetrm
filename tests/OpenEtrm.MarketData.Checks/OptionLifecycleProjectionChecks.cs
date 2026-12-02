@@ -6,9 +6,9 @@ using OpenEtrm.MarketData.Trading;
 
 internal static class OptionLifecycleProjectionChecks
 {
-    internal static void Run()
+    internal static void Run(string currency="usd")
     {
-        var f=new FuturesOptionChecks.OptionMarket();
+        var f=new FuturesOptionChecks.OptionMarket(currency);
         var rule=new FuturesOptionAutomaticRule(f.R("synthetic_auto_exercise_v1"),1,"settlement_moneyness_v1",ExactDecimal.Parse("0.01"),"abandon","exercise");
         void Outcome(OptionRight right,string settlement,string expected)
         {

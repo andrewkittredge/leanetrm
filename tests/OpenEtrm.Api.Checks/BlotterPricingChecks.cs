@@ -25,8 +25,98 @@ static class BlotterPricingChecks
         await OrderedFailure();
         await Cancellation();
         await SharedUnitCancellation();
+        await PrefetchedCalculation();
+        await CalibrationAllocation();
+        await BlotterPrefetchChecks.Check();
         Require((await Collect(BlotterPricing.Run(Prepared([_=>1,_=>2]),CancellationToken.None,1))).SequenceEqual([1,2]),"one worker preserves the serial result");
         Console.WriteLine("PASS bounded Blotter pricing: overlap, ordering, preparation bound, failure and joined cancellation");
+    }
+
+    static async Task CalibrationAllocation()
+    {
+        using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var workers=new BlotterPricing.CalibrationWorkers();
+        var started=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var second=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release=new ManualResetEventSlim();var active=0;var peak=0;
+        var selected=Task.Run(()=>workers.Select(new[]{1,2,3},number=>
+        {
+            var running=Interlocked.Increment(ref active);int seen;do{seen=Volatile.Read(ref peak);}while(running>seen&&Interlocked.CompareExchange(ref peak,running,seen)!=seen);
+            try
+            {
+                if(number==1){started.SetResult();release.Wait(deadline.Token);}
+                else second.TrySetResult();
+                return number;
+            }
+            finally{Interlocked.Decrement(ref active);}
+        },deadline.Token));
+        try
+        {
+            await started.Task.WaitAsync(deadline.Token);
+            Require(await Task.WhenAny(second.Task,Task.Delay(100,deadline.Token))!=second.Task,"only one calibration runs while foreground work owns the other CPU");
+            workers.FinishOverlap();workers.FinishOverlap();
+            await second.Task.WaitAsync(deadline.Token);
+            Require(peak==2,"after foreground completion a second series finishes while the first remains busy");
+        }
+        finally{release.Set();}
+        Require((await selected.WaitAsync(deadline.Token)).SequenceEqual([1,2,3])&&active==0,"calibration joins both drainers and retains input order");
+        workers.FinishOverlap();Require(active==0,"late expansion after completion starts no calculation");
+
+        using var early=new BlotterPricing.CalibrationWorkers();early.FinishOverlap();early.FinishOverlap();
+        using var both=new CountdownEvent(2);
+        Require((await Task.Run(()=>early.Select(new[]{1,2},number=>
+        {both.Signal();Require(both.Wait(TimeSpan.FromSeconds(5),deadline.Token),"expansion before registration is retained");return number;},deadline.Token))).SequenceEqual([1,2]),"early expansion preserves order");
+
+        using var cancelled=new BlotterPricing.CalibrationWorkers();using var abort=new CancellationTokenSource();
+        started=new(TaskCreationOptions.RunContinuationsAsynchronously);var calls=0;
+        selected=Task.Run(()=>cancelled.Select(new[]{1,2,3},number=>
+        {Interlocked.Increment(ref calls);started.TrySetResult();abort.Token.WaitHandle.WaitOne();abort.Token.ThrowIfCancellationRequested();return number;},abort.Token));
+        await started.Task.WaitAsync(deadline.Token);abort.Cancel();cancelled.FinishOverlap();
+        try{await selected.WaitAsync(deadline.Token);throw new Exception("cancelled calibration returned");}
+        catch(OperationCanceledException){}
+        Require(calls==1,"cancellation and expansion join the owner without starting further series");
+        Console.WriteLine("PASS calibration allocation: one worker during overlap, early/mid/late expansion, ordered results and joined cancellation");
+    }
+
+    static async Task PrefetchedCalculation()
+    {
+        var active=0;using var started=new ManualResetEventSlim();using var release=new ManualResetEventSlim();
+        await using(var work=new BlotterPricing.Background<int>(ct=>
+        {
+            Interlocked.Increment(ref active);
+            try{started.Set();Require(release.Wait(TimeSpan.FromSeconds(3),ct),"foreground work releases the calculation");return 71;}
+            finally{Interlocked.Decrement(ref active);}
+        },CancellationToken.None))
+        {
+            Require(await Task.Run(()=>started.Wait(TimeSpan.FromSeconds(3))),"prefetch starts before its value is requested");
+            Require(work.Running&&active==1,"one owned calculation overlaps the foreground");
+            release.Set();Require(await work.Value(CancellationToken.None)==71,"prefetch returns its exact value");
+            Require(await work.Value(CancellationToken.None)==71&&!work.Running&&active==0,"awaiting again never recalculates");
+        }
+        var failure=new InvalidOperationException("deferred calculation");
+        await using(var failed=new BlotterPricing.Background<int>(_=>throw failure,CancellationToken.None))
+        {
+            try{await failed.Value(CancellationToken.None);throw new Exception("missing failure");}
+            catch(InvalidOperationException error){Require(ReferenceEquals(error,failure),"deferred failure preserves its original identity");}
+        }
+        started.Reset();
+        await using(var abandoned=new BlotterPricing.Background<int>(ct=>
+        {
+            Interlocked.Increment(ref active);started.Set();
+            try{ct.WaitHandle.WaitOne();ct.ThrowIfCancellationRequested();return 0;}
+            finally{Interlocked.Decrement(ref active);}
+        },CancellationToken.None))
+            Require(await Task.Run(()=>started.Wait(TimeSpan.FromSeconds(3))),"abandoned prefetch starts");
+        Require(active==0,"disposing joins cancellation before the admitted read closes");
+        using var cancelled=new CancellationTokenSource();cancelled.Cancel();var calls=0;
+        await using(var work=new BlotterPricing.Background<int>(_=>{calls++;return 0;},cancelled.Token))
+        {
+            try{await work.Value(cancelled.Token);throw new Exception("cancelled work published");}catch(OperationCanceledException){}
+        }
+        Require(calls==0,"already cancelled prefetch does not calculate");
+        // Cleanup of an unobserved failed calculation must not replace an earlier product/authority failure.
+        await using(var failed=new BlotterPricing.Background<int>(_=>throw failure,CancellationToken.None)){}
+        Console.WriteLine("PASS calibration prefetch: one calculation, deferred exact outcome, joined abandonment and cancellation");
     }
 
     static async Task BoundsAndDisposal()

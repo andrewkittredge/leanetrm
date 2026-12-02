@@ -4,8 +4,8 @@
   "postgres_version": "19.0",
   "bundle": {
     "file": "postgresql-19.0-ubuntu-24.04-amd64.tar.gz",
-    "size": 50192914,
-    "sha256": "c1b5df1b00dd890c743d805c2febd43bcb473bccb4ef0d0290a5153adff7687a"
+    "size": 52139458,
+    "sha256": "53bebcd5d31a7b7efb1f420416e4e21a20ebe0170677012a97865c2b26a98461"
   },
   "packages": [
     {
@@ -130,15 +130,15 @@
       "source_version": "1.20.1-6ubuntu2.12"
     },
     {
-      "file": "libicu74_74.2-1ubuntu3.1_amd64.deb",
-      "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/icu/libicu74_74.2-1ubuntu3.1_amd64.deb",
-      "size": 10860078,
-      "sha256": "c9a70989678660eed9a1e904c74fa043da8bec8e2036856fc16e31ced79b04f8",
+      "file": "libicu74_74.2-1ubuntu3.2_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/i/icu/libicu74_74.2-1ubuntu3.2_amd64.deb",
+      "size": 10860780,
+      "sha256": "1a4465788cd7b4dc9ebb48d1111794c00d3404c3a25c4b899c909258f95e1f8b",
       "package": "libicu74",
-      "version": "74.2-1ubuntu3.1",
+      "version": "74.2-1ubuntu3.2",
       "architecture": "amd64",
       "source": "icu",
-      "source_version": "74.2-1ubuntu3.1"
+      "source_version": "74.2-1ubuntu3.2"
     },
     {
       "file": "libjson-c5_0.17-1build1_amd64.deb",
@@ -273,26 +273,37 @@
       "source_version": "8.2-4build1"
     },
     {
-      "file": "libsasl2-2_2.1.28+dfsg1-5ubuntu3.1_amd64.deb",
-      "url": "https://archive.ubuntu.com/ubuntu/pool/main/c/cyrus-sasl2/libsasl2-2_2.1.28%2bdfsg1-5ubuntu3.1_amd64.deb",
-      "size": 53194,
-      "sha256": "eda097f98dcb3a08b9ce157d6191d140e4885c1cba47b683c94b8ca45e88f458",
+      "file": "libsasl2-2_2.1.28+dfsg1-5ubuntu3.2_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/c/cyrus-sasl2/libsasl2-2_2.1.28%2bdfsg1-5ubuntu3.2_amd64.deb",
+      "size": 53198,
+      "sha256": "6e9e95a9ff7b71109f059d0521663b6057e588409d76953e964276a82e06c8cb",
       "package": "libsasl2-2",
-      "version": "2.1.28+dfsg1-5ubuntu3.1",
+      "version": "2.1.28+dfsg1-5ubuntu3.2",
       "architecture": "amd64",
       "source": "cyrus-sasl2",
-      "source_version": "2.1.28+dfsg1-5ubuntu3.1"
+      "source_version": "2.1.28+dfsg1-5ubuntu3.2"
     },
     {
-      "file": "libsasl2-modules-db_2.1.28+dfsg1-5ubuntu3.1_amd64.deb",
-      "url": "https://archive.ubuntu.com/ubuntu/pool/main/c/cyrus-sasl2/libsasl2-modules-db_2.1.28%2bdfsg1-5ubuntu3.1_amd64.deb",
-      "size": 20354,
-      "sha256": "1f13548b1774cd9c70c50b8c3267204a101334a4d2f979338896ba5a4c6f81b8",
+      "file": "libsasl2-modules-db_2.1.28+dfsg1-5ubuntu3.2_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/c/cyrus-sasl2/libsasl2-modules-db_2.1.28%2bdfsg1-5ubuntu3.2_amd64.deb",
+      "size": 20518,
+      "sha256": "1c45409d23646a2526f88ac894e415ea8a111e967a0f4904632b66262b3bb536",
       "package": "libsasl2-modules-db",
-      "version": "2.1.28+dfsg1-5ubuntu3.1",
+      "version": "2.1.28+dfsg1-5ubuntu3.2",
       "architecture": "amd64",
       "source": "cyrus-sasl2",
-      "source_version": "2.1.28+dfsg1-5ubuntu3.1"
+      "source_version": "2.1.28+dfsg1-5ubuntu3.2"
+    },
+    {
+      "file": "libssl3t64_3.0.13-0ubuntu3.17_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl3t64_3.0.13-0ubuntu3.17_amd64.deb",
+      "size": 1947398,
+      "sha256": "39d433d97273dab1943ae15ad362d8c3dcd7c7f77135c67a15fd6a079dd7bc46",
+      "package": "libssl3t64",
+      "version": "3.0.13-0ubuntu3.17",
+      "architecture": "amd64",
+      "source": "openssl",
+      "source_version": "3.0.13-0ubuntu3.17"
     },
     {
       "file": "libsystemd-shared_255.4-1ubuntu8.19_amd64.deb",
@@ -383,15 +394,15 @@
       "source_version": "6.4"
     },
     {
-      "file": "openssl_3.0.13-0ubuntu3.16_amd64.deb",
-      "url": "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/openssl_3.0.13-0ubuntu3.16_amd64.deb",
-      "size": 1003702,
-      "sha256": "675b84971ffd4467707008c25ef7520f90ea7c23ef27b7a76b0dccf1d7c4dc3f",
+      "file": "openssl_3.0.13-0ubuntu3.17_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/openssl_3.0.13-0ubuntu3.17_amd64.deb",
+      "size": 1002310,
+      "sha256": "05835f66bc11c55bfdaf39ad673914630a8c8e7acb82bf19dfe433a8ee88429b",
       "package": "openssl",
-      "version": "3.0.13-0ubuntu3.16",
+      "version": "3.0.13-0ubuntu3.17",
       "architecture": "amd64",
       "source": "openssl",
-      "source_version": "3.0.13-0ubuntu3.16"
+      "source_version": "3.0.13-0ubuntu3.17"
     },
     {
       "file": "perl-base_5.38.2-3.2ubuntu0.7_amd64.deb",
@@ -539,7 +550,7 @@
   ],
   "source_bundle": {
     "file": "postgresql-19.0-ubuntu-24.04-amd64-sources.tar.gz",
-    "size": 168106231,
-    "sha256": "085e7e4bf208809228eee1b7753b0d433839104059dc47b4227340b03508e408"
+    "size": 168108145,
+    "sha256": "6e59054d85bba956391ba420b51cdea10e575235507c54afd087ff861a854c93"
   }
 }

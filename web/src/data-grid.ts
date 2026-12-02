@@ -560,7 +560,7 @@ export function renderDataGrid(host:HTMLElement,key:string,scope:string,headers:
   table.on('tableBuilt',()=>{if(!alive){table.destroy();return;}ready=true;if(options.onMultiSelection)container.setAttribute('aria-multiselectable','true');markBuilt();fit();apply();options.onReady?.();});
   for(const event of ['columnMoved','columnResized','dataSorted'])table.on(event,()=>{if(ready&&!updating&&current())options.onLayout(layout());});
   search.oninput=()=>{if(!current())return;state.query=search.value;apply();};
-  toggle.onclick=()=>{if(!current())return;filterPanel.hidden=!filterPanel.hidden;toggle.setAttribute('aria-expanded',String(!filterPanel.hidden));};
+  toggle.onclick=()=>{if(!current())return;filterPanel.hidden=!filterPanel.hidden;toggle.setAttribute('aria-expanded',String(!filterPanel.hidden));if(ready)requestAnimationFrame(()=>{if(alive&&ready)redraw(false);});};
   function clearFilters(){state.query='';state.columns=state.columns.map(()=>null);search.value='';selects.forEach(s=>{s.value='';if(s instanceof HTMLInputElement){s.setCustomValidity('');s.removeAttribute('aria-invalid');}});apply();}
   clear.onclick=()=>{if(!current())return;clearFilters();};
   // Showing the hidden row clears the filters, and brings the row into view with focus on it once the grid has drawn it.

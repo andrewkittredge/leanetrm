@@ -8,6 +8,12 @@ if(args is ["--monthly-swap-benchmark"]){MonthlySwapRateChecks.Benchmark();retur
 if(args is ["--instant-discount"]){InstantDiscountChecks.Run();return;}
 if(args is ["--instant-cash"]){InstantCashDiscountChecks.Run();return;}
 if(args is ["--lifecycle-currency"]){LifecycleCurrencyChecks.Run();return;}
+if(args is ["--fx-curves"]){FxForwardCurveChecks.Run();return;}
+if(args is ["--fx-pnl"]){FxPnlChecks.Run();return;}
+if(args is ["--fx-cash"]){FxDatedCashChecks.Run();return;}
+if(args is ["--fx-fees"]){FxCommissionChecks.Run();return;}
+if(args is ["--fx-futures-lifecycle"]){FxFuturesLifecycleChecks.Run();return;}
+if(args is ["--fx-paths"]){FxPathChecks.Run();return;}
 if(args is ["--option-clock-resolution"]){OptionClockResolutionChecks.Run();return;}
 
 var passed=0;
@@ -17,6 +23,12 @@ passed+=InstantDiscountChecks.Run();
 passed+=InstantCashDiscountChecks.Run();
 passed+=LifecycleCurrencyChecks.Run();
 passed+=OptionClockResolutionChecks.Run();
+passed+=FxForwardCurveChecks.Run();
+passed+=FxPnlChecks.Run();
+passed+=FxDatedCashChecks.Run();
+passed+=FxCommissionChecks.Run();
+passed+=FxFuturesLifecycleChecks.Run();
+passed+=FxPathChecks.Run();
 void Check(string label,Action test){test();Console.WriteLine("PASS "+label);passed++;}
 void Reject(string code,Action test){try{test();}catch(MarketDataException e)when(e.Code==code){return;}throw new Exception("Expected "+code);}
 var revision=new DefinitionRevision(Guid.NewGuid(),Guid.NewGuid());var reference=new ReferenceRevision(Guid.NewGuid(),Guid.NewGuid());

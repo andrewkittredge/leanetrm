@@ -156,6 +156,8 @@ def main():
     parser.add_argument('--interval-curves-check',action='store_true',help='Qualify interval curves, shaping and resolution: storage, API and, with --browser-check, the screen')
     parser.add_argument('--interval-series-benchmark',action='store_true',help='Measure twenty-year interval series workloads in an owned fixture and print a JSON report')
     parser.add_argument('--blotter-stage-benchmark',action='store_true',help='Time mixed swap, PPA and gas pricing stages and futures catalog reads in an owned synthetic fixture; write JSON to --output')
+    parser.add_argument('--blotter-option-benchmark',action='store_true',help='Time separate and mixed 22-series option and 22-contract swap scopes; write JSON to --output')
+    parser.add_argument('--benchmark-processors',type=int,choices=(1,2),help='Explicit managed processor count for --blotter-option-benchmark; this is not an OS CPU cap')
     parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time standard, twenty-year and multiple-contract Blotter workloads; optionally measure the painted grid with --browser; write JSON to --output')
     parser.add_argument('--output',type=Path,help='The JSON report file of a Blotter benchmark, outside the repository')
     parser.add_argument('--usage-benchmark',action='store_true',help='Measure a year of page-assistant usage at a stated volume in an owned fixture and print a JSON report')
@@ -314,12 +316,17 @@ def main():
     if args.lifecycle_swap_browser_check and not args.browser_check: parser.error('--lifecycle-swap-browser-check requires --browser-check and --browser')
     fixing_frames=args.lifecycle_swap_browser_check or args.price_authoring_check or args.gas_operations_check or args.gas_billing_check or gas_demo or args.physical_crude_check or args.lng_cargo_check or args.crude_lifecycle_check or args.with_gas_quantity_dates or args.gas_amendments_check or args.gas_indexed_check or args.gas_daily_quantity_check or args.gas_delivery_quantity_check or args.gas_imbalance_check or args.gas_charges_check or args.gas_pricing_check or args.gas_exercise_check or args.gas_swing_check or args.gas_swing_workload_check or args.facility_quantity_check or args.factor_swap_check or args.scheduled_swap_check or args.index_fixing_check or args.swap_risk_holdings_check or args.side_observation_check or args.close_out_drafts_check
 
-    if (args.blotter_stream_benchmark or args.blotter_stage_benchmark) and (args.output is None or args.output.resolve().is_relative_to(ROOT)):
+    if (args.blotter_stream_benchmark or args.blotter_stage_benchmark or args.blotter_option_benchmark) and (args.output is None or args.output.resolve().is_relative_to(ROOT)):
         parser.error('Blotter benchmarks require an --output file outside the repository')
-    if args.interval_series_benchmark or args.usage_benchmark or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
-        if args.example != 'standard' or args.interval_series_benchmark+args.usage_benchmark+args.blotter_stream_benchmark+args.blotter_stage_benchmark>1 or any(name.endswith('_check') and value for name,value in vars(args).items()):
+    if args.benchmark_processors is not None and not args.blotter_option_benchmark:
+        parser.error('--benchmark-processors applies only to --blotter-option-benchmark')
+    if args.blotter_option_benchmark and args.benchmark_processors!=2:
+        parser.error('The option overlap comparison requires explicit --benchmark-processors 2')
+    if args.interval_series_benchmark or args.usage_benchmark or args.blotter_stream_benchmark or args.blotter_stage_benchmark or args.blotter_option_benchmark:
+        if args.example != 'standard' or args.interval_series_benchmark+args.usage_benchmark+args.blotter_stream_benchmark+args.blotter_stage_benchmark+args.blotter_option_benchmark>1 or any(name.endswith('_check') and value for name,value in vars(args).items()):
             parser.error('Each --*-benchmark runs alone in the standard fixture, without another benchmark or any --*-check option')
         args.check = True
+    if args.blotter_option_benchmark:args.with_exchange=True
     if args.power_context_check:args.power_flat_check=True
     if args.power_booked_roll_check:args.power_flat_check=True
     if args.power_flat_check:
@@ -963,6 +970,9 @@ def main():
         if args.exchange_check or args.with_exchange or args.scheduler_check:
             from exchange_fixture import fixture as exchange_fixture
             er,em,es,et,exchange_manifest=exchange_fixture(ROOT)
+            if args.blotter_option_benchmark:
+                from benchmark_blotter_options import prepare as prepare_option_benchmark
+                em=prepare_option_benchmark(em,exchange_manifest)
             query(er)
             es=load_market(query,em,es,exchange_manifest)
             if es.strip():query(es)
@@ -1115,6 +1125,7 @@ def main():
                  'OPENETRM_PREVIEW_RUNTIME':f'Host={temporary};Port=55439;Database=postgres;Username=preview_runtime;SSL Mode=Disable;Timeout=5;Command Timeout=30;Maximum Pool Size=8',
                  'OPENETRM_PREVIEW_AUTHENTICATOR':f'Host={temporary};Port=55439;Database=postgres;Username=preview_authenticator;SSL Mode=Disable;Timeout=5;Command Timeout=5;Maximum Pool Size=8',
                  **credential_keys}
+        if args.benchmark_processors is not None:app_env['DOTNET_PROCESSOR_COUNT']=str(args.benchmark_processors)
         # Exercise transport independently of the launcher's UTC psql sessions.
         if args.check:
             app_env['PGTZ']='America/Chicago'
@@ -1283,7 +1294,10 @@ def main():
             startup_checks(url)
             return
         if args.check:
-            if args.blotter_stage_benchmark:
+            if args.blotter_option_benchmark:
+                from benchmark_blotter_options import run_benchmark as benchmark_options
+                benchmark_options(url,exchange_manifest,query,dotnet=dotnet,api_pid=child.pid,owned_root=temporary,output=args.output.resolve(),managed_processors=args.benchmark_processors)
+            elif args.blotter_stage_benchmark:
                 from benchmark_blotter_stages import run_benchmark as benchmark_stages
                 benchmark_stages(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve())
             elif args.scheduler_check:
@@ -1830,7 +1844,11 @@ def main():
                 from check_close_sessions import run_checks as check_close_sessions
                 check_close_sessions(url,query,manifest)
                 from check_regional_closes import run_checks as check_regional_closes
-                check_regional_closes(url,query,manifest)
+                def verify_pnl_closes(fixture):
+                    path=temporary/'pnl-close-selection.json'
+                    path.write_text(json.dumps(fixture));path.chmod(0o600)
+                    subprocess.run([str(dotnet),'run','--project','tests/OpenEtrm.Api.Checks','--','--pnl-close-selection',str(path)],cwd=ROOT,env=app_env,check=True,timeout=120)
+                check_regional_closes(url,query,manifest,verify_pnl_closes=verify_pnl_closes)
                 # Last: it records bare closes directly in SQL, which no later read could qualify.
                 from check_regional_closes_sql import run_checks as check_regional_closes_sql
                 check_regional_closes_sql(url,query,manifest)
@@ -2096,10 +2114,9 @@ def main():
                     path.write_text(json.dumps(fixture));path.chmod(0o600)
                     subprocess.run([str(dotnet),'run','--project','tests/OpenEtrm.Api.Checks','--','--pnl-persistence',str(path)],cwd=ROOT,env=app_env,check=True,timeout=120)
                 check_recorded_cash(url,query,exchange_manifest,verify_persistence=verify_pnl_persistence)
-                if args.exchange_check:
-                    # Option commission lines last, so the options and commission rows they add change no earlier check's expectations.
-                    from check_execution_commission_value import run_option_checks as check_option_commission_value
-                    check_option_commission_value(url,query,exchange_manifest)
+                # Option fee reconciliation runs with both the focused P&L and full exchange checks.
+                from check_execution_commission_value import run_option_checks as check_option_commission_value
+                check_option_commission_value(url,query,exchange_manifest)
             elif args.execution_commissions_check:
                 from check_execution_brokers import run_checks as check_execution_brokers
                 check_execution_brokers(url,query,manifest)

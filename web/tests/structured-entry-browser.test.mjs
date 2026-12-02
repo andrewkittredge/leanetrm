@@ -57,6 +57,38 @@ test('a cash-settled call shows plant references immediately and also supports i
  assert.deepEqual(await evaluate("[document.getElementById('toll-fuelCurve').disabled,document.getElementById('toll-fuelCurve').value,document.getElementById('heat-rate-call-page').innerText.includes('Fuel gate')]"),[false,'supply',false]);
 }));
 
+test('storage prices an unbooked draft, shows daily rows and discards a delayed result after the ticket closes',settings,()=>withBrowserPage(page,async evaluate=>{
+ const catalog={...storage,policies:{...storage.policies,planSearches:['gas_storage_inventory_range_search_v2']}};
+ await evaluate(`(async()=>{
+  const {setupGasStorageTicket}=await import('/gas-storage-ticket.js');window.sent=[];window.releases=[];
+  window.widget=setupGasStorageTicket({api:async(path,body)=>{if(path.endsWith('/catalog'))return ${JSON.stringify(catalog)};
+   sent.push({path,body});return new Promise(resolve=>releases.push(resolve));},source:()=>({snapshotId:'cut'}),actor:()=>'trader',historical:()=>false,onBooked:async()=>{}});
+  window.set=(id,value)=>{const c=document.getElementById(id);c.value=value;c.dispatchEvent(new Event('change',{bubbles:true}));};
+  await widget.begin();set('storage-facilityProfileId','cavern');
+  for(const [key,value] of Object.entries({openingInventory:'30',terminalMinimum:'10',terminalMaximum:'1000',ratchetBasis:'bands',flowPolicy:'daily',fuelBasis:'in_kind',injectionFuel:'0',withdrawalFuel:'0',injectionCharge:'0.03',withdrawalCharge:'0',monthlyCapacityCharge:'0',paymentDays:'15',termFrom:'2031-01-01',termTo:'2032-01-01'}))set('storage-'+key,value);
+  set('storage-price-search','gas_storage_inventory_range_search_v2');set('storage-price-step','10');
+  document.getElementById('storage-price').click();
+ })()`);
+ const command=await evaluate('sent[0]');
+ assert.equal(command.path,'gas-storage/preview');
+ assert.deepEqual(command.body.search,{implementation:'gas_storage_inventory_range_search_v2',inventoryStep:'10'});
+ assert.equal('bookId' in command.body,false);assert.equal('operationId' in command.body,false);
+ const result={implementation:'gas_storage_inventory_range_search_v2',inventoryStep:'10',objective:'123',presentValue:'103',currency:'USD',path:[
+  {gasDay:'2031-01-01',opening:'30',closing:'10',injection:'0',withdrawal:'20',band:0,injectionFuel:'0',withdrawalFuel:'0',openingExact:'30',closingExact:'10'},
+  {gasDay:'2031-01-02',opening:'10',closing:'10',injection:'0',withdrawal:'0',band:0,injectionFuel:'0',withdrawalFuel:'0',openingExact:'10',closingExact:'10'}]};
+ await evaluate(`releases[0](${JSON.stringify(result)});new Promise(resolve=>setTimeout(resolve,100))`);
+ assert.match(await evaluate("document.getElementById('storage-price-result').innerText"),/103 USD/);
+ assert.equal(await evaluate("document.querySelectorAll('#storage-price-result .tabulator').length"),1);
+ await evaluate(`window.heldGrid=document.querySelector('#storage-price-result .tabulator');const filter=document.querySelector('#storage-price-result .table-search');
+  filter.value='2031-01-02';filter.dispatchEvent(new Event('input',{bubbles:true}));new Promise(resolve=>setTimeout(resolve,100))`);
+ assert.equal(await evaluate("document.querySelector('#storage-price-result .tabulator')===heldGrid"),true);
+ await evaluate("document.querySelector('#storage-price-result .tabulator-row').click();new Promise(resolve=>setTimeout(resolve,100))");
+ assert.match(await evaluate("document.getElementById('storage-price-result').innerText"),/Opening inventory, exact/);
+ await evaluate(`document.getElementById('storage-price').click();widget.reset();releases[1](${JSON.stringify(result)});new Promise(resolve=>setTimeout(resolve,0))`);
+ assert.equal(await evaluate("document.getElementById('storage-price-result').textContent"),'');
+ assert.equal(await evaluate("sent.some(r=>r.path==='gas-storage/book')"),false);
+}));
+
 test('the entry flow fits its panel and keeps the same field and focus while resizing',settings,()=>withBrowserPage(page,async(evaluate,command)=>{
  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1050,deviceScaleFactor:1,mobile:false});
  await evaluate(`(async()=>{${setup('gas-storage-ticket','setupGasStorageTicket',storage)}set('storage-facilityProfileId','cavern');document.getElementById('storage-maximumInventory').focus()})()`);

@@ -59,10 +59,11 @@ internal static class PpaBlotter
         public int Positions{get;}=sources.Sum(s=>s.Scope.Bindings.Length)+(unavailable?.Scope.Bindings.Length??0);
         // Each held trade is one unit: the valued trades once the shared preparation is done, each after its bindings are
         // valued, then the trades listed unvalued, by reason.
-        public async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct)
+        public IAsyncEnumerable<ImmutableArray<JsonObject>> Units(CancellationToken ct)=>Units(ct,null);
+        internal async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct,int? workers)
         {
             foreach(var source in sources)
-                await foreach(var unit in Value(source,ct))yield return unit;
+                await foreach(var unit in Value(source,ct,workers??PricingConcurrency))yield return unit;
             if(unavailable is {} missing)
             {
                 var catalog=missing.Database.Manifest.CatalogId;
@@ -72,7 +73,7 @@ internal static class PpaBlotter
             }
         }
     }
-    private static async IAsyncEnumerable<ImmutableArray<JsonObject>> Value(Scoped scoped,[EnumeratorCancellation]CancellationToken ct)
+    private static async IAsyncEnumerable<ImmutableArray<JsonObject>> Value(Scoped scoped,[EnumeratorCancellation]CancellationToken ct,int workers)
     {
         var (connection,database,data,frame,books,context,scope)=scoped;
         // A trade with any binding booked under other versions is listed whole, so no total holds part of a trade.
@@ -82,13 +83,13 @@ internal static class PpaBlotter
         var admission=new PpaBlotterAdmission();
         var retained=new RetainedScheduleStore(data.DefinitionRevision.CatalogId);
         var prepared=await PpaPortfolio.Prepare(connection,data,frame,context,priced,PendingActuals,SchedulePreview.ParseAt(context.KnownAt),
-            IntervalKnowledgePolicy.ResolvedCutoff,ct,retained,admission,PricingConcurrency);
+            IntervalKnowledgePolicy.ResolvedCutoff,ct,retained,admission,workers);
         if(prepared is not null)
         {
             if(prepared.Receipt.Instruments.IsEmpty)throw new PreviewDeniedException();
             var values=IntervalValuationBatch.Measures(prepared.Portfolio.Setup.Interval!,prepared.Market,
                 [..prepared.Bindings.Select(binding=>new IntervalValuationRequest(binding.Instrument,binding.Coverage,
-                    prepared.Portfolio.Setup.InstrumentDiscounting[binding.Instrument.Id]))],PricingConcurrency,ct);
+                    prepared.Portfolio.Setup.InstrumentDiscounting[binding.Instrument.Id]))],workers,ct);
             foreach(var trade in ByTrade(prepared.Bindings.Zip(values),item=>item.First.TradeId!.Value))
                 yield return [..trade.Select(item=>Valued(prepared,item.First,item.Second))];
         }

@@ -7,6 +7,8 @@ using OpenEtrm.MarketData;
 
 namespace OpenEtrm.Api;
 
+internal sealed record OptionPreparationWork(int Sources,int PrefetchedSources,FuturesOptionWork Pricing);
+
 // Each option trade's option and premium cash rows, valued together as one unit. An option the close cannot value keeps
 // its structured reason and no value; its premium cash is still valued. The option row states the trade's commission line
 // (D496), which is never part of either row's value.
@@ -21,15 +23,47 @@ internal static class FuturesOptionBlotter
     }
 
     internal sealed class OptionRun(NpgsqlConnection connection,PreviewDatabase database,PreviewData data,InputFrame frame,
-        ImmutableArray<FuturesOptionPosition> positions,ImmutableDictionary<Guid,CommissionLines.Line> commissions):IBlotterProductRun
+        ImmutableArray<FuturesOptionPosition> positions,ImmutableDictionary<Guid,CommissionLines.Line> commissions):IBlotterCalibrationRun
     {
         public int Positions=>positions.Length*2;
+        private ImmutableArray<FuturesOptionPortfolio.Input> inputs;
+        private FuturesOptionPortfolio.PreparedValues? prepared;
+        private BlotterPricing.Background<FuturesOptionMarket>? calibration;
+        private BlotterPricing.CalibrationWorkers? workers;
+        private readonly List<FuturesOptionWork> work=[];
+        internal OptionPreparationWork? PreparationWork=>positions.IsEmpty?null:new(work.Count,calibration is null?0:1,
+            new(work.Sum(w=>w.Positions),work.Sum(w=>w.UniqueSeries),work.Sum(w=>w.SolvedSeries),work.Sum(w=>w.FallbackSeries),work.Sum(w=>w.CalibrationTreePrices))
+            {ScenarioTreePrices=work.Sum(w=>w.ScenarioTreePrices)});
+        public bool Calibrating=>calibration?.Running==true;
+        public async Task Prefetch(CancellationToken ct)
+        {
+            if(!inputs.IsDefault)throw new InvalidOperationException("An option run can be prepared only once.");
+            // Preserve source-admission order: every source resolves before any
+            // calibration, as in the serial path. All SQL stays on this caller.
+            inputs=await FuturesOptionPortfolio.Inputs(connection,database,frame,positions,[(data,frame)],false,ct);
+            if(inputs.IsEmpty)return;
+            var source=inputs[0];
+            workers=new();
+            prepared=await FuturesOptionPortfolio.PrepareValues(connection,database,source.Data,source.Frame,source.Positions,ct,workers);
+            calibration=new(prepared.Calculate,ct);
+        }
+        public async ValueTask DisposeAsync()
+        {
+            if(calibration is not null)await calibration.DisposeAsync();
+            workers?.Dispose();
+        }
         public async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct)
         {
             if(positions.IsEmpty)yield break;
-            foreach(var source in await FuturesOptionPortfolio.Inputs(connection,database,frame,positions,[(data,frame)],false,ct))
+            workers?.FinishOverlap();
+            if(inputs.IsDefault)inputs=await FuturesOptionPortfolio.Inputs(connection,database,frame,positions,[(data,frame)],false,ct);
+            for(var index=0;index<inputs.Length;index++)
             {
-                var (market,values)=await FuturesOptionPortfolio.Values(connection,database,source.Data,source.Frame,source.Positions,ct);
+                var source=inputs[index];
+                var (market,values)=index==0&&calibration is not null
+                    ?await FuturesOptionPortfolio.CompleteValues(connection,database,source.Data,source.Frame,source.Positions,prepared!,await calibration.Value(ct),ct)
+                    :await FuturesOptionPortfolio.Values(connection,database,source.Data,source.Frame,source.Positions,ct);
+                work.Add(market.Work(source.Positions) with{ScenarioTreePrices=market.TreePrices});
                 foreach(var position in source.Positions)
                 {
                     var option=position.Row(true);var premium=position.Row(false);

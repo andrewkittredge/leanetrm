@@ -2274,6 +2274,10 @@ api.MapPost("/gas-storage/get",(HttpContext c,GasStorageReadRequest body)=>GasSt
     (connection,data,frame,ct)=>gasStorage.Read(connection,data,frame,body.TradeId,ct)));
 api.MapPost("/gas-storage/propose",(HttpContext c,GasStorageProposeRequest body)=>GasStorageRead(c,body.Context,
     (connection,data,frame,ct)=>gasStorage.Propose(connection,data,frame,body,ct)));
+api.MapPost("/gas-storage/proposal",(HttpContext c,GasStorageProposalRequest body)=>GasStorageRead(c,body.Context,
+    (connection,data,frame,ct)=>gasStorage.ProposeSelected(connection,data,frame,body,ct)));
+api.MapPost("/gas-storage/preview",(HttpContext c,GasStorageDraftRequest body)=>GasStorageRead(c,body.Context,
+    (connection,data,frame,ct)=>gasStorage.Preview(connection,data,frame,body,ct)));
 api.MapPost("/gas-storage/book",(HttpContext c,GasStorageBookRequest body)=>Locked(c,async session=>Results.Ok(
     await HeatRateCallWrite(c,session,body.Context,"BookTrade",
         async(connection,data,frame,ct)=>await gasStorage.Replay(connection,body,ct) is {} receipt?(Receipt:receipt,Prepared:(GasStoragePrepared?)null):
@@ -3065,19 +3069,24 @@ api.MapPost("/portfolio/pnl/run",(HttpContext c,TradingPnlRequest body)=>Locked(
     var profile=Profile(session);
     var dated=await database.WithIdentity(profile,"RunScenario",async(connection,ct)=>
     {
-        if(body.Opening is not {KnowledgeMode:"at",ContextId:null,Convention:TradingBlotter.Convention}||body.Closing is not {KnowledgeMode:"at",ContextId:null,Convention:TradingBlotter.Convention}||body.KnownAt is null)
-            throw new MarketDataException("pnl_context","Supply both explicit trading frames and one exact shared knowledge cutoff.");
+        if(body.Opening is not {KnowledgeMode:"at",ContextId:null,Convention:TradingBlotter.Convention}||body.Closing is not {KnowledgeMode:"at",ContextId:null,Convention:TradingBlotter.Convention})
+            throw new MarketDataException("pnl_context","Supply both explicit trading frames and their selected knowledge view.");
+        var cutoffs=PnlKnowledge.Resolve(body);
         var owner=await PnlReportArtifacts.Owner(connection,ct);
         var opening=Frame(session,body.Opening.SnapshotId);var closing=Frame(session,body.Closing.SnapshotId);
         TradingPnlReport.Admit(body,opening,closing);
-        async Task<TradingView> PnlView(InputFrame frame)=>TradingView.Reread(frame with{ContextId=null},
-            (await knowledgeStore.Capture(connection,new(frame.BusinessDate.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),body.KnownAt,"at"),ct)).Context);
-        return (Owner:owner,Opening:await PnlView(opening),Closing:await PnlView(closing));
+        async Task<ScheduleContext> Capture(InputFrame frame,DateTimeOffset cutoff)=>
+            (await knowledgeStore.Capture(connection,new(frame.BusinessDate.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),
+                cutoff.ToString("O",System.Globalization.CultureInfo.InvariantCulture),"at"),ct)).Context;
+        return (Owner:owner,Opening:opening,OpeningContext:await Capture(opening,cutoffs.Opening),
+            Closing:closing,ClosingContext:await Capture(closing,cutoffs.Closing));
     },c.RequestAborted);
     return await database.WithIdentity(profile,"RunScenario",async(connection,ct)=>
     {
         if(await PnlReportArtifacts.Owner(connection,ct)!=dated.Owner)throw new PreviewDeniedException();
-        var calculation=(PnlCalculated)await pnlReports.Run(connection,dated.Opening,dated.Closing,body,ct);
+        var opening=await PnlEndpointSelection.Resolve(connection,database,dated.Opening,dated.OpeningContext,ct);
+        var closing=await PnlEndpointSelection.Resolve(connection,database,dated.Closing,dated.ClosingContext,ct);
+        var calculation=(PnlCalculated)await pnlReports.Run(connection,opening,closing,body,ct);
         if(await PnlReportArtifacts.Owner(connection,ct)!=dated.Owner)throw new PreviewDeniedException();
         var capture=pnlArtifacts.Seal(dated.Owner,calculation,DateTimeOffset.UtcNow);
         return Results.Ok(new{report=calculation.Report,artifact=capture.Artifact,saveRefusal=capture.Refusal});

@@ -940,7 +940,7 @@ internal static partial class FuturesOptionChecks
     // A synthetic two-curve market with fixed identities, so serialized results
     // can be compared across runs and hosts: one NG-style future and a direct
     // daily-settlement curve over four option series on it.
-    internal sealed class OptionMarket
+    internal sealed class OptionMarket(string currency="usd")
     {
         public static Guid G(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:000000000000}");
         public readonly DefinitionRevision Revision = new(G(901), G(902));
@@ -966,9 +966,9 @@ internal static partial class FuturesOptionChecks
         ];
         public QuoteSpecification FuturesQuote => Quote("ng_quote");
         public QuoteSpecification OptionQuote => Quote("on_quote");
-        private QuoteSpecification Quote(string code, string increment = Tick) => new(R(code), QuoteKind.Outright, R("usd"), R("mmbtu"),
+        private QuoteSpecification Quote(string code, string increment = Tick) => new(R(code), QuoteKind.Outright, R(currency), R("mmbtu"),
             ExactDecimal.Parse("1"), ExactDecimal.Parse(Tick), ExactDecimal.Parse(increment), ExactDecimal.Parse("0"), ExactDecimal.Parse("1000"));
-        public FuturesSeriesSpecification Underlying => new(R("ng_jan41"), R("mmbtu"), R("usd"), ExactDecimal.Parse("1"),
+        public FuturesSeriesSpecification Underlying => new(R("ng_jan41"), R("mmbtu"), R(currency), ExactDecimal.Parse("1"),
             ExactDecimal.Parse(Tick), R("hub"), R("uniform"), new(2041, 1, 1), new(2041, 2, 1),
             new DateTimeOffset(2040, 12, 28, 19, 30, 0, TimeSpan.Zero), R("mmbtu"), Multiplier, LotBasis.FixedTotal,
             new DateTimeOffset(2040, 1, 2, 0, 0, 0, TimeSpan.Zero), "physical");
@@ -980,7 +980,7 @@ internal static partial class FuturesOptionChecks
             var option = Options.Single(o => o.Contract == contract);
             return new(R(SeriesCode(contract)), R("on"), R("ng_jan41"),
                 new(option.Right, ExactDecimal.Parse(option.Strike), Expiry, "american", "exercise_into_future"),
-                Multiplier, R("usd"), R("on_contract"), ExactDecimal.Parse(Tick), "synthetic_auto_exercise_v1", true,
+                Multiplier, R(currency), R("on_contract"), ExactDecimal.Parse(Tick), "synthetic_auto_exercise_v1", true,
                 Expiry.AddHours(-2), premiumStyle);
         }
         public FuturesOptionInstrument Option(int contract) => new(Series(contract));

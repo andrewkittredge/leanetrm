@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {storageChoices,storageCommand,keepOfferedStorage,ratchetBands} from '../dist/gas-storage-ticket-model.js';
+import {storageChoices,storageCommand,storagePreview,keepOfferedStorage,ratchetBands} from '../dist/gas-storage-ticket-model.js';
 
 // A synthetic catalog: two gas curves under one quote, and a power curve under another.
 const curve=(code,name,quote,quantity,priceUnit,quantityUnit)=>({code,name,quote,quantity,commodity:'synthetic',currency:'usd',priceUnit,quantityUnit,contracts:[{from:'2041-02-01',to:'2041-03-01'}]});
@@ -16,6 +16,19 @@ const fields={book:'book-1',legalEntity:JSON.stringify(['entity-1',3]),counterpa
 const ratchets=[{upTo:'30000',injection:'2000',withdrawal:'500'},{upTo:'70000',injection:'1500',withdrawal:'1000'},{upTo:'',injection:'1000',withdrawal:'1500'}];
 const complete={fields,ratchets};
 const band=(lower,upper,injection,withdrawal)=>({lower,upper,injection,withdrawal});
+
+test('draft pricing needs the exact economic terms and explicit search, without booking parties or a booking reason',()=>{
+ const draft={...complete,fields:{...fields,book:'',legalEntity:'',counterparty:'',reason:''}};
+ const preview=storagePreview(catalog,draft,'search_v1','100');
+ assert.equal(preview.ok,true);
+ assert.deepEqual(preview.body,{terms:storageCommand(catalog,complete).body.terms,search:{implementation:'search_v1',inventoryStep:'100'}});
+ assert.deepEqual(storagePreview(catalog,draft,'','100'),{ok:false,reason:'Choose the plan search.'});
+ assert.deepEqual(storagePreview(catalog,draft,'unsupported','100'),{ok:false,reason:'Choose the plan search.'});
+ assert.deepEqual(storagePreview(catalog,draft,'search_v1',''),{ok:false,reason:'Enter the inventory step.'});
+ assert.deepEqual(storagePreview(catalog,{...draft,fields:{...draft.fields,injectionFuel:''}},'search_v1','100'),
+  {ok:false,reason:'Enter the injection fuel fraction; zero is stated, not assumed.'});
+ assert.deepEqual(storageCommand(catalog,draft),{ok:false,reason:'Choose the book.'});
+});
 
 test('nothing is chosen for the person: the withdrawal curve and units wait for the injection curve',()=>{
  const shown=storageChoices(catalog,{fields:{},ratchets:[]});

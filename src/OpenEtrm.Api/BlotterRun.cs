@@ -12,6 +12,12 @@ internal interface IBlotterProductRun
     IAsyncEnumerable<ImmutableArray<JsonObject>> Units(CancellationToken ct);
 }
 
+internal interface IBlotterCalibrationRun:IBlotterProductRun,IAsyncDisposable
+{
+    bool Calibrating{get;}
+    Task Prefetch(CancellationToken ct);
+}
+
 // One Blotter valuation over one bound read: its products valued in the Blotter's order (futures, swaps and heat-rate swaps,
 // then PPAs, gas, crude and futures options), and the report of all their rows. trading/workspace collects its units; the stream sends each as it completes.
 internal sealed class BlotterRun(FuturesBlotterView view,ImmutableArray<FuturesBlotterView> summaries,FuturesStore.FuturesBlotterRun? futures,
@@ -26,12 +32,30 @@ internal sealed class BlotterRun(FuturesBlotterView view,ImmutableArray<FuturesB
         (additional.IsDefault?0:additional.Sum(p=>p.Positions));
 
     // Each unit's rows, decorated as the Blotter lists them.
-    internal async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct)
+    internal IAsyncEnumerable<ImmutableArray<JsonObject>> Units(CancellationToken ct)=>Units(ct,Environment.ProcessorCount>1);
+    internal async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct,bool allowPrefetch)
     {
+        // Only calibration overlaps products. Admission/connected-market reads
+        // stay serial, and a running calibration reserves one of the two CPUs.
+        var overlap=(swaps?.Positions??0)+(ppas?.Positions??0)+(gas?.Positions??0)>0;
+        var optionRun=allowPrefetch&&overlap?options as IBlotterCalibrationRun:null;
+        var prefetched=false;
+        try
+        {
         foreach(var product in new IBlotterProductRun?[]{futures,swaps,ppas,gas,parkLoan,custody,transport,crude,lng,options}.Concat(additional.IsDefault?[]:additional))
         {
             if(product is null)continue;
-            await foreach(var unit in product.Units(ct).WithCancellation(ct))
+            if(!ReferenceEquals(product,futures)&&!prefetched&&optionRun is {Positions:>0})
+            {
+                await optionRun.Prefetch(ct);prefetched=true;
+            }
+            int? workers=optionRun?.Calibrating==true?1:null;
+            var units=product switch{
+                SwapStore.SwapBlotterRun swap=>swap.Units(ct,workers),
+                PpaBlotter.PpaBlotterRun ppa=>ppa.Units(ct,workers),
+                GasBlotter.GasRun gasRun=>gasRun.Units(ct,workers),
+                _=>product.Units(ct)};
+            await foreach(var unit in units.WithCancellation(ct))
             {
                 foreach(var row in unit)
                 {
@@ -40,6 +64,8 @@ internal sealed class BlotterRun(FuturesBlotterView view,ImmutableArray<FuturesB
                 yield return unit;
             }
         }
+        }
+        finally{if(optionRun is not null)await optionRun.DisposeAsync();}
     }
 
     // The report and summaries of the complete rows, which Units gave in order.
@@ -49,7 +75,8 @@ internal sealed class BlotterRun(FuturesBlotterView view,ImmutableArray<FuturesB
         if(rows.Select(r=>r["tradeId"]!.GetValue<string>()+r["bindingId"]!.GetValue<string>()).Distinct().Count()!=rows.Count)throw TradingBlotter.Invalid();
         List<JsonObject> all=[..rows];
         return new(TradingBlotter.Project(view,all,futures?.EvaluatedContracts??0,futures?.Totals??new JsonArray(),
-            new(swaps?.Positions??0,swaps?.Valuations??0,swaps?.SupplementalMarketLoads??0)),TradingBlotter.Summarize(summaries,all));
+            new(swaps?.Positions??0,swaps?.Valuations??0,swaps?.SupplementalMarketLoads??0,(gas as GasBlotter.GasRun)?.PreparationWork,swaps?.PreparationWork,
+                (options as FuturesOptionBlotter.OptionRun)?.PreparationWork)),TradingBlotter.Summarize(summaries,all));
     }
 
     // The whole run, collected.

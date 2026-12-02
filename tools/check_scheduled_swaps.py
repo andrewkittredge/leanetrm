@@ -239,6 +239,15 @@ def check_running_amendment(c,w,context,body,composed,currency,query):
     profiles=[p for p in c.view(at)['swapProfiles'] if p['trade_id']==trade]
     carried={(p['id'],int(p['origin_revision'])) for p in profiles}
     assert {(fixed_profile,2),(floating_february,2)}<=carried and (fixed_february,2) not in carried,profiles
+    earlier_view=c.view(context)
+    earlier_profiles=[p for p in earlier_view['swapProfiles'] if p['trade_id']==trade]
+    assert {(fixed_profile,1,1),(floating_february,1,1),(fixed_february,1,1)}<={(p['id'],int(p['origin_revision']),int(p['revision'])) for p in earlier_profiles},earlier_profiles
+    assert all((int(p['origin_revision']),int(p['revision']))==(1,1) for p in earlier_profiles),earlier_profiles
+    earlier_actions=[a for a in earlier_view['actions'] if a['target']['scopeId']==trade and a['action'] in ('swap.determine','swap.payment')]
+    assert earlier_actions and all(a['revision']==1 for a in earlier_actions),earlier_actions
+    earlier_determine=[a for a in earlier_actions if a['action']=='swap.determine']
+    assert {(fixed_profile,1,1,1),(floating_february,1,1,1),(fixed_february,1,1,1)}<={(a['profileId'],a['selection']['profileRevision'],a['scheduleSettings']['swapProfileRevision'],a['scheduleSettings']['tradeRevision']) for a in earlier_determine},earlier_determine
+    assert all((a['selection']['profileRevision'],a['scheduleSettings']['swapProfileRevision'],a['scheduleSettings']['tradeRevision'])==(1,1,1) for a in earlier_determine),earlier_determine
     fixed_january['expectedRevision']=2
     paid=c.call('swaps/settlement/determine',dict(preview=fixed_january,operationId=str(uuid4()),expectedVersion=closing['settlement']['version'],
         previewHash=c.call('swaps/settlement/preview',fixed_january)['previewHash'],correctionPolicy='swap_explicit_correction_due_v1',correctionDueAt=None,**policies))

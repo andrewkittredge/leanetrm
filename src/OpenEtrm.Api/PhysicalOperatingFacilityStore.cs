@@ -28,7 +28,11 @@ public sealed class PhysicalOperatingFacilityStore(Guid catalog)
             throw new MarketDataException("power_facility_request","Supply a request identity, facility identity and explicit expected version.");
         if(data.DefinitionRevision.CatalogId!=catalog)
             throw new MarketDataException("power_facility_reference","The authorized bundle must belong to this operating catalog.");
-        var from=IntervalSeriesStore.ParseInstant(candidate.EffectiveFrom);var to=IntervalSeriesStore.ParseInstant(candidate.EffectiveTo);
+        DateTimeOffset from,to;
+        try{from=IntervalSeriesStore.ParseInstant(candidate.EffectiveFrom);}
+        catch(MarketDataException e){throw new MarketDataException(e.Code,$"Effective from: {e.Message}");}
+        try{to=IntervalSeriesStore.ParseInstant(candidate.EffectiveTo);}
+        catch(MarketDataException e){throw new MarketDataException(e.Code,$"Effective to: {e.Message}");}
         var resolved=StructuredPowerPreview.ResolveTerms(data,candidate.Terms,from,to);
         var canonical=candidate with{Terms=resolved.CanonicalTerms};
         await using var command=ScheduleStore.Command(connection,

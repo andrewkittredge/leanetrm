@@ -21,7 +21,7 @@ def client(url, profile):
     value = PreviewClient(url); value.bootstrap(); value.call('profile', {'profile': profile}); return value
 
 
-def run_checks(url, query, manifest):
+def run_checks(url, query, manifest, verify_pnl_closes=None):
     catalog, revision = manifest['catalogId'], manifest['revisionId']
     viewer, editor, approver, admin = (client(url, p) for p in ('viewer', 'editor', 'approver', 'admin'))
     frame = snapshot(approver, '2020-12-18T16:00:00Z')
@@ -120,7 +120,11 @@ def run_checks(url, query, manifest):
     # A retained cutoff keeps its known close when a later replacement is recorded.
     historical = client(url, 'viewer')
     historical.call('market/context', {'effectiveOn': '2020-12-18', 'knownAt': None, 'mode': 'current', 'selection': 'latest_correction'})
+    original_known_at = datetime.fromisoformat(query('SELECT clock_timestamp()::text;')).isoformat()
     after = record(approver, 'test_utc_close', '2020-12-18', 'Synthetic after cutoff')
+    if verify_pnl_closes:
+        verify_pnl_closes(dict(day='2020-12-18', original=newer['id'], latest=after['id'], originalKnownAt=original_known_at,
+                               restatedKnownAt=datetime.fromisoformat(query('SELECT clock_timestamp()::text;')).isoformat()))
     # A historical view offers closes under its own frame identities, each naming the close it reads.
     closes = {f['originCloseId']: f for f in historical.call('workspace')['frames']}
     assert after['id'] not in closes and newer['id'] in closes, sorted(closes)
