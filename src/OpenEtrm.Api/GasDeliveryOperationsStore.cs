@@ -20,32 +20,39 @@ public sealed record GasOperationPreviewRequest(FuturesReadRequest Context, Guid
 public sealed record GasOperationCommand(GasOperationPreviewRequest Preview, Guid OperationId, string PreviewHash);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasServiceDetails(Guid ObligationId,string HolderRole,string ExternalReference,[property:JsonRequired]Guid? ExpectedPreviousId,string ValidFrom,string ValidTo,bool Active,string StatementPolicy,string TermsReference,string Evidence);
+public sealed record GasServiceDetails(Guid ObligationId, string HolderRole, string ExternalReference, [property: JsonRequired] Guid? ExpectedPreviousId, string ValidFrom, string ValidTo, bool Active, string StatementPolicy, string TermsReference, string Evidence);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasNominationDetails(Guid AccountId,Guid ServiceVersionId,string ExternalReference,[property:JsonRequired]Guid? ExpectedPreviousId,string Quantity,string SubmittedAt,string Channel,string Reason,string Evidence);
+public sealed record GasNominationDetails(Guid AccountId, Guid ServiceVersionId, string ExternalReference, [property: JsonRequired] Guid? ExpectedPreviousId, string Quantity, string SubmittedAt, string Channel, string Reason, string Evidence);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasResponseDetails([property:JsonRequired]Guid? NominationId,[property:JsonRequired]Guid? ImbalanceId,string Side,string Decision,[property:JsonRequired]string? Quantity,string ExternalReference,string RespondedAt,[property:JsonRequired]Guid? ExpectedPreviousId,string Evidence);
+public sealed record GasResponseDetails([property: JsonRequired] Guid? NominationId, [property: JsonRequired] Guid? ImbalanceId, string Side, string Decision, [property: JsonRequired] string? Quantity, string ExternalReference, string RespondedAt, [property: JsonRequired] Guid? ExpectedPreviousId, string Evidence);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasNominationApplyDetails(Guid NominationId,Guid CounterpartyResponseId,Guid PipelineResponseId,[property:JsonRequired]Guid? ExpectedPreviousId,string Profile,string Evidence);
+public sealed record GasNominationApplyDetails(Guid NominationId, Guid CounterpartyResponseId, Guid PipelineResponseId, [property: JsonRequired] Guid? ExpectedPreviousId, string Profile, string Evidence);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasStatementDetails(Guid AccountId,Guid ServiceVersionId,string ExternalReference,[property:JsonRequired]Guid? ExpectedPreviousId,[property:JsonRequired]string? Balance,string Status,string ReportedAt,[property:JsonRequired]Guid? IncludedMovementId,string Evidence);
+public sealed record GasStatementDetails(Guid AccountId, Guid ServiceVersionId, string ExternalReference, [property: JsonRequired] Guid? ExpectedPreviousId, [property: JsonRequired] string? Balance, string Status, string ReportedAt, [property: JsonRequired] Guid? IncludedMovementId, string Evidence);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasImbalanceDetails(Guid BuyerAccountId,Guid BuyerVersionId,Guid SellerAccountId,Guid SellerVersionId,string ExternalReference,string Quantity,string Price,string AgreedAt,string DueAt,int DecimalPlaces,string RoundingPolicy,string Profile,string Evidence);
+public sealed record GasImbalanceDetails(Guid BuyerAccountId, Guid BuyerVersionId, Guid SellerAccountId, Guid SellerVersionId, string ExternalReference, string Quantity, string Price, string AgreedAt, string DueAt, int DecimalPlaces, string RoundingPolicy, string Profile, string Evidence);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasImbalanceApplyDetails(Guid ImbalanceId,string Evidence);
+public sealed record GasImbalanceApplyDetails(Guid ImbalanceId, string Evidence);
 
 // Native operations own all interpretation. Browser and approved assistant proposals
 // submit the same closed manual contracts and review the same deterministic result.
 public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
 {
-    internal static readonly IReadOnlyDictionary<string,Type> DetailTypes = new Dictionary<string,Type>{
-        ["service"]=typeof(GasServiceDetails),["nomination"]=typeof(GasNominationDetails),["response"]=typeof(GasResponseDetails),
-        ["nomination_apply"]=typeof(GasNominationApplyDetails),["statement"]=typeof(GasStatementDetails),["imbalance"]=typeof(GasImbalanceDetails),["imbalance_apply"]=typeof(GasImbalanceApplyDetails)};
+    internal static readonly IReadOnlyDictionary<string, Type> DetailTypes = new Dictionary<string, Type>
+    {
+        ["service"] = typeof(GasServiceDetails),
+        ["nomination"] = typeof(GasNominationDetails),
+        ["response"] = typeof(GasResponseDetails),
+        ["nomination_apply"] = typeof(GasNominationApplyDetails),
+        ["statement"] = typeof(GasStatementDetails),
+        ["imbalance"] = typeof(GasImbalanceDetails),
+        ["imbalance_apply"] = typeof(GasImbalanceApplyDetails)
+    };
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     readonly GasDailyQuantities daily = new(database);
     static MarketDataException Error(string code, string message) => new("gas_operations_" + code, message);
     static int Int(JsonElement row, string name) => int.Parse(row.Text(name), CultureInfo.InvariantCulture);
-    static Guid? Id(JsonElement row, string name) => row.OptionalText(name) is {} value ? Guid.Parse(value) : null;
+    static Guid? Id(JsonElement row, string name) => row.OptionalText(name) is { } value ? Guid.Parse(value) : null;
     static ExactDecimal Number(JsonElement row, string name) => ExactDecimal.Parse(row.Text(name));
     static DateTimeOffset Instant(JsonElement row, string name) => TradingInstant.Parse(row.Text(name), "gas_operations_input");
     static JsonElement[] Rows(JsonElement state, string name) => [.. state.GetProperty(name).EnumerateArray()];
@@ -77,7 +84,7 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
     static JsonElement Account(JsonElement state, Guid id, Guid? version, DateOnly day)
     {
         var a = Find(Rows(state, "accounts"), id);
-        if (version is {} v && a.Id("version_id") != v || !a.GetProperty("active").GetBoolean() || day < DateWorkspace.Date(a.Text("valid_from")) || day >= DateWorkspace.Date(a.Text("valid_to")))
+        if (version is { } v && a.Id("version_id") != v || !a.GetProperty("active").GetBoolean() || day < DateWorkspace.Date(a.Text("valid_from")) || day >= DateWorkspace.Date(a.Text("valid_to")))
             throw Error("service", "Choose the latest active service terms covering this native day under the header context.");
         return a;
     }
@@ -86,24 +93,24 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
         var id = account.Id("id");
         var s = Last(Rows(state, "statements").Where(s => s.Id("account_id") == id)) ?? throw Error("balance", "A missing balance statement is unassessed, never zero.");
         var moves = Rows(state, "movements").Where(m => m.Id("account_id") == id).OrderBy(m => Int(m, "ordinal")).ToArray();
-        var value = GasImbalanceTrading.Balance(new(s.Id("id"), s.OptionalText("balance") is {} b ? Quantity(source, b) : null, s.Text("status"), Id(s, "included_movement_id")),
+        var value = GasImbalanceTrading.Balance(new(s.Id("id"), s.OptionalText("balance") is { } b ? Quantity(source, b) : null, s.Text("status"), Id(s, "included_movement_id")),
             moves.Select(m => new GasBalanceMovement(m.Id("id"), Int(m, "ordinal"), Quantity(source, m.Text("quantity")))).ToImmutableArray(), account.Text("statement_policy"));
         return (value, s.Id("id"), moves.LastOrDefault().ValueKind == JsonValueKind.Object ? moves[^1].Id("id") : null);
     }
-    internal sealed record AccountBalance(Guid AccountId,string? Amount,Guid? StatementId,Guid? MovementId,string? Refusal);
-    internal async Task<List<AccountBalance>> Balances(NpgsqlConnection c,JsonElement state,DateOnly day,DateTimeOffset at,IReadOnlySet<Guid>? accounts,CancellationToken ct)
+    internal sealed record AccountBalance(Guid AccountId, string? Amount, Guid? StatementId, Guid? MovementId, string? Refusal);
+    internal async Task<List<AccountBalance>> Balances(NpgsqlConnection c, JsonElement state, DateOnly day, DateTimeOffset at, IReadOnlySet<Guid>? accounts, CancellationToken ct)
     {
-        var balances=new List<AccountBalance>();
-        foreach(var a in Rows(state,"accounts").Where(a=>accounts is null||accounts.Contains(a.Id("id"))))
+        var balances = new List<AccountBalance>();
+        foreach (var a in Rows(state, "accounts").Where(a => accounts is null || accounts.Contains(a.Id("id"))))
         {
             try
             {
-                _=Account(state,a.Id("id"),null,day);
-                var source=await DaySource(c,a.Id("obligation_id"),day,at,ct);
-                var balance=Balance(state,a,source);
-                balances.Add(new(a.Id("id"),balance.Value.ToExactString(),balance.Statement,balance.Movement,null));
+                _ = Account(state, a.Id("id"), null, day);
+                var source = await DaySource(c, a.Id("obligation_id"), day, at, ct);
+                var balance = Balance(state, a, source);
+                balances.Add(new(a.Id("id"), balance.Value.ToExactString(), balance.Statement, balance.Movement, null));
             }
-            catch(MarketDataException error){balances.Add(new(a.Id("id"),null,null,null,error.Message));}
+            catch (MarketDataException error) { balances.Add(new(a.Id("id"), null, null, null, error.Message)); }
         }
         return balances;
     }
@@ -121,17 +128,17 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
     // The obligation an operation acts on: the service's own, or the obligation the owned account it names acts on for the day (D481).
     static Guid? Obligation(JsonElement state, string kind, JsonElement d)
     {
-        JsonElement? Row(string table, Guid? id) => id is {} key && Rows(state, table).FirstOrDefault(r => r.Id("id") == key) is { ValueKind: JsonValueKind.Object } row ? row : null;
-        Guid? Held(Guid? account) => Row("accounts", account) is {} a ? a.Id("obligation_id") : null;
-        Guid? Owned(Guid? buyer, Guid? seller) => Row("accounts", buyer) is {} b && b.Text("holder_role") == "legal_entity" ? b.Id("obligation_id") : Held(seller);
-        Guid? Agreement(Guid? id) => Row("agreements", id) is {} t ? Owned(t.Id("buyer_account_id"), t.Id("seller_account_id")) : null;
-        Guid? Nomination(Guid? id) => Row("nominations", id) is {} n ? Held(n.Id("account_id")) : null;
+        JsonElement? Row(string table, Guid? id) => id is { } key && Rows(state, table).FirstOrDefault(r => r.Id("id") == key) is { ValueKind: JsonValueKind.Object } row ? row : null;
+        Guid? Held(Guid? account) => Row("accounts", account) is { } a ? a.Id("obligation_id") : null;
+        Guid? Owned(Guid? buyer, Guid? seller) => Row("accounts", buyer) is { } b && b.Text("holder_role") == "legal_entity" ? b.Id("obligation_id") : Held(seller);
+        Guid? Agreement(Guid? id) => Row("agreements", id) is { } t ? Owned(t.Id("buyer_account_id"), t.Id("seller_account_id")) : null;
+        Guid? Nomination(Guid? id) => Row("nominations", id) is { } n ? Held(n.Id("account_id")) : null;
         return kind switch
         {
             "service" => Id(d, "obligationId"),
             "nomination" or "statement" => Held(Id(d, "accountId")),
             "nomination_apply" => Nomination(Id(d, "nominationId")),
-            "response" => Id(d, "nominationId") is {} n ? Nomination(n) : Agreement(Id(d, "imbalanceId")),
+            "response" => Id(d, "nominationId") is { } n ? Nomination(n) : Agreement(Id(d, "imbalanceId")),
             "imbalance" => Owned(Id(d, "buyerAccountId"), Id(d, "sellerAccountId")),
             "imbalance_apply" => Agreement(Id(d, "imbalanceId")),
             _ => null
@@ -139,33 +146,33 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
     }
     public async Task<object> Read(NpgsqlConnection c, InputFrame frame, GasOperationsReadRequest body, CancellationToken ct)
     {
-        var day=DateWorkspace.Date(body.Day);var state=await State(c,body.TradeId,day,ct);
+        var day = DateWorkspace.Date(body.Day); var state = await State(c, body.TradeId, day, ct);
         // A read names one of the head's bindings and states the balances of that binding's accounts. A read that names none
         // is of a trade with one binding; it never states several bindings at once.
-        var bindings=await Bindings(c,body.TradeId,ct);
-        HashSet<Guid>? accounts=null;
-        if(body.BindingId is {} binding)
+        var bindings = await Bindings(c, body.TradeId, ct);
+        HashSet<Guid>? accounts = null;
+        if (body.BindingId is { } binding)
         {
-            if(!bindings.Contains(binding))throw Error("binding","The selected binding is not one of this gas trade's current bindings.");
-            var own=await Obligations(c,body.TradeId,binding,ct);accounts=[..Rows(state,"accounts").Where(a=>own.Contains(a.Id("obligation_id"))).Select(a=>a.Id("id"))];
+            if (!bindings.Contains(binding)) throw Error("binding", "The selected binding is not one of this gas trade's current bindings.");
+            var own = await Obligations(c, body.TradeId, binding, ct); accounts = [.. Rows(state, "accounts").Where(a => own.Contains(a.Id("obligation_id"))).Select(a => a.Id("id"))];
         }
-        else if(bindings.Count!=1)throw Error("binding","This gas trade holds terms for more than one period. Select one of its bindings.");
-        var balances=await Balances(c,state,day,frame.At,accounts,ct);
+        else if (bindings.Count != 1) throw Error("binding", "This gas trade holds terms for more than one period. Select one of its bindings.");
+        var balances = await Balances(c, state, day, frame.At, accounts, ct);
         await using var permissions = ScheduleStore.Command(c, "SELECT jsonb_build_object('canConfigure',security.trading_access($1,'ConfigureGasServices'),'canRecord',security.trading_access($1,'RecordGasOperations') AND security.trading_access($1,'AmendTrade'))::text", database.Manifest.CatalogId);
         return new { body.TradeId, body.Day, state, balances, permissions = JsonSerializer.Deserialize<JsonElement>((string)(await permissions.ExecuteScalarAsync(ct))!), nominationProfile = GasNominationWorkflow.Profile, imbalanceProfile = GasImbalanceTrading.Profile, statementPolicies = new[] { GasImbalanceTrading.FinalPolicy, GasImbalanceTrading.ReportedPolicy }, roundingPolicy = GasCashBilling.RoundingImplementation, scope = "manual_nonportfolio_operations", liveConnection = "TBD" };
     }
     internal async Task<Prepared> Prepare(NpgsqlConnection c, InputFrame frame, GasOperationPreviewRequest request, CancellationToken ct)
     {
-        if (request.Details.ValueKind != JsonValueKind.Object || request.Kind is null || !DetailTypes.TryGetValue(request.Kind,out var contract)) throw Error("input","Choose a supported manual operation.");
-        try { _ = JsonSerializer.Deserialize(request.Details.GetRawText(),contract,Json); }
-        catch(JsonException) { throw Error("input","Supply the complete closed manual contract with explicit nullable choices and exact typed values."); }
+        if (request.Details.ValueKind != JsonValueKind.Object || request.Kind is null || !DetailTypes.TryGetValue(request.Kind, out var contract)) throw Error("input", "Choose a supported manual operation.");
+        try { _ = JsonSerializer.Deserialize(request.Details.GetRawText(), contract, Json); }
+        catch (JsonException) { throw Error("input", "Supply the complete closed manual contract with explicit nullable choices and exact typed values."); }
         // One shared canonical ingress check also protects direct runtime SQL calls.
         await using (var shape = ScheduleStore.Command(c, "SELECT security.validate_gas_operations($1::jsonb)", JsonSerializer.Serialize(new GasOperationCommand(request, Guid.NewGuid(), new string('0', 64)), Json)))
             await shape.ExecuteNonQueryAsync(ct);
         var day = DateWorkspace.Date(request.Day); var state = await State(c, request.TradeId, day, ct); var d = request.Details;
         // The binding is the operation's obligation's; one the request names must be the same.
-        var acted = Obligation(state, request.Kind, d) is {} obligation ? await Instrument(c, obligation, ct) : null;
-        if (request.BindingId is {} named && acted is {} derived && named != derived)
+        var acted = Obligation(state, request.Kind, d) is { } obligation ? await Instrument(c, obligation, ct) : null;
+        if (request.BindingId is { } named && acted is { } derived && named != derived)
             throw Error("binding", "The operation's obligation belongs to another binding of this trade.");
         var selection = await daily.Select(c, frame, request.TradeId, GasDailyQuantitySelection.ProjectionPolicy, false, ct, day: day, binding: request.BindingId ?? acted);
         if (Int(selection.Header, "revision") != request.ExpectedRevision) throw Error("conflict", "Refresh the selected booked revision.");
@@ -220,7 +227,7 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
                 if ((nomination is null) == (imbalance is null)) throw Error("response", "Select exactly one submitted request or imbalance agreement.");
                 var parent = Find(Rows(state, nomination is null ? "agreements" : "nominations"), (nomination ?? imbalance)!.Value);
                 var since = Instant(parent, nomination is null ? "agreed_at" : "submitted_at");
-                if (Instant(d, "respondedAt") > frame.At || Instant(d, "respondedAt") < since || d.Text("side") is not ("counterparty" or "pipeline" or "request") || d.Text("decision") is not ("approved" or "rejected" or "withdrawn") || (d.Text("side") == "request") != (d.Text("decision") == "withdrawn") || (d.Text("decision") == "approved") != (d.OptionalText("quantity") is not null) || d.OptionalText("quantity") is {} q && ExactDecimal.Parse(q).CompareTo(default) < 0) throw Error("response", "Supply the actual response time, decision and explicit approved quantity; withdrawal belongs to the request.");
+                if (Instant(d, "respondedAt") > frame.At || Instant(d, "respondedAt") < since || d.Text("side") is not ("counterparty" or "pipeline" or "request") || d.Text("decision") is not ("approved" or "rejected" or "withdrawn") || (d.Text("side") == "request") != (d.Text("decision") == "withdrawn") || (d.Text("decision") == "approved") != (d.OptionalText("quantity") is not null) || d.OptionalText("quantity") is { } q && ExactDecimal.Parse(q).CompareTo(default) < 0) throw Error("response", "Supply the actual response time, decision and explicit approved quantity; withdrawal belongs to the request.");
                 review = new { action = "Record external response only; no schedule or balance change", d };
                 break;
             case "nomination_apply":
@@ -228,20 +235,20 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
                 source = await Source(c, account.Id("obligation_id"), day, frame.At, ct);
                 var cp = Response(n.Id("id"), true, "counterparty") ?? throw Error("acknowledgment", "Record the counterparty response first.");
                 var pipe = Response(n.Id("id"), true, "pipeline") ?? throw Error("acknowledgment", "Record the pipeline response first.");
-                GasSchedulingDecision Decision(JsonElement r) => new(r.Text("decision") == "approved", r.OptionalText("quantity") is {} q ? Quantity(source, q) : null, Instant(r, "responded_at"), r.Text("evidence"));
+                GasSchedulingDecision Decision(JsonElement r) => new(r.Text("decision") == "approved", r.OptionalText("quantity") is { } q ? Quantity(source, q) : null, Instant(r, "responded_at"), r.Text("evidence"));
                 if (cp.Id("id") != d.Id("counterpartyResponseId") || pipe.Id("id") != d.Id("pipelineResponseId")) throw Error("conflict", "Review the latest external response pair.");
                 var accepted = GasNominationWorkflow.Accept(Contract(source, day), Quantity(source, n.Text("quantity")), Decision(cp), Decision(pipe), Response(n.Id("id"), true, "request") is not null, frame.At, d.Text("profile"));
                 var app = Last(Rows(state, "nominationApplications").Where(a => a.Id("nomination_id") == n.Id("id")), "ordinal");
-                if (Head(account.Id("obligation_id"), "nominated") != n.Id("nomination_id") || Head(account.Id("obligation_id"), "confirmed") != (app is {} ca ? ca.Id("confirmed_id") : Id(n, "base_confirmed_id")) || Head(account.Id("obligation_id"), "scheduled") != (app is {} sa ? sa.Id("scheduled_id") : Id(n, "base_scheduled_id"))) throw Error("conflict", "A newer independent quantity exists. Reconcile it before applying this request.");
-                if ((app is {} prior ? (Guid?)prior.Id("id") : null) != Id(d, "expectedPreviousId")) throw Error("conflict", "Review the latest application predecessor.");
-                calculation = new { counterpartyId = cp.Id("id"), pipelineId = pipe.Id("id"), previousApplicationId = app is {} ap ? (Guid?)ap.Id("id") : null };
+                if (Head(account.Id("obligation_id"), "nominated") != n.Id("nomination_id") || Head(account.Id("obligation_id"), "confirmed") != (app is { } ca ? ca.Id("confirmed_id") : Id(n, "base_confirmed_id")) || Head(account.Id("obligation_id"), "scheduled") != (app is { } sa ? sa.Id("scheduled_id") : Id(n, "base_scheduled_id"))) throw Error("conflict", "A newer independent quantity exists. Reconcile it before applying this request.");
+                if ((app is { } prior ? (Guid?)prior.Id("id") : null) != Id(d, "expectedPreviousId")) throw Error("conflict", "Review the latest application predecessor.");
+                calculation = new { counterpartyId = cp.Id("id"), pipelineId = pipe.Id("id"), previousApplicationId = app is { } ap ? (Guid?)ap.Id("id") : null };
                 review = new { action = "Apply accepted schedule", confirmed = accepted.Confirmed.ToExactString(), scheduled = accepted.Scheduled.ToExactString(), unit = source.Text("quantity_code"), d };
                 break;
             case "statement":
                 account = Account(state, d.Id("accountId"), d.Id("serviceVersionId"), day); source = await Source(c, account.Id("obligation_id"), day, frame.At, ct);
                 if (account.Id("trade_id") != request.TradeId || frame.At < Instant(source, "native_to") || Instant(d, "reportedAt") > frame.At || d.Text("status") is not ("provisional" or "final" or "withdrawn") || (d.Text("status") == "withdrawn") != (d.OptionalText("balance") is null)) throw Error("statement", "Record after-flow evidence with an explicit signed balance, or withdraw the source.");
-                if (d.OptionalText("balance") is {} b) _ = ExactDecimal.Parse(b);
-                if (Id(d, "includedMovementId") is {} prefix)
+                if (d.OptionalText("balance") is { } b) _ = ExactDecimal.Parse(b);
+                if (Id(d, "includedMovementId") is { } prefix)
                 {
                     var m = Find(Rows(state, "movements"), prefix);
                     if (m.Id("account_id") != account.Id("id") || Instant(m, "external_effective_at") > Instant(d, "reportedAt")) throw Error("statement", "The included movement must belong to this account/day and precede the reported statement.");

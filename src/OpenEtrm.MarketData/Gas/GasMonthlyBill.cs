@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.MarketData.Gas;
 

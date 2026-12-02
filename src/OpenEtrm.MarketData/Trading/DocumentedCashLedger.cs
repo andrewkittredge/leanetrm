@@ -2,8 +2,8 @@ using System.Collections.Immutable;
 
 namespace OpenEtrm.MarketData.Trading;
 
-public sealed record DocumentedCashTerms(ReferenceKey Currency,int DecimalPlaces);
-public sealed record DocumentedCashObligation(Guid Id,Guid? PreviousId,Money Contribution,DateTimeOffset EffectiveAt,DateTimeOffset DueAt);
+public sealed record DocumentedCashTerms(ReferenceKey Currency, int DecimalPlaces);
+public sealed record DocumentedCashObligation(Guid Id, Guid? PreviousId, Money Contribution, DateTimeOffset EffectiveAt, DateTimeOffset DueAt);
 public abstract record DocumentedCashEvent(Guid Id, int Ordinal, DateTimeOffset EffectiveAt);
 public sealed record DocumentedCashDocument(Guid Id, int Ordinal, DateTimeOffset EffectiveAt,
     ImmutableArray<Guid> Determinations, ImmutableArray<Guid> Adjusts) : DocumentedCashEvent(Id, Ordinal, EffectiveAt);
@@ -29,13 +29,13 @@ public static class DocumentedCashLedger
         ImmutableArray<DocumentedCashObligation> determinations, ImmutableArray<DocumentedCashEvent> events,
         DateTimeOffset asOf)
     {
-        if(terms is null||terms.DecimalPlaces is <0 or >12)throw Error("documented_cash_terms","Select exact currency precision.");
-        Money.RequireKey(terms.Currency);RequireTime(asOf);
-        if(determinations.IsDefault||determinations.Length>10000||determinations.Any(d=>d is null||d.Id==Guid.Empty||
-            d.Contribution is null||d.Contribution.Currency!=terms.Currency||Round(terms,ExactMoney.FromMoney(d.Contribution))!=d.Contribution)||
-            determinations.Select(d=>d.Id).Distinct().Count()!=determinations.Length)
-            throw Error("documented_cash_history","Supply distinct rounded obligations in one component and currency.");
-        foreach(var obligation in determinations){RequireTime(obligation.EffectiveAt);RequireTime(obligation.DueAt);}
+        if (terms is null || terms.DecimalPlaces is < 0 or > 12) throw Error("documented_cash_terms", "Select exact currency precision.");
+        Money.RequireKey(terms.Currency); RequireTime(asOf);
+        if (determinations.IsDefault || determinations.Length > 10000 || determinations.Any(d => d is null || d.Id == Guid.Empty ||
+            d.Contribution is null || d.Contribution.Currency != terms.Currency || Round(terms, ExactMoney.FromMoney(d.Contribution)) != d.Contribution) ||
+            determinations.Select(d => d.Id).Distinct().Count() != determinations.Length)
+            throw Error("documented_cash_history", "Supply distinct rounded obligations in one component and currency.");
+        foreach (var obligation in determinations) { RequireTime(obligation.EffectiveAt); RequireTime(obligation.DueAt); }
         if (events.IsDefault || events.Length > 10000 || events.Any(e => e is null || e.Id == Guid.Empty) ||
             events.Select(e => e.Id).Distinct().Count() != events.Length || events.Any(e => determinations.Any(d => d.Id == e.Id)))
             throw Error("documented_cash_history", "Supply distinct durable cash facts in their accepted sequence.");
@@ -125,8 +125,8 @@ public static class DocumentedCashLedger
         if (ids.IsDefault || !allowEmpty && ids.IsEmpty || ids.Any(id => id == Guid.Empty) || ids.Distinct().Count() != ids.Length)
             throw Error("documented_cash_document", "Retain explicit distinct determination and adjustment-document identities.");
     }
-    private static ExactDecimal Magnitude(ExactDecimal value)=>value.CompareTo(default)<0?default(ExactDecimal)-value:value;
-    private static Money Round(DocumentedCashTerms terms,ExactMoney value)=>value.ToMoney(new AmountFormat(terms.DecimalPlaces,CashTieRule.ToEven,false,false));
-    private static void RequireTime(DateTimeOffset at){if(!TradingInstant.IsSupported(at))throw Error("documented_cash_time","Retain a supported explicit UTC instant.");}
-    private static MarketDataException Error(string code,string message)=>new(code,message);
+    private static ExactDecimal Magnitude(ExactDecimal value) => value.CompareTo(default) < 0 ? default(ExactDecimal) - value : value;
+    private static Money Round(DocumentedCashTerms terms, ExactMoney value) => value.ToMoney(new AmountFormat(terms.DecimalPlaces, CashTieRule.ToEven, false, false));
+    private static void RequireTime(DateTimeOffset at) { if (!TradingInstant.IsSupported(at)) throw Error("documented_cash_time", "Retain a supported explicit UTC instant."); }
+    private static MarketDataException Error(string code, string message) => new(code, message);
 }

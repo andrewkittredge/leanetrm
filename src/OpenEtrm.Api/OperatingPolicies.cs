@@ -6,8 +6,8 @@ using OpenEtrm.MarketData;
 namespace OpenEtrm.Api;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record SaveOperatingPolicyRequest([property:JsonRequired] Guid OperationId, [property:JsonRequired] string Kind,
-    [property:JsonRequired] int ExpectedVersion, [property:JsonRequired] JsonElement Values);
+public sealed record SaveOperatingPolicyRequest([property: JsonRequired] Guid OperationId, [property: JsonRequired] string Kind,
+    [property: JsonRequired] int ExpectedVersion, [property: JsonRequired] JsonElement Values);
 
 public static class OperatingPolicies
 {

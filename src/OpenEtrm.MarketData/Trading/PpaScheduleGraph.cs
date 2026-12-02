@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using OpenEtrm.MarketData.Power;
-using OpenEtrm.MarketData.Calculation;
 using OpenEtrm.Shared.Temporal;
 
 namespace OpenEtrm.MarketData.Trading;
@@ -14,7 +13,7 @@ internal sealed record PpaGraphRowState(ComponentKind Kind, EconomicClass Class,
     ValueCoverage Coverage, bool Modeled, string? UnavailableReason);
 internal sealed record PpaGraphBlock(ImmutableArray<PreparedRowInputs> Rows, ScheduleQuantityColumn Quantity,
     ImmutableArray<PpaGraphComponent> Components, ScheduleCashColumn Amount, ScheduleCashColumn? PresentValue,
-    SidePaymentFactor? Factor,ScheduleDiscountNode? Discount, ImmutableArray<PpaGraphRowState> States);
+    SidePaymentFactor? Factor, ScheduleDiscountNode? Discount, ImmutableArray<PpaGraphRowState> States);
 
 internal sealed class PpaGraphSide(Side side, SideSlot slot, ImmutableArray<PpaGraphGroup> groups, ImmutableArray<PpaGraphBlock> blocks)
 {
@@ -42,7 +41,7 @@ internal sealed class PpaGraphSide(Side side, SideSlot slot, ImmutableArray<PpaG
                     return new PriceComponent(session.Quantity(component.Quantity.Cell(n), cancellation), session.Price(component.Price.Cell(n), cancellation),
                         component.States[n], component.Curve, resolution, component.Multiplier, component.Adder);
                 }).ToImmutableArray();
-                var factor=block.Factor is {} original&&block.Discount is {} node?original with{DiscountFactor=session.DiscountFactor(node,cancellation)}:block.Factor;
+                var factor = block.Factor is { } original && block.Discount is { } node ? original with { DiscountFactor = session.DiscountFactor(node, cancellation) } : block.Factor;
                 result.Add(new(side.Id, slot, state.Kind, q.Interval, session.Quantity(block.Quantity.Cell(n), cancellation), q.State, q.Stage,
                     q.Lineage, q.CapacityVersions, components, session.Cash(block.Amount.Cell(n), cancellation), PpaErrors.One,
                     side is FixedSide or FloatingSide ? PaymentRule.Implementation : "monthly_physical_value_date_v1", prepared.ValueAt, factor,
@@ -50,7 +49,7 @@ internal sealed class PpaGraphSide(Side side, SideSlot slot, ImmutableArray<PpaG
                 { Row = prepared.Schedule, CapacityDays = q.CapacityDays });
             }
         }
-        return [..result.OrderBy(row => row.Row.Ordinal)];
+        return [.. result.OrderBy(row => row.Row.Ordinal)];
     }
 }
 
@@ -79,10 +78,10 @@ internal sealed class PpaScheduleGraph
             throw PpaErrors.Error("ppa_context", "graph", "Supply the exact admitted price authority, prepared schedule and resolved factor list.");
         if (admission is null) throw PpaErrors.Error("ppa_context", "price_admission", "Supply the exact session price admission resolver.");
         admission.RequireContext(scenario, inputs.Read.Curves);
-        frozen.RequireContext(inputs.BaseMarket,inputs.Read.Curves);
+        frozen.RequireContext(inputs.BaseMarket, inputs.Read.Curves);
         var sourceContext = scenario.Connected.Scenario.Plan.Context;
-        if(sourceContext.ContextId!=inputs.KnowledgeContext||sourceContext.KnownAt!=inputs.Snapshot.Knowledge!.KnownAt)
-            throw PpaErrors.Error("ppa_context","knowledge","The price graph and quantity inputs must share the admitted resolved context.");
+        if (sourceContext.ContextId != inputs.KnowledgeContext || sourceContext.KnownAt != inputs.Snapshot.Knowledge!.KnownAt)
+            throw PpaErrors.Error("ppa_context", "knowledge", "The price graph and quantity inputs must share the admitted resolved context.");
         var graph = new ScheduleGraphBuilder(scenario.Connected, new(2_000_000, 8_000_000, 35_136, 32_000_000), sourceContext);
         var quantities = new PpaQuantityGraphCompiler(inputs, instrument, coverage, graph, cancellation);
         var prices = new PpaPriceGraphCompiler(inputs, scenario, graph, admission, frozen, cancellation);
@@ -109,26 +108,26 @@ internal sealed class PpaScheduleGraph
                     var components = ImmutableArray.CreateBuilder<PpaGraphComponent>();
                     if (side is FixedSide fixedSide)
                     {
-                        var fixedPrices = graph.FrozenPrices(new ScheduleSourceKey.Contract(side.RetainedPlan?.SourceIdentity(RetainedScheduleSourceRole.FixedPrice)??DefinitionIdentity.For(fixedSide.Price), rows[0].Schedule.Ordinal), grid,
+                        var fixedPrices = graph.FrozenPrices(new ScheduleSourceKey.Contract(side.RetainedPlan?.SourceIdentity(RetainedScheduleSourceRole.FixedPrice) ?? DefinitionIdentity.For(fixedSide.Price), rows[0].Schedule.Ordinal), grid,
                             [..rows.Select(r => side.RetainedPlan is {} retained?retained.NativeRows[r.Schedule.Ordinal].FixedPrice
                                 ??throw RetainedSideSchedules.Error("A retained fixed obligation requires its exact contractual price expression."):
                                 fixedSide.Price.At(r.Quantity.Interval.OperatingDate))]);
                         components.Add(new(native, fixedPrices, null, null, PpaErrors.One, null,
-                            [..rows.Select(_ => RowPriceState.Fixed)], [..rows.Select(_ => (IntervalPriceResolution?)null)]));
+                            [.. rows.Select(_ => RowPriceState.Fixed)], [.. rows.Select(_ => (IntervalPriceResolution?)null)]));
                     }
                     else
                     {
                         for (var component = 0; component < rows[0].Prices.Length; component++)
                         {
                             var binding = rows[0].Prices[component];
-                            var resolved = prices.Compile(binding.Curve, month, partition.Key.Frozen,binding.Settlement);
+                            var resolved = prices.Compile(binding.Curve, month, partition.Key.Frozen, binding.Settlement);
                             var curve = inputs.Read.Curves[binding.Curve]; var period = curve.Curve is PeriodContractCurve;
                             var selected = rows.Select(row => ResolutionAt(resolved, row.Quantity.Interval, period)).ToArray();
                             var references = selected.Select(n => resolved.Values.Cell(n)).ToImmutableArray();
-                            var raw = period ? graph.ObservePeriods(grid, references, [..rows.Select(r => r.Quantity.Interval.OperatingDate)]) : graph.Gather(grid, references);
+                            var raw = period ? graph.ObservePeriods(grid, references, [.. rows.Select(r => r.Quantity.Interval.OperatingDate)]) : graph.Gather(grid, references);
                             var priced = graph.Affine(raw, binding.Multiplier, binding.Adder);
                             var componentQuantity = native;
-                            if (side is not (FixedSide or FloatingSide) && binding.Asset is {} asset)
+                            if (side is not (FixedSide or FloatingSide) && binding.Asset is { } asset)
                             {
                                 if (rows.Any(r => r.Prices[component].Asset != asset)) throw PpaErrors.Error("ppa_quantity_source", "component", "A component block must retain one exact asset link.");
                                 componentQuantity = Select(graph, quantity.Assets[asset], grid);
@@ -139,14 +138,14 @@ internal sealed class PpaScheduleGraph
                         }
                     }
                     var boundComponents = components.ToImmutable();
-                    var amount = graph.Add([..boundComponents.Select(c => graph.Amount(c.Price, c.Quantity))]);
+                    var amount = graph.Add([.. boundComponents.Select(c => graph.Amount(c.Price, c.Quantity))]);
                     graph.CountRowAmounts(amount);
-                    SidePaymentFactor? factor = null; ScheduleCashColumn? pv = null;ScheduleDiscountNode? discount=null;
-                    if (partition.Key.Holding || side is FixedSide or FloatingSide && PaymentDatePolicy.SameDay(rows[0].ValueAt,scenario.Snapshot.ValuationAt)) pv = amount;
+                    SidePaymentFactor? factor = null; ScheduleCashColumn? pv = null; ScheduleDiscountNode? discount = null;
+                    if (partition.Key.Holding || side is FixedSide or FloatingSide && PaymentDatePolicy.SameDay(rows[0].ValueAt, scenario.Snapshot.ValuationAt)) pv = amount;
                     else if (rows[0].ValueAt > scenario.Snapshot.ValuationAt)
                     {
                         if (!factorsByKey.TryGetValue(rows[0].Schedule.Key, out factor)) throw PpaErrors.Error("side_payment_factors", "discounting", "A future row requires its exact resolved discount input.");
-                        discount=graph.DiscountInput(factor);pv = graph.Discount(amount, discount);
+                        discount = graph.DiscountInput(factor); pv = graph.Discount(amount, discount);
                     }
                     var statesForRows = rows.Select((row, n) => Classify(side, member.Slot, row, boundComponents.Select(c => c.States[n]), scenario.Snapshot.ValuationAt)).ToImmutableArray();
                     foreach (var selected in statesForRows.Select((state, n) => (state, n)).GroupBy(p =>
@@ -155,7 +154,7 @@ internal sealed class PpaScheduleGraph
                         var indices = selected.Select(p => p.n).ToArray(); var selection = grid.Select(indices);
                         groups.Add(new(selected.Key.Key, indices.Length, graph.Sum(native, selection), graph.Sum(amount, selection), pv is null ? null : graph.Sum(pv, selection), selected.Key.Modeled));
                     }
-                    blocks.Add(new(rows, native, boundComponents, amount, pv, factor,discount, statesForRows));
+                    blocks.Add(new(rows, native, boundComponents, amount, pv, factor, discount, statesForRows));
                 }
             }
             sides.Add(side.Id, new(side, member.Slot, groups.ToImmutable(), blocks.ToImmutable()));
@@ -163,7 +162,7 @@ internal sealed class PpaScheduleGraph
         return new(graph.Compile(cancellation), sides.ToImmutable(), scenario, cancellation);
     }
     private static ScheduleQuantityColumn Select(ScheduleGraphBuilder graph, ScheduleQuantityColumn quantity, UtcGrid grid) => quantity.Grid.Equals(grid) ? quantity :
-        graph.Gather(grid, [..Enumerable.Range(0, grid.Count).Select(n => quantity.Cell(PpaPriceGraphCompiler.Find(quantity.Grid, grid.Start(n), grid.End(n))))]);
+        graph.Gather(grid, [.. Enumerable.Range(0, grid.Count).Select(n => quantity.Cell(PpaPriceGraphCompiler.Find(quantity.Grid, grid.Start(n), grid.End(n))))]);
     // This is an in-memory partition key, not an economic identity. Exact
     // equality resolves hash collisions and excludes already-resolved quantities.
     private readonly struct RowBindings(PreparedRowInputs row) : IEquatable<RowBindings>
@@ -174,7 +173,7 @@ internal sealed class PpaScheduleGraph
         {
             if (prices.Length != other.prices.Length || components.Length != other.components.Length) return false;
             for (var n = 0; n < prices.Length; n++)
-                if (prices[n].Curve != other.prices[n].Curve || prices[n].Multiplier != other.prices[n].Multiplier || prices[n].Adder != other.prices[n].Adder || prices[n].Settlement != other.prices[n].Settlement||prices[n].Asset!=other.prices[n].Asset) return false;
+                if (prices[n].Curve != other.prices[n].Curve || prices[n].Multiplier != other.prices[n].Multiplier || prices[n].Adder != other.prices[n].Adder || prices[n].Settlement != other.prices[n].Settlement || prices[n].Asset != other.prices[n].Asset) return false;
             for (var n = 0; n < components.Length; n++)
                 if (components[n].Location != other.components[n].Location || components[n].Asset != other.components[n].Asset) return false;
             return true;
@@ -183,7 +182,7 @@ internal sealed class PpaScheduleGraph
         public override int GetHashCode()
         {
             var hash = new HashCode();
-            foreach (var price in prices) { hash.Add(price.Curve); hash.Add(price.Multiplier); hash.Add(price.Adder); hash.Add(price.Settlement);hash.Add(price.Asset); }
+            foreach (var price in prices) { hash.Add(price.Curve); hash.Add(price.Multiplier); hash.Add(price.Adder); hash.Add(price.Settlement); hash.Add(price.Asset); }
             foreach (var component in components) { hash.Add(component.Location); hash.Add(component.Asset); }
             return hash.ToHashCode();
         }
@@ -205,8 +204,13 @@ internal sealed class PpaScheduleGraph
             if (inputs.Policy != PendingActualsPolicy.EstimateUntilActual) throw new MarketDataException("actuals_required", "Delivered prices require eligible actuals under the selected policy.");
             _ = PpaPriceGraphCompiler.Required(resolved); return RowPriceState.Estimated;
         }
-        var state = resolved.State switch { IntervalPriceState.Actual => RowPriceState.Actual, IntervalPriceState.PublishedFixing => RowPriceState.PublishedFixing,
-            IntervalPriceState.Modeled => RowPriceState.Modeled, _ => RowPriceState.Projected };
+        var state = resolved.State switch
+        {
+            IntervalPriceState.Actual => RowPriceState.Actual,
+            IntervalPriceState.PublishedFixing => RowPriceState.PublishedFixing,
+            IntervalPriceState.Modeled => RowPriceState.Modeled,
+            _ => RowPriceState.Projected
+        };
         if (period && side is not CertificateDeliverySide && row.Quantity.Interval.End <= inputs.Snapshot.ValuationAt && state == RowPriceState.Projected)
         {
             if (inputs.Policy != PendingActualsPolicy.EstimateUntilActual) throw new MarketDataException("actuals_required", "The delivered period requires its eligible fixing.");
@@ -223,7 +227,7 @@ internal sealed class PpaScheduleGraph
         var classification = holding && knownQuantity ? EconomicClass.Held : !delivered ? EconomicClass.Unrealised : known ? EconomicClass.Realised : EconomicClass.Estimated;
         ValueCoverage coverage; string? unavailable = null;
         if (holding) coverage = ValueCoverage.HoldingValue;
-        else if (payment?!PaymentDatePolicy.IsOverdue(row.ValueAt,valuation):row.ValueAt>valuation) coverage = ValueCoverage.Discounted;
+        else if (payment ? !PaymentDatePolicy.IsOverdue(row.ValueAt, valuation) : row.ValueAt > valuation) coverage = ValueCoverage.Discounted;
         else if (payment)
         {
             if (selected.Any(p => p is RowPriceState.Projected or RowPriceState.Modeled)) throw PpaErrors.Error("ppa_due_leg_unresolved", slot.ToString(), "A due payment cannot consume an unsupported projected or modeled amount.");

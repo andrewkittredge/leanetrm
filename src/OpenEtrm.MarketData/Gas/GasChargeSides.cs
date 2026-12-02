@@ -36,7 +36,7 @@ public static class GasChargeSides
         static MarketDataException Invalid() => new("gas_composition_input",
             "A charge requires the fixed price and exact payment periods for its basis and selected gas-day clock.");
 
-        if (side.GasDeliveryClock is not {} retainedClock || DefinitionIdentity.For(retainedClock) != DefinitionIdentity.For(clock) ||
+        if (side.GasDeliveryClock is not { } retainedClock || DefinitionIdentity.For(retainedClock) != DefinitionIdentity.For(clock) ||
             side.Price is not FlatPrice { Price: var price } || side.Periods.IsDefaultOrEmpty ||
             side.RetainedPlan is not null || side.RetainedSchedule is not null)
             throw Invalid();
@@ -83,7 +83,7 @@ public static class GasChargeSides
             var end = nextMonth < to ? nextMonth : to;
             var paymentAt = PaymentDatePolicy.Start(nextMonth.AddDays(paymentDay - 1));
             periods.Add(new(start, end, paymentAt, new ExactRatio(end.DayNumber - start.DayNumber, 1), null)
-                { DeliveryCompletionAt = clock.Boundary(end) });
+            { DeliveryCompletionAt = clock.Boundary(end) });
             start = end;
         }
         return periods.ToImmutable();

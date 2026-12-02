@@ -8,20 +8,20 @@ namespace OpenEtrm.Api;
 // Nothing here is cached; an ordinary route and the response channel both disclose a result only through it.
 internal static class ReadAuthority
 {
-    internal static Task Require(PreviewDatabase database,string profile,string? hostedDigest,ImmutableArray<string> permissions,
-        CancellationToken ct,Func<NpgsqlConnection,CancellationToken,Task>? recheck=null,Func<CancellationToken,Task>? publish=null)=>
-        database.WithIdentity(profile,null,async(connection,t)=>
+    internal static Task Require(PreviewDatabase database, string profile, string? hostedDigest, ImmutableArray<string> permissions,
+        CancellationToken ct, Func<NpgsqlConnection, CancellationToken, Task>? recheck = null, Func<CancellationToken, Task>? publish = null) =>
+        database.WithIdentity(profile, null, async (connection, t) =>
         {
             async Task Rights()
             {
-                foreach(var permission in permissions)
-                    if(!await PreviewDatabase.HasPermission(connection,permission,t))throw new PreviewDeniedException();
-                await database.RequireSignedIn(connection,t);
+                foreach (var permission in permissions)
+                    if (!await PreviewDatabase.HasPermission(connection, permission, t)) throw new PreviewDeniedException();
+                await database.RequireSignedIn(connection, t);
             }
             await Rights();
-            if(recheck is not null)await recheck(connection,t);
+            if (recheck is not null) await recheck(connection, t);
             await Rights();
-            if(publish is not null)await publish(t);
+            if (publish is not null) await publish(t);
             return true;
-        },ct,hostedDigest:hostedDigest);
+        }, ct, hostedDigest: hostedDigest);
 }

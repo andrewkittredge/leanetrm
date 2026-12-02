@@ -13,8 +13,8 @@ public sealed record IntervalScheduleMonth(DateOnly Month, int FirstRowOrdinal,
 public sealed record IntervalScheduleParameters
 {
     [IdentityField] public PpaDelivery Delivery { get; }
-    [IdentityField]public string ClockRules => Clock.Rules;
-    [IdentityField]public string ClockFingerprint => Clock.Fingerprint;
+    [IdentityField] public string ClockRules => Clock.Rules;
+    [IdentityField] public string ClockFingerprint => Clock.Fingerprint;
     [IdentityField] public IntervalScheduleCadence Cadence { get; }
     [IdentityField] public DeliveryHours? Hours { get; }
     public PowerClock Clock { get; }
@@ -32,7 +32,7 @@ public sealed record IntervalScheduleParameters
                 hours.Membership != BlockMembership.All && hours.Peak is null || hours.Holidays.Distinct().Count() != hours.Holidays.Length))
             throw new MarketDataException("side_schedule_parameters", "Supply a complete term, captured exact clock, cadence and explicit native delivery mask.");
         Money.RequireKey(delivery.Clock);
-        Delivery = delivery; Clock = clock.CaptureForDelivery(delivery.From,delivery.To); Cadence = cadence; Hours = hours;
+        Delivery = delivery; Clock = clock.CaptureForDelivery(delivery.From, delivery.To); Cadence = cadence; Hours = hours;
         grids = new(BuildGrids);
     }
 
@@ -60,7 +60,7 @@ public sealed record IntervalScheduleParameters
         foreach (var (month, intervals) in grids.Value)
         {
             var valueAt = FixedSide.PaymentBoundary(paymentRule.Generate(month, month.AddMonths(1)).Date);
-            PaymentDatePolicy.RequireCompletion(valueAt,Clock.StartOfDay(month.AddMonths(1)).ToUniversalTime());
+            PaymentDatePolicy.RequireCompletion(valueAt, Clock.StartOfDay(month.AddMonths(1)).ToUniversalTime());
             result.Add(new(month, ordinal, intervals, new(side, result.Count, valueAt, currency)));
             ordinal = checked(ordinal + intervals.Length);
         }

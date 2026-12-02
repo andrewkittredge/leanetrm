@@ -23,7 +23,7 @@ internal static class LngPortfolio
         PreviewDatabase database, InputFrame frame, ImmutableArray<LngPosition> positions,
         ImmutableArray<(PreviewData Data, InputFrame Frame)> supplied, bool requirePinnedSources, CancellationToken ct)
     {
-        if (positions.IsDefault || supplied.IsDefault || frame.ContextId is not {} contextId)
+        if (positions.IsDefault || supplied.IsDefault || frame.ContextId is not { } contextId)
             throw Invalid("Select explicit positions and source frames under one certified calculation context.");
         if (positions.IsEmpty) return [];
         var context = PinnedContext.Exact((await new KnowledgeResolver(database.Manifest.CatalogId).Read(connection, contextId, ct)).Context);
@@ -52,8 +52,8 @@ internal static class LngPortfolio
                     var assignment = await store.Metadata(connection, source.Data, terms.Physical, position.Head.Text("assignment_code"),
                         TradingInstant.Parse(terms.DischargeFrom!, "lng_input"), TradingInstant.Parse(terms.DischargeTo!, "lng_input"), ct);
                     var programs = await retained.LoadPrograms(connection, position.Binding, contextId, frame.At, ct);
-                    instrument=PhysicalLngStore.Retain(position.Binding,terms,assignment,
-                        await PhysicalLngStore.ResolveIncoterms(connection,source.Data,terms.Incoterms,ct),new(position.TotalQuantity,position.Quantity),programs);
+                    instrument = PhysicalLngStore.Retain(position.Binding, terms, assignment,
+                        await PhysicalLngStore.ResolveIncoterms(connection, source.Data, terms.Incoterms, ct), new(position.TotalQuantity, position.Quantity), programs);
                     instruments.Add(position.Binding, instrument);
                 }
                 var signs = new[] { "direction", "cash_direction" };
@@ -69,7 +69,8 @@ internal static class LngPortfolio
                     int.Parse(position.Head.Text("publication_order"), CultureInfo.InvariantCulture), quantity)
                 {
                     TradeReference = TradingReference.Trade(position.Head),
-                    InstrumentReference = TradingReference.Instrument(position.Head), InstrumentType = LngPositions.Type
+                    InstrumentReference = TradingReference.Instrument(position.Head),
+                    InstrumentType = LngPositions.Type
                 });
             }
             var portfolio = ValuationPortfolio.FromTrades(trades.ToImmutable(), new(ValuationMeasure.PresentValue,

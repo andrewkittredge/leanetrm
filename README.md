@@ -117,8 +117,11 @@ are included in the implemented inventory.
   rows when successor economics are unchanged. Exercise and daily quantity rights
   carry across an amendment: each binding keeps and values its own exercise groups
   and swing days with their elections; an election from the effective day onward
-  refuses until its withdrawal is in force, and an exercise group or a coupled
-  swing period the effective day would cut refuses. Later operations and cuts
+  refuses until its withdrawal is in force, and an exercise group the effective
+  day would cut refuses. A swing month or term coupled by a per-period total or
+  a changed-day count that the effective day cuts is divided by each binding's
+  stated limits for its days, which its elections and valuation use, and the
+  ticket fills a pro rata suggestion of the totals for review (D503). Later operations and cuts
   inside charge rows also constrain amendments. See [gas contracts](docs/physical-gas-side.md) and
   [the deal ticket](docs/deal-ticket.md).
 - **Gas exercise and swing rights:** physical exercise elections and automatic
@@ -521,15 +524,15 @@ statement reconciliation and financial-accounting work for each.
 Open PR scope checked on **2026-12-01**. These features are not yet claims about
 master or the hosted release.
 
-- **Swing periods cut by running amendments:** a swing month or term coupled by
-  a per-period total or a changed-day count no longer refuses an amendment that
-  cuts it. The amendment states each binding's own limits for its days of the
-  period, which its elections and valuation use, and the ticket fills a pro rata
-  suggestion of the totals for review. A per-day total needs no statement; a
-  budget shared across bindings and a term extended past its end remain future
-  work. See
-  [gas contracts](docs/physical-gas-side.md#running-amendments-d470) and D503 in
-  [decisions](docs/decisions.md).
+- **Shared swing budgets across running amendments:** instead of stating each
+  binding's limits for a cut swing period (D503), an amendment may keep it as
+  one budget of the right's own limits shared by the bindings; it chooses one
+  or the other explicitly. Elections on any binding draw on that budget, and
+  each binding values the period once over all its days and is attributed
+  exactly its share by gas days, in base, up and down risk. Turning a shared
+  budget into stated shares later is refused for now under the owner's policy.
+  See [gas contracts](docs/physical-gas-side.md#running-amendments-d470)
+  and D508 in [decisions](docs/decisions.md).
 
 ## In progress
 

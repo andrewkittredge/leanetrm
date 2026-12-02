@@ -9,28 +9,47 @@ namespace OpenEtrm.Api;
 // the entire market (including unrelated observations) for every payment.
 internal static class DiscountEvidenceProjection
 {
-    internal static object Create(ImmutableArray<PortfolioDiscountEvidence> payments,string errorCode)=>new
+    internal static object Create(ImmutableArray<PortfolioDiscountEvidence> payments, string errorCode) => new
     {
-        curves=payments.Where(p=>p.Input.Definition is not null).GroupBy(p=>p.Input.MappingId).Select(mapping=>
+        curves = payments.Where(p => p.Input.Definition is not null).GroupBy(p => p.Input.MappingId).Select(mapping =>
         {
-            var definition=mapping.First().Input.Definition!;
-            if(mapping.Any(p=>!SameDefinition(definition,p.Input.Definition!)))
-                throw new MarketDataException(errorCode,"One discount mapping resolved to conflicting rate-curve definitions.");
-            return new{MappingId=mapping.Key,Definition=definition};
+            var definition = mapping.First().Input.Definition!;
+            if (mapping.Any(p => !SameDefinition(definition, p.Input.Definition!)))
+                throw new MarketDataException(errorCode, "One discount mapping resolved to conflicting rate-curve definitions.");
+            return new { MappingId = mapping.Key, Definition = definition };
         }).ToArray(),
-        snapshots=payments.GroupBy(p=>p.Input.Snapshot.Id).Select(group=>
+        snapshots = payments.GroupBy(p => p.Input.Snapshot.Id).Select(group =>
         {
-            var snapshot=group.First().Input.Snapshot;
-            if(group.Any(p=>!snapshot.HasSameInputs(p.Input.Snapshot)))
-                throw new MarketDataException(errorCode,"One discount snapshot identity resolved to conflicting inputs or knowledge.");
-            return new{snapshot.Id,snapshot.Definitions,snapshot.ValuationAt,snapshot.MarketCutoff,snapshot.SelectionPolicy,snapshot.Knowledge};
+            var snapshot = group.First().Input.Snapshot;
+            if (group.Any(p => !snapshot.HasSameInputs(p.Input.Snapshot)))
+                throw new MarketDataException(errorCode, "One discount snapshot identity resolved to conflicting inputs or knowledge.");
+            return new { snapshot.Id, snapshot.Definitions, snapshot.ValuationAt, snapshot.MarketCutoff, snapshot.SelectionPolicy, snapshot.Knowledge };
         }).ToArray(),
-        payments=payments.Select(p=>new{p.InstrumentId,p.Payment,p.Ppa,p.SettlementDeterminationId,
-            input=new{p.Input.Enabled,p.Input.Factor,p.Input.MappingId,p.Input.Curve,p.Input.Currency,p.Input.PaymentDate,p.Input.Timing,
-                snapshotId=p.Input.Snapshot.Id,p.Input.Pillars,p.Input.Observations,p.Input.RateNumericalPolicy,p.Input.Source}}).ToArray()
+        payments = payments.Select(p => new
+        {
+            p.InstrumentId,
+            p.Payment,
+            p.Ppa,
+            p.SettlementDeterminationId,
+            input = new
+            {
+                p.Input.Enabled,
+                p.Input.Factor,
+                p.Input.MappingId,
+                p.Input.Curve,
+                p.Input.Currency,
+                p.Input.PaymentDate,
+                p.Input.Timing,
+                snapshotId = p.Input.Snapshot.Id,
+                p.Input.Pillars,
+                p.Input.Observations,
+                p.Input.RateNumericalPolicy,
+                p.Input.Source
+            }
+        }).ToArray()
     };
 
-    private static bool SameDefinition(RateCurveDefinition a,RateCurveDefinition b)=>ReferenceEquals(a,b)||
-        a.DefinitionId==b.DefinitionId&&a.DefinitionVersion==b.DefinitionVersion&&a.Key==b.Key&&a.Currency==b.Currency&&
-        a.Source==b.Source&&a.Conventions==b.Conventions&&a.Tenors.SequenceEqual(b.Tenors);
+    private static bool SameDefinition(RateCurveDefinition a, RateCurveDefinition b) => ReferenceEquals(a, b) ||
+        a.DefinitionId == b.DefinitionId && a.DefinitionVersion == b.DefinitionVersion && a.Key == b.Key && a.Currency == b.Currency &&
+        a.Source == b.Source && a.Conventions == b.Conventions && a.Tenors.SequenceEqual(b.Tenors);
 }

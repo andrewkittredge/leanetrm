@@ -6,12 +6,12 @@ public sealed record CashRoundingConvention(
     ReferenceKey Currency, ExactDecimal Increment,
     CashTieRule TieRule, CashRoundingStage Stage)
 {
-    public void Require(ReferenceKey currency,CashRoundingStage stage)
+    public void Require(ReferenceKey currency, CashRoundingStage stage)
     {
         Money.RequireKey(Currency);
-        if(Currency!=currency||Stage!=stage||!Enum.IsDefined(stage)||
-            Increment.CompareTo(default)<=0||!Enum.IsDefined(TieRule))
-            throw new MarketDataException("rounding_policy","Currency, increment, tie rule and requested rounding stage must match the selected policy.");
+        if (Currency != currency || Stage != stage || !Enum.IsDefined(stage) ||
+            Increment.CompareTo(default) <= 0 || !Enum.IsDefined(TieRule))
+            throw new MarketDataException("rounding_policy", "Currency, increment, tie rule and requested rounding stage must match the selected policy.");
     }
 }
 
@@ -39,7 +39,7 @@ public sealed record Money
     public Money Scale(ExactDecimal scalar) => new(Amount * scalar, Currency);
     public Money Round(CashRoundingConvention convention, CashRoundingStage stage)
     {
-        convention.Require(Currency,stage);
+        convention.Require(Currency, stage);
         return new(Amount.RoundToIncrement(convention.Increment, convention.TieRule), Currency);
     }
 }
@@ -61,8 +61,8 @@ public sealed record Quantity
         return new(Amount + other.Amount, Specification);
     }
     public Quantity Scale(ExactDecimal scalar) => new(Amount * scalar, Specification);
-    public ExactQuantity Times(QuantityFactor factor,ReferenceKey target,UnitConverter converter)=>
-        factor.Apply(ExactQuantity.FromQuantity(this),target,converter);
+    public ExactQuantity Times(QuantityFactor factor, ReferenceKey target, UnitConverter converter) =>
+        factor.Apply(ExactQuantity.FromQuantity(this), target, converter);
 }
 
 // A working price unit is independent of a quote's observed-value domain and tick.
@@ -149,7 +149,7 @@ public sealed record UnitPrice
         return new(Value * factor.Value, unit);
     }
     public Money Times(Quantity quantity)
-        =>ExactTimes(quantity).ToMoney();
+        => ExactTimes(quantity).ToMoney();
     public ExactMoney ExactTimes(Quantity quantity)
     {
         if (Unit.Quantity != quantity.Specification)

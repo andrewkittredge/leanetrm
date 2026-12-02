@@ -72,49 +72,85 @@ public sealed record SwapPaymentCalculation
         ResolvedQuantity = evidence.Plan.AllocatedQuantity.Scale(QuantityRatio).Scale(quantity.Amount);
         ExactAmount = evidence.CashAmount.Scale(QuantityRatio).Scale(Coefficient).Scale(quantity.Amount);
         Amount = ExactAmount.ToMoney(rounding.Format);
-        ContractHash = ContractIdentity(instrument,membership,evidence.Plan,quantity);
+        ContractHash = ContractIdentity(instrument, membership, evidence.Plan, quantity);
         InputHash = Hash(new
         {
-            version = instrument is CrossCommodityScheduledSwap ? FactorEvidenceIdentityVersion : EvidenceIdentityVersion,implementation=Implementation,NumericalPolicy, ExactAmount.Numerator, ExactAmount.Denominator, rounding.Currency, rounding.DecimalPlaces, roundingPolicyVersion=rounding.Version,
-            prices = evidence.Prices.Select(p => new { p.ExactPrice.Numerator,p.ExactPrice.Denominator,unit = Unit(p.ExactPrice.Unit),
-                lineage = p.Lineage.OrderBy(k => k.CatalogId).ThenBy(k => k.Id) })
+            version = instrument is CrossCommodityScheduledSwap ? FactorEvidenceIdentityVersion : EvidenceIdentityVersion,
+            implementation = Implementation,
+            NumericalPolicy,
+            ExactAmount.Numerator,
+            ExactAmount.Denominator,
+            rounding.Currency,
+            rounding.DecimalPlaces,
+            roundingPolicyVersion = rounding.Version,
+            prices = evidence.Prices.Select(p => new
+            {
+                p.ExactPrice.Numerator,
+                p.ExactPrice.Denominator,
+                unit = Unit(p.ExactPrice.Unit),
+                lineage = p.Lineage.OrderBy(k => k.CatalogId).ThenBy(k => k.Id)
+            })
         });
     }
-    public static string ContractIdentity(SidedInstrument instrument,SideMembership membership,ScheduleRow plan,Quantity quantity)
+    public static string ContractIdentity(SidedInstrument instrument, SideMembership membership, ScheduleRow plan, Quantity quantity)
     {
-        if(instrument is null||membership is null||!plan.IsValid||quantity is null||quantity.Specification!=instrument.UnitQuantity.Specification)
-            throw new MarketDataException("settlement_continuity","Supply exact supported contractual payment terms and booked quantity.");
+        if (instrument is null || membership is null || !plan.IsValid || quantity is null || quantity.Specification != instrument.UnitQuantity.Specification)
+            throw new MarketDataException("settlement_continuity", "Supply exact supported contractual payment terms and booked quantity.");
         static object? Price(UnitPrice? price) => price is null ? null : new { value = price.Value.ToString(), unit = Unit(price.Unit) };
-        var totalWeight=plan.Prices.Aggregate(System.Numerics.BigInteger.Zero,(sum,p)=>sum+p.Weight.ScaledValue);
+        var totalWeight = plan.Prices.Aggregate(System.Numerics.BigInteger.Zero, (sum, p) => sum + p.Weight.ScaledValue);
         object Weight(ExactDecimal weight)
         {
-            var divisor=System.Numerics.BigInteger.GreatestCommonDivisor(weight.ScaledValue,totalWeight);
-            return new{numerator=(weight.ScaledValue/divisor).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                denominator=(totalWeight/divisor).ToString(System.Globalization.CultureInfo.InvariantCulture)};
+            var divisor = System.Numerics.BigInteger.GreatestCommonDivisor(weight.ScaledValue, totalWeight);
+            return new
+            {
+                numerator = (weight.ScaledValue / divisor).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                denominator = (totalWeight / divisor).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            };
         }
         static object? FixedPrice(SchedulePriceTerm term)
         {
-            if(term.FixedPrice is null)return null;
-            var at=term.FixedPriceDate??(term.FixedPrice is FlatPrice?DateOnly.MinValue:
-                throw new MarketDataException("settlement_continuity","A dated fixed term requires its exact contractual operating date."));
-            var price=term.FixedPrice.At(at);
-            return new {price.Numerator,price.Denominator,unit=Unit(price.Unit)};
+            if (term.FixedPrice is null) return null;
+            var at = term.FixedPriceDate ?? (term.FixedPrice is FlatPrice ? DateOnly.MinValue :
+                throw new MarketDataException("settlement_continuity", "A dated fixed term requires its exact contractual operating date."));
+            var price = term.FixedPrice.At(at);
+            return new { price.Numerator, price.Denominator, unit = Unit(price.Unit) };
         }
-        var contractual=Hash(new
+        var contractual = Hash(new
         {
-            version = EvidenceIdentityVersion, plan.DeliveryFrom, plan.DeliveryTo, plan.PaymentAt,
-            plan.PaymentConvention, plan.Currency, quantity = plan.AllocatedQuantity.Scale(membership.QuantityRatio ?? ExactRatio.One).Scale(quantity.Amount),
+            version = EvidenceIdentityVersion,
+            plan.DeliveryFrom,
+            plan.DeliveryTo,
+            plan.PaymentAt,
+            plan.PaymentConvention,
+            plan.Currency,
+            quantity = plan.AllocatedQuantity.Scale(membership.QuantityRatio ?? ExactRatio.One).Scale(quantity.Amount),
             coefficient = membership.Coefficient.ToString(),
-            prices = plan.Prices.Select(p => new { fixedPrice = FixedPrice(p), spread = Price(p.Spread), weight = Weight(p.Weight),
-                index = p.Lookup?.Index, quote = p.Lookup?.Quote.Key, fixing = p.Lookup?.Fixing,
-                unit = p.Lookup is {} lookup ? Unit(PriceUnit.FromQuote(lookup.Quote)) : null }),
-            applications = plan.Applications.Select(a => new { a.TargetFrom,a.TargetTo,a.PriceOrdinal,a.MappingRule,weight = Weight(a.Weight) })
+            prices = plan.Prices.Select(p => new
+            {
+                fixedPrice = FixedPrice(p),
+                spread = Price(p.Spread),
+                weight = Weight(p.Weight),
+                index = p.Lookup?.Index,
+                quote = p.Lookup?.Quote.Key,
+                fixing = p.Lookup?.Fixing,
+                unit = p.Lookup is { } lookup ? Unit(PriceUnit.FromQuote(lookup.Quote)) : null
+            }),
+            applications = plan.Applications.Select(a => new { a.TargetFrom, a.TargetTo, a.PriceOrdinal, a.MappingRule, weight = Weight(a.Weight) })
         });
-        if(plan.Prices.Any(p=>p.ContractObservation is not null))
-            contractual=Hash(new{version="contract_observation_payment_identity_v1",contractual,
-                sources=plan.Prices.Select(p=>p.ContractObservation is {} source?DefinitionIdentity.For(source).Canonical:null)});
-        return instrument is CrossCommodityScheduledSwap cross ? Hash(new{version=FactorEvidenceIdentityVersion,contractual,
-            factor=new{value=cross.Factor.Value.ToString(),cross.Factor.NumeratorQuantity,cross.Factor.DenominatorQuantity,cross.Factor.Version},cross.UnitConversionImplementation}) : contractual;
+        if (plan.Prices.Any(p => p.ContractObservation is not null))
+            contractual = Hash(new
+            {
+                version = "contract_observation_payment_identity_v1",
+                contractual,
+                sources = plan.Prices.Select(p => p.ContractObservation is { } source ? DefinitionIdentity.For(source).Canonical : null)
+            });
+        return instrument is CrossCommodityScheduledSwap cross ? Hash(new
+        {
+            version = FactorEvidenceIdentityVersion,
+            contractual,
+            factor = new { value = cross.Factor.Value.ToString(), cross.Factor.NumeratorQuantity, cross.Factor.DenominatorQuantity, cross.Factor.Version },
+            cross.UnitConversionImplementation
+        }) : contractual;
     }
     private static object Unit(PriceUnit unit) => new { unit.Currency, unit.Quantity, multiplier = unit.Multiplier.ToString() };
     private static string Hash(object value) => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
@@ -128,7 +164,7 @@ public static class SwapSettlement
         if (market is null) throw new MarketDataException("settlement_context", "Supply the exact final-fixing market authority.");
         var context = new SideValuationContext(market, null, [],
             _ => throw new MarketDataException("settlement_not_final", "A projection cannot determine cash."),
-            _ => [], market.Pricing.NumericalPolicy, market.Pricing.ScenarioId,market.Graph.ParentId is null);
+            _ => [], market.Pricing.NumericalPolicy, market.Pricing.ScenarioId, market.Graph.ParentId is null);
         return Calculate(instrument, membershipOrdinal, paymentOrdinal, bookedQuantity, occurrence, context, rounding);
     }
 
@@ -153,7 +189,7 @@ public static class SwapSettlement
             throw new MarketDataException("settlement_rounding", "Rounding must pin this payment's exact currency revision and precision.");
         if (plan.DeliveryFrom != occurrence.DeliveryFrom || plan.DeliveryTo != occurrence.DeliveryTo)
             throw new MarketDataException("settlement_continuity", "Changed contractual periods require an explicit qualified continuity mapping.");
-        if (plan.Prices.Any(p => p.FixedPrice is null && ((p.ContractObservation?.FixingAt ?? p.Lookup?.Fixing?.FixingAt) is not {} fixingAt || context.Snapshot.ValuationAt < fixingAt)))
+        if (plan.Prices.Any(p => p.FixedPrice is null && ((p.ContractObservation?.FixingAt ?? p.Lookup?.Fixing?.FixingAt) is not { } fixingAt || context.Snapshot.ValuationAt < fixingAt)))
             throw new MarketDataException("settlement_not_final", "All required contractual fixings must be eligible; projections cannot determine cash.");
         var prices = plan.Prices.Select(context.Resolve).ToImmutableArray();
         if (prices.Any(p => p.State is not (SchedulePriceState.Fixed or SchedulePriceState.Actual)))

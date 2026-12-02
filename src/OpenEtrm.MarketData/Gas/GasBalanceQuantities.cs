@@ -10,8 +10,8 @@ public sealed record SlotBalances(int Slot, ImmutableDictionary<DateOnly, Immuta
     // The day before the binding's first, when it continues a running trade (D497); otherwise none.
     public PrecedingDay? Preceding { get; init; }
 }
-public sealed record AccountStatementEvidence(Guid AccountId,DateOnly Day,Guid ServiceVersionId,Guid? StatementId,
-    string Status,ExactQuantity? ReportedBalance,string Evidence);
+public sealed record AccountStatementEvidence(Guid AccountId, DateOnly Day, Guid ServiceVersionId, Guid? StatementId,
+    string Status, ExactQuantity? ReportedBalance, string Evidence);
 
 // Gas resolves statements; the common Side lifecycle receives only a state and
 // absolute quantity. One resolution serves both directions of the cash-out pair.
@@ -30,7 +30,7 @@ internal static class GasBalanceQuantities
         {
             var terms = members.First(member => member.Balance is not null && member.SourceSlot == source).Balance!;
             var geometry = geometries[source];
-            ImmutableArray<DateOnly> days = [..geometry.Days.Keys.Order()];
+            ImmutableArray<DateOnly> days = [.. geometry.Days.Keys.Order()];
             var facts = state.Balances.SingleOrDefault(slot => slot.Slot == source);
             // A source with no gas day this binding governs is another binding's: it reports nothing here (D497).
             if (days.IsEmpty && facts is null) { selected.Add(source, []); continue; }
@@ -42,7 +42,7 @@ internal static class GasBalanceQuantities
             ImmutableArray<AccountDayBalance> Eligible(ImmutableArray<AccountDayBalance> balances) => [..balances.Where(balance =>
                 terms.StatementPolicy != GasImbalanceTrading.FinalPolicy || balance.Status == "final")];
             var eligible = facts is null ? [] : Eligible(facts.Balances);
-            var preceding = facts?.Preceding is {} before ? before with { Balances = Eligible(before.Balances) } : null;
+            var preceding = facts?.Preceding is { } before ? before with { Balances = Eligible(before.Balances) } : null;
             selected.Add(source, GasImbalanceCashout.Days(days, day => geometry.Days[day] == DeliveryState.Ended,
                 day => facts?.AccountsOn[day] ?? [], eligible, terms.Basis, terms.Netting, facts?.MonthsWithTransfers ?? [], preceding));
         }

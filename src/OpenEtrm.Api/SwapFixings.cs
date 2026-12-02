@@ -6,20 +6,20 @@ namespace OpenEtrm.Api;
 
 public sealed partial class SwapStore
 {
-    private static bool FixingPublished(PreviewData data,string index,ReferenceKey quote,MarketContract contract,DateTimeOffset at)=>
-        data.Definitions["index_fixing_observations"].Any(row=>row.Text("index_code")==index&&row.Text("quote_code")==quote.Code&&
-            row.Id("reference_catalog_id")==quote.Revision.CatalogId&&row.Id("reference_revision_id")==quote.Revision.RevisionId&&
-            Date(row.Text("observation_from"))==contract.DeliveryFrom&&Date(row.Text("observation_to"))==contract.DeliveryTo&&row.Instant("fixing_at")<=at);
+    private static bool FixingPublished(PreviewData data, string index, ReferenceKey quote, MarketContract contract, DateTimeOffset at) =>
+        data.Definitions["index_fixing_observations"].Any(row => row.Text("index_code") == index && row.Text("quote_code") == quote.Code &&
+            row.Id("reference_catalog_id") == quote.Revision.CatalogId && row.Id("reference_revision_id") == quote.Revision.RevisionId &&
+            Date(row.Text("observation_from")) == contract.DeliveryFrom && Date(row.Text("observation_to")) == contract.DeliveryTo && row.Instant("fixing_at") <= at);
 
     internal static ImmutableArray<IndexFixing> Fixings(PreviewData data, ReferenceKey index,
         QuoteSpecification quote, ImmutableArray<SwapProjection> projections)
     {
-        var definitions=data.Definitions["index_fixing_observations"].Where(row=>row.Text("index_code")==index.Code)
-            .ToLookup(row=>(Date(row.Text("observation_from")),Date(row.Text("observation_to"))));
+        var definitions = data.Definitions["index_fixing_observations"].Where(row => row.Text("index_code") == index.Code)
+            .ToLookup(row => (Date(row.Text("observation_from")), Date(row.Text("observation_to"))));
         return projections.Select(projection =>
         {
             var period = projection.Contract;
-            var rows=definitions[(period.DeliveryFrom,period.DeliveryTo)].Take(2).ToArray();
+            var rows = definitions[(period.DeliveryFrom, period.DeliveryTo)].Take(2).ToArray();
             if (rows.Length != 1)
                 throw Error("index_fixing_convention_missing", "This index has no qualified fixing schedule for the selected observations.");
             var row = rows[0];

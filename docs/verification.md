@@ -1,5 +1,277 @@
 # Local verification and continuous integration
 
+## PPA booking settles without page-wide recalculation (local)
+
+Verified on 2 December 2026 on master `cfd2a0f5` and this change, in a Linux
+x86-64 container limited to four processors, with .NET SDK 10.0.402, Node
+24.22.0, stock PostgreSQL 19.0 and headless Chrome for Testing 158. Each run
+created its own disposable database and synthetic PPA fixture.
+
+This is a browser performance change. Booking a three-side PPA held the page
+busy for seconds, which made the PPA browser check intermittently exceed its
+former 10 s action budget; master now gives PPA booking actions an explicit 60 s
+budget, so that budget no longer shows the cost. The guard for this change is
+the PPA check's two recalculation assertions below. Traces of the booking showed
+two causes on the browser's main thread, while the preview's schedule-row grid
+finished drawing:
+
+- every element added or removed anywhere in the page restyled about 4,000
+  elements, because four rules followed an ancestor's `:has()` test with `>*`,
+  `select`, `label` or `div:first-child`; and
+- Tabulator measures each row it draws, and each measurement laid out the whole
+  page around the grid.
+
+Each full redraw of the schedule grid took 1.1 to 1.5 s, twice per booking,
+with a further 0.6 s when the grid came into view; the Blotter's grid redrew in
+8 to 28 ms. The Blotter's update wait (`/api/trading/changes`) did not start
+until the page was idle and was not involved.
+
+The custom curve graph tab now carries its mode as an attribute, the page
+heading has a class, and a grid of a fixed height contains its rows' layout in
+its scrolling holder. In the PPA check a schedule row now restyles at most 62
+elements and every layout starts within the grid. In instrumented runs each full
+redraw of the schedule grid during booking took 0.23 to 0.33 s, and Submit
+settled in 6.4 s, against 7.9 to 9.7 s in five instrumented master runs.
+
+| Check | Result |
+| --- | --- |
+| New PPA checks, first without the change | Failed: one row restyled 4,063 elements while the page drew 2,881; with only the selector change, none of its 10 layouts started within the grid |
+| PPA bookings, HTTP oracles and browser (`--ppa-bookings-check --browser-check`) | 336 passed, including both new checks |
+| Booking step, from the three-side preview check to the next check, alternating runs | Master: 9.14 to 10.45 s, median 9.90 s over 10 runs. This change: 7.07 to 7.87 s, median 7.55 s over 5 runs |
+| `tools/check_all.py --group ppa` | Passed, 1,290 printed checks |
+| `tools/check_all.py --group repository` | Passed, including 236 repository unit checks and 35 owned-browser and recalculation checks |
+| `tools/check_all.py --group frontend` | 2,708 of 2,718 passed. The 10 failures are the deal-ticket day-quantity Enter/Tab checks, which fail identically on master in this container |
+| Custom curve graphs and editor (`--custom-curves-check --browser-check`) | 334 passed |
+| `tools/check_all.py --group trading` | Passed, 1,953 printed checks |
+
+These runs used master `cfd2a0f5` plus this change. After merging master
+`90ba1f78`, which keeps its 60 s PPA booking budgets beside the new assertions,
+the PPA bookings check (336 passed) and the repository group passed again, and
+the frontend group again failed only the same 10 deal-ticket checks.
+
+The booking step includes the booking, the Blotter's valuation of the new
+position and opening the saved trade. After this change most of it is server
+time: the booking takes 0.8 to 1.5 s and the Blotter's workspace valuation 2.4
+to 3.8 s; neither was changed.
+
+## Shared swing budgets across a running amendment (D508)
+
+Run on 1 and 2 December 2026 in a Linux container limited to four processors,
+with .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with
+the swing split (0454, D503), on which this change was built as migration 0455
+and D504. Master then took 0455 to 0458 and D504 to D506 for the access log,
+access reviews, close risk curve defaults and operating facility reverts, and
+this change is now 0459 and D508. All data is synthetic. These are local
+results, not production activation.
+
+The gas swing check books the coupled January of D503 (1 000 a day, 900 to
+1 100 in steps of 100, 29 000 to 32 000 for the period, 10 changed days),
+elects 1 100 for 2 and 3 January and amends it from 16 January with the
+January terms restated unchanged. With no choice the amendment refuses with
+`gas_amendment_swing_budget` on `swingBudget`; with statements and a shared
+budget, on `sharedSwingPeriod`; with the shared budget named from 2 January,
+`gas_amendment_swing_split` on `sharedSwingPeriod.periodFrom`. The split read
+offers `stated` and `shared`. Shared, the amendment is made and its retry
+returns the same outcome. Both bindings' swing actions show 1 to 31 January
+under 29 000 to 32 000 and 10 changes with two used, and the successor's swing
+read names the shared January, 31 days of both bindings; a read pinned before
+the amendment names none, and the kept binding's position there is worth an
+uncut twin. With 900 elected on 20 January on the successor, an uncut twin of
+all January with the same three elections counts 2 870 for its swing right.
+Each binding's report states that January value, 2 870, and counts exactly
+15/31 and 16/31 of it; the two add up to 2 870 and the two present values to
+the twin's. In a risk job the bindings' base, up and down values add up to
+the twin's, and without elections each binding is worth exactly 15/31 or 16/31
+of an uncut twin in all three, up differing from down. Four more changed days
+on the kept binding and three on the successor fill the count of ten; the
+successor's command replays its first outcome, and an eleventh changed day
+refuses with `swing_feasibility` on either binding, whose actions both show ten
+used.
+
+Cut again from 20 January on the successor, the shared January offers `shared`
+alone (`cut.shared`); no choice, and a statement, refuse with
+`gas_amendment_swing_budget` (`swingBudget`, `keptSwingPeriod`). Shared, the
+three bindings count 15/31, 4/31 and 12/31 of an uncut twin's value, which they
+add up to. A successor running on to 15 February counts 16/31 of a January
+twin's value and the whole of a February twin's, and the kept binding 15/31. A
+January an earlier amendment divided by statements offers `stated` alone, and
+a shared budget refuses with `gas_amendment_swing_shared`, as do a successor
+that raises the maximum to 31 000, one that drops the right and one carrying it
+on a source from 16 to 24 January. A per-day total without a count refuses a
+shared budget with `gas_amendment_swing_split` on `sharedSwingPeriod`, a
+coupled term extended to 15 February refuses with
+`gas_amendment_swing_extension`, and a new booking or its preview carrying a
+shared budget refuses with `gas_amendment_swing_split`, as the native booking
+writer does, naming `sharedSwingPeriod`. The D503 checks pass, a cut January
+that states nothing now refusing with `gas_amendment_swing_budget`.
+
+In the browser the coupled trade's amendment asks how the cut January is held,
+with neither way chosen and no limit fields; choosing statements shows the six
+fields and the D503 flow follows. The web tests draw both budgets unchosen, the
+statement fields only for statements and the shared note only for a shared
+budget, and map the choice: nothing sent until one is chosen, a shared budget
+sent as the period alone, and statements with no choice where only they are
+offered. Managed checks resolve a kept binding's January in a shared budget
+with no stated share, refuse a successor's shared first period resolved alone,
+keep the right's own total for its February, resolve the joint January as one
+budget of the right's own total and count, and refuse a joint January missing
+a day.
+
+After an independent review, the amendment's preview of the shared January
+values the successor in the budget: its report states the whole January value
+of an uncut twin with the kept binding's two elections and counts 16/31 of it.
+At the 31 January frame a coupled January whose kept binding elected 1 000 on
+each of 1 to 15 January and whose successor elected nothing is unassessed on
+both bindings: neither counts a swing value, the shared period states
+`period_unassessed` with no value or share, and the kept and successor
+positions report 15 and 16 unassessed days, as an uncut twin in the same state
+reports none and 16. A successor restated at 3.05 in a January with no changed
+day allowed values the January once at 2 300, the sum of twins of 1 to 15
+January at 3 and 16 to 31 January at 3.05 (an uncut January at 3 gives
+3 100), and the two bindings count 15/31 and 16/31 of it. A successor that takes
+the other side of the gas at the same location refuses with
+`gas_amendment_swing_shared`. In the browser a second coupled trade is amended
+from the shared choice alone, with no limit fields, and saved as revision 2
+carrying `{periodFrom, shared: true}`. Before these fixes the preview refused
+with `physical_lifecycle_coverage`, the kept binding of the blocked January
+counted an assessed zero with no unassessed days, and the turned successor was
+booked; the pricing check passed there too, pinning existing behaviour.
+
+After a second review, a coupled January with four changed days, a January
+volatility of 0.6 and no elections is valued by the joint lattice, which
+branches, at 3 300.380132980117363 as an uncut twin, and each binding of a
+shared January counts exactly 15/31 and 16/31 of that value; a risk job gives
+each binding exactly its days' share of the twin's base, up and down values, up
+differing from down. No rounding tolerance is used. The preview and the write
+ask one restatement check, `trading.gas_swing_restatement_refusal`, on the
+amendment's own terms (the split read names the budgets the period's structure
+allows, whatever the terms): the successor taking the other side of the gas now
+refuses with `gas_amendment_swing_shared` on `physicalSides` at the preview as
+at the write. In the risk job at the 31 January frame, the blocked January's
+kept binding names each of its 15 unassessed days with the reason
+`shared_period_unassessed`, and the successor its 16 missed days, so each
+binding's unassessed count equals its list of missing assessments. A successor
+whose own 1 February day, due 72 hours ahead, missed its deadline unelected
+counts no swing value and one unassessed day, while the shared January every
+binding decided states `assessed` with a value and share of 0. Before these
+fixes, on `b9ad69ce`: the turned successor's preview returned 200 with a
+present value; the kept binding's risk row reported 15 unassessed days and no
+missing assessment; and that successor's decided January read
+`period_unassessed`. The volatile check passed before its fix too, since the
+joint lattice already handled marks on a peer's days; with the peer's open days
+left unmarked as a mutation, it fails there, the kept binding's position being
+unavailable for `exercise_marks`.
+
+After a third review, a native preview of an amendment sharing the January with
+a daily minimum of `1,000` refuses with `swing_right` on `dailyMinimum`, as the
+same amendment stating shares does, and the native writer's amendment refusal
+returns none for it, leaving it to the right's writer, which asks the same
+definition of a well-formed quantity (`trading.gas_swing_malformed_quantity`).
+The ticket's preview and amendment refuse it on `swing_daily_min` with or without
+a shared budget. The writer's restatement check refuses a swing source with no
+last day on `physicalSides`; the native preview and the ticket refuse such a
+source first as an incomplete term (`gas_input`). A successor that raises the
+maximum or drops the right refuses on `swingRights` and one on a source from 16
+to 24 January on `physicalSides`; a native preview naming another definition
+revision, another gas setup or an exercise right refuses on
+`definitionRevisionId`, `gasSetupId` or `exerciseRights`, and the ticket's
+amendment naming another definition revision on `definitionRevisionId`. The
+split read is not a restatement check: its `budgets` names what the period's
+structure allows. With January volatility 0.6 and the successor at 3.05, both
+bindings value the shared January at 2 502.352925015809222, strictly between
+twins of January at 3 (3 300.380132980117363) and at 3.05
+(1 749.888429145629038), and count 15/31 and 16/31 of it. Before these fixes,
+on `8aa14a5e`: the native preview with `1,000` failed with a server error and
+the writer's amendment refusal raised `22P02`; the source with no last day
+passed the restatement check; and the new field refusals already held, pinning
+that behaviour. The priced volatile check passed there too; valuing a peer's
+open days at the binding's own price as a mutation fails it, the kept binding
+valuing the January at 3 300.380132980117363 and the successor at
+1 749.888429145629038.
+
+The restatement check also leaves a physical quantity or day, or an identifier,
+that does not parse to the composition's own refusal. A native preview sharing
+the January with a swing source quantity of `1,000` refuses with
+`numeric_format`, as with stated shares; one of a term right with a first day of
+`2021-01-xx` refuses with `calendar_definition`, as an amendment of a daily
+right with no budget to choose does; and the native writer's amendment refusal
+returns none for a definition revision or gas setup that is not an identifier,
+as with stated shares. On `52e7d26c` the two previews failed with a server error
+and the writer's refusal raised `22P02`. A swing source whose last day, or whose
+first day under a monthly right, does not parse still fails with a server error
+with a shared budget, stated shares or no choice alike: D503's split checks
+(0454) cast those days before any refusal, and this change does not alter them.
+
+Before the change the new API check failed where a cut January stating nothing
+was refused with D503's `gas_amendment_swing_split` on `keptSwingPeriod`, and
+the review checks where the shared amendment was rejected as malformed
+(`request_format`). On this change, each under a mutation: attributing the
+whole value to each binding failed where the kept binding counted 2 870 rather
+than 15/31 of it; the D503 completion proof, which knows no shared budget,
+refused the shared amendment itself (`gas_amendment_swing_feasibility`); and a
+swing read taking shared budgets from the latest revision failed the pinned
+read, which then named the shared January.
+
+The gas swing browser check holds a second amendment, for which this change
+raised its browser limit from 360 to 480 seconds; master has since raised it to
+600 seconds, which the change now keeps. To see whether the change slows the
+existing work, the check ran six times on master `cfd2a0f5` and six on this
+change at `b9ad69ce`, alternating, in the same container with nothing else
+running, each phase timed by a temporary timer in the browser test that was not
+kept (milliseconds; the browser work before the amendments was timed from the
+third run on):
+
+| Run | Master: before the amendments | Master: split amendment | Change: before the amendments | Change: split amendment | Change: shared amendment |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | | 36 579 | | 37 891 | failed¹ |
+| 2 | | 20 998 | 326 025 | 39 852 | 74 715 |
+| 3 | 209 802 | 26 738 | 147 984 | 24 827 | 38 404 |
+| 4 | 318 436 | 38 703 | 154 506 | 24 856 | 36 332 |
+| 5 | 314 899 | 41 512 | 148 961 | 28 534 | 36 430 |
+| 6 | 318 042 | 38 624 | 149 602 | 26 262 | 37 343 |
+
+¹ The shared amendment's wait for the reloaded workspace had the default
+10-second budget and expired; it now has 30 seconds.
+
+The split amendment took a median of 37.6 seconds on master and 27.4 on the
+change, and in runs 4 to 6 every browser step of the master tree took about
+twice as long as the same step of the change, including steps the change does
+not touch, so the container's speed varied between runs; this record does not
+establish why. The change is not slower in any phase it shares with master.
+Master's own browser work reached 357 seconds in run 4, three seconds within
+the old limit, and the shared amendment adds 36 to 75 seconds, so 360 seconds
+cannot hold the change's workflow; the longest browser run of the change took
+441 seconds (run 2).
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 220 printed checks, 34 browser checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
+| `tools/check_all.py --group risk` | Passed, 1,145 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 3,015 printed checks |
+| `tools/check_all.py --group frontend` | 2,712 of 2,722 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
+
+The gas swing, gas amendment, gas exercise, repository and risk checks ran on
+`0e2027f3`, the third review's fixes on master `36bab2ab`; a fresh cluster
+applied master's migrations through 0458 and then 0459. The managed and frontend
+groups ran on `4c711c72`, the tree with the second review's fixes merged with
+that master; the third review changed no C# or TypeScript. After the guard
+for unparsed source terms, the gas swing check without the browser (186 printed
+checks) and the gas amendment check (101) passed again on the tree with it,
+merged with master `90ba1f78`, which changes only the PPA browser test; the
+change touches no ticket or browser code. This record is the only later change.
+Not exercised: a shared term right; the preview of an amendment that cuts an
+already shared period again; elections recorded before a second cut on the
+binding it cuts; a shared budget whose root no longer governs any of its days;
+a separate check that a Side row spanning several days gives a peer's open day
+the same amount in each binding's valuation (this follows from the linear
+per-unit terms admission requires, and the twin checks agree, but no check
+isolates it); turning a shared budget into stated shares, which the owner's
+policy refuses for now; and `--gas-swing-workload-check`, whose 365-day job
+stops at the 60-second worker limit on this container without the change too.
+
 ## Close risk sized by curve defaults (D506, local)
 
 Verified on 1 December 2026 on the PR branch after merging master (`1e1546ce`),
@@ -37,6 +309,7 @@ the section they checked. Not exercised: the database's refusal of a concurrent
 request under the same identity, a retry after its close is replaced and the
 historical-session refusal. In the browser, Record is answered by a stub; the
 API checks record for real. The full CI groups were not run locally.
+
 
 ## Cut swing periods across a running amendment (D503)
 

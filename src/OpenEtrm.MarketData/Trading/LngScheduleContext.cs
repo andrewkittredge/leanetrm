@@ -21,6 +21,7 @@ public sealed partial class ScheduleMarketSources
             assignments.Select(a => a.Key).Distinct().Count() != assignments.Length)
             throw Invalid("LNG sources require distinct exact product/discharge custody mappings.");
         return new(basis.Graph.Plan.Context, basis, null, null, IntervalKnowledgePolicy.ResolvedCutoff, PendingActualsPolicy.RequireActuals,
-            [..assignments.Select(a => a.Lookup).Distinct()], []) { lngAssignments = assignments };
+            [.. assignments.Select(a => a.Lookup).Distinct()], [])
+        { lngAssignments = assignments };
     }
 }

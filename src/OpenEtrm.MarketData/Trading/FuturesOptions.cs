@@ -58,29 +58,32 @@ public sealed partial record FuturesOptionInstrument : Instrument
     public override UnitPricingContract Declare(UnitValuationContext context)
     {
         var binding = Binding(context);
-        if(context.PhysicalOptionValue() is {} physical)return DeclarePhysical(context,binding,physical);
-        if(context.CashOptionValue() is {} cash)return DeclareCash(context,binding,cash);
-        return new(Id, binding.Policy.Id, [binding.Underlying], UnitQuantity.Specification, Currency) { Time = binding.Calibration is SolvedVolatility?
-            ValuationTimeDependency.Between(context.CalculationAt,IntervalEnd(context.CalculationAt)):ValuationTimeDependency.Pinned,
-            DiscountInputs=[new(new(Id,0,Series.Terms.ExpiryAt,Currency){Timing=ValueTimingKind.Instant},binding.Discounting)],
-            Volatility=binding.Calibration is SolvedVolatility solved?[new(binding.Id,solved.Volatility.ToString(),VolatilityInput.Annualized)]:[],
+        if (context.PhysicalOptionValue() is { } physical) return DeclarePhysical(context, binding, physical);
+        if (context.CashOptionValue() is { } cash) return DeclareCash(context, binding, cash);
+        return new(Id, binding.Policy.Id, [binding.Underlying], UnitQuantity.Specification, Currency)
+        {
+            Time = binding.Calibration is SolvedVolatility ?
+            ValuationTimeDependency.Between(context.CalculationAt, IntervalEnd(context.CalculationAt)) : ValuationTimeDependency.Pinned,
+            DiscountInputs = [new(new(Id, 0, Series.Terms.ExpiryAt, Currency) { Timing = ValueTimingKind.Instant }, binding.Discounting)],
+            Volatility = binding.Calibration is SolvedVolatility solved ? [new(binding.Id, solved.Volatility.ToString(), VolatilityInput.Annualized)] : [],
             // The tree's value repeats its pattern once per price step of the underlying. A tree centred on the strike has
             // none at a unit discount, the formula has none, and an option valued at intrinsic has no model.
-            PriceSteps=PriceSteps(binding,binding.DiscountToExpiry,context.CalculationAt) };
+            PriceSteps = PriceSteps(binding, binding.DiscountToExpiry, context.CalculationAt)
+        };
     }
     // Where the event-free interval of a solved valuation ends. An American holder's rights change at a stated
     // instruction cutoff, so the interval ends at one still ahead. A European series is exercised only at expiry.
-    private DateTimeOffset IntervalEnd(DateTimeOffset at)=>Series.Terms.ExerciseStyle==FuturesOptionTerms.American&&
-        Series.InstructionCutoffAt is {} cutoff&&cutoff>at?cutoff:Series.Terms.ExpiryAt;
-    public override ImmutableArray<DeclaredPriceStep> ResolvePriceSteps(UnitValuationContext context,UnitPricingContract declaration)
+    private DateTimeOffset IntervalEnd(DateTimeOffset at) => Series.Terms.ExerciseStyle == FuturesOptionTerms.American &&
+        Series.InstructionCutoffAt is { } cutoff && cutoff > at ? cutoff : Series.Terms.ExpiryAt;
+    public override ImmutableArray<DeclaredPriceStep> ResolvePriceSteps(UnitValuationContext context, UnitPricingContract declaration)
     {
-        if(context.PhysicalOptionValue() is not null||context.CashOptionValue() is not null)return [];
-        var binding=Binding(context);
-        return binding.Calibration is SolvedVolatility?PriceSteps(binding,LatticeDecimal.From(Discount(context,binding).DiscountFactor),context.CalculationAt):[];
+        if (context.PhysicalOptionValue() is not null || context.CashOptionValue() is not null) return [];
+        var binding = Binding(context);
+        return binding.Calibration is SolvedVolatility ? PriceSteps(binding, LatticeDecimal.From(Discount(context, binding).DiscountFactor), context.CalculationAt) : [];
     }
-    private static ImmutableArray<DeclaredPriceStep> PriceSteps(FuturesOptionMarketBinding binding,LatticeDecimal factor,DateTimeOffset at)=>
-        binding.Calibration is SolvedVolatility held&&FuturesOptionModels.PriceStep(binding.Instrument.Series.Terms,binding.BaseFutures,held.Volatility,
-            factor,at,binding.Policy) is {} step?[new(binding.Underlying,step.ToExact())]:[];
+    private static ImmutableArray<DeclaredPriceStep> PriceSteps(FuturesOptionMarketBinding binding, LatticeDecimal factor, DateTimeOffset at) =>
+        binding.Calibration is SolvedVolatility held && FuturesOptionModels.PriceStep(binding.Instrument.Series.Terms, binding.BaseFutures, held.Volatility,
+            factor, at, binding.Policy) is { } step ? [new(binding.Underlying, step.ToExact())] : [];
 
     // The unit price at the scenario futures price is rounded once, half-even, to
     // the 18-digit working scale before the multiplier is applied.
@@ -89,47 +92,47 @@ public sealed partial record FuturesOptionInstrument : Instrument
         if (context.Measure != ValuationMeasure.PresentValue)
             throw new MarketDataException("valuation_measure", "Futures options implement present value only.");
         var binding = Binding(context);
-        if(context.PhysicalOptionValue() is {} physical)return PhysicalValue(context,binding,physical);
-        if(context.CashOptionValue() is {} cash)return CashValue(context,binding,cash);
+        if (context.PhysicalOptionValue() is { } physical) return PhysicalValue(context, binding, physical);
+        if (context.CashOptionValue() is { } cash) return CashValue(context, binding, cash);
         var inputs = context.Inputs;
         if (inputs.SnapshotId != binding.SnapshotId)
             throw Error("option_context", $"Option series {Series.Key.Code} was calibrated on another snapshot.");
         context.Market!.Model.RequireFuturesOptionDefinition(Series, binding.Underlying, binding.Settlement);
         var futures = LatticeDecimal.From(inputs.ExactPrice(binding.Underlying).ToUnitPriceExact().Value);
-        var discount=Discount(context,binding);
-        var volatility=binding.Calibration is SolvedVolatility?LatticeDecimal.Parse(inputs.Volatility(binding.Id).Format(30,MidpointRounding.ToEven)):(LatticeDecimal?)null;
-        var unit = binding.UnitPrice(futures, inputs.ValuationAt, context.Cancellation,LatticeDecimal.From(discount.DiscountFactor),volatility).ToExact();
+        var discount = Discount(context, binding);
+        var volatility = binding.Calibration is SolvedVolatility ? LatticeDecimal.Parse(inputs.Volatility(binding.Id).Format(30, MidpointRounding.ToEven)) : (LatticeDecimal?)null;
+        var unit = binding.UnitPrice(futures, inputs.ValuationAt, context.Cancellation, LatticeDecimal.From(discount.DiscountFactor), volatility).ToExact();
         return new(context, ExactMoney.FromMoney(new Money(unit, Currency)).Scale(Series.Multiplier), UnitQuantity.Specification);
     }
-    private SidePaymentKey MarginPayment(FuturesMarginOccurrence occurrence)=>new(occurrence.Id,0,occurrence.DueAt,Currency){Timing=ValueTimingKind.Instant};
-    private ImmutableArray<PhysicalOptionMarginDiscount> MarginFactors(UnitValuationContext context,ImmutableArray<FuturesMarginOccurrence> margins)
+    private SidePaymentKey MarginPayment(FuturesMarginOccurrence occurrence) => new(occurrence.Id, 0, occurrence.DueAt, Currency) { Timing = ValueTimingKind.Instant };
+    private ImmutableArray<PhysicalOptionMarginDiscount> MarginFactors(UnitValuationContext context, ImmutableArray<FuturesMarginOccurrence> margins)
     {
-        var factors=context.Inputs.Discounts([..margins.Where(o=>o.DueAt>context.CalculationAt).Select(MarginPayment)]).ToDictionary(f=>f.Payment);
+        var factors = context.Inputs.Discounts([.. margins.Where(o => o.DueAt > context.CalculationAt).Select(MarginPayment)]).ToDictionary(f => f.Payment);
         return [..margins.Select(o=>new PhysicalOptionMarginDiscount(o.Id,o.DueAt,o.DueAt<=context.CalculationAt?LatticeDecimal.Parse("1"):
             LatticeDecimal.From(factors[MarginPayment(o)].DiscountFactor)))];
     }
-    private SidePaymentFactor Discount(UnitValuationContext context,FuturesOptionMarketBinding binding)
+    private SidePaymentFactor Discount(UnitValuationContext context, FuturesOptionMarketBinding binding)
     {
-        var discount=context.Inputs.Discounts([new(Id,0,Series.Terms.ExpiryAt,Currency){Timing=ValueTimingKind.Instant}]).Single();
+        var discount = context.Inputs.Discounts([new(Id, 0, Series.Terms.ExpiryAt, Currency) { Timing = ValueTimingKind.Instant }]).Single();
         // Binding already verifies the original provider factor against the
         // calibration. Lifecycle redeclaration consumes separately verified
         // exact-instant evidence at its event clock, without a generic roll.
-        var exactLifecycle=context.IsLifecycleProjection&&context.CalculationAt>context.Snapshot.ValuationAt&&discount.ClockRoll is null&&
-            discount.Source==DiscountFactorSource.CurrencyDefault&&discount.RateDefinition is{CurveTerms:not null,Timing:{} timing}&&
-            timing.Implementation==RateDiscountTiming.Version&&timing.CalculationAt==context.CalculationAt&&timing.PaymentAt==Series.Terms.ExpiryAt;
-        if(!exactLifecycle&&LatticeDecimal.From(discount.ClockRoll?.SourceFactor??discount.DiscountFactor)!=binding.DiscountToExpiry)
-            throw Error("option_context","The discount provider must retain the calibration's exact source factor.");
+        var exactLifecycle = context.IsLifecycleProjection && context.CalculationAt > context.Snapshot.ValuationAt && discount.ClockRoll is null &&
+            discount.Source == DiscountFactorSource.CurrencyDefault && discount.RateDefinition is { CurveTerms: not null, Timing: { } timing } &&
+            timing.Implementation == RateDiscountTiming.Version && timing.CalculationAt == context.CalculationAt && timing.PaymentAt == Series.Terms.ExpiryAt;
+        if (!exactLifecycle && LatticeDecimal.From(discount.ClockRoll?.SourceFactor ?? discount.DiscountFactor) != binding.DiscountToExpiry)
+            throw Error("option_context", "The discount provider must retain the calibration's exact source factor.");
         return discount;
     }
 
     private FuturesOptionMarketBinding Binding(UnitValuationContext context)
     {
         var binding = context.FuturesOption(Id);
-        var payment=new SidePaymentKey(Id,0,Series.Terms.ExpiryAt,Currency){Timing=ValueTimingKind.Instant};
-        var factors=binding.Discounting?.Resolve([payment],context.Snapshot)??throw Error("option_context","The calibration requires its exact source discount provider.");
-        if(factors.IsDefault||factors.Length!=1||factors[0].Payment!=payment||!factors[0].Snapshot.HasSameInputs(context.Snapshot)||
-            LatticeDecimal.From(factors[0].DiscountFactor)!=binding.DiscountToExpiry)
-            throw Error("option_context","The source expiry factor must match the retained volatility calibration.");
+        var payment = new SidePaymentKey(Id, 0, Series.Terms.ExpiryAt, Currency) { Timing = ValueTimingKind.Instant };
+        var factors = binding.Discounting?.Resolve([payment], context.Snapshot) ?? throw Error("option_context", "The calibration requires its exact source discount provider.");
+        if (factors.IsDefault || factors.Length != 1 || factors[0].Payment != payment || !factors[0].Snapshot.HasSameInputs(context.Snapshot) ||
+            LatticeDecimal.From(factors[0].DiscountFactor) != binding.DiscountToExpiry)
+            throw Error("option_context", "The source expiry factor must match the retained volatility calibration.");
         if (binding.Instrument.Series != Series)
             throw Error("valuation_binding", "The selected binding must retain the exact option terms.");
         return binding;
@@ -145,7 +148,7 @@ public sealed record FuturesOptionMarketBinding(Guid Id, FuturesOptionInstrument
     CurveRequest Settlement, string ObservationRole, OptionCalibration Calibration, LatticeDecimal BaseFutures,
     LatticeDecimal BaseSettlement, LatticeDecimal DiscountToExpiry, OptionNumericalPolicy Policy, Guid SnapshotId)
 {
-    public required ISideDiscounting Discounting {get;init;}
+    public required ISideDiscounting Discounting { get; init; }
     public Guid Id { get; } = Id != Guid.Empty ? Id : throw FuturesOptionInstrument.Error("valuation_binding", "A binding needs an exact identity.");
     public FuturesOptionInstrument Instrument { get; } = Instrument ?? throw FuturesOptionInstrument.Error("valuation_binding", "A binding needs its option.");
     public string ObservationRole { get; } = ObservationRole == FuturesOptionPricing.DailySettlement ? ObservationRole
@@ -159,13 +162,13 @@ public sealed record FuturesOptionMarketBinding(Guid Id, FuturesOptionInstrument
     // Fallback: treated as exercised, so the model's zero-volatility value at the
     // scenario price, intrinsic for an American series and the scenario's discount
     // times intrinsic for a European one, plus the base residual, floored at zero.
-    public LatticeDecimal UnitPrice(LatticeDecimal futures, DateTimeOffset valuationAt, CancellationToken ct,LatticeDecimal discount,LatticeDecimal? volatility)
+    public LatticeDecimal UnitPrice(LatticeDecimal futures, DateTimeOffset valuationAt, CancellationToken ct, LatticeDecimal discount, LatticeDecimal? volatility)
     {
         switch (Calibration)
         {
             case SolvedVolatility solved:
                 if (Policy.Lattice != OptionLattice.ClosedForm) RecordTreePrice();
-                return FuturesOptionModels.UnitPrice(Instrument.Series.Terms, futures, volatility??throw FuturesOptionInstrument.Error("risk_dependency","Solved option pricing requires its declared volatility input."), discount, valuationAt, Policy, ct);
+                return FuturesOptionModels.UnitPrice(Instrument.Series.Terms, futures, volatility ?? throw FuturesOptionInstrument.Error("risk_dependency", "Solved option pricing requires its declared volatility input."), discount, valuationAt, Policy, ct);
             case IntrinsicFallback fallback:
                 return LatticeDecimal.Max(FuturesOptionModels.Floor(Instrument.Series.Terms, futures, discount) + fallback.Residual, LatticeDecimal.Parse("0"));
             default:
@@ -175,7 +178,7 @@ public sealed record FuturesOptionMarketBinding(Guid Id, FuturesOptionInstrument
 
     // Work only: how many tree prices this binding's valuations have evaluated since it was prepared. The formula has no tree.
     public int TreePrices => Volatile.Read(ref trees.Count);
-    internal void RecordTreePrice()=>Interlocked.Increment(ref trees.Count);
+    internal void RecordTreePrice() => Interlocked.Increment(ref trees.Count);
     private readonly TreeCount trees = new();
     private sealed class TreeCount { public int Count; }
 
@@ -237,7 +240,7 @@ public static class FuturesOptionPricing
         catch (MarketDataException error) { throw new MarketDataException(error.Code, $"{label}: {error.Message}", error); }
         var id = ContractIdentity.FromCanonical($"futures_option_binding_v1:{option.Id:D}:{snapshot.Id:D}:{underlying.Curve.Code}:{underlying.Contract.Id:D}:" +
             $"{settlement.Curve.Code}:{settlement.Contract.Id:D}:{observationRole}:{policy.Id}:{fallbackDeclared}:{discount}");
-        return new(id, option, underlying, settlement, observationRole, calibration, futures, optionPrice, discount, policy, snapshot.Id){Discounting=discounting};
+        return new(id, option, underlying, settlement, observationRole, calibration, futures, optionPrice, discount, policy, snapshot.Id) { Discounting = discounting };
     }
 
     // FuturesRisk.Calculate's contract plus the option inputs. Each distinct option
@@ -324,7 +327,7 @@ public static class FuturesOptionPricing
 
     private static LatticeDecimal DiscountToExpiry(FuturesOptionInstrument option, ISideDiscounting discounting, MarketSnapshot snapshot, string label)
     {
-        var expiry = new SidePaymentKey(option.Id, 0, option.Series.Terms.ExpiryAt, option.Series.Currency){Timing=ValueTimingKind.Instant};
+        var expiry = new SidePaymentKey(option.Id, 0, option.Series.Terms.ExpiryAt, option.Series.Currency) { Timing = ValueTimingKind.Instant };
         var factors = discounting.Resolve([expiry], snapshot);
         if (factors.IsDefault || factors.Length != 1 || factors[0] is null || factors[0].Payment != expiry)
             throw FuturesOptionInstrument.Error("option_discount", $"{label}: the selected discounting supplies no factor to expiry.");

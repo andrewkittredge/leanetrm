@@ -23,9 +23,9 @@ public sealed record CrudeDeliveryWindow
     }
 
     public static bool IsMonthlyForward(MarketContract contract) =>
-        IsMonthlyForward(contract.Kind,contract.DeliveryFrom,contract.DeliveryTo,contract.Interval is not null);
+        IsMonthlyForward(contract.Kind, contract.DeliveryFrom, contract.DeliveryTo, contract.Interval is not null);
 
-    public static bool IsMonthlyForward(ContractKind kind,DateOnly from,DateOnly to,bool hasInterval) =>
+    public static bool IsMonthlyForward(ContractKind kind, DateOnly from, DateOnly to, bool hasInterval) =>
         kind == ContractKind.Forward && !hasInterval && from.Day == 1 &&
         from < new DateOnly(9999, 12, 1) && to == from.AddMonths(1);
 

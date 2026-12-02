@@ -10,19 +10,19 @@ namespace OpenEtrm.Api;
 // and does not withhold the others.
 internal static class HeatRateCallBlotter
 {
-    internal static async Task<OptionRun> Run(NpgsqlConnection connection,PreviewDatabase database,InputFrame frame,
-        ImmutableArray<Guid> books,ImmutableArray<Guid> portfolios,CancellationToken ct,TradePositionSelection? position=null)=>
-        new(connection,database,frame,await HeatRateCallPositions.Read(connection,database.Manifest,books,portfolios,ct,position));
-    internal sealed class OptionRun(NpgsqlConnection connection,PreviewDatabase database,InputFrame frame,ImmutableArray<HeatRateCallPosition> positions):IBlotterProductRun
+    internal static async Task<OptionRun> Run(NpgsqlConnection connection, PreviewDatabase database, InputFrame frame,
+        ImmutableArray<Guid> books, ImmutableArray<Guid> portfolios, CancellationToken ct, TradePositionSelection? position = null) =>
+        new(connection, database, frame, await HeatRateCallPositions.Read(connection, database.Manifest, books, portfolios, ct, position));
+    internal sealed class OptionRun(NpgsqlConnection connection, PreviewDatabase database, InputFrame frame, ImmutableArray<HeatRateCallPosition> positions) : IBlotterProductRun
     {
-        public int Positions=>positions.Length;
-        public async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct)
+        public int Positions => positions.Length;
+        public async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation] CancellationToken ct)
         {
-            foreach(var position in positions)
+            foreach (var position in positions)
             {
-                var row=position.Holding();
-                try{row["presentValue"]=(await HeatRateCallPortfolio.Value(connection,database,frame,position,ct)).ToExactString();}
-                catch(MarketDataException error)when(HeatRateCallPortfolio.Unpriced(error)){row["unavailableReason"]=error.Code;}
+                var row = position.Holding();
+                try { row["presentValue"] = (await HeatRateCallPortfolio.Value(connection, database, frame, position, ct)).ToExactString(); }
+                catch (MarketDataException error) when (HeatRateCallPortfolio.Unpriced(error)) { row["unavailableReason"] = error.Code; }
                 yield return [row];
             }
         }

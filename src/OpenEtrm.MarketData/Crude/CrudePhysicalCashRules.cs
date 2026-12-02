@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using OpenEtrm.MarketData.Trading;
-using static OpenEtrm.MarketData.Crude.CrudeReceiptCash;
 namespace OpenEtrm.MarketData.Crude;
 
 internal static class CrudePhysicalCashRules
@@ -25,13 +24,13 @@ internal static class CrudePhysicalCashRules
         RequireQuantity(terms.ContractQuantity, terms.Quantity.Key, "crude_receipt_terms");
         RequireTime(terms.PaymentAt, "crude_receipt_terms");
         if (PaymentDatePolicy.Date(terms.PaymentAt) < PaymentDatePolicy.Date(terms.Delivery.To)) throw Error("crude_receipt_terms", "Retain the original contractual payment date.");
-        if((terms.HandlingFee is not null)!=(terms.HandlingFeePaymentAt is not null))
-            throw Error("crude_receipt_terms","A handling fee requires its own payment date; an absent fee cannot have one.");
-        if(terms.HandlingFeePaymentAt is {} feePayment)
+        if ((terms.HandlingFee is not null) != (terms.HandlingFeePaymentAt is not null))
+            throw Error("crude_receipt_terms", "A handling fee requires its own payment date; an absent fee cannot have one.");
+        if (terms.HandlingFeePaymentAt is { } feePayment)
         {
-            RequireTime(feePayment,"crude_receipt_terms");
-            if(PaymentDatePolicy.Date(feePayment)<PaymentDatePolicy.Date(terms.Delivery.To))
-                throw Error("crude_receipt_terms","The fee payment date cannot precede delivery completion.");
+            RequireTime(feePayment, "crude_receipt_terms");
+            if (PaymentDatePolicy.Date(feePayment) < PaymentDatePolicy.Date(terms.Delivery.To))
+                throw Error("crude_receipt_terms", "The fee payment date cannot precede delivery completion.");
         }
         RequireRounding(terms.Rounding);
         foreach (var rate in terms.HandlingFee is null ? new[] { terms.Consideration } : new[] { terms.Consideration, terms.HandlingFee })

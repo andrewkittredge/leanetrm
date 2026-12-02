@@ -37,7 +37,7 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
         // This action's request names no fixing, so it cannot carry a reviewed indexed determination.
         if (selection.Billing.Profile == OpenEtrm.MarketData.Gas.GasCashBilling.IndexedImplementation)
             throw new MarketDataException("gas_billing_profile", "The daily billing action does not bill an indexed payment. Review it in Billing & corrections.");
-        if (selection.CorrectionDueAt is {} due) _ = OpenEtrm.MarketData.Trading.TradingInstant.Parse(due, "gas_billing_correction");
+        if (selection.CorrectionDueAt is { } due) _ = OpenEtrm.MarketData.Trading.TradingInstant.Parse(due, "gas_billing_correction");
         return selection;
     }
 
@@ -81,13 +81,17 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
         var reason = Refusal(value, request.Automatic);
         var details = JsonSerializer.SerializeToElement(new
         {
-            amount = value.Calculation.Amount.Amount.ToString(), contribution = value.Calculation.Contribution.Amount.ToString(),
-            currency = value.Calculation.Amount.Currency.Code, sourceId = value.SourceId, previousId = value.PreviousId,
-            reconciliation = GasCashBillingStore.ReconciliationView(value.Reconciliation), value.DueAt
+            amount = value.Calculation.Amount.Amount.ToString(),
+            contribution = value.Calculation.Contribution.Amount.ToString(),
+            currency = value.Calculation.Amount.Currency.Code,
+            sourceId = value.SourceId,
+            previousId = value.PreviousId,
+            reconciliation = GasCashBillingStore.ReconciliationView(value.Reconciliation),
+            value.DueAt
         }, LifecycleNative.Json);
         return new(new(request.Target, Action, value.PreviousId is null ? "Determine daily gas cash" : "Review daily gas correction",
             occurrence, request.Context.AsOf, null, reason is null, reason, selection.Billing.ExpectedRevision, 0)
-            { PolicyId = request.PolicyId, PolicyRevision = request.PolicyRevision, Selection = request.Selection }, Hash(value, request, selection), details, Catalog, until);
+        { PolicyId = request.PolicyId, PolicyRevision = request.PolicyRevision, Selection = request.Selection }, Hash(value, request, selection), details, Catalog, until);
     }
 
     public async Task<LifecycleActionWrite> Execute(NpgsqlConnection c, LifecycleActionRequest request, CancellationToken ct)
@@ -106,14 +110,16 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
         GasCashBillingStore.Prepared value, DateTimeOffset until, CancellationToken ct)
     {
         var body = LifecycleNative.Body(request, selection);
-        if (Refusal(value, request.Automatic) is {} reason)
+        if (Refusal(value, request.Automatic) is { } reason)
             throw new MarketDataException(reason, "Automatic daily billing requires a reconciled original; review differences and corrections explicitly.");
         if (Hash(value, request, selection) != request.PreviewHash)
             throw new MarketDataException("lifecycle_stale_review", "Review the exact final quantity, cash and reconciliation inputs.");
         var calculation = JsonSerializer.SerializeToElement(new
         {
-            sourceId = value.SourceId, amount = value.Calculation.Amount.Amount.ToString(),
-            numerator = value.Calculation.ExactAmount.Numerator, denominator = value.Calculation.ExactAmount.Denominator,
+            sourceId = value.SourceId,
+            amount = value.Calculation.Amount.Amount.ToString(),
+            numerator = value.Calculation.ExactAmount.Numerator,
+            denominator = value.Calculation.ExactAmount.Denominator,
             scheduledSourceId = value.Reconciliation.Scheduled?.Observation.Id
         }, LifecycleNative.Json);
         var outcome = await LifecycleNative.Read(c, "SELECT lifecycle.execute_gas_billing($1,$2::jsonb,$3,$4::jsonb)::text", ct,

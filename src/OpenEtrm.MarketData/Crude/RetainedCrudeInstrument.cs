@@ -45,28 +45,28 @@ public sealed record RetainedCrudeInstrument : RetainedProgramInstrument<Retaine
     public override DefinitionIdentity PricingBindingIdentity => DefinitionIdentity.For(Assignment);
 
     public RetainedCrudeInstrument(Guid id, CrudeValuationAssignment assignment, ImmutableArray<RetainedCrudeMember> members,
-        ImmutableArray<AssessmentPriceLookup> assessments=default) : base(id,members,new(ExactDecimal.Parse("1"),Required(assignment).Quantity.Key),Required(assignment).Quote.Currency)
+        ImmutableArray<AssessmentPriceLookup> assessments = default) : base(id, members, new(ExactDecimal.Parse("1"), Required(assignment).Quantity.Key), Required(assignment).Quote.Currency)
     {
         if (assignment is null || members.IsDefault || members.Length is < 2 or > 3 || members.Any(m => m is null) ||
             members[0].Program.Document.Family != "crude" ||
-            members[1].Program.Document.Family != (assessments.IsDefaultOrEmpty?"fixed":"crude_assessment") ||
+            members[1].Program.Document.Family != (assessments.IsDefaultOrEmpty ? "fixed" : "crude_assessment") ||
             members.Skip(2).Any(m => m.Program.Document.Family != "fixed"))
             throw new MarketDataException("crude_membership", "Select one retained crude delivery, fixed consideration and optional fixed handling fee.");
         Assignment = assignment;
         Members = members;
-        Assessments=assessments.IsDefault?[]:assessments;
-        if(!Assessments.IsEmpty)
+        Assessments = assessments.IsDefault ? [] : assessments;
+        if (!Assessments.IsEmpty)
         {
-            var inputs=members[1].Program.Document.Instructions.Where(i=>i.Output.Operation==AssessmentScheduleSource.Operation).ToArray();
-            if(inputs.Length!=Assessments.Length || Assessments.Any(a=>a is null) ||
-                members[0].Coefficient!=ExactDecimal.Parse("1") || members[1].Coefficient!=ExactDecimal.Parse("-1") ||
-                inputs.Where((i,n)=>!AssessmentScheduleSource.Matches(i,Assessments[n])).Any())
-                throw new MarketDataException("crude_membership","The indexed purchase must retain its exact complete ordered assessment sources and membership signs.");
+            var inputs = members[1].Program.Document.Instructions.Where(i => i.Output.Operation == AssessmentScheduleSource.Operation).ToArray();
+            if (inputs.Length != Assessments.Length || Assessments.Any(a => a is null) ||
+                members[0].Coefficient != ExactDecimal.Parse("1") || members[1].Coefficient != ExactDecimal.Parse("-1") ||
+                inputs.Where((i, n) => !AssessmentScheduleSource.Matches(i, Assessments[n])).Any())
+                throw new MarketDataException("crude_membership", "The indexed purchase must retain its exact complete ordered assessment sources and membership signs.");
         }
     }
 
-    private static CrudeValuationAssignment Required(CrudeValuationAssignment? assignment)=>assignment??
-        throw new MarketDataException("crude_membership","Select the exact retained source assignment before constructing its Side definitions.");
+    private static CrudeValuationAssignment Required(CrudeValuationAssignment? assignment) => assignment ??
+        throw new MarketDataException("crude_membership", "Select the exact retained source assignment before constructing its Side definitions.");
 
     public override void ValidateBinding(Quantity quantity, OpenEtrm.MarketData.Power.DeliveryCoverage? coverage)
     {
@@ -75,9 +75,10 @@ public sealed record RetainedCrudeInstrument : RetainedProgramInstrument<Retaine
             throw new MarketDataException("crude_quantity", "Select a positive total in the exact retained standard-volume specification.");
     }
 
-    public override UnitPricingContract Declare(UnitValuationContext context) => RetainedDeclaration(new(Id, Assessments.IsEmpty?"retained_crude_side_pv_v2":"retained_indexed_crude_side_pv_v1",
-        SidePaymentSchedule.PriceDependencies(ActivePrices,context.Snapshot),
-        UnitQuantity.Specification, Currency) { Time = ValuationTimeDependency.Pinned,  ScheduleIdentity = RetainedScheduleIdentity });
+    public override UnitPricingContract Declare(UnitValuationContext context) => RetainedDeclaration(new(Id, Assessments.IsEmpty ? "retained_crude_side_pv_v2" : "retained_indexed_crude_side_pv_v1",
+        SidePaymentSchedule.PriceDependencies(ActivePrices, context.Snapshot),
+        UnitQuantity.Specification, Currency)
+    { Time = ValuationTimeDependency.Pinned, ScheduleIdentity = RetainedScheduleIdentity });
 
-    protected override ScheduleMarketSources Sources(CurveBuild basis) => ScheduleMarketSources.ForPhysicalCrude(basis, [Assignment],Assessments);
+    protected override ScheduleMarketSources Sources(CurveBuild basis) => ScheduleMarketSources.ForPhysicalCrude(basis, [Assignment], Assessments);
 }

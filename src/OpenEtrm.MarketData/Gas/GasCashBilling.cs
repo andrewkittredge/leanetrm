@@ -33,8 +33,8 @@ public static class GasCashBilling
         return fixing.Value.Add(spread);
     }
 
-    public static bool SupportsEntry(ExactRatio share,bool hasPart,DateOnly from,DateOnly to,DateOnly sourceFrom,DateOnly sourceTo) =>
-        share==ExactRatio.One&&!hasPart&&from==sourceFrom&&to==sourceTo;
+    public static bool SupportsEntry(ExactRatio share, bool hasPart, DateOnly from, DateOnly to, DateOnly sourceFrom, DateOnly sourceTo) =>
+        share == ExactRatio.One && !hasPart && from == sourceFrom && to == sourceTo;
 
     public static GasBillingCalculation CalculateEntry(GasBillingTerms terms, GasBillingEntryTerms entry,
         GasSelectedQuantity selected, DateTimeOffset at, Money? previousRoundedTotal)

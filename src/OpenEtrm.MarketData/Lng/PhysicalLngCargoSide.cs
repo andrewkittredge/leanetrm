@@ -22,7 +22,7 @@ public sealed record LngValuationAssignment
         ReferenceKey dischargeFacility, ReferenceKey dischargeCustody, ReferenceKey clock, IndexPriceLookup lookup)
     {
         foreach (var reference in new[] { key, product, dischargeFacility, dischargeCustody, clock }) Money.RequireKey(reference);
-        if (energy is null || lookup?.Fixing is not {} fixing || lookup.Quote is null || lookup.Contract is null || lookup.Settlement is null)
+        if (energy is null || lookup?.Fixing is not { } fixing || lookup.Quote is null || lookup.Contract is null || lookup.Settlement is null)
             throw Invalid();
         if (energy.Key.Revision != key.Revision ||
             new[] { product, dischargeFacility, dischargeCustody, clock }.Any(r => r.Revision != key.Revision) ||
@@ -63,15 +63,15 @@ public sealed record PhysicalLngCargoSide : Side
     public override DefinitionIdentity PricingBindingIdentity => DefinitionIdentity.For(Assignment);
     public override ImmutableArray<CurveRequest> Dependencies => [Assignment.Lookup.Market];
     public override ImmutableArray<CurveRequest> DependenciesAt(MarketSnapshot snapshot) =>
-        PeriodPriceSelector.ProjectionAt(Assignment.Lookup, snapshot) is {} market ? [market] : [];
+        PeriodPriceSelector.ProjectionAt(Assignment.Lookup, snapshot) is { } market ? [market] : [];
     private readonly Lazy<PhysicalLngCargoSchedule> schedule;
 
     public PhysicalLngCargoSide(Guid id, LngValuationAssignment assignment, ReferenceKey loadFacility, ReferenceKey loadCustody,
-        DateTimeOffset loadFrom, DateTimeOffset loadTo, DateTimeOffset dischargeFrom, DateTimeOffset dischargeTo,SideCalendarPolicy calendarPolicy) : base(id,calendarPolicy)
+        DateTimeOffset loadFrom, DateTimeOffset loadTo, DateTimeOffset dischargeFrom, DateTimeOffset dischargeTo, SideCalendarPolicy calendarPolicy) : base(id, calendarPolicy)
     {
         if (assignment is null) throw new MarketDataException("lng_valuation_assignment", "Select an exact LNG discharge valuation mapping.");
-        CalendarPolicy.RequirePurposes(true,false,false);
-        CalendarPolicy.For(CalendarPurpose.Delivery).RequireCoverage(PaymentDatePolicy.Date(loadFrom),PaymentDatePolicy.Date(dischargeTo).AddDays(dischargeTo.TimeOfDay==TimeSpan.Zero?0:1));
+        CalendarPolicy.RequirePurposes(true, false, false);
+        CalendarPolicy.For(CalendarPurpose.Delivery).RequireCoverage(PaymentDatePolicy.Date(loadFrom), PaymentDatePolicy.Date(dischargeTo).AddDays(dischargeTo.TimeOfDay == TimeSpan.Zero ? 0 : 1));
         Money.RequireKey(loadFacility); Money.RequireKey(loadCustody);
         if (loadFacility.Revision != assignment.Key.Revision || loadCustody.Revision != assignment.Key.Revision || loadFacility == loadCustody)
             throw new MarketDataException("lng_load_location", "Select separate exact loading facility and custody-point references.");
@@ -110,7 +110,7 @@ public sealed record PhysicalLngCargoSchedule : SideSchedule
     }
     public override SideValuation Evaluate(SideValuationContext context)
     {
-        if (context?.LngExecution is not {} execution)
+        if (context?.LngExecution is not { } execution)
             throw new MarketDataException("side_market_sources", "LNG cargo valuation requires exact certified LNG discharge mapping inputs.");
         return new PhysicalLngCargoValuation(this, context, execution.Sources.Evaluate(Program, SideId, execution.Scenario, context.Discounting));
     }
@@ -119,7 +119,7 @@ public sealed record PhysicalLngCargoSchedule : SideSchedule
 public sealed record PhysicalLngCargoValuation : SideValuation
 {
     public BookedSideEvaluation Execution { get; }
-    public override SideScheduleSnapshot InspectSchedule(string manifest,ExactDecimal scale,OpenEtrm.Shared.Numerics.SignedRatio coefficient,Func<DateOnly,DateTimeOffset> boundary)=>SideScheduleSnapshot.FromProgramValue(this,Execution,((PhysicalLngCargoSchedule)Schedule).Program,manifest,scale,coefficient,boundary);
+    public override SideScheduleSnapshot InspectSchedule(string manifest, ExactDecimal scale, OpenEtrm.Shared.Numerics.SignedRatio coefficient, Func<DateOnly, DateTimeOffset> boundary) => SideScheduleSnapshot.FromProgramValue(this, Execution, ((PhysicalLngCargoSchedule)Schedule).Program, manifest, scale, coefficient, boundary);
     internal PhysicalLngCargoValuation(PhysicalLngCargoSchedule schedule, SideValuationContext context, BookedSideEvaluation execution)
         : base(schedule, context, execution.PresentValue) { Execution = execution; }
 }

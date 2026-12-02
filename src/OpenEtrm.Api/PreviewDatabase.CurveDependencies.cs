@@ -7,28 +7,28 @@ namespace OpenEtrm.Api;
 
 public sealed partial class PreviewDatabase
 {
-    private static async Task<Dictionary<string,ImmutableArray<JsonElement>>> ReadDefinitions(
-        NpgsqlConnection connection,PreviewManifest manifest,CancellationToken ct)
+    private static async Task<Dictionary<string, ImmutableArray<JsonElement>>> ReadDefinitions(
+        NpgsqlConnection connection, PreviewManifest manifest, CancellationToken ct)
     {
-        var definitions=new Dictionary<string,ImmutableArray<JsonElement>>();
-        foreach(var (table,key) in DefinitionTables)
+        var definitions = new Dictionary<string, ImmutableArray<JsonElement>>();
+        foreach (var (table, key) in DefinitionTables)
         {
-            var revisionColumn=table=="revisions"?"id":"revision_id";
-            definitions[table]=await Rows(connection,
+            var revisionColumn = table == "revisions" ? "id" : "revision_id";
+            definitions[table] = await Rows(connection,
                 $"SELECT row_to_json(t)::text FROM (SELECT * FROM market_data.{table} WHERE catalog_id=$1 AND {revisionColumn}=$2 ORDER BY {key}) t",
-                [manifest.CatalogId,manifest.RevisionId],ct);
+                [manifest.CatalogId, manifest.RevisionId], ct);
         }
         return definitions;
     }
 
-    private static async Task<Dictionary<string,ImmutableArray<JsonElement>>> ReadCurveDefinitions(
-        NpgsqlConnection connection,PreviewManifest manifest,string curve,Guid[] pinnedSeries,CancellationToken ct)
+    private static async Task<Dictionary<string, ImmutableArray<JsonElement>>> ReadCurveDefinitions(
+        NpgsqlConnection connection, PreviewManifest manifest, string curve, Guid[] pinnedSeries, CancellationToken ct)
     {
         // Retain every member of each reached curve so normal model validation
         // still checks complete mappings, series, units and expiry rules. The
         // frame's other exact pins also keep their series contracts for the
         // existing full-snapshot validation and identity.
-        const string closure="""
+        const string closure = """
             WITH RECURSIVE curve_codes(code) AS (
                 SELECT $3::text
                 UNION
@@ -80,42 +80,42 @@ public sealed partial class PreviewDatabase
                 UNION SELECT id FROM pinned_series
             )
             """;
-        const string pin="catalog_id=$1 AND revision_id=$2";
-        var queries=new Dictionary<string,string>
+        const string pin = "catalog_id=$1 AND revision_id=$2";
+        var queries = new Dictionary<string, string>
         {
-            ["revisions"]="SELECT * FROM market_data.revisions WHERE catalog_id=$1 AND id=$2",
-            ["revision_periods"]=$"SELECT * FROM market_data.revision_periods WHERE {pin}",
-            ["curves"]=$"SELECT * FROM market_data.curves WHERE {pin} AND code IN (SELECT code FROM curve_codes)",
-            ["curve_members"]="SELECT * FROM members",
-            ["curve_inputs"]="SELECT * FROM inputs",
-            ["constituent_mappings"]=$"SELECT * FROM market_data.constituent_mappings WHERE {pin} AND curve_code IN (SELECT code FROM curve_codes)",
-            ["curve_expiry_rules"]=$"SELECT * FROM market_data.curve_expiry_rules WHERE {pin} AND curve_code IN (SELECT code FROM curve_codes)",
-            ["contracts"]=$"SELECT * FROM market_data.contracts WHERE {pin} AND id IN (SELECT contract_id FROM contract_ids)",
-            ["contract_intervals"]=$"SELECT * FROM market_data.contract_intervals WHERE {pin} AND contract_id IN (SELECT contract_id FROM contract_ids)",
-            ["series"]=$"SELECT * FROM market_data.series WHERE {pin} AND (contract_id IN (SELECT contract_id FROM contract_ids) OR id IN (SELECT id FROM series_ids))",
-            ["rate_curves"]=$"SELECT * FROM market_data.rate_curves WHERE {pin} AND code=$3",
-            ["rate_curve_tenors"]="SELECT * FROM rate_tenors"
+            ["revisions"] = "SELECT * FROM market_data.revisions WHERE catalog_id=$1 AND id=$2",
+            ["revision_periods"] = $"SELECT * FROM market_data.revision_periods WHERE {pin}",
+            ["curves"] = $"SELECT * FROM market_data.curves WHERE {pin} AND code IN (SELECT code FROM curve_codes)",
+            ["curve_members"] = "SELECT * FROM members",
+            ["curve_inputs"] = "SELECT * FROM inputs",
+            ["constituent_mappings"] = $"SELECT * FROM market_data.constituent_mappings WHERE {pin} AND curve_code IN (SELECT code FROM curve_codes)",
+            ["curve_expiry_rules"] = $"SELECT * FROM market_data.curve_expiry_rules WHERE {pin} AND curve_code IN (SELECT code FROM curve_codes)",
+            ["contracts"] = $"SELECT * FROM market_data.contracts WHERE {pin} AND id IN (SELECT contract_id FROM contract_ids)",
+            ["contract_intervals"] = $"SELECT * FROM market_data.contract_intervals WHERE {pin} AND contract_id IN (SELECT contract_id FROM contract_ids)",
+            ["series"] = $"SELECT * FROM market_data.series WHERE {pin} AND (contract_id IN (SELECT contract_id FROM contract_ids) OR id IN (SELECT id FROM series_ids))",
+            ["rate_curves"] = $"SELECT * FROM market_data.rate_curves WHERE {pin} AND code=$3",
+            ["rate_curve_tenors"] = "SELECT * FROM rate_tenors"
         };
-        var statements=DefinitionTables.Where(t=>queries.ContainsKey(t.Table)).Select(t=>(t.Table,t.Key,queries[t.Table]));
-        var definitions=await ReadDefinitionGroups(connection,closure,statements,[manifest.CatalogId,manifest.RevisionId,curve,pinnedSeries],ct);
-        foreach(var (table,_) in DefinitionTables)definitions.TryAdd(table,[]);
+        var statements = DefinitionTables.Where(t => queries.ContainsKey(t.Table)).Select(t => (t.Table, t.Key, queries[t.Table]));
+        var definitions = await ReadDefinitionGroups(connection, closure, statements, [manifest.CatalogId, manifest.RevisionId, curve, pinnedSeries], ct);
+        foreach (var (table, _) in DefinitionTables) definitions.TryAdd(table, []);
         return definitions;
     }
 
     // Each branch selects native rows under the bound caller and existing RLS.
     // Return rows separately so grouping never allocates an aggregate JSON value.
-    private static async Task<Dictionary<string,ImmutableArray<JsonElement>>> ReadDefinitionGroups(
-        NpgsqlConnection connection,string prefix,IEnumerable<(string Table,string Key,string Query)> groups,
-        object[] parameters,CancellationToken ct)
+    private static async Task<Dictionary<string, ImmutableArray<JsonElement>>> ReadDefinitionGroups(
+        NpgsqlConnection connection, string prefix, IEnumerable<(string Table, string Key, string Query)> groups,
+        object[] parameters, CancellationToken ct)
     {
-        var selected=groups.ToArray();
-        var rows=selected.ToDictionary(g=>g.Table,_=>ImmutableArray.CreateBuilder<JsonElement>());
-        var sql=prefix+" "+string.Join(" UNION ALL ",selected.Select(g=>
+        var selected = groups.ToArray();
+        var rows = selected.ToDictionary(g => g.Table, _ => ImmutableArray.CreateBuilder<JsonElement>());
+        var sql = prefix + " " + string.Join(" UNION ALL ", selected.Select(g =>
             $"(SELECT '{g.Table}' AS group_name,row_to_json(t)::text FROM ({g.Query} ORDER BY {g.Key}) t)"));
-        await using var command=ScheduleStore.Command(connection,sql,parameters);
-        await using var reader=await command.ExecuteReaderAsync(ct);
-        while(await reader.ReadAsync(ct))
+        await using var command = ScheduleStore.Command(connection, sql, parameters);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
             rows[reader.GetString(0)].Add(ReferenceJson.PreserveNumericLexemes(reader.GetString(1)));
-        return rows.ToDictionary(g=>g.Key,g=>g.Value.ToImmutable());
+        return rows.ToDictionary(g => g.Key, g => g.Value.ToImmutable());
     }
 }

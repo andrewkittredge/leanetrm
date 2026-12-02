@@ -2,27 +2,26 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Npgsql;
-using OpenEtrm.MarketData;
 
 namespace OpenEtrm.Api;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record LifecycleMarginOccurrence(Guid Id,string At,string DueAt,string Phase);
+public sealed record LifecycleMarginOccurrence(Guid Id, string At, string DueAt, string Phase);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record LifecycleMarginPolicyTerms(Guid Id,Guid DefinitionRevisionId,Guid ContractId,string SettlementCurve,
-    Guid ReferenceCatalogId,Guid ReferenceRevisionId,string Currency,string FromAt,string UntilAt,string Opening,string Increment,
-    string Tie,string Stage,string RoundingScope,string Implementation,ImmutableArray<LifecycleMarginOccurrence> Occurrences,
-    [property:JsonRequired]LifecycleDeliveryProfileSelection? Delivery);
+public sealed record LifecycleMarginPolicyTerms(Guid Id, Guid DefinitionRevisionId, Guid ContractId, string SettlementCurve,
+    Guid ReferenceCatalogId, Guid ReferenceRevisionId, string Currency, string FromAt, string UntilAt, string Opening, string Increment,
+    string Tie, string Stage, string RoundingScope, string Implementation, ImmutableArray<LifecycleMarginOccurrence> Occurrences,
+    [property: JsonRequired] LifecycleDeliveryProfileSelection? Delivery);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record LifecycleMarginPolicySave(Guid OperationId,[property:JsonRequired]int ExpectedRevision,LifecycleReadContext Context,LifecycleMarginPolicyTerms Policy);
+public sealed record LifecycleMarginPolicySave(Guid OperationId, [property: JsonRequired] int ExpectedRevision, LifecycleReadContext Context, LifecycleMarginPolicyTerms Policy);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record LifecycleFuturesAdoption(Guid OperationId,LifecycleReadContext Context,Guid TradeId,Guid BindingId,
-    [property:JsonRequired]int ExpectedRevision,Guid PolicyId,int PolicyRevision,string Adoption);
+public sealed record LifecycleFuturesAdoption(Guid OperationId, LifecycleReadContext Context, Guid TradeId, Guid BindingId,
+    [property: JsonRequired] int ExpectedRevision, Guid PolicyId, int PolicyRevision, string Adoption);
 
 internal static class LifecycleFuturesSettings
 {
-    internal static async Task<ImmutableArray<JsonElement>> Read(NpgsqlConnection connection,Guid catalog,CancellationToken ct)=>
-        await PreviewDatabase.Rows(connection,"""
+    internal static async Task<ImmutableArray<JsonElement>> Read(NpgsqlConnection connection, Guid catalog, CancellationToken ct) =>
+        await PreviewDatabase.Rows(connection, """
           SELECT(to_jsonb(v)||jsonb_build_object('sources',(SELECT coalesce(jsonb_agg(jsonb_build_object('curve_code',s.code,'curve_name',s.name,
            'reference_catalog_id',s.reference_catalog_id,'reference_revision_id',s.reference_revision_id,'quote_code',s.quote_code,'source_code',s.direct_source_code,
            'currency_code',q.currency_code) ORDER BY s.code),'[]'::jsonb)
@@ -45,26 +44,26 @@ internal static class LifecycleFuturesSettings
            JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.code)=(mv.reference_catalog_id,mv.reference_revision_id,mv.quote_code)
            LEFT JOIN settlement_data.futures_margin_adoptions a ON(a.catalog_id,a.trade_id,a.binding_id)=(r.catalog_id,r.trade_id,r.binding_id))v
           ORDER BY v.trade_reference,v.binding_id
-          """,[catalog],ct);
+          """, [catalog], ct);
 
-    internal static async Task<FuturesMarginWrite> Save(NpgsqlConnection connection,PreviewDatabase database,LifecycleReadContext context,JsonElement body,bool policy,Action requireSource,CancellationToken ct)
+    internal static async Task<FuturesMarginWrite> Save(NpgsqlConnection connection, PreviewDatabase database, LifecycleReadContext context, JsonElement body, bool policy, Action requireSource, CancellationToken ct)
     {
-        var catalog=database.Manifest.CatalogId;var kind=policy?"policy_save":"adopt";
-        await using var capture=ScheduleStore.Command(connection,"SELECT least(settlement_data.futures_margin_selected_authority($1,$2,$3::jsonb),settlement_data.futures_margin_preview_authority($1))",catalog,kind,body.GetRawText());
-        var until=new DateTimeOffset((DateTime)(await capture.ExecuteScalarAsync(ct))!);
-        database.RegisterCommitAdmission(connection,new LifecycleReadAdmission(catalog,until));
+        var catalog = database.Manifest.CatalogId; var kind = policy ? "policy_save" : "adopt";
+        await using var capture = ScheduleStore.Command(connection, "SELECT least(settlement_data.futures_margin_selected_authority($1,$2,$3::jsonb),settlement_data.futures_margin_preview_authority($1))", catalog, kind, body.GetRawText());
+        var until = new DateTimeOffset((DateTime)(await capture.ExecuteScalarAsync(ct))!);
+        database.RegisterCommitAdmission(connection, new LifecycleReadAdmission(catalog, until));
         // Receipt replay precedes the mutable source. Its first native result
         // still reauthorizes every retained reference on the owned final fence.
-        await using var status=ScheduleStore.Command(connection,"SELECT settlement_data.futures_margin_command_status($1,$2,$3,$4::jsonb)::text",catalog,body.Id("operationId"),kind,body.GetRawText());
-        if(await status.ExecuteScalarAsync(ct) is string recorded)
+        await using var status = ScheduleStore.Command(connection, "SELECT settlement_data.futures_margin_command_status($1,$2,$3,$4::jsonb)::text", catalog, body.Id("operationId"), kind, body.GetRawText());
+        if (await status.ExecuteScalarAsync(ct) is string recorded)
         {
-            var replay=new FuturesMarginWrite(catalog,body.Id("operationId"),kind,body.Clone(),until,JsonSerializer.Deserialize<JsonElement>(recorded));
-            database.RegisterCommitAdmission(connection,replay);return replay;
+            var replay = new FuturesMarginWrite(catalog, body.Id("operationId"), kind, body.Clone(), until, JsonSerializer.Deserialize<JsonElement>(recorded));
+            database.RegisterCommitAdmission(connection, replay); return replay;
         }
         requireSource();
-        await LifecycleNative.Source(connection,database,context,ct);
-        var result=policy?await FuturesMarginCommands.SavePolicy(connection,catalog,body,ct):await FuturesMarginCommands.Adopt(connection,catalog,body,ct);
-        var pending=result with{AuthorityUntil=until<result.AuthorityUntil?until:result.AuthorityUntil};
-        database.RegisterCommitAdmission(connection,pending);return pending;
+        await LifecycleNative.Source(connection, database, context, ct);
+        var result = policy ? await FuturesMarginCommands.SavePolicy(connection, catalog, body, ct) : await FuturesMarginCommands.Adopt(connection, catalog, body, ct);
+        var pending = result with { AuthorityUntil = until < result.AuthorityUntil ? until : result.AuthorityUntil };
+        database.RegisterCommitAdmission(connection, pending); return pending;
     }
 }

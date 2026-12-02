@@ -11,7 +11,14 @@ internal sealed partial class CurveMarkEditorStore
 
     private static JsonElement Command(CurveMarkEditorBatch batch) => JsonSerializer.SerializeToElement(new
     {
-        batch.Policy, batch.OwnerId, batch.OperationId, batch.Kind, batch.Source, batch.Context.SnapshotId, batch.Reason, batch.Changes
+        batch.Policy,
+        batch.OwnerId,
+        batch.OperationId,
+        batch.Kind,
+        batch.Source,
+        batch.Context.SnapshotId,
+        batch.Reason,
+        batch.Changes
     }, Json);
 
     private async Task<Recovered?> Recover(NpgsqlConnection c, CurveMarkEditorStatusRequest identity, bool writing,

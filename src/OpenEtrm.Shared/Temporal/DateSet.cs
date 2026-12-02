@@ -46,8 +46,12 @@ public sealed class DateSet : IEquatable<DateSet>
         if (From != other.From || To != other.To)
             throw new TemporalException("date_coverage", "Set composition requires identical known coverage.");
         if (Equals(other)) return operation == SetOperation.Except ? new(From, To, []) : this;
-        var result = new List<int>(operation switch {
-            SetOperation.Union => checked(Count + other.Count), SetOperation.Intersect => Math.Min(Count, other.Count), _ => Count });
+        var result = new List<int>(operation switch
+        {
+            SetOperation.Union => checked(Count + other.Count),
+            SetOperation.Intersect => Math.Min(Count, other.Count),
+            _ => Count
+        });
         var i = 0; var j = 0;
         while (i < Count && j < other.Count)
         {

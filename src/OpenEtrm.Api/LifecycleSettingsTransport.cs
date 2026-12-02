@@ -9,7 +9,7 @@ namespace OpenEtrm.Api;
 // structural integers become JSON numbers in the lifecycle presentation contract.
 internal static class LifecycleSettingsTransport
 {
-    internal static ImmutableArray<JsonElement> Integers(ImmutableArray<JsonElement> rows,params string[] fields)=>
+    internal static ImmutableArray<JsonElement> Integers(ImmutableArray<JsonElement> rows, params string[] fields) =>
         [..rows.Select(row=>
         {
             var values=row.EnumerateObject().ToDictionary(p=>p.Name,p=>p.Value.Clone(),StringComparer.Ordinal);
@@ -23,5 +23,5 @@ internal static class LifecycleSettingsTransport
             }
             return JsonSerializer.SerializeToElement(values,LifecycleNative.Json);
         })];
-    private static MarketDataException Invalid()=>new("lifecycle_settings_metadata","The native lifecycle settings did not retain complete integer version metadata.");
+    private static MarketDataException Invalid() => new("lifecycle_settings_metadata", "The native lifecycle settings did not retain complete integer version metadata.");
 }

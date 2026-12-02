@@ -17,7 +17,7 @@ public sealed record QuantityPart
     public QuantityPart(QuantityPartKind kind, SignedRatio lower, SignedRatio? upper)
     {
         if (!Enum.IsDefined(kind) || lower.Denominator <= 0 || lower.Numerator < 0 ||
-            upper is {} limit && (limit.Denominator <= 0 || limit.CompareTo(lower) <= 0) ||
+            upper is { } limit && (limit.Denominator <= 0 || limit.CompareTo(lower) <= 0) ||
             kind == QuantityPartKind.Shortfall && upper is not null)
             throw new MarketDataException("quantity_part", "Select nonnegative exact levels, an increasing band or a shortfall with no upper level.");
         Kind = kind; Lower = lower; Upper = upper;
@@ -35,7 +35,7 @@ public sealed record QuantityPart
         var lower = Lower * baseQuantity;
         var amount = Kind == QuantityPartKind.Shortfall ? lower - dayQuantity : dayQuantity - lower;
         if (amount.Numerator < 0) return SignedRatio.Zero;
-        if (Upper is {} upper)
+        if (Upper is { } upper)
         {
             var width = (upper - Lower) * baseQuantity;
             if (amount.CompareTo(width) > 0) return width;

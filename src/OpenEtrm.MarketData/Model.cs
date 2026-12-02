@@ -50,14 +50,14 @@ public sealed record MarketContract(
 
 // Resolved from the exact dated series/product/milestone reference links. This
 // preserves the authoritative specification when constructing an in-memory model.
-public sealed record FuturesLotResolution(Quantity Quantity,ExactDecimal Factor,string Implementation);
-public sealed record FuturesBasisSettlement(ReferenceKey Index,ReferenceKey BenchmarkSeries,string Implementation);
+public sealed record FuturesLotResolution(Quantity Quantity, ExactDecimal Factor, string Implementation);
+public sealed record FuturesBasisSettlement(ReferenceKey Index, ReferenceKey BenchmarkSeries, string Implementation);
 public sealed record FuturesSeriesSpecification(
     ReferenceKey Key, ReferenceKey QuoteQuantity, ReferenceKey Currency,
     ExactDecimal Multiplier, ExactDecimal TradingTick, ReferenceKey Location,
     ReferenceKey DeliveryProfile, DateOnly DeliveryFrom, DateOnly DeliveryTo,
     DateTimeOffset LastTradingAt, ReferenceKey LotQuantity,
-    ExactDecimal ContractSize, LotBasis LotBasis, DateTimeOffset? FirstTradingAt, string SettlementMethod,FuturesLotResolution? LotResolution=null,FuturesBasisSettlement? BasisSettlement=null);
+    ExactDecimal ContractSize, LotBasis LotBasis, DateTimeOffset? FirstTradingAt, string SettlementMethod, FuturesLotResolution? LotResolution = null, FuturesBasisSettlement? BasisSettlement = null);
 
 // A listed option on an exact futures series; the series key is its identity.
 // Multiplier converts one unit of the option price into currency per contract,
@@ -133,11 +133,11 @@ public sealed record MarketKnowledge
 {
     public Guid ContextId { get; }
     public DateTimeOffset KnownAt { get; }
-    public MarketKnowledge(Guid contextId,DateTimeOffset knownAt)
+    public MarketKnowledge(Guid contextId, DateTimeOffset knownAt)
     {
-        if(contextId==Guid.Empty||!Trading.TradingInstant.IsSupported(knownAt))
-            throw new MarketDataException("market_knowledge_context","Supply a resolved knowledge identity and exact UTC cutoff.");
-        ContextId=contextId;KnownAt=knownAt;
+        if (contextId == Guid.Empty || !Trading.TradingInstant.IsSupported(knownAt))
+            throw new MarketDataException("market_knowledge_context", "Supply a resolved knowledge identity and exact UTC cutoff.");
+        ContextId = contextId; KnownAt = knownAt;
     }
 }
 
@@ -150,7 +150,7 @@ public sealed record MarketSnapshot(
 {
     [System.Text.Json.Serialization.JsonInclude]
     public MarketKnowledge? Knowledge { get; private init; }
-    public MarketSnapshot WithKnowledge(Guid contextId,DateTimeOffset knownAt)=>this with{Knowledge=new(contextId,knownAt)};
+    public MarketSnapshot WithKnowledge(Guid contextId, DateTimeOffset knownAt) => this with { Knowledge = new(contextId, knownAt) };
     public bool HasCoherentSelections() => !Selections.IsDefault &&
         Selections.All(s => s is not null && s.Observation is not null) &&
         Selections.Select(s => s.Input).Distinct().Count() == Selections.Length &&
@@ -158,7 +158,7 @@ public sealed record MarketSnapshot(
 
     public bool HasSameInputs(MarketSnapshot? other) => other is not null &&
         Id == other.Id && Definitions == other.Definitions && ValuationAt == other.ValuationAt && MarketCutoff == other.MarketCutoff &&
-        SelectionPolicy == other.SelectionPolicy && Knowledge==other.Knowledge && !Selections.IsDefault && !other.Selections.IsDefault &&
+        SelectionPolicy == other.SelectionPolicy && Knowledge == other.Knowledge && !Selections.IsDefault && !other.Selections.IsDefault &&
         Selections.Length == other.Selections.Length && (ReferenceEquals(this, other) || Selections.ToHashSet().SetEquals(other.Selections));
 }
 
@@ -196,45 +196,45 @@ public sealed record CurveBuild
     internal Calculation.ConnectedCurveExport Compiled { get; }
     internal ImmutableArray<CurveRequest> Requests { get; }
     private readonly Lazy<Calculation.ConnectedValuation> valuation;
-    private readonly Lazy<ImmutableDictionary<CurveRequest,Calculation.CurvePointKey>> pricingBindings;
+    private readonly Lazy<ImmutableDictionary<CurveRequest, Calculation.CurvePointKey>> pricingBindings;
     private readonly Lazy<Trading.PreparedValuationEnvironment> pricing;
-    internal Trading.PreparedValuationEnvironment Pricing=>pricing.Value;
-    internal Calculation.ConnectedValuation Connected=>valuation.Value;
-    internal ImmutableDictionary<CurveRequest,Calculation.CurvePointKey> PricingBindings=>pricingBindings.Value;
+    internal Trading.PreparedValuationEnvironment Pricing => pricing.Value;
+    internal Calculation.ConnectedValuation Connected => valuation.Value;
+    internal ImmutableDictionary<CurveRequest, Calculation.CurvePointKey> PricingBindings => pricingBindings.Value;
     // Native interval consumers see prices from the same shared graph as ordinary
     // sides. No quote overlay is reconstructed and no new market inputs are read.
     internal CurveBuild BindConnected(Calculation.ConnectedValuation connected,
-        ImmutableDictionary<CurveRequest,Calculation.CurvePointKey> bindings,CancellationToken cancellation)
+        ImmutableDictionary<CurveRequest, Calculation.CurvePointKey> bindings, CancellationToken cancellation)
     {
-        var graph=connected.Scenario;
-        if(!Snapshot.HasSameInputs(connected.Snapshot))throw new MarketDataException("ppa_context","Connected interval prices require the same pinned snapshot.");
-        var values=Values.Where(value=>bindings.ContainsKey(value.Request)).Select(value=>
+        var graph = connected.Scenario;
+        if (!Snapshot.HasSameInputs(connected.Snapshot)) throw new MarketDataException("ppa_context", "Connected interval prices require the same pinned snapshot.");
+        var values = Values.Where(value => bindings.ContainsKey(value.Request)).Select(value =>
         {
             cancellation.ThrowIfCancellationRequested();
-            if(!bindings.TryGetValue(value.Request,out var point))
-                throw new MarketDataException("risk_dependency","Every interval price dependency requires its exact connected binding.");
-            var price=graph.Price(point,cancellation).ToUnitPriceExact();
-            if(price.Unit!=value.Price.Unit)throw new MarketDataException("ppa_context","Connected interval prices must retain their exact native units.");
-            return price==value.Price?value:new BuiltValue(value.Request,Model.QuoteFor(value.Request),price,value.Lineage);
+            if (!bindings.TryGetValue(value.Request, out var point))
+                throw new MarketDataException("risk_dependency", "Every interval price dependency requires its exact connected binding.");
+            var price = graph.Price(point, cancellation).ToUnitPriceExact();
+            if (price.Unit != value.Price.Unit) throw new MarketDataException("ppa_context", "Connected interval prices must retain their exact native units.");
+            return price == value.Price ? value : new BuiltValue(value.Request, Model.QuoteFor(value.Request), price, value.Lineage);
         }).ToImmutableArray();
-        var byRequest=values.ToDictionary(v=>v.Request);
-        var evaluations=Evaluations.Where(e=>byRequest.ContainsKey(e.Result.Request)).Select(e=>e with{Result=byRequest[e.Result.Request]}).ToImmutableArray();
-        return new(Model,Snapshot,NumericalPolicy,values,SelectedInputs,0,evaluations,graph,Compiled,[..values.Select(v=>v.Request)],null,connected:connected,connectedBindings:bindings);
+        var byRequest = values.ToDictionary(v => v.Request);
+        var evaluations = Evaluations.Where(e => byRequest.ContainsKey(e.Result.Request)).Select(e => e with { Result = byRequest[e.Result.Request] }).ToImmutableArray();
+        return new(Model, Snapshot, NumericalPolicy, values, SelectedInputs, 0, evaluations, graph, Compiled, [.. values.Select(v => v.Request)], null, connected: connected, connectedBindings: bindings);
     }
 
-    internal CurveBuild(CurveModel model,MarketSnapshot snapshot,string numericalPolicy,ImmutableArray<BuiltValue> values,
-        ImmutableDictionary<InputKey, SelectedObservation> selectedInputs,int evaluatedConstituents,ImmutableArray<CurveEvaluation> evaluations,
-        Calculation.ConnectedScenario graph,Calculation.ConnectedCurveExport compiled,ImmutableArray<CurveRequest> requests,CurveBuild? parent,
-        int reusedConstituents=0,Risk.QuoteShock? shock=null,
-        Risk.QuoteScenario? scenario=null,Calculation.ConnectedValuation? connected=null,ImmutableDictionary<CurveRequest,Calculation.CurvePointKey>? connectedBindings=null)
+    internal CurveBuild(CurveModel model, MarketSnapshot snapshot, string numericalPolicy, ImmutableArray<BuiltValue> values,
+        ImmutableDictionary<InputKey, SelectedObservation> selectedInputs, int evaluatedConstituents, ImmutableArray<CurveEvaluation> evaluations,
+        Calculation.ConnectedScenario graph, Calculation.ConnectedCurveExport compiled, ImmutableArray<CurveRequest> requests, CurveBuild? parent,
+        int reusedConstituents = 0, Risk.QuoteShock? shock = null,
+        Risk.QuoteScenario? scenario = null, Calculation.ConnectedValuation? connected = null, ImmutableDictionary<CurveRequest, Calculation.CurvePointKey>? connectedBindings = null)
     {
-        Model=model; Snapshot=snapshot; NumericalPolicy=numericalPolicy; Values=values; SelectedInputs=selectedInputs;
-        EvaluatedConstituents=evaluatedConstituents; Evaluations=evaluations;
-        ReusedConstituents=reusedConstituents; Shock=shock; Scenario=scenario??Risk.QuoteScenario.Base(snapshot);
-        Graph=graph;Compiled=compiled;Requests=requests;
-        valuation=new(()=>connected??(parent is null?Calculation.ConnectedValuation.Prepare(Graph,Snapshot):parent.valuation.Value.WithScenario(Graph)));
-        pricingBindings=new(()=>parent?.PricingBindings??connectedBindings??requests.ToImmutableDictionary(r=>r,r=>compiled.Points[(r,InputUse.Variable)]));
-        pricing=new(()=>parent is null?valuation.Value.Market(PricingBindings,this,default,this):
-            Calculation.ConnectedValuation.WithScenario(parent.Pricing,valuation.Value,this));
+        Model = model; Snapshot = snapshot; NumericalPolicy = numericalPolicy; Values = values; SelectedInputs = selectedInputs;
+        EvaluatedConstituents = evaluatedConstituents; Evaluations = evaluations;
+        ReusedConstituents = reusedConstituents; Shock = shock; Scenario = scenario ?? Risk.QuoteScenario.Base(snapshot);
+        Graph = graph; Compiled = compiled; Requests = requests;
+        valuation = new(() => connected ?? (parent is null ? Calculation.ConnectedValuation.Prepare(Graph, Snapshot) : parent.valuation.Value.WithScenario(Graph)));
+        pricingBindings = new(() => parent?.PricingBindings ?? connectedBindings ?? requests.ToImmutableDictionary(r => r, r => compiled.Points[(r, InputUse.Variable)]));
+        pricing = new(() => parent is null ? valuation.Value.Market(PricingBindings, this, default, this) :
+            Calculation.ConnectedValuation.WithScenario(parent.Pricing, valuation.Value, this));
     }
 }

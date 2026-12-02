@@ -67,26 +67,53 @@ public sealed class GasPaymentStore(PreviewDatabase database)
         string? Recorded(Guid binding, JsonElement o) => paid[binding].GetValueOrDefault((Int(o, "slot"), Int(o, "occurrence")));
         return new
         {
-            body.TradeId, body.BindingId, expectedRevision = Int(data, "revision"), bindings = Int(data, "bindings"),
-            coverageFrom = data.OptionalText("coverageFrom"), coverageTo = data.OptionalText("coverageTo"),
+            body.TradeId,
+            body.BindingId,
+            expectedRevision = Int(data, "revision"),
+            bindings = Int(data, "bindings"),
+            coverageFrom = data.OptionalText("coverageFrom"),
+            coverageTo = data.OptionalText("coverageTo"),
             occurrences = data.GetProperty("occurrences").EnumerateArray().Select(o => new
             {
-                slot = Int(o, "slot"), code = o.Text("code"), role = o.Text("role"), occurrence = Int(o, "occurrence"),
-                deliveryFrom = o.Text("delivery_from"), deliveryTo = o.Text("delivery_to"), paymentAt = o.GetProperty("payment_at"),
-                currency = o.Text("currency"), minorUnits = Int(o, "minor_units"), recorded = Recorded(body.BindingId, o),
-                heldFrom = o.Text("held_from"), heldTo = o.Text("held_to"), heldDays = Int(o, "held_days"),
+                slot = Int(o, "slot"),
+                code = o.Text("code"),
+                role = o.Text("role"),
+                occurrence = Int(o, "occurrence"),
+                deliveryFrom = o.Text("delivery_from"),
+                deliveryTo = o.Text("delivery_to"),
+                paymentAt = o.GetProperty("payment_at"),
+                currency = o.Text("currency"),
+                minorUnits = Int(o, "minor_units"),
+                recorded = Recorded(body.BindingId, o),
+                heldFrom = o.Text("held_from"),
+                heldTo = o.Text("held_to"),
+                heldDays = Int(o, "held_days"),
                 crossing = o.GetProperty("crossing").EnumerateArray().Select(x => new
                 {
-                    bindingId = x.Id("binding"), coverageFrom = x.OptionalText("coverage_from"), coverageTo = x.OptionalText("coverage_to"),
-                    slot = Int(x, "slot"), occurrence = Int(x, "occurrence"), deliveryFrom = x.Text("delivery_from"), deliveryTo = x.Text("delivery_to"),
-                    heldFrom = x.Text("held_from"), heldTo = x.Text("held_to"), heldDays = Int(x, "held_days"),
-                    currency = x.Text("currency"), minorUnits = Int(x, "minor_units"), recorded = Recorded(x.Id("binding"), x)
+                    bindingId = x.Id("binding"),
+                    coverageFrom = x.OptionalText("coverage_from"),
+                    coverageTo = x.OptionalText("coverage_to"),
+                    slot = Int(x, "slot"),
+                    occurrence = Int(x, "occurrence"),
+                    deliveryFrom = x.Text("delivery_from"),
+                    deliveryTo = x.Text("delivery_to"),
+                    heldFrom = x.Text("held_from"),
+                    heldTo = x.Text("held_to"),
+                    heldDays = Int(x, "held_days"),
+                    currency = x.Text("currency"),
+                    minorUnits = Int(x, "minor_units"),
+                    recorded = Recorded(x.Id("binding"), x)
                 })
             }),
             payments = payments.Select(p => new
             {
-                paymentId = p.Id("paymentId"), slot = Int(p, "slot"), businessKey = p.Text("businessKey"), revision = Int(p, "revision"), paidAt = p.GetProperty("paidAt"),
-                currency = p.Text("currency"), amount = p.Text("amount"),
+                paymentId = p.Id("paymentId"),
+                slot = Int(p, "slot"),
+                businessKey = p.Text("businessKey"),
+                revision = Int(p, "revision"),
+                paidAt = p.GetProperty("paidAt"),
+                currency = p.Text("currency"),
+                amount = p.Text("amount"),
                 allocations = p.GetProperty("allocations").EnumerateArray().Select(a => new { occurrence = Int(a, "occurrence"), amount = a.Text("amount") })
             }),
             canWrite = await new GasDailyQuantities(database).RecordRefusal(c, working, ct) is null
@@ -181,9 +208,15 @@ public sealed class GasPaymentStore(PreviewDatabase database)
     // The payload the database operation receives: exactly its own members.
     static string Payload(GasPaymentRecordRequest body) => new JsonObject
     {
-        ["operationId"] = body.OperationId.ToString(), ["tradeId"] = body.TradeId.ToString(), ["bindingId"] = body.BindingId.ToString(),
-        ["expectedRevision"] = body.ExpectedRevision, ["slot"] = body.Slot, ["businessKey"] = body.BusinessKey, ["paidAt"] = body.PaidAt,
-        ["currency"] = body.Currency, ["amount"] = body.Amount,
+        ["operationId"] = body.OperationId.ToString(),
+        ["tradeId"] = body.TradeId.ToString(),
+        ["bindingId"] = body.BindingId.ToString(),
+        ["expectedRevision"] = body.ExpectedRevision,
+        ["slot"] = body.Slot,
+        ["businessKey"] = body.BusinessKey,
+        ["paidAt"] = body.PaidAt,
+        ["currency"] = body.Currency,
+        ["amount"] = body.Amount,
         ["allocations"] = new JsonArray([.. (body.Allocations.IsDefault ? [] : body.Allocations).Select(a => (JsonNode)new JsonObject { ["occurrence"] = a.Occurrence, ["amount"] = a.Amount })])
     }.ToJsonString();
 
@@ -204,8 +237,12 @@ public sealed class GasPaymentStore(PreviewDatabase database)
         var result = JsonSerializer.Deserialize<JsonElement>((string)(await q.ExecuteScalarAsync(ct))!);
         return JsonSerializer.SerializeToElement(new
         {
-            operationId = result.Id("operationId"), tradeId = result.Id("tradeId"), bindingId = body.BindingId, paymentId = result.Id("paymentId"),
-            revision = int.Parse(result.Text("revision"), CultureInfo.InvariantCulture), previousId = result.OptionalId("previousId")
+            operationId = result.Id("operationId"),
+            tradeId = result.Id("tradeId"),
+            bindingId = body.BindingId,
+            paymentId = result.Id("paymentId"),
+            revision = int.Parse(result.Text("revision"), CultureInfo.InvariantCulture),
+            previousId = result.OptionalId("previousId")
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 

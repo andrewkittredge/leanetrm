@@ -46,14 +46,14 @@ public static class SwapObservationCompatibility
     }
 
     public static ImmutableArray<SwapObservationMode> SupportedSamplings(PreviewData data, JsonElement curve)
-        =>SupportedSamplings(data,curve,PriceSettlementSelection.CurveTarget(References(data,curve).Index));
+        => SupportedSamplings(data, curve, PriceSettlementSelection.CurveTarget(References(data, curve).Index));
 
-    public static ImmutableArray<SwapObservationMode> SupportedSamplings(PreviewData data,JsonElement curve,PriceSettlementSelection settlement)
+    public static ImmutableArray<SwapObservationMode> SupportedSamplings(PreviewData data, JsonElement curve, PriceSettlementSelection settlement)
     {
-        var references=References(data,curve);
-        if(references.Index!=settlement.CurveTargetIndex)
-            throw Error("swap_definition","The settlement selection must retain the projection curve's exact target.");
-        var index=settlement.SelectedIndex;var quote=references.Quote;
+        var references = References(data, curve);
+        if (references.Index != settlement.CurveTargetIndex)
+            throw Error("swap_definition", "The settlement selection must retain the projection curve's exact target.");
+        var index = settlement.SelectedIndex; var quote = references.Quote;
         var periods = data.Definitions["index_fixing_observations"].Where(row => row.Text("index_code") == index.Code)
             .ToLookup(row => (DateWorkspace.Date(row.Text("observation_from")), DateWorkspace.Date(row.Text("observation_to"))));
         var projections = CurveContracts(data, curve).GroupBy(contract => (contract.DeliveryFrom, contract.DeliveryTo))
@@ -75,7 +75,7 @@ public static class SwapObservationCompatibility
         var references = References(data, curve);
         if (references.Index != settlement.CurveTargetIndex || references.Quote != quote)
             throw Error("swap_definition", "The observation index, quote and projection must use the selected exact references.");
-        ValidateConvention(data, curve, settlement,averaging, calendar, custom);
+        ValidateConvention(data, curve, settlement, averaging, calendar, custom);
         var plan = FloatingObservationPlan.Generate(from, to, averaging, quote, calendar, quantities);
         var referencesForPlan = Bind(data, curve, settlement, quote, plan.Observations);
         return new(plan, referencesForPlan.Projections, referencesForPlan.Fixings, calendar);
@@ -84,36 +84,36 @@ public static class SwapObservationCompatibility
     public static PlannedSideObservationReferences PreviewReferences(PreviewData data, JsonElement curve,
         ReferenceKey index, QuoteSpecification quote, DateOnly from, DateOnly to, FloatingAveraging averaging,
         SwapObservationCalendar? calendar, CustomCurveProjectionBinding? custom = null)
-        =>PreviewReferences(data,curve,PriceSettlementSelection.CurveTarget(index),quote,from,to,averaging,calendar,custom);
+        => PreviewReferences(data, curve, PriceSettlementSelection.CurveTarget(index), quote, from, to, averaging, calendar, custom);
 
-    public static PlannedSideObservationReferences PreviewReferences(PreviewData data,JsonElement curve,
-        PriceSettlementSelection settlement,QuoteSpecification quote,DateOnly from,DateOnly to,FloatingAveraging averaging,
-        SwapObservationCalendar? calendar,CustomCurveProjectionBinding? custom=null)
+    public static PlannedSideObservationReferences PreviewReferences(PreviewData data, JsonElement curve,
+        PriceSettlementSelection settlement, QuoteSpecification quote, DateOnly from, DateOnly to, FloatingAveraging averaging,
+        SwapObservationCalendar? calendar, CustomCurveProjectionBinding? custom = null)
     {
         var references = References(data, curve);
         if (references.Index != settlement.CurveTargetIndex || references.Quote != quote)
             throw Error("swap_definition", "The observation index, quote and projection must use the selected exact references.");
-        ValidateConvention(data, curve,settlement, averaging, calendar, custom);
+        ValidateConvention(data, curve, settlement, averaging, calendar, custom);
         // These are required input coordinates, not a priced quantity-weighted plan.
         // No placeholder quantities or inferred financial weights are introduced.
         var observations = FloatingObservationPlan.RequiredObservations(from, to, averaging, quote, calendar);
         return Bind(data, curve, settlement, quote, observations);
     }
 
-    private static void ValidateConvention(PreviewData data, JsonElement curve,PriceSettlementSelection settlement,FloatingAveraging averaging,
+    private static void ValidateConvention(PreviewData data, JsonElement curve, PriceSettlementSelection settlement, FloatingAveraging averaging,
         SwapObservationCalendar? calendar, CustomCurveProjectionBinding? custom)
     {
         var mode = Mode(averaging);
-        if(settlement.Mode==PriceSettlementMode.Override&&custom is not null)
-            throw Error("price_settlement_selection","An override projects only from the declared curve's forward marks, with unmodelled basis.");
+        if (settlement.Mode == PriceSettlementMode.Override && custom is not null)
+            throw Error("price_settlement_selection", "An override projects only from the declared curve's forward marks, with unmodelled basis.");
         if (custom is not null && averaging is not (FloatingAveraging.MonthlyIndexPrice or FloatingAveraging.CalendarDayArithmetic))
             throw Error("swap_custom_projection_averaging", "This observation convention has no qualified custom-curve projection mapping.");
         if (custom is not null && (custom.Implementation != CustomCurveProjectionBinding.SupportedImplementation ||
             custom.CatalogId != data.DefinitionRevision.CatalogId ||
-            (averaging == FloatingAveraging.MonthlyIndexPrice ? custom.Selection is not(CustomCurveProjectionBinding.SupportedSelection or CustomCurveProjectionBinding.ContainingDeliverySelection) :
-                custom.Selection is not(CustomCurveProjectionBinding.DeliverySelection or CustomCurveProjectionBinding.ContainingDeliverySelection))))
+            (averaging == FloatingAveraging.MonthlyIndexPrice ? custom.Selection is not (CustomCurveProjectionBinding.SupportedSelection or CustomCurveProjectionBinding.ContainingDeliverySelection) :
+                custom.Selection is not (CustomCurveProjectionBinding.DeliverySelection or CustomCurveProjectionBinding.ContainingDeliverySelection))))
             throw Error("custom_projection", "Select the qualified custom-curve mapping for this observation convention.");
-        if (!SupportedSamplings(data, curve,settlement).Any(candidate => candidate.Averaging == averaging))
+        if (!SupportedSamplings(data, curve, settlement).Any(candidate => candidate.Averaging == averaging))
             throw Error("index_fixing_cadence", "The selected index has no qualified published observations at the required period or cadence.");
         if (mode.RequiresObservationCalendar != (calendar is not null))
             throw Error("swap_observation_calendar", "Select an exact observation calendar only for a calendar-based observation convention.");

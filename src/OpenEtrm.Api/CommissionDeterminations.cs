@@ -78,8 +78,13 @@ internal static class CommissionDeterminations
             var result = ExecutionCommission.Determine(row, new CommissionExecution(tradeDate, lots, Optional("positionEffect"), notional));
             managed.Add(new
             {
-                kind, status = result.Status, reason = result.Reason, rowId = result.Row?.Id, rowRevision = result.Row?.Revision,
-                exactAmount = result.ExactAmount?.Amount.ToString(), amount = result.Amount?.Amount.ToString(),
+                kind,
+                status = result.Status,
+                reason = result.Reason,
+                rowId = result.Row?.Id,
+                rowRevision = result.Row?.Revision,
+                exactAmount = result.ExactAmount?.Amount.ToString(),
+                amount = result.Amount?.Amount.ToString(),
                 paymentDate = result.PaymentDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             });
         }

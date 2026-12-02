@@ -13,7 +13,7 @@ public sealed record AssessmentPublicationTime
     public AssessmentPublicationTime(ReferenceKey clock, string rules, string fingerprint, TimeOnly time)
     {
         Money.RequireKey(clock);
-        if(time.Ticks % TimeSpan.TicksPerMinute != 0) throw AssessmentPriceLookup.Invalid();
+        if (time.Ticks % TimeSpan.TicksPerMinute != 0) throw AssessmentPriceLookup.Invalid();
         captured = PowerClock.Restore(rules, fingerprint);
         Clock = clock; Rules = rules; Fingerprint = fingerprint; Minute = time.Hour * 60 + time.Minute;
     }
@@ -30,9 +30,9 @@ public sealed record AssessmentPriceLookup
     [IdentityField] public ContractObservationLookup Forecast { get; }
     public AssessmentPriceLookup(ContractObservationLookup assessment, ContractObservationLookup forecast, string implementation)
     {
-        if(assessment is null || forecast is null || implementation != Implementation) throw Invalid();
+        if (assessment is null || forecast is null || implementation != Implementation) throw Invalid();
         assessment.Validate(); forecast.Validate();
-        if(assessment.Quote != forecast.Quote || assessment.Observation != forecast.Observation ||
+        if (assessment.Quote != forecast.Quote || assessment.Observation != forecast.Observation ||
             assessment.Contract.Kind != ContractKind.Forward || forecast.Contract.Kind != ContractKind.Forward ||
             assessment.ExpiryPolicy != ContractObservationExpiry.RequireLive || forecast.ExpiryPolicy != ContractObservationExpiry.RequireLive)
             throw Invalid();
@@ -40,7 +40,7 @@ public sealed record AssessmentPriceLookup
     }
     public ContractObservationLookup Select(DateTimeOffset valuationAt)
     {
-        if(!TradingInstant.IsSupported(valuationAt)) throw Invalid();
+        if (!TradingInstant.IsSupported(valuationAt)) throw Invalid();
         return Assessment.FixingAt <= valuationAt ? Assessment : Forecast;
     }
     public CurveRequest? ProjectionAt(MarketSnapshot snapshot) =>

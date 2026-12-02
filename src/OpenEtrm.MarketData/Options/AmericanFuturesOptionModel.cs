@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.MarketData.Options;
 
@@ -99,7 +98,8 @@ public static class OptionNumericalPolicies
     //   curve's for a year, or 2% for a quarter (EuropeanFuturesOptionChecks).
     private static readonly OptionNumericalPolicy Black76V1 = new(
         Black76, OptionLattice.ClosedForm, 0, ActualOver365FixedInstant,
-        LatticeDecimal.Parse("0.01"), LatticeDecimal.Parse("3"), LatticeDecimal.Parse("0"), 30) { DiscountTolerance = LatticeDecimal.Parse("0.005") };
+        LatticeDecimal.Parse("0.01"), LatticeDecimal.Parse("3"), LatticeDecimal.Parse("0"), 30)
+    { DiscountTolerance = LatticeDecimal.Parse("0.005") };
 
     public static OptionNumericalPolicy Require(string id) => id switch
     {
@@ -142,12 +142,12 @@ public static class AmericanFuturesOptionModel
 
     internal static InductionResult<FuturesOptionState> Solve(FuturesOptionTerms terms, LatticeDecimal futures, LatticeDecimal volatility,
         LatticeDecimal discountToExpiry, DateTimeOffset valuationAt, OptionNumericalPolicy policy, bool recordDecisions, CancellationToken ct)
-        => SolveReference(terms,CreateLattice(terms,futures,volatility,discountToExpiry,valuationAt,policy),recordDecisions,ct);
+        => SolveReference(terms, CreateLattice(terms, futures, volatility, discountToExpiry, valuationAt, policy), recordDecisions, ct);
 
     // Composite contracts retain this exact selected reference process and its
     // stopping decisions rather than recreating a second approximation.
-    internal static ILattice CreateLattice(FuturesOptionTerms terms,LatticeDecimal futures,LatticeDecimal volatility,
-        LatticeDecimal discountToExpiry,DateTimeOffset valuationAt,OptionNumericalPolicy policy)
+    internal static ILattice CreateLattice(FuturesOptionTerms terms, LatticeDecimal futures, LatticeDecimal volatility,
+        LatticeDecimal discountToExpiry, DateTimeOffset valuationAt, OptionNumericalPolicy policy)
     {
         var years = ValidateInputs(terms, futures, discountToExpiry, valuationAt, policy);
         RequirePositive(volatility, "volatility");
@@ -156,8 +156,8 @@ public static class AmericanFuturesOptionModel
             ? new StrikeCentredLattice(futures, strike, volatility, years, discountToExpiry, policy.Steps)
             : new FuturesLattice(futures, volatility, years, discountToExpiry, policy.Steps);
     }
-    internal static InductionResult<FuturesOptionState> SolveReference(FuturesOptionTerms terms,ILattice lattice,bool recordDecisions,CancellationToken ct)=>
-        BackwardInduction.Solve(lattice,new AmericanOption(terms.Right,LatticeDecimal.From(terms.Strike)),ct,recordDecisions);
+    internal static InductionResult<FuturesOptionState> SolveReference(FuturesOptionTerms terms, ILattice lattice, bool recordDecisions, CancellationToken ct) =>
+        BackwardInduction.Solve(lattice, new AmericanOption(terms.Right, LatticeDecimal.From(terms.Strike)), ct, recordDecisions);
 
     // The checks on everything but volatility, shared with the implied-volatility
     // solver so that both reject the same inputs with the same codes. Returns the
@@ -241,7 +241,7 @@ public static class AmericanFuturesOptionModel
     private sealed class FuturesLattice : ILattice
     {
         private readonly LatticeDecimal[] levels;
-        private readonly (int Node,LatticeDecimal Probability)[][] successors;
+        private readonly (int Node, LatticeDecimal Probability)[][] successors;
         private readonly LatticeDecimal discount;
 
         public FuturesLattice(LatticeDecimal futures, LatticeDecimal volatility, LatticeDecimal years, LatticeDecimal discountToExpiry, int steps)
@@ -254,8 +254,8 @@ public static class AmericanFuturesOptionModel
             var down = One - up;
             // A recombining node has the same successors at every step where it
             // occurs. These arrays belong only to this volatility's lattice.
-            successors=new (int Node,LatticeDecimal Probability)[steps][];
-            for(var node=0;node<steps;node++)successors[node]=[(node,up),(node+1,down)];
+            successors = new (int Node, LatticeDecimal Probability)[steps][];
+            for (var node = 0; node < steps; node++) successors[node] = [(node, up), (node + 1, down)];
             discount = (discountToExpiry.Ln() / Integer(steps)).Exp();
             levels = new LatticeDecimal[2 * steps + 1];
             for (var j = -steps; j <= steps; j++)
@@ -275,7 +275,7 @@ public static class AmericanFuturesOptionModel
     {
         private static readonly ImmutableArray<InductionDecision<FuturesOptionState>> Spent = [new("hold", Zero, FuturesOptionState.Exercised)];
         private static readonly InductionDecision<FuturesOptionState> Hold = new("hold", Zero, FuturesOptionState.Alive);
-        private static readonly ImmutableArray<InductionDecision<FuturesOptionState>> ZeroIntrinsic = [Hold,new("exercise",Zero,FuturesOptionState.Exercised)];
+        private static readonly ImmutableArray<InductionDecision<FuturesOptionState>> ZeroIntrinsic = [Hold, new("exercise", Zero, FuturesOptionState.Exercised)];
 
         public ImmutableArray<FuturesOptionState> States { get; } = [FuturesOptionState.Alive, FuturesOptionState.Exercised];
 
@@ -284,9 +284,9 @@ public static class AmericanFuturesOptionModel
 
         public ImmutableArray<InductionDecision<FuturesOptionState>> Decisions(int step, LatticeDecimal underlying, FuturesOptionState state)
         {
-            if(state==FuturesOptionState.Exercised)return Spent;
-            var intrinsic=Intrinsic(underlying);
-            return intrinsic==Zero?ZeroIntrinsic:[Hold,new("exercise",intrinsic,FuturesOptionState.Exercised)];
+            if (state == FuturesOptionState.Exercised) return Spent;
+            var intrinsic = Intrinsic(underlying);
+            return intrinsic == Zero ? ZeroIntrinsic : [Hold, new("exercise", intrinsic, FuturesOptionState.Exercised)];
         }
 
         private LatticeDecimal Intrinsic(LatticeDecimal underlying) =>

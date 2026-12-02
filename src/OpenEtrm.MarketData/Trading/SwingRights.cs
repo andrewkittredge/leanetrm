@@ -46,7 +46,7 @@ public static partial class SwingFeasibility
                 election.RevisionId == Guid.Empty || string.IsNullOrWhiteSpace(election.Evidence))
                 throw InvalidElection("Each election requires its retained day, holder, timely submission and effectiveness, revision and evidence.");
 
-            SignedRatio? quantity = election.Quantity is {} amount ? readQuantity(amount) : null;
+            SignedRatio? quantity = election.Quantity is { } amount ? readQuantity(amount) : null;
             if (!revisions.Add(election.RevisionId) || !seen.Add(election.Day))
                 throw InvalidElection("Supply one distinct selected election revision for each elected swing day.");
             if (election.EffectiveAt <= valuationAt)

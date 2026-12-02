@@ -36,7 +36,7 @@ public sealed record SavedPricePublicationOccurrence(Guid Id, PricePublicationOc
 public sealed record PricePublicationChoice(ReferenceKey Reference, string Name);
 public sealed record PricePublicationIndexChoice(ReferenceKey Key, ReferenceKey Commodity, ReferenceKey Location,
     ReferenceKey Quote, PriceUnit Unit, string Name)
-{public string UnitLabel{get;init;}="";public string CommodityName{get;init;}="";public string LocationName{get;init;}="";}
+{ public string UnitLabel { get; init; } = ""; public string CommodityName { get; init; } = ""; public string LocationName { get; init; } = ""; }
 public sealed record PricePublicationCatalog(Guid CatalogId, ReferenceRevision References, bool CanEdit, bool CanIngest,
     ImmutableArray<PricePublisher> Publishers, ImmutableArray<PricePublicationDefinition> Publications,
     ImmutableArray<PricePublicationChoice> Commodities, ImmutableArray<PricePublicationIndexChoice> Indices,
@@ -50,7 +50,7 @@ public static class PricePublications
 {
     public static void MapPricePublications(this RouteGroupBuilder api, PreviewDatabase database, CustomCurveOperation operation)
     {
-        api.MapGet("/price-publications", (Func<HttpContext,Task<IResult>>)((HttpContext context) => operation(context, "ReadMarketData", ContextVersions.CatalogueSnapshot(context.Request.Query),
+        api.MapGet("/price-publications", (Func<HttpContext, Task<IResult>>)((HttpContext context) => operation(context, "ReadMarketData", ContextVersions.CatalogueSnapshot(context.Request.Query),
             async (connection, pin, ct) => Results.Ok(await new PricePublicationStore(database).Catalog(connection, pin, ct)))));
         api.MapPost("/price-publications/save", (HttpContext context, PricePublicationSaveRequest request) =>
             operation(context, "WriteMarketDefinitions", request.SnapshotId,
@@ -58,15 +58,15 @@ public static class PricePublications
         api.MapPost("/price-publications/preview", (HttpContext context, PricePublicationPreviewRequest request) =>
             operation(context, "ReadMarketData", request.SnapshotId,
                 async (connection, pin, ct) => Results.Ok(await new PricePublicationStore(database).Preview(connection, request, ct))));
-        api.MapPost("/price-publications/power/preview",(HttpContext context,PowerPublicationPreviewRequest request)=>
-            operation(context,"ReadMarketData",request.SnapshotId,
-                async(connection,pin,ct)=>Results.Ok(await new PricePublicationStore(database).InspectPower(connection,pin,request,ct))));
-        api.MapGet("/price-publications/power/products",(HttpContext context,Guid? snapshotId)=>
-            operation(context,"ReadMarketData",snapshotId,
-                async(connection,pin,ct)=>Results.Ok(await new PricePublicationStore(database).PowerProducts(connection,pin,ct))));
-        api.MapPost("/price-publications/power/product-preview",(HttpContext context,PowerProductPreviewRequest request)=>
-            operation(context,"ReadMarketData",request.Capture?.SnapshotId,
-                async(connection,pin,ct)=>Results.Ok(await new PricePublicationStore(database).InspectPowerProduct(connection,pin,request,ct))));
+        api.MapPost("/price-publications/power/preview", (HttpContext context, PowerPublicationPreviewRequest request) =>
+            operation(context, "ReadMarketData", request.SnapshotId,
+                async (connection, pin, ct) => Results.Ok(await new PricePublicationStore(database).InspectPower(connection, pin, request, ct))));
+        api.MapGet("/price-publications/power/products", (HttpContext context, Guid? snapshotId) =>
+            operation(context, "ReadMarketData", snapshotId,
+                async (connection, pin, ct) => Results.Ok(await new PricePublicationStore(database).PowerProducts(connection, pin, ct))));
+        api.MapPost("/price-publications/power/product-preview", (HttpContext context, PowerProductPreviewRequest request) =>
+            operation(context, "ReadMarketData", request.Capture?.SnapshotId,
+                async (connection, pin, ct) => Results.Ok(await new PricePublicationStore(database).InspectPowerProduct(connection, pin, request, ct))));
         api.MapPost("/price-publications/occurrences/save", (HttpContext context, PricePublicationOccurrenceSaveRequest request) =>
             operation(context, "WriteMarketDefinitions", request.SnapshotId,
                 async (connection, pin, ct) => Results.Ok(await new PricePublicationStore(database).SaveOccurrence(connection, request, ct))));
@@ -76,18 +76,18 @@ public static class PricePublications
     }
 }
 
-public sealed class PublicationInstantConverter:JsonConverter<DateTimeOffset>
+public sealed class PublicationInstantConverter : JsonConverter<DateTimeOffset>
 {
-    public override DateTimeOffset Read(ref Utf8JsonReader reader,Type type,JsonSerializerOptions options)
+    public override DateTimeOffset Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
     {
-        if(reader.TokenType!=JsonTokenType.String||reader.GetString() is not {} text||text.EndsWith(".Z",StringComparison.Ordinal)||!DateTimeOffset.TryParseExact(text,
-            ["yyyy-MM-dd'T'HH:mm:ss'Z'","yyyy-MM-dd'T'HH:mm:ss.FFFFFF'Z'"],CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out var value))
+        if (reader.TokenType != JsonTokenType.String || reader.GetString() is not { } text || text.EndsWith(".Z", StringComparison.Ordinal) || !DateTimeOffset.TryParseExact(text,
+            ["yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ss.FFFFFF'Z'"], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var value))
             throw new JsonException("Supply an explicit UTC Z instant with at most six fractional digits.");
         return value;
     }
-    public override void Write(Utf8JsonWriter writer,DateTimeOffset value,JsonSerializerOptions options)
+    public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options)
     {
-        if(value.Offset!=TimeSpan.Zero||value.Ticks%10!=0)throw new JsonException("The instant requires exact UTC microseconds.");
-        writer.WriteStringValue(value.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'",CultureInfo.InvariantCulture));
+        if (value.Offset != TimeSpan.Zero || value.Ticks % 10 != 0) throw new JsonException("The instant requires exact UTC microseconds.");
+        writer.WriteStringValue(value.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", CultureInfo.InvariantCulture));
     }
 }

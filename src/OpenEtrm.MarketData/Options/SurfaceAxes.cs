@@ -32,8 +32,11 @@ public static class SurfaceAxes
         axes = [];
         if (surface?.ModelId != VolModels.QuadraticLogMoneyness ||
             // A fit states the policy of its product's exercise style: the rebuilt tree for American, the formula for European.
-            surface.PlotInputs is not { OptionPolicy: OptionNumericalPolicies.CoxRossRubinstein or OptionNumericalPolicies.Black76, AxisNumericalPolicy: NumericalPolicy,
-                NormalImplementation: NormalDistribution.ImplementationId } inputs || string.IsNullOrWhiteSpace(inputs.StrikeUnit) ||
+            surface.PlotInputs is not
+            {
+                OptionPolicy: OptionNumericalPolicies.CoxRossRubinstein or OptionNumericalPolicies.Black76, AxisNumericalPolicy: NumericalPolicy,
+                NormalImplementation: NormalDistribution.ImplementationId
+            } inputs || string.IsNullOrWhiteSpace(inputs.StrikeUnit) ||
             surface.StrikeAxis.IsDefault || surface.Expiries.IsDefault || surface.Series.IsDefault)
             return false;
 
@@ -71,7 +74,7 @@ public static class SurfaceAxes
                 throw new MarketDataException("vol_axis_points", "Points must be distinct; strikes positive and quick deltas strictly between zero and one.");
             values.Add(value);
         }
-        return [..(request.Axis == QuickDelta ? values.OrderDescending() : values.Order()).Select(v => Point(request.Axis, v))];
+        return [.. (request.Axis == QuickDelta ? values.OrderDescending() : values.Order()).Select(v => Point(request.Axis, v))];
     }
 
     public static VolSurfaceResult Project(VolSurfaceResult surface, SurfaceAxisRequest request)
@@ -84,7 +87,7 @@ public static class SurfaceAxes
             if (expiry.Status == "option_expired") return expiry with { Nodes = [] };
             var t = expiry.YearFraction!.Value;
             if (expiry.Status != "fitted") return expiry with { Nodes = [], TimeLabel = TimeLabel(t) };
-            return expiry with { TimeLabel = TimeLabel(t), Nodes = [..points.Select(p => Node(expiry, request.Axis!, p, model))] };
+            return expiry with { TimeLabel = TimeLabel(t), Nodes = [.. points.Select(p => Node(expiry, request.Axis!, p, model))] };
         }).ToImmutableArray();
         var byExpiry = expiries.ToDictionary(e => e.ExpiryAt);
         var series = surface.Series.Select(s =>
@@ -94,12 +97,16 @@ public static class SurfaceAxes
             // A listed series beyond the OTM fit's bounds never acquires extrapolated coordinates or a stalk.
             if (!Inside(e, k)) return s with { AxisValue = null };
             var sigma = model.Evaluate(e.Parameters!, k);
-            return s with { AxisValue = request.Axis switch
+            return s with
             {
-                Strike => LatticeDecimal.From(s.Series.Strike), LogMoneyness => k,
-                QuickDelta => QuickDeltaAt(k, sigma, e.YearFraction!.Value),
-                _ => throw new InvalidOperationException(),
-            }};
+                AxisValue = request.Axis switch
+                {
+                    Strike => LatticeDecimal.From(s.Series.Strike),
+                    LogMoneyness => k,
+                    QuickDelta => QuickDeltaAt(k, sigma, e.YearFraction!.Value),
+                    _ => throw new InvalidOperationException(),
+                }
+            };
         }).ToImmutableArray();
         var selected = axes.Single(a => a.Id == request.Axis);
         var vols = expiries.SelectMany(e => e.Nodes).Where(n => n.Covered).Select(n => n.Fitted!.Value)
@@ -110,11 +117,16 @@ public static class SurfaceAxes
             var value = vols.Min() + (vols.Max() - vols.Min()) * L(i.ToString(CultureInfo.InvariantCulture)) / L("5");
             return new SurfaceAxisPoint(value.ToString(), value, (value * L("100")).ToExact().ToString(new AmountFormat(2, CashTieRule.ToEven, false, false)));
         })];
-        return surface with { Expiries = expiries, Series = series, Projection = new(NumericalPolicy, NormalDistribution.ImplementationId, Tolerance, axes,
+        return surface with
+        {
+            Expiries = expiries,
+            Series = series,
+            Projection = new(NumericalPolicy, NormalDistribution.ImplementationId, Tolerance, axes,
             new(selected.Id, selected.Label, selected.Unit, points, selected.Reversed),
             new("option_year_fraction_v1", "Time to expiry", "years", [..expiries.Where(e => e.YearFraction is not null).Select(e =>
                 new SurfaceAxisPoint(e.ExpiryAt.ToString("O", CultureInfo.InvariantCulture), e.YearFraction!.Value, e.TimeLabel!))], false),
-            new("annualized_volatility_v1", "Volatility", "%", height, false)) };
+            new("annualized_volatility_v1", "Volatility", "%", height, false))
+        };
     }
 
     private static SurfaceAxisNode Node(SurfaceExpiry e, string axis, SurfaceAxisPoint p, IVolModel model)
@@ -131,8 +143,10 @@ public static class SurfaceAxes
         {
             k = axis switch
             {
-                Strike => (p.Value / e.Futures!.Value).Ln(), LogMoneyness => p.Value,
-                QuickDelta => DeltaRoot(e.Parameters!, e.YearFraction!.Value, p.Value), _ => null,
+                Strike => (p.Value / e.Futures!.Value).Ln(),
+                LogMoneyness => p.Value,
+                QuickDelta => DeltaRoot(e.Parameters!, e.YearFraction!.Value, p.Value),
+                _ => null,
             };
         }
         catch (MarketDataException error) when (error.Code is "numeric_range" or "numeric_division")

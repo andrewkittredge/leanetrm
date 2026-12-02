@@ -13,9 +13,9 @@ public sealed record FacilityQuantityBalance(Quantity Allocated, Quantity? Avail
 
     public FacilityQuantityBalance RequireAvailable()
     {
-        if(Available is null)throw Invalid();
-        if(Available.Amount.CompareTo(default)<0)
-            throw new MarketDataException("facility_quantity_overallocated","The allocations exceed the reported native quantity.");
+        if (Available is null) throw Invalid();
+        if (Available.Amount.CompareTo(default) < 0)
+            throw new MarketDataException("facility_quantity_overallocated", "The allocations exceed the reported native quantity.");
         return this;
     }
 
@@ -24,7 +24,7 @@ public sealed record FacilityQuantityBalance(Quantity Allocated, Quantity? Avail
     {
         Money.RequireKey(specification);
         if (allocations.IsDefault) throw Invalid();
-        var values = allocations.Concat(new[] {source, maximum}.OfType<Quantity>());
+        var values = allocations.Concat(new[] { source, maximum }.OfType<Quantity>());
         if (values.Any(q => q is null || q.Specification != specification || q.Amount.CompareTo(default) < 0)) throw Invalid();
         var total = allocations.Aggregate(new Quantity(default, specification), (sum, q) => sum.Add(q));
         var available = source is null ? null : new Quantity(source.Amount - total.Amount, specification);
@@ -37,17 +37,17 @@ public sealed record FacilityQuantityBalance(Quantity Allocated, Quantity? Avail
     private static MarketDataException Invalid() => new("facility_quantity_input", "Supply nonnegative quantities in one exact native specification.");
 }
 
-public sealed record FacilityTargetCapacity(Guid ObligationId,int TradeRevision,ExactQuantity Maximum)
+public sealed record FacilityTargetCapacity(Guid ObligationId, int TradeRevision, ExactQuantity Maximum)
 {
-    public void Require(int revision,Quantity quantity)
+    public void Require(int revision, Quantity quantity)
     {
-        if(ObligationId==Guid.Empty||TradeRevision<1||Maximum is null||Maximum.NumeratorValue<=0)
-            throw new MarketDataException("facility_quantity_input","Load a qualified target and its exact retained quantity.");
-        if(revision!=TradeRevision)throw new MarketDataException("facility_quantity_conflict","The target trade revision changed.");
-        if(quantity is null||quantity.Specification!=Maximum.Specification||quantity.Amount.CompareTo(default)<=0)
-            throw new MarketDataException("facility_quantity_target","Use a positive allocation in the target's exact native quantity specification.");
-        var exact=ExactQuantity.FromQuantity(quantity);
-        if(exact.NumeratorValue*Maximum.DenominatorValue>Maximum.NumeratorValue*exact.DenominatorValue)
-            throw new MarketDataException("facility_quantity_target","The allocation exceeds the target's retained native quantity.");
+        if (ObligationId == Guid.Empty || TradeRevision < 1 || Maximum is null || Maximum.NumeratorValue <= 0)
+            throw new MarketDataException("facility_quantity_input", "Load a qualified target and its exact retained quantity.");
+        if (revision != TradeRevision) throw new MarketDataException("facility_quantity_conflict", "The target trade revision changed.");
+        if (quantity is null || quantity.Specification != Maximum.Specification || quantity.Amount.CompareTo(default) <= 0)
+            throw new MarketDataException("facility_quantity_target", "Use a positive allocation in the target's exact native quantity specification.");
+        var exact = ExactQuantity.FromQuantity(quantity);
+        if (exact.NumeratorValue * Maximum.DenominatorValue > Maximum.NumeratorValue * exact.DenominatorValue)
+            throw new MarketDataException("facility_quantity_target", "The allocation exceeds the target's retained native quantity.");
     }
 }

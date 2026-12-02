@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text.Json;
 using OpenEtrm.MarketData.Calculation;
-using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Power;
 using OpenEtrm.Shared.Calculation;
 using OpenEtrm.Shared.Temporal;
@@ -114,9 +113,9 @@ internal abstract partial record ScheduleGraphValue
     {
         (Price a, Price b) => new Price(a.Value.Add(b.Value)),
         (Quantity a, Quantity b) => new Quantity(a.Value.Add(b.Value)),
-        (AnnualRate a, AnnualRate b) => new AnnualRate(a.Value+b.Value),
-        (Quantities a, Quantities b) when a.Values.Length == b.Values.Length => new Quantities([..a.Values.Zip(b.Values, (x, y) => x.Add(y))]),
-        (CapacityFactors a, CapacityFactors b) when a.Values.Length == b.Values.Length => new CapacityFactors([..a.Values.Zip(b.Values, (x, y) => x + y)]),
+        (AnnualRate a, AnnualRate b) => new AnnualRate(a.Value + b.Value),
+        (Quantities a, Quantities b) when a.Values.Length == b.Values.Length => new Quantities([.. a.Values.Zip(b.Values, (x, y) => x.Add(y))]),
+        (CapacityFactors a, CapacityFactors b) when a.Values.Length == b.Values.Length => new CapacityFactors([.. a.Values.Zip(b.Values, (x, y) => x + y)]),
         _ => throw ScheduleGraph.Error("schedule_graph_type", "An input offset must retain its exact supported type, unit and grid.")
     };
 }
@@ -141,8 +140,14 @@ internal abstract partial record ScheduleGraphOperation(ImmutableArray<int> Depe
         ExactDecimal? Scale = null, ReferenceKey? OutputUnit = null, UtcSelection? Selection = null) : ScheduleGraphOperation(Inputs)
     {
         internal override int Cells => Operator == Kind.Sum ? 0 : Grid?.Count ?? 0;
-        internal override object Evidence => new { Kind = Operator.ToString(), Grid = ScheduleGraph.GridEvidence(Grid), Scale = Scale?.ToString(), OutputUnit,
-            Selection = Selection is null ? null : ScheduleGraph.Selected(Selection) };
+        internal override object Evidence => new
+        {
+            Kind = Operator.ToString(),
+            Grid = ScheduleGraph.GridEvidence(Grid),
+            Scale = Scale?.ToString(),
+            OutputUnit,
+            Selection = Selection is null ? null : ScheduleGraph.Selected(Selection)
+        };
         internal override ScheduleGraphValue Evaluate(GraphInputs<ScheduleGraphValue> inputs, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
@@ -284,15 +289,15 @@ public sealed partial class ScheduleGraphBuilder
             factor.Source == DiscountFactorSource.Undiscounted && factor.DiscountFactor != ExactDecimal.Parse("1"))
             throw ScheduleGraph.Error("side_payment_factors", "The factor requires this exact snapshot, value key and explicit supported source.");
         factor.Payment.RequireUndue(authority);
-        if((factor.Source==DiscountFactorSource.CurrencyDefault)!=(factor.RateDefinition is not null))
-            throw ScheduleGraph.Error("discount_curve","Currency-default discounting requires its rate derivation; explicit and undiscounted factors take none.");
+        if ((factor.Source == DiscountFactorSource.CurrencyDefault) != (factor.RateDefinition is not null))
+            throw ScheduleGraph.Error("discount_curve", "Currency-default discounting requires its rate derivation; explicit and undiscounted factors take none.");
         if (discounts.TryGetValue(factor.Payment, out var prior))
         {
             if (prior.Factor.DiscountFactor != factor.DiscountFactor || prior.Factor.Source != factor.Source || prior.Factor.RateDefinition?.Identity != factor.RateDefinition?.Identity)
                 throw ScheduleGraph.Error("side_payment_factors", "One exact value key cannot carry conflicting discount inputs.");
             return prior.Node;
         }
-        var node = new ScheduleDiscountNode(owner, factor.RateDefinition is null?Append(new ScheduleGraphOperation.DiscountSource(factor)):RateDiscount(factor), factor.Payment);
+        var node = new ScheduleDiscountNode(owner, factor.RateDefinition is null ? Append(new ScheduleGraphOperation.DiscountSource(factor)) : RateDiscount(factor), factor.Payment);
         discounts.Add(factor.Payment, (node, factor)); return node;
     }
     public ScheduleQuantityNode Normalize(ScheduleQuantityNode quantity, ScheduleQuantityNode capacity)
@@ -352,7 +357,7 @@ public sealed partial class ScheduleGraphBuilder
         Grid(grid); if (values.IsDefault || values.Length != grid.Count) throw ScheduleGraph.Error("schedule_graph_input", "Declare one price reference for every grid cell.");
         foreach (var node in values) Require(node);
         if (values.Select(p => p.Unit).Distinct().Count() != 1) throw ScheduleGraph.Error("unit_mismatch", "A price column requires one exact unit.");
-        return new(owner, Compute(ScheduleGraphOperation.Kind.Prices, [..values.Select(v => v.Index)], grid), grid, values[0].Unit);
+        return new(owner, Compute(ScheduleGraphOperation.Kind.Prices, [.. values.Select(v => v.Index)], grid), grid, values[0].Unit);
     }
     public ScheduleCashNode Sum(ScheduleCashColumn column, UtcSelection selection)
     {
@@ -364,7 +369,7 @@ public sealed partial class ScheduleGraphBuilder
         if (values.IsDefaultOrEmpty) throw ScheduleGraph.Error("schedule_graph_input", "Declare nonempty cash contributions.");
         foreach (var node in values) Require(node);
         if (values.Select(v => (v.Currency, v.Basis)).Distinct().Count() != 1) throw ScheduleGraph.Error("quantity_mismatch", "Cash aggregates retain one currency and one external quantity basis.");
-        return new(owner, Compute(ScheduleGraphOperation.Kind.Sum, [..values.Select(v => v.Index)]), values[0].Currency, values[0].Basis);
+        return new(owner, Compute(ScheduleGraphOperation.Kind.Sum, [.. values.Select(v => v.Index)]), values[0].Currency, values[0].Basis);
     }
     public ScheduleGraphPlan Compile(CancellationToken cancellation = default)
     {
@@ -376,7 +381,7 @@ public sealed partial class ScheduleGraphBuilder
         for (var n = 0; n < operations.Count; n++)
         { cancellation.ThrowIfCancellationRequested(); foreach (var dependency in operations[n].Dependencies.Distinct()) Add(prices.DependencyPlan.NodeCount + n, dependency); }
         var plan = ScheduleGraph.Translate(() => DependencyPlan.Compile(prices.DependencyPlan.NodeCount + operations.Count, edges, cancellation));
-        var result = new ScheduleGraphPlan(owner, prices, targets, layers, seed, authority, sourceContext, [..operations], plan, rowAmounts.ToImmutableHashSet(), cancellation);
+        var result = new ScheduleGraphPlan(owner, prices, targets, layers, seed, authority, sourceContext, [.. operations], plan, rowAmounts.ToImmutableHashSet(), cancellation);
         compiled = true; return result;
     }
     private T Source<T>(ScheduleSourceKey key, ScheduleInputUse use, ScheduleGraphValue value, UtcGrid? grid, Func<int, T> create) where T : ScheduleNode
@@ -428,7 +433,7 @@ public sealed class ScheduleGraphPlan
         ImmutableArray<ScheduleGraphOperation> operations, DependencyPlan dependencies, ImmutableHashSet<int> rowAmounts, CancellationToken ct)
     {
         Owner = owner; Prices = prices; Targets = targets; Layers = layers; SeedScenarioId = seed; Snapshot = snapshot; SourceContext = sourceContext; Operations = operations; Dependencies = dependencies;
-        workWeights = [..Enumerable.Range(0, dependencies.NodeCount).Select(n => rowAmounts.Contains(n) ? (long)operations[n - prices.DependencyPlan.NodeCount].Cells : 0)];
+        workWeights = [.. Enumerable.Range(0, dependencies.NodeCount).Select(n => rowAmounts.Contains(n) ? (long)operations[n - prices.DependencyPlan.NodeCount].Cells : 0)];
         var identities = ImmutableArray.CreateBuilder<string>(dependencies.NodeCount);
         for (var n = 0; n < prices.DependencyPlan.NodeCount; n++) { ct.ThrowIfCancellationRequested(); identities.Add(ScheduleGraph.Hash(new { prices.ManifestId, Node = n })); }
         foreach (var operation in operations)
@@ -455,8 +460,8 @@ public sealed class ScheduleGraphPlan
     {
         if (node < Prices.DependencyPlan.NodeCount) Prices.ValidateNode(node, ((ScheduleGraphValue.Price)value).Value);
         if (value is ScheduleGraphValue.CapacityFactors factors) ScheduleGraph.RequireFactors(factors.Values);
-        if (value is ScheduleGraphValue.AnnualRate rate && (rate.Value.CompareTo(ExactDecimal.Parse("-0.1"))<0 || rate.Value.CompareTo(ExactDecimal.Parse("1"))>0))
-            throw ScheduleGraph.Error("rate_domain","The supported annual decimal rate range is -0.1 to 1.");
+        if (value is ScheduleGraphValue.AnnualRate rate && (rate.Value.CompareTo(ExactDecimal.Parse("-0.1")) < 0 || rate.Value.CompareTo(ExactDecimal.Parse("1")) > 0))
+            throw ScheduleGraph.Error("rate_domain", "The supported annual decimal rate range is -0.1 to 1.");
     }
     internal void Require(ScheduleNode node) { if (node is null || node.Owner != Owner) throw ScheduleGraph.Error("schedule_graph_context", "A schedule link must belong to this exact plan."); }
 }
@@ -474,7 +479,7 @@ public sealed partial class ScheduleGraphSession
     public ExactQuantity Quantity(ScheduleQuantityNode node, CancellationToken cancellation = default) => ((ScheduleGraphValue.Quantity)Get(node, cancellation)).Value;
     public ExactMoney Cash(ScheduleCashNode node, CancellationToken cancellation = default) => ((ScheduleGraphValue.Cash)Get(node, cancellation)).Value;
     public ExactUnitPrice Price(SchedulePriceNode node, CancellationToken cancellation = default) => ((ScheduleGraphValue.Price)Get(node, cancellation)).Value;
-    public ExactDecimal DiscountFactor(ScheduleDiscountNode node,CancellationToken cancellation=default)=>((ScheduleGraphValue.Factor)Get(node,cancellation)).Value;
+    public ExactDecimal DiscountFactor(ScheduleDiscountNode node, CancellationToken cancellation = default) => ((ScheduleGraphValue.Factor)Get(node, cancellation)).Value;
     public ExactQuantity Quantity(ScheduleQuantityCell cell, CancellationToken cancellation = default)
     { Plan.Require(cell.Column); cell.Column.RequireCell(cell.Index); return ((ScheduleGraphValue.Quantities)Get(cell.Column, cancellation)).Values[cell.Index]; }
     public ExactUnitPrice Price(SchedulePriceCell cell, CancellationToken cancellation = default)
@@ -522,8 +527,13 @@ public sealed partial class ScheduleGraphSession
     private ScheduleGraphSession Child(Dictionary<int, ScheduleGraphValue> offsets, string kind, CancellationToken ct, ImmutableArray<ImmutableArray<ResolvedCurveShift>>? nextLayers = null)
     {
         var child = ScheduleGraph.Translate(() => values.WithOffsets(offsets, ct));
-        var identity = ScheduleGraph.Hash(new { Parent = Id, Kind = kind, Changes = offsets.OrderBy(p => Plan.NodeIdentities[p.Key], StringComparer.Ordinal)
-            .Select(p => new { Node = Plan.NodeIdentities[p.Key], Value = ScheduleGraph.ValueEvidence(p.Value) }).ToArray() });
+        var identity = ScheduleGraph.Hash(new
+        {
+            Parent = Id,
+            Kind = kind,
+            Changes = offsets.OrderBy(p => Plan.NodeIdentities[p.Key], StringComparer.Ordinal)
+            .Select(p => new { Node = Plan.NodeIdentities[p.Key], Value = ScheduleGraph.ValueEvidence(p.Value) }).ToArray()
+        });
         return new(Plan, child, identity, nextLayers ?? marketLayers);
     }
 }
@@ -537,7 +547,7 @@ internal static class ScheduleGraph
     internal static MarketDataException Error(string code, string message) => new(code, message);
     internal static T Translate<T>(Func<T> run) { try { return run(); } catch (CalculationException error) { throw Error(error.Code, error.Message); } }
     internal static string Hash(object value) => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
-    internal static int[] Selected(UtcSelection selection) { var result = new List<int>(); foreach (var cell in selection) result.Add(cell); return [..result]; }
+    internal static int[] Selected(UtcSelection selection) { var result = new List<int>(); foreach (var cell in selection) result.Add(cell); return [.. result]; }
     internal static object UnitEvidence(PriceUnit unit) => new { unit.Currency, unit.Quantity, Multiplier = unit.Multiplier.ToString() };
     internal static string HashArray(Action<Utf8JsonWriter> write)
     {
@@ -569,7 +579,7 @@ internal static class ScheduleGraph
         ScheduleSourceKey.Contract c => new { Kind = "contract", c.Definition.Version, c.Definition.Digest, c.Ordinal },
         ScheduleSourceKey.Shape s => new { Kind = "shape", s.Definitions, s.SeriesId, s.Anchor, s.KnownAt, s.KnowledgeContext, s.Revisions },
         ScheduleSourceKey.FrozenPrice p => new { Kind = "frozen_price", p.Curve, p.From, p.To, p.Scenario, p.KnownAt, p.Observations, p.ActualBatch, p.ActualRevision },
-        ScheduleSourceKey.Rate r => new { Kind="annual_rate", r.Currency, r.SeriesId, r.Source, r.Observation, r.ObservedAt },
+        ScheduleSourceKey.Rate r => new { Kind = "annual_rate", r.Currency, r.SeriesId, r.Source, r.Observation, r.ObservedAt },
         _ => throw Error("schedule_graph_input", "Select an exact supported source identity.")
     };
     internal static object ValueEvidence(ScheduleGraphValue value) => value switch
@@ -577,15 +587,33 @@ internal static class ScheduleGraph
         ScheduleGraphValue.Price p => new { Kind = "price", Unit = UnitEvidence(p.Value.Unit), p.Value.Numerator, p.Value.Denominator },
         ScheduleGraphValue.Quantity q => new { Kind = "quantity", q.Value.Specification, q.Value.Numerator, q.Value.Denominator },
         ScheduleGraphValue.Factor f => new { Kind = "factor", Value = f.Value.ToString() },
-        ScheduleGraphValue.AnnualRate r => new { Kind="annual_rate", Value=r.Value.ToString() },
-        ScheduleGraphValue.Prices p => new { Kind = "prices", Unit = UnitEvidence(p.Values[0].Unit), Count = p.Values.Length,
-            Digest = HashArray(writer => { foreach (var value in p.Values) { writer.WriteStringValue(value.Numerator); writer.WriteStringValue(value.Denominator); } }) },
-        ScheduleGraphValue.Quantities q => new { Kind = "quantities", q.Values[0].Specification, Count = q.Values.Length,
-            Digest = HashArray(writer => { foreach (var value in q.Values) { writer.WriteStringValue(value.Numerator); writer.WriteStringValue(value.Denominator); } }) },
-        ScheduleGraphValue.CapacityFactors f => new { Kind = "capacity_factors", Count = f.Values.Length,
-            Digest = HashArray(writer => { foreach (var value in f.Values) writer.WriteStringValue(value.ToString()); }) },
-        ScheduleGraphValue.ShapeCells s => new { Kind = "shape_cells", s.Values.Count,
-            Digest = HashArray(writer => { foreach (var cell in s.Values) { writer.WriteNumberValue(cell.Start.UtcTicks); writer.WriteNumberValue(cell.End.UtcTicks); writer.WriteStringValue(cell.Value.ToString()); writer.WriteNumberValue(cell.Revision); } }) },
+        ScheduleGraphValue.AnnualRate r => new { Kind = "annual_rate", Value = r.Value.ToString() },
+        ScheduleGraphValue.Prices p => new
+        {
+            Kind = "prices",
+            Unit = UnitEvidence(p.Values[0].Unit),
+            Count = p.Values.Length,
+            Digest = HashArray(writer => { foreach (var value in p.Values) { writer.WriteStringValue(value.Numerator); writer.WriteStringValue(value.Denominator); } })
+        },
+        ScheduleGraphValue.Quantities q => new
+        {
+            Kind = "quantities",
+            q.Values[0].Specification,
+            Count = q.Values.Length,
+            Digest = HashArray(writer => { foreach (var value in q.Values) { writer.WriteStringValue(value.Numerator); writer.WriteStringValue(value.Denominator); } })
+        },
+        ScheduleGraphValue.CapacityFactors f => new
+        {
+            Kind = "capacity_factors",
+            Count = f.Values.Length,
+            Digest = HashArray(writer => { foreach (var value in f.Values) writer.WriteStringValue(value.ToString()); })
+        },
+        ScheduleGraphValue.ShapeCells s => new
+        {
+            Kind = "shape_cells",
+            s.Values.Count,
+            Digest = HashArray(writer => { foreach (var cell in s.Values) { writer.WriteNumberValue(cell.Start.UtcTicks); writer.WriteNumberValue(cell.End.UtcTicks); writer.WriteStringValue(cell.Value.ToString()); writer.WriteNumberValue(cell.Revision); } })
+        },
         _ => throw Error("schedule_graph_input", "Only admitted price and quantity sources enter input evidence.")
     };
     internal static void RequireSource(ScheduleSourceKey key, ScheduleInputUse use, ResolvedCalculationContext context, UtcGrid? grid)
@@ -593,25 +621,31 @@ internal static class ScheduleGraph
         if (!Enum.IsDefined(use)) throw Error("schedule_graph_input", "Select frozen terms or an explicitly variable model input.");
         switch (key)
         {
-            case ScheduleSourceKey.Rate r when use==ScheduleInputUse.ModelInput && grid is null && r.SeriesId.Revision.CatalogId!=Guid.Empty &&
-                r.SeriesId.Revision.RevisionId!=Guid.Empty && r.SeriesId.Id!=Guid.Empty && r.Observation.CatalogId==r.SeriesId.Revision.CatalogId &&
-                r.Observation.Id!=Guid.Empty && r.Currency.Revision==r.Source.Revision && !string.IsNullOrWhiteSpace(r.Currency.Code) &&
-                !string.IsNullOrWhiteSpace(r.Source.Code) && TradingInstant.IsSupported(r.ObservedAt) && r.ObservedAt<=context.MarketAsOf: return;
+            case ScheduleSourceKey.Rate r when use == ScheduleInputUse.ModelInput && grid is null && r.SeriesId.Revision.CatalogId != Guid.Empty &&
+                r.SeriesId.Revision.RevisionId != Guid.Empty && r.SeriesId.Id != Guid.Empty && r.Observation.CatalogId == r.SeriesId.Revision.CatalogId &&
+                r.Observation.Id != Guid.Empty && r.Currency.Revision == r.Source.Revision && !string.IsNullOrWhiteSpace(r.Currency.Code) &&
+                !string.IsNullOrWhiteSpace(r.Source.Code) && TradingInstant.IsSupported(r.ObservedAt) && r.ObservedAt <= context.MarketAsOf:
+                return;
             case ScheduleSourceKey.Series s when s.Definitions.CatalogId != Guid.Empty && s.Definitions.RevisionId != Guid.Empty && s.Id != Guid.Empty && s.Revision > 0 &&
                 TradingInstant.IsSupported(s.From) && TradingInstant.IsSupported(s.To) && s.From < s.To && TradingInstant.IsSupported(s.KnownAt) && s.KnownAt <= context.KnownAt && s.KnowledgeContext != Guid.Empty &&
-                (grid is null || s.From <= grid.Start(0) && s.To >= grid.End(grid.Count - 1)): return;
+                (grid is null || s.From <= grid.Start(0) && s.To >= grid.End(grid.Count - 1)):
+                return;
             case ScheduleSourceKey.Asset a when use == ScheduleInputUse.Frozen && a.Version.Asset.Revision.CatalogId != Guid.Empty && a.Version.Asset.Revision.RevisionId != Guid.Empty &&
                 !string.IsNullOrWhiteSpace(a.Version.Asset.Code) && TradingInstant.IsSupported(a.Version.From) && TradingInstant.IsSupported(a.To) && a.Version.From < a.To && Enum.IsDefined(a.Measure) &&
-                (grid is null || a.Version.From <= grid.Start(0) && a.To >= grid.End(grid.Count - 1)): return;
+                (grid is null || a.Version.From <= grid.Start(0) && a.To >= grid.End(grid.Count - 1)):
+                return;
             case ScheduleSourceKey.Contract c when use == ScheduleInputUse.Frozen && c.Definition is not null && !string.IsNullOrWhiteSpace(c.Definition.Version) && !string.IsNullOrWhiteSpace(c.Definition.Canonical) &&
-                c.Definition.Digest == Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(c.Definition.Canonical))) && c.Ordinal >= 0: return;
+                c.Definition.Digest == Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(c.Definition.Canonical))) && c.Ordinal >= 0:
+                return;
             case ScheduleSourceKey.Shape s when use == ScheduleInputUse.Frozen && s.Definitions.CatalogId != Guid.Empty && s.Definitions.RevisionId != Guid.Empty &&
                 s.SeriesId != Guid.Empty && s.KnowledgeContext != Guid.Empty && TradingInstant.IsSupported(s.KnownAt) && s.KnownAt <= context.KnownAt &&
-                grid is not null && !s.Revisions.IsDefault && s.Revisions.Length == grid.Count && s.Revisions.All(r => r > 0): return;
+                grid is not null && !s.Revisions.IsDefault && s.Revisions.Length == grid.Count && s.Revisions.All(r => r > 0):
+                return;
             case ScheduleSourceKey.FrozenPrice p when use == ScheduleInputUse.Frozen && p.Curve.Revision.CatalogId != Guid.Empty && p.Curve.Revision.RevisionId != Guid.Empty &&
                 !string.IsNullOrWhiteSpace(p.Curve.Code) && TradingInstant.IsSupported(p.From) && TradingInstant.IsSupported(p.To) && p.From < p.To &&
                 !string.IsNullOrWhiteSpace(p.Scenario) && TradingInstant.IsSupported(p.KnownAt) && p.KnownAt <= context.KnownAt && !p.Observations.IsDefault &&
-                (p.ActualRevision is null || p.ActualRevision > 0) && p.Observations.All(o => o.CatalogId != Guid.Empty && o.Id != Guid.Empty): return;
+                (p.ActualRevision is null || p.ActualRevision > 0) && p.Observations.All(o => o.CatalogId != Guid.Empty && o.Id != Guid.Empty):
+                return;
             default: throw Error("schedule_graph_input", "Supply exact immutable source versions, eligible knowledge, complete coverage and explicit source use.");
         }
     }
@@ -623,19 +657,19 @@ internal static class ScheduleGraph
     internal static ScheduleGraphValue Difference(ScheduleGraphValue original, ScheduleGraphValue replacement, ScheduleGraphValue current)
     {
         var minus = ExactDecimal.Parse("-1");
-        if(original is ScheduleGraphValue.AnnualRate && replacement is ScheduleGraphValue.AnnualRate rate && current is ScheduleGraphValue.AnnualRate currentRate)
+        if (original is ScheduleGraphValue.AnnualRate && replacement is ScheduleGraphValue.AnnualRate rate && current is ScheduleGraphValue.AnnualRate currentRate)
         {
-            if(rate.Value.CompareTo(ExactDecimal.Parse("-0.1"))<0 || rate.Value.CompareTo(ExactDecimal.Parse("1"))>0)
-                throw Error("rate_domain","The supported annual decimal rate range is -0.1 to 1.");
-            return new ScheduleGraphValue.AnnualRate(rate.Value-currentRate.Value);
+            if (rate.Value.CompareTo(ExactDecimal.Parse("-0.1")) < 0 || rate.Value.CompareTo(ExactDecimal.Parse("1")) > 0)
+                throw Error("rate_domain", "The supported annual decimal rate range is -0.1 to 1.");
+            return new ScheduleGraphValue.AnnualRate(rate.Value - currentRate.Value);
         }
         if (original is ScheduleGraphValue.Quantity o && replacement is ScheduleGraphValue.Quantity r && current is ScheduleGraphValue.Quantity c && r.Value is not null && r.Value.Specification == o.Value.Specification)
             return new ScheduleGraphValue.Quantity(r.Value.Add(c.Value.Scale(minus)));
         if (original is ScheduleGraphValue.Quantities os && replacement is ScheduleGraphValue.Quantities rs && current is ScheduleGraphValue.Quantities cs &&
             !rs.Values.IsDefault && rs.Values.Length == os.Values.Length && rs.Values.Select((v, n) => v is not null && v.Specification == os.Values[n].Specification).All(v => v))
-            return new ScheduleGraphValue.Quantities([..rs.Values.Zip(cs.Values, (a, b) => a.Add(b.Scale(minus)))]);
+            return new ScheduleGraphValue.Quantities([.. rs.Values.Zip(cs.Values, (a, b) => a.Add(b.Scale(minus)))]);
         if (original is ScheduleGraphValue.CapacityFactors of && replacement is ScheduleGraphValue.CapacityFactors rf && current is ScheduleGraphValue.CapacityFactors cf && !rf.Values.IsDefault && rf.Values.Length == of.Values.Length)
-        { RequireFactors(rf.Values); return new ScheduleGraphValue.CapacityFactors([..rf.Values.Zip(cf.Values, (a, b) => a - b)]); }
+        { RequireFactors(rf.Values); return new ScheduleGraphValue.CapacityFactors([.. rf.Values.Zip(cf.Values, (a, b) => a - b)]); }
         throw Error("quantity_mismatch", "An input replacement must retain its exact quantity type, specification and grid.");
     }
 }

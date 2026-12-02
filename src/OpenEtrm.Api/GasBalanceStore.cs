@@ -3,7 +3,6 @@ using System.Text.Json;
 using Npgsql;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Gas;
-using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 
@@ -45,18 +44,18 @@ internal static class GasBalanceStore
                     var statement = account.GetProperty("statement");
                     if (statement.ValueKind == JsonValueKind.Null)
                     {
-                        evidence?.Add(new(account.Id("accountId"),day,account.Id("serviceVersionId"),null,"missing",null,account.Text("serviceEvidence")));
+                        evidence?.Add(new(account.Id("accountId"), day, account.Id("serviceVersionId"), null, "missing", null, account.Text("serviceEvidence")));
                         continue;
                     }
                     var status = statement.Text("status");
-                    evidence?.Add(new(account.Id("accountId"),day,account.Id("serviceVersionId"),statement.Id("id"),status,
-                        statement.OptionalText("balance") is {} reported?Quantity(reported):null,statement.Text("evidence")));
+                    evidence?.Add(new(account.Id("accountId"), day, account.Id("serviceVersionId"), statement.Id("id"), status,
+                        statement.OptionalText("balance") is { } reported ? Quantity(reported) : null, statement.Text("evidence")));
                     if (status == "withdrawn" || policy == GasImbalanceTrading.FinalPolicy && status != "final") continue;
                     var current = GasImbalanceTrading.Balance(new(statement.Id("id"), Quantity(statement.Text("balance")), status,
                         statement.OptionalId("includedMovementId")), movements, policy);
                     eligible.Add(new(account.Id("accountId"), day, current, statement.Id("id"), status, statement.Text("evidence")));
                 }
-                return [..scope.Select(account => account.Id("accountId"))];
+                return [.. scope.Select(account => account.Id("accountId"))];
             }
             foreach (var row in slot.GetProperty("days").EnumerateArray())
                 accounts.Add(DateWorkspace.Date(row.Text("day")), Day(row, balances, heads));
@@ -70,7 +69,7 @@ internal static class GasBalanceStore
                 var scope = Day(before, earlier, null);
                 preceding = new(DateWorkspace.Date(before.Text("day")), scope, earlier.ToImmutable());
             }
-            result.Add(new(number, accounts.ToImmutable(), balances.ToImmutable(), months.ToImmutable()){StatementHeads=heads.ToImmutable(),Preceding=preceding});
+            result.Add(new(number, accounts.ToImmutable(), balances.ToImmutable(), months.ToImmutable()) { StatementHeads = heads.ToImmutable(), Preceding = preceding });
         }
         return result.ToImmutable();
     }

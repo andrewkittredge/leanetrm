@@ -45,7 +45,7 @@ internal sealed record SwingForwardPlan(ImmutableArray<SignedRatio> QuantityRati
                 yield return new(rank, grid.Successor(day, state, index), reward);
             }
         }
-        var result = LevelPlanSearch.Search([..grid.Coordinates.Select(LevelPlanLayer.Sparse)], grid.Opening, Candidates,
+        var result = LevelPlanSearch.Search([.. grid.Coordinates.Select(LevelPlanLayer.Sparse)], grid.Opening, Candidates,
             _ => 0, _ => true, grid.ActionCounts.Sum(), grid.Budget with { MaximumIntegerBits = arithmetic.Bits }, cancellation);
         if (result.Status == LevelPlanStatus.WorkLimit) throw SwingPlanGrid.Scope("integer score bits", arithmetic.Bits);
         if (result.Status != LevelPlanStatus.Optimal) throw SwingPlanGrid.NoCompletion();

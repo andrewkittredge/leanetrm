@@ -5,7 +5,7 @@ using static OpenEtrm.MarketData.Crude.CrudeReceiptCash;
 namespace OpenEtrm.MarketData.Crude;
 
 internal sealed record CrudeCashSource(Guid Id, DateTimeOffset At, Quantity Quantity);
-internal sealed record CrudeCashComponentTerms(CrudeCashComponent Component,CrudeCashRate Rate,DateTimeOffset DueAt);
+internal sealed record CrudeCashComponentTerms(CrudeCashComponent Component, CrudeCashRate Rate, DateTimeOffset DueAt);
 internal static class CrudeCashLedger
 {
     public static CrudeInvoiceAllocation AllocateInvoice(UnitPrice price, ExactDecimal direction,
@@ -25,18 +25,18 @@ internal static class CrudeCashLedger
     internal static (ImmutableArray<CrudeInvoiceBalance> Invoices, ImmutableArray<CrudeComponentCashBalance> Cash) Reconcile(
         CrudePhysicalCashTerms terms, ImmutableArray<CrudeCashSource> sources, ImmutableArray<CrudeCashInvoice> invoices,
         ImmutableArray<CrudeCashPayment> payments, DateTimeOffset asOf, bool reversedHistory)
-        =>Reconcile(terms.ContractQuantity,terms.Rounding,
-            terms.HandlingFee is null?[new(CrudeCashComponent.Consideration,terms.Consideration,terms.PaymentAt)]:
-            [new(CrudeCashComponent.Consideration,terms.Consideration,terms.PaymentAt),new(CrudeCashComponent.HandlingFee,terms.HandlingFee,terms.HandlingFeePaymentAt!.Value)],
-            sources,invoices,payments,asOf,reversedHistory);
+        => Reconcile(terms.ContractQuantity, terms.Rounding,
+            terms.HandlingFee is null ? [new(CrudeCashComponent.Consideration, terms.Consideration, terms.PaymentAt)] :
+            [new(CrudeCashComponent.Consideration, terms.Consideration, terms.PaymentAt), new(CrudeCashComponent.HandlingFee, terms.HandlingFee, terms.HandlingFeePaymentAt!.Value)],
+            sources, invoices, payments, asOf, reversedHistory);
 
     internal static (ImmutableArray<CrudeInvoiceBalance> Invoices, ImmutableArray<CrudeComponentCashBalance> Cash) Reconcile(
-        Quantity contractQuantity,CrudeCashRounding rounding,ImmutableArray<CrudeCashComponentTerms> components,
-        ImmutableArray<CrudeCashSource> sources,ImmutableArray<CrudeCashInvoice> invoices,ImmutableArray<CrudeCashPayment> payments,DateTimeOffset asOf,bool reversedHistory)
+        Quantity contractQuantity, CrudeCashRounding rounding, ImmutableArray<CrudeCashComponentTerms> components,
+        ImmutableArray<CrudeCashSource> sources, ImmutableArray<CrudeCashInvoice> invoices, ImmutableArray<CrudeCashPayment> payments, DateTimeOffset asOf, bool reversedHistory)
     {
-        var bySource=sources.ToDictionary(s=>s.Id);
-        var byInvoice=invoices.ToDictionary(i=>i.Id);
-        var zero=default(ExactDecimal);
+        var bySource = sources.ToDictionary(s => s.Id);
+        var byInvoice = invoices.ToDictionary(i => i.Id);
+        var zero = default(ExactDecimal);
         if (invoices.Select(i => (i.SourceId, i.Component)).Distinct().Count() != invoices.Length)
             throw Error("crude_invoice_duplicate", "A quantity source can be invoiced only once for each independent cash component.");
         foreach (var payment in payments)
@@ -47,10 +47,10 @@ internal static class CrudeCashLedger
         }
         var invoiceBalances = ImmutableArray.CreateBuilder<CrudeInvoiceBalance>();
         var cashBalances = ImmutableArray.CreateBuilder<CrudeComponentCashBalance>();
-        if(invoices.Any(i=>!components.Any(c=>c.Component==i.Component)))throw Error("crude_invoice_component","Select an explicit contracted cash component.");
+        if (invoices.Any(i => !components.Any(c => c.Component == i.Component))) throw Error("crude_invoice_component", "Select an explicit contracted cash component.");
         foreach (var terms in components)
         {
-            var component=terms.Component;var rate=terms.Rate;
+            var component = terms.Component; var rate = terms.Rate;
             var selected = invoices.Where(i => i.Component == component).OrderBy(i => i.ComponentOrdinal).ToArray();
             var priorQuantity = new Quantity(zero, contractQuantity.Specification);
             Guid? priorId = null;
@@ -63,9 +63,9 @@ internal static class CrudeCashLedger
                     throw Error("crude_invoice_chain", "Invoice allocation requires the exact contiguous component ordinal and prior invoice.");
                 if (!bySource.TryGetValue(invoice.SourceId, out var receipt)) throw Error("crude_invoice_receipt", "Invoice requires its exact certified quantity source.");
                 RequireTime(invoice.IssuedAt, "crude_invoice_time");
-                if (invoice.IssuedAt < receipt.At || invoice.IssuedAt > asOf || priorIssuedAt is {} previous && invoice.IssuedAt < previous) throw Error("crude_invoice_time", "Invoice must follow the certified source event within the selected context.");
+                if (invoice.IssuedAt < receipt.At || invoice.IssuedAt > asOf || priorIssuedAt is { } previous && invoice.IssuedAt < previous) throw Error("crude_invoice_time", "Invoice must follow the certified source event within the selected context.");
                 var allocation = AllocateInvoice(rate.Price, rate.Direction, priorQuantity, receipt.Quantity, rounding);
-                if(allocation.CumulativeQuantity.Amount.CompareTo(contractQuantity.Amount)>0)throw Error("crude_invoice_capacity","Invoiced source quantities cannot exceed the booked component quantity.");
+                if (allocation.CumulativeQuantity.Amount.CompareTo(contractQuantity.Amount) > 0) throw Error("crude_invoice_capacity", "Invoiced source quantities cannot exceed the booked component quantity.");
                 priorQuantity = allocation.CumulativeQuantity; priorId = invoice.Id; priorIssuedAt = invoice.IssuedAt;
                 var paid = zero;
                 foreach (var payment in payments.Where(p => p.InvoiceId == invoice.Id))
@@ -78,7 +78,7 @@ internal static class CrudeCashLedger
                 if (Magnitude(paid).CompareTo(Magnitude(allocation.Amount.Amount)) > 0) throw Error("crude_payment_amount", "Payment cannot exceed the selected invoice amount.");
                 var open = allocation.Amount.Amount - paid;
                 var state = allocation.Amount.Amount == zero ? CrudeInvoiceState.NoPaymentDue : open == zero ? CrudeInvoiceState.Paid :
-                    PaymentDatePolicy.IsOverdue(terms.DueAt,asOf) ? paid == zero ? CrudeInvoiceState.Overdue : CrudeInvoiceState.PartPaidOverdue :
+                    PaymentDatePolicy.IsOverdue(terms.DueAt, asOf) ? paid == zero ? CrudeInvoiceState.Overdue : CrudeInvoiceState.PartPaidOverdue :
                     paid == zero ? CrudeInvoiceState.Open : CrudeInvoiceState.PartPaid;
                 invoiceBalances.Add(new(invoice.Id, component, allocation.ExactAmount, allocation.Amount,
                     new(paid, allocation.Amount.Currency), new(open, allocation.Amount.Currency), terms.DueAt, state));
@@ -92,7 +92,7 @@ internal static class CrudeCashLedger
                 exactOriginal, exactInvoiced, exactOriginal.Subtract(exactInvoiced)));
         }
         if (invoices.Any(i => !Enum.IsDefined(i.Component))) throw Error("crude_invoice_component", "Select an explicit contracted cash component.");
-        return (invoiceBalances.ToImmutable(),cashBalances.ToImmutable());
+        return (invoiceBalances.ToImmutable(), cashBalances.ToImmutable());
     }
     private sealed record CashEvent(int Version, DateTimeOffset At, Guid Id, object Fact);
     internal sealed record ActiveCash(ImmutableArray<CrudeCashInvoice> Invoices, ImmutableArray<CrudeCashPayment> Payments,
@@ -120,7 +120,7 @@ internal static class CrudeCashLedger
         foreach (var item in events)
         {
             RequireTime(item.At, "crude_reversal_time");
-            if (item.At > asOf || previousAt is {} prior && item.At < prior)
+            if (item.At > asOf || previousAt is { } prior && item.At < prior)
                 throw Error("crude_reversal_time", "Accepted cash history must remain chronological within the selected effective context.");
             previousAt = item.At;
             switch (item.Fact)
@@ -169,7 +169,7 @@ internal static class CrudeCashLedger
                     break;
             }
         }
-        return new([..activeInvoices.Values.OrderBy(i => i.EventVersion)], [..activePayments.Values.OrderBy(p => p.EventVersion)],
+        return new([.. activeInvoices.Values.OrderBy(i => i.EventVersion)], [.. activePayments.Values.OrderBy(p => p.EventVersion)],
             reversedInvoices.ToImmutable(), reversedPayments.ToImmutable());
     }
 

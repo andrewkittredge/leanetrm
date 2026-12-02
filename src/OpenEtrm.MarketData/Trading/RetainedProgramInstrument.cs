@@ -42,9 +42,9 @@ public abstract record RetainedProgramInstrument<TMember> : SidedInstrument, IRe
         : base(id, CreateSides(members, unit, currency)) { }
     private static ImmutableArray<SideMembership> CreateSides(ImmutableArray<TMember> members, Quantity unit, ReferenceKey currency)
     {
-        if(members.IsDefaultOrEmpty || members.Any(m => m is null || m.Program is null))
+        if (members.IsDefaultOrEmpty || members.Any(m => m is null || m.Program is null))
             throw new MarketDataException("retained_side_composition", "Retain the complete ordered program memberships.");
-        var definitions = new Dictionary<Guid,RetainedProgramSide>();
+        var definitions = new Dictionary<Guid, RetainedProgramSide>();
         return [..members.Select(m =>
         {
             var selected = RetainedProgramSide.Define(m.SideId, m.Program, unit, currency);
@@ -59,16 +59,16 @@ public abstract record RetainedProgramInstrument<TMember> : SidedInstrument, IRe
             return new SideMembership(selected, m.ValuationCoefficient, m.ValuationRatio);
         })];
     }
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RetainedProgramInstrument<TMember>,object> Proofs = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RetainedProgramInstrument<TMember>, object> Proofs = new();
     public void RequireRetainedSides() => _ = Proofs.GetValue(this, static instrument =>
-    {instrument.ValidateRetainedSides();return new object();});
+    { instrument.ValidateRetainedSides(); return new object(); });
     private void ValidateRetainedSides()
     {
-        if(Sides.IsDefault || Sides.Length != Members.Length) throw Composition();
-        for(var slot = 0; slot < Members.Length; slot++)
+        if (Sides.IsDefault || Sides.Length != Members.Length) throw Composition();
+        for (var slot = 0; slot < Members.Length; slot++)
         {
             var member = Members[slot]; var actual = Sides[slot];
-            if(actual?.Side is not RetainedProgramSide side || side.Id != member.SideId ||
+            if (actual?.Side is not RetainedProgramSide side || side.Id != member.SideId ||
                 actual.Coefficient != member.ValuationCoefficient || actual.QuantityRatio != member.ValuationRatio ||
                 side.ProgramDigest != member.ProgramDigest || side.Currency != Currency || side.UnitQuantity != UnitQuantity ||
                 !ReferenceEquals(side.Program, member.Program) && !side.Program.Write().AsSpan().SequenceEqual(member.Program.Write()) ||
@@ -78,7 +78,7 @@ public abstract record RetainedProgramInstrument<TMember> : SidedInstrument, IRe
     }
     private static MarketDataException Composition() => new("retained_side_composition", "Every retained Side must preserve its exact ordered native program, coefficient, ratio, unit and captured calendar policy.");
     protected UnitPricingContract RetainedDeclaration(UnitPricingContract declaration)
-    {RequireRetainedSides();return declaration;}
+    { RequireRetainedSides(); return declaration; }
     protected abstract ScheduleMarketSources Sources(CurveBuild basis);
     private protected virtual RetainedProgramContext PrepareSides(UnitValuationContext context, CurveBuild basis, CurveBuild scenario) => new(Sources(basis), scenario);
     // The direct read route prepares the same Side occurrence inputs as risk.
@@ -86,15 +86,24 @@ public abstract record RetainedProgramInstrument<TMember> : SidedInstrument, IRe
     public SideValuationContext PrepareValuation(CurveBuild basis, CurveBuild scenario, ISideDiscounting discounting,
         IBindingValuationState? state = null, CancellationToken cancellation = default)
     {
-        if(basis is null || scenario is null || !basis.Snapshot.HasSameInputs(scenario.Snapshot))
+        if (basis is null || scenario is null || !basis.Snapshot.HasSameInputs(scenario.Snapshot))
             throw new MarketDataException("native_program_context", "Retain the exact base and scenario source snapshot.");
         ValidateValuationState(state);
         var context = new UnitValuationContext(scenario.Snapshot,
-            new(ValuationMeasure.PresentValue, ImmutableDictionary<Guid,FuturesMarketBinding>.Empty, discounting),
+            new(ValuationMeasure.PresentValue, ImmutableDictionary<Guid, FuturesMarketBinding>.Empty, discounting),
             cancellation: cancellation, bindingState: state);
         return new SideValuationContext(scenario, discounting).WithBindingState(state)
             .WithUnitEvaluation(scenario.Snapshot.ValuationAt, false, ValuationMeasure.PresentValue, cancellation)
             .WithRetainedPrograms(PrepareInputs(context, basis, scenario));
+    }
+    // The Side context of another binding that shares a swing budget with the one valued in owner (D508): its declared price
+    // inputs, held facts and prepared Side inputs, in the same market and scenario, by whichever route owner was prepared.
+    internal SideValuationContext PeerContext(UnitValuationContext owner, PhysicalCashState state, UnitPricingContract declaration,
+        CurveBuild basis, CurveBuild scenario)
+    {
+        if (!owner.Priced) return PrepareValuation(basis, scenario, owner.DiscountProvider, state, owner.Cancellation);
+        var unit = owner.For(declaration, null, state);
+        return unit.SideContextRetained(PrepareInputs(unit, basis, scenario));
     }
     private RetainedProgramContext PrepareInputs(UnitValuationContext context, CurveBuild basis, CurveBuild scenario)
     {
@@ -104,7 +113,7 @@ public abstract record RetainedProgramInstrument<TMember> : SidedInstrument, IRe
     protected InstrumentValuation EvaluateSides(UnitValuationContext context)
     {
         RequireRetainedSides();
-        if(context.Measure != ValuationMeasure.PresentValue)
+        if (context.Measure != ValuationMeasure.PresentValue)
             throw new MarketDataException("valuation_measure", "This retained instrument implements contractual present value only.");
         var (basis, scenario) = context.RetainedProgramMarkets(Declare(context).Dependencies);
         var prepared = PrepareInputs(context, basis, scenario);
@@ -120,9 +129,9 @@ public abstract record RetainedProgramInstrument<TMember> : SidedInstrument, IRe
     }
     public override void ValidateValuationState(IBindingValuationState? state)
     {
-        if(state is PhysicalCashState)
+        if (state is PhysicalCashState)
             throw new MarketDataException("physical_lifecycle_unsupported", "This retained instrument has no started-delivery lifecycle policy.");
-        if(state is not null)
+        if (state is not null)
             throw new MarketDataException("settlement_scope", "This retained instrument does not accept an unrelated settlement state.");
     }
 }
@@ -135,17 +144,17 @@ internal class RetainedInstrumentSchedule<TMember> : InstrumentSchedule where TM
     {
         retained.RequireBeforeValuation(context);
         retained.RequireRetainedSides();
-        if(context is null) throw new MarketDataException("side_context", "Supply the exact retained Side valuation context.");
+        if (context is null) throw new MarketDataException("side_context", "Supply the exact retained Side valuation context.");
         var hasQuantityTerms = retained.Members.Any(m => m.ValuationQuantityPolicy is not null || m.ValuationPart is not null);
         var hasReportedQuantities = retained.Members.Any(m => m.ValuationBalance is not null);
-        if((hasQuantityTerms || hasReportedQuantities || !retained.Rights.IsEmpty || retained.HasSwing) && context.BindingState is not PhysicalCashState)
+        if ((hasQuantityTerms || hasReportedQuantities || !retained.Rights.IsEmpty || retained.HasSwing) && context.BindingState is not PhysicalCashState)
             throw PhysicalDeliveryQuantities.Invalid("An instrument with quantity terms requires its complete held owner-day inputs.");
-        if(context.BindingState is PhysicalCashState state)
+        if (context.BindingState is PhysicalCashState state)
         {
-            if(context.RetainedPrograms is not { Cash: {} cash, Owner: {} owner } inputs ||
+            if (context.RetainedPrograms is not { Cash: { } cash, Owner: { } owner } inputs ||
                 !ReferenceEquals(cash, state) || owner.InstrumentId != retained.Id || owner.Definition != retained.EconomicIdentity ||
                 owner.ScheduleIdentity != retained.RetainedScheduleIdentity || inputs.Geometries.IsDefault ||
-                inputs.Geometries.Length != retained.Members.Length || inputs.Geometries.Any(g=>g is null) ||
+                inputs.Geometries.Length != retained.Members.Length || inputs.Geometries.Any(g => g is null) ||
                 inputs.Occurrence is not null || inputs.HeldFactors.IsDefault || inputs.HeldFactors.Length != retained.Members.Length)
                 throw LifecycleContext();
             retained.ValidateValuationState(state);
@@ -153,12 +162,12 @@ internal class RetainedInstrumentSchedule<TMember> : InstrumentSchedule where TM
                 !inputs.ReportedDays.IsDefault && inputs.ReportedDays.Length != retained.Members.Length)
                 throw PhysicalDeliveryQuantities.Invalid("Reported quantity inputs must match the instrument's declared entries.");
             var quantity = new SignedRatio(state.Quantity.Amount.ScaledValue, ExactDecimal.WorkingScale);
-            for(var slot = 0; slot < retained.Members.Length; slot++)
+            for (var slot = 0; slot < retained.Members.Length; slot++)
             {
                 var member = retained.Members[slot];
                 var factor = quantity * new SignedRatio(member.ValuationCoefficient.ScaledValue, ExactDecimal.WorkingScale) *
-                    (member.ValuationRatio is {} ratio ? new SignedRatio(ratio.Numerator, ratio.Denominator) : new SignedRatio(1, 1));
-                if(inputs.HeldFactors[slot] != factor ||
+                    (member.ValuationRatio is { } ratio ? new SignedRatio(ratio.Numerator, ratio.Denominator) : new SignedRatio(1, 1));
+                if (inputs.HeldFactors[slot] != factor ||
                     inputs.Geometries[slot].OwnedDays.ContainsKey(slot) != (member.ValuationOwned is not null)) throw LifecycleContext();
                 if (!inputs.ReportedDays.IsDefault)
                 {
@@ -166,14 +175,14 @@ internal class RetainedInstrumentSchedule<TMember> : InstrumentSchedule where TM
                     var geometry = inputs.Geometries[slot].Days;
                     if (member.ValuationBalance is null ? !reported.IsDefault : reported.IsDefault || reported.Length != geometry.Count ||
                         reported.Any(day => day is null || day.SourceSlot != member.ValuationSourceSlot ||
-                            day.Quantity is {} native && native.Specification != state.Quantity.Specification ||
+                            day.Quantity is { } native && native.Specification != state.Quantity.Specification ||
                             !geometry.TryGetValue(day.Day, out var delivery) ||
                             (day.State == ReportedDayQuantity.NotApplicable) == (delivery == DeliveryState.Ended)) ||
                         !reported.Select(day => day.Day).ToHashSet().SetEquals(geometry.Keys))
                         throw PhysicalDeliveryQuantities.Invalid("Each reported quantity entry requires exactly its source's days and compatible delivery states.");
                 }
             }
-            ImmutableArray<ExerciseRight> rights = [..retained.Rights.Select(right => right.Governed(state.Coverage))];
+            ImmutableArray<ExerciseRight> rights = [.. retained.Rights.Select(right => right.Governed(state.Coverage))];
             var decisions = rights.IsEmpty && state.Elections.IsEmpty ? null :
                 ExerciseDecisions.Resolve(rights, retained.Members, state, context.Snapshot, context.UnitEvaluation.CalculationAt);
             var cashAutomaticSlots = rights.Where(r => r.Settlement == ExerciseSettlement.CashAutomatic)
@@ -205,13 +214,13 @@ internal class RetainedInstrumentSchedule<TMember> : InstrumentSchedule where TM
                     exercises.Add(exercise);
                 }
                 decisions.RequireCompatiblePayments(retained.Members, state, context.Snapshot, ExerciseSettlement.CashAutomatic);
-                groups = [..exercises.SelectMany(exercise => exercise.Values(context, retained.Marks, retained.Currency, quantity.Numerator.Sign))];
+                groups = [.. exercises.SelectMany(exercise => exercise.Values(context, retained.Marks, retained.Currency, quantity.Numerator.Sign))];
             }
             var entryDays = hasQuantityTerms || !rights.IsEmpty || retained.HasSwing ? EntryQuantities.ForMembers(retained.Members, state,
                 decisions is null ? null : decisions.Counted, rights) : default;
             SwingQuantityRightValue? quantitySwing = null;
-            if (retained.QuantityRight is {} terms &&
-                RetainedSwingQuantityValuation.Governing(terms, state, context.UnitEvaluation.CalculationAt) is {} swing)
+            if (retained.QuantityRight is { } terms &&
+                RetainedSwingQuantityValuation.Governing(terms, state, context.UnitEvaluation.CalculationAt) is { } swing)
             {
                 var parcels = swing.Entries(entryDays, counterfactual: true);
                 var curve = retained.Sides[terms.PhysicalSlot].Side.Dependencies.Select(d => d.Curve).Distinct().Single();
@@ -219,17 +228,17 @@ internal class RetainedInstrumentSchedule<TMember> : InstrumentSchedule where TM
                     slot => EvaluateOccurrence(context.ExercisedOccurrences(), slot, parcels));
                 entryDays = swing.Entries(entryDays, counterfactual: false);
             }
-            ImmutableArray<SideValuation> sides = [..retained.Sides.Select((_, slot) => EvaluateOccurrence(context, slot, entryDays))];
+            ImmutableArray<SideValuation> sides = [.. retained.Sides.Select((_, slot) => EvaluateOccurrence(context, slot, entryDays))];
             var value = new InstrumentValuation(retained, context, sides, groups, quantitySwing);
             retained.RequireAfterValuation(value);
             return value;
         }
         retained.ValidateValuationState(context.BindingState);
-        if(context.RetainedPrograms is { Cash: not null } or { Occurrence: not null }) throw LifecycleContext();
-        if(retained.Members.Any(m => m.Program.Document.Family == "gas"))
+        if (context.RetainedPrograms is { Cash: not null } or { Occurrence: not null }) throw LifecycleContext();
+        if (retained.Members.Any(m => m.Program.Document.Family == "gas"))
             PhysicalLifecycle.RequireUnstarted(retained.Members.Select(m => m.Program), context.Snapshot.ValuationAt);
         retained.RequireSideComposition();
-        var result = new InstrumentValuation(retained, context, [..retained.Sides.Select(member => context.Evaluate(member.Side))]);
+        var result = new InstrumentValuation(retained, context, [.. retained.Sides.Select(member => context.Evaluate(member.Side))]);
         retained.RequireAfterValuation(result);
         return result;
     }

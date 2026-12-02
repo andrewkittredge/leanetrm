@@ -22,7 +22,7 @@ internal static class CurveMarkEditorEndpoints
     {
         var routes = api.MapGroup("/curve-marks/editor");
         var store = new CurveMarkEditorStore(database);
-        void Post<TRequest,TResponse>(string route, Func<NpgsqlConnection, PreviewSession, TRequest, CancellationToken, Task<TResponse>> run)
+        void Post<TRequest, TResponse>(string route, Func<NpgsqlConnection, PreviewSession, TRequest, CancellationToken, Task<TResponse>> run)
             where TRequest : class
         {
             Task<IResult> Handle(HttpContext http) => locked(http, async session =>

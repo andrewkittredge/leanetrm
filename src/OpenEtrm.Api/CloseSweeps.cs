@@ -46,11 +46,25 @@ internal static class CloseSweepJobs
     internal static async Task<object> Choices(NpgsqlConnection c, PreviewDatabase database, CancellationToken ct)
     {
         var value = await LifecycleNative.Read(c, "SELECT automation.close_sweep_choices($1)::text", ct, database.Manifest.CatalogId);
-        return new { sessions = value.GetProperty("sessions"), books = value.GetProperty("books"), futuresPolicies = value.GetProperty("futuresPolicies"),
-            canEnroll = value.GetProperty("canEnroll").GetBoolean(), canSweepOptions = value.GetProperty("canSweepOptions").GetBoolean(),
-            canDeliverPhysically = value.GetProperty("canDeliverPhysically").GetBoolean(), actions = CloseSweepSource.Supported,
-            discoveryPolicy = CloseSweepSource.Discovery, swapDuePolicy = CloseSweepSource.SwapDue, knowledgePolicy = LifecycleScheduleDefinition.CurrentKnowledge,
-            maximumPage = 8, maximumTimeoutSeconds = 30, maximumAttempts = 3, minimumIntervalSeconds = 60, maximumIntervalSeconds = 3600, maximumWindowDays = 366 };
+        return new
+        {
+            sessions = value.GetProperty("sessions"),
+            books = value.GetProperty("books"),
+            futuresPolicies = value.GetProperty("futuresPolicies"),
+            canEnroll = value.GetProperty("canEnroll").GetBoolean(),
+            canSweepOptions = value.GetProperty("canSweepOptions").GetBoolean(),
+            canDeliverPhysically = value.GetProperty("canDeliverPhysically").GetBoolean(),
+            actions = CloseSweepSource.Supported,
+            discoveryPolicy = CloseSweepSource.Discovery,
+            swapDuePolicy = CloseSweepSource.SwapDue,
+            knowledgePolicy = LifecycleScheduleDefinition.CurrentKnowledge,
+            maximumPage = 8,
+            maximumTimeoutSeconds = 30,
+            maximumAttempts = 3,
+            minimumIntervalSeconds = 60,
+            maximumIntervalSeconds = 3600,
+            maximumWindowDays = 366
+        };
     }
 
     internal static async Task<LifecycleScheduleWrite> Save(NpgsqlConnection c, PreviewDatabase database, CloseSweepEnrollmentRequest request, CancellationToken ct)

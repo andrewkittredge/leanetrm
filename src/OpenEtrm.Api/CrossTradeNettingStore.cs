@@ -18,14 +18,14 @@ public sealed record CrossNetCommand(CrossNetPreviewRequest Preview, Guid Operat
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CrossNetMember(Guid TradeId, int Revision);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CrossNetAgreementDetails(Guid AgreementId, [property:JsonRequired]int ExpectedRevision, string Name, string Evidence,
-    string FromAt, string UntilAt, [property:JsonRequired]bool Active, string Policy, Guid SourceId, string SourceCode, string SourceName, ImmutableArray<CrossNetMember> Members);
+public sealed record CrossNetAgreementDetails(Guid AgreementId, [property: JsonRequired] int ExpectedRevision, string Name, string Evidence,
+    string FromAt, string UntilAt, [property: JsonRequired] bool Active, string Policy, Guid SourceId, string SourceCode, string SourceName, ImmutableArray<CrossNetMember> Members);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CrossNetVersion(Guid TradeId, int Revision, int Version);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CrossNetLine(Guid TradeId, Guid DeterminationId, string Amount);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CrossNetPaymentDetails(Guid AgreementId, int AgreementRevision, [property:JsonRequired]Guid? PaymentId, [property:JsonRequired]int ExpectedPaymentRevision,
+public sealed record CrossNetPaymentDetails(Guid AgreementId, int AgreementRevision, [property: JsonRequired] Guid? PaymentId, [property: JsonRequired] int ExpectedPaymentRevision,
     string Policy, ReferenceKey Currency, string Amount, string EffectiveAt, string Reference, string Evidence,
     ImmutableArray<CrossNetVersion> Versions, ImmutableArray<CrossNetLine> Allocations);
 
@@ -90,22 +90,42 @@ public sealed class CrossTradeNettingStore(PreviewDatabase database)
     public async Task<object> Read(NpgsqlConnection c, InputFrame frame, CrossNetReadRequest request, CancellationToken ct)
     {
         await ReadAuthority(c, ct);
-        if (request.AgreementId is not {} id)
+        if (request.AgreementId is not { } id)
             return await LifecycleNative.Read(c, "SELECT settlement_data.cross_net_directory($1)::text", ct, Catalog);
         var state = await State(c, id, request.Revision ?? throw Error("input", "Select an exact agreement revision."), ct);
         return new
         {
             agreement = state.GetProperty("agreement"),
             versions = state.GetProperty("members").EnumerateArray().Select(m => new CrossNetVersion(m.Id("tradeId"), Int(m.GetProperty("head"), "revision"), Int(m.GetProperty("state"), "version"))),
-            obligations = Candidates(state).Select(x => new { tradeId = x.TradeId, determinationId = x.Contribution.Id, dueAt = x.Contribution.DueAt,
-                currency = x.Contribution.Amount.Currency, amount = x.Contribution.Amount.ToExactString(), outstanding = x.Contribution.Outstanding.ToExactString(),
-                membershipOrdinal = x.Contribution.MembershipOrdinal, deliveryFrom = x.Contribution.DeliveryFrom, deliveryTo = x.Contribution.DeliveryTo, decimalPlaces = x.Terms.Rounding.DecimalPlaces }),
+            obligations = Candidates(state).Select(x => new
+            {
+                tradeId = x.TradeId,
+                determinationId = x.Contribution.Id,
+                dueAt = x.Contribution.DueAt,
+                currency = x.Contribution.Amount.Currency,
+                amount = x.Contribution.Amount.ToExactString(),
+                outstanding = x.Contribution.Outstanding.ToExactString(),
+                membershipOrdinal = x.Contribution.MembershipOrdinal,
+                deliveryFrom = x.Contribution.DeliveryFrom,
+                deliveryTo = x.Contribution.DeliveryTo,
+                decimalPlaces = x.Terms.Rounding.DecimalPlaces
+            }),
             payments = state.GetProperty("payments").EnumerateArray().Select(p => new
             {
-                id = p.Id("id"), agreementRevision = Int(p, "agreement_revision"), reference = p.Text("source_reference"), observedAt = At(p, "observed_at"),
-                currency = Currency(p), amount = p.Text("amount"),
-                events = p.GetProperty("events").EnumerateArray().Select(e => new { revision = Int(e, "revision"), kind = e.Text("kind"), effectiveAt = At(e, "effective_at"),
-                    evidence = e.Text("evidence"), allocations = e.GetProperty("lines").EnumerateArray().Select(l => new CrossNetLine(l.Id("trade_id"), l.Id("determination_id"), l.Text("amount"))) })
+                id = p.Id("id"),
+                agreementRevision = Int(p, "agreement_revision"),
+                reference = p.Text("source_reference"),
+                observedAt = At(p, "observed_at"),
+                currency = Currency(p),
+                amount = p.Text("amount"),
+                events = p.GetProperty("events").EnumerateArray().Select(e => new
+                {
+                    revision = Int(e, "revision"),
+                    kind = e.Text("kind"),
+                    effectiveAt = At(e, "effective_at"),
+                    evidence = e.Text("evidence"),
+                    allocations = e.GetProperty("lines").EnumerateArray().Select(l => new CrossNetLine(l.Id("trade_id"), l.Id("determination_id"), l.Text("amount")))
+                })
             })
         };
     }
@@ -163,7 +183,7 @@ public sealed class CrossTradeNettingStore(PreviewDatabase database)
         }
         var previous = ImmutableArray<CrossNetLine>.Empty;
         var amount = ExactMoney.Parse(terms.Amount, terms.Currency);
-        if (terms.PaymentId is {} paymentId)
+        if (terms.PaymentId is { } paymentId)
         {
             var p = state.GetProperty("payments").EnumerateArray().SingleOrDefault(p => p.Id("id") == paymentId);
             if (p.ValueKind != JsonValueKind.Object) throw Error("payment_conflict", "Select an available recorded group payment.");
@@ -217,15 +237,30 @@ public sealed class CrossTradeNettingStore(PreviewDatabase database)
             var before = old is null ? zero : ExactMoney.Parse(old.Amount, terms.Currency);
             var after = next is null ? zero : ExactMoney.Parse(next.Amount, terms.Currency);
             var change = after.Subtract(before);
-            return new { tradeId = candidate.TradeId, determinationId = id, priorApplication = before.ToExactString(), application = after.ToExactString(), change = change.ToExactString(),
-                outstandingBefore = candidate.Contribution.Outstanding.ToExactString(), outstandingAfter = candidate.Contribution.Outstanding.Subtract(change).ToExactString() };
+            return new
+            {
+                tradeId = candidate.TradeId,
+                determinationId = id,
+                priorApplication = before.ToExactString(),
+                application = after.ToExactString(),
+                change = change.ToExactString(),
+                outstandingBefore = candidate.Contribution.Outstanding.ToExactString(),
+                outstandingAfter = candidate.Contribution.Outstanding.Subtract(change).ToExactString()
+            };
         }).ToArray();
         var reviewHash = Hash(new { request, frame.Id, frame.At, state });
-        return new(context, reviewHash, new { previewHash = reviewHash, kind = request.Kind, currency = terms.Currency,
-            grossPaid = plan?.GrossPaid.ToExactString(), grossReceived = plan?.GrossReceived.ToExactString(),
+        return new(context, reviewHash, new
+        {
+            previewHash = reviewHash,
+            kind = request.Kind,
+            currency = terms.Currency,
+            grossPaid = plan?.GrossPaid.ToExactString(),
+            grossReceived = plan?.GrossReceived.ToExactString(),
             netCash = request.Kind == "amend" ? "0" : request.Kind == "reverse" ? amount.Scale(ExactDecimal.Parse("-1")).ToExactString() : amount.ToExactString(),
-            applications, effectiveAt = effective,
-            remaining = plan?.Remaining.Select(r => new { determinationId = r.Id, amount = r.Outstanding.ToExactString() }) });
+            applications,
+            effectiveAt = effective,
+            remaining = plan?.Remaining.Select(r => new { determinationId = r.Id, amount = r.Outstanding.ToExactString() })
+        });
     }
     public async Task<object> Preview(NpgsqlConnection c, InputFrame frame, CrossNetPreviewRequest request, CancellationToken ct)
     { await ReadAuthority(c, ct); return (await Prepare(c, frame, request, ct)).Review; }

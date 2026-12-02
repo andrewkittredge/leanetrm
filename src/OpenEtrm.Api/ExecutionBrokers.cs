@@ -26,8 +26,11 @@ internal sealed record ExecutionBrokerSubmission(Guid? ClearingBrokerId, int? Cl
                 "Select a clearing broker version, an executing broker with its version or none, and open, close or no position effect.");
         return JsonSerializer.Serialize(new
         {
-            clearingBrokerId = ClearingBrokerId, clearingBrokerRevision = ClearingBrokerRevision,
-            executingBrokerId = ExecutingBrokerId, executingBrokerRevision = ExecutingBrokerRevision, positionEffect = PositionEffect
+            clearingBrokerId = ClearingBrokerId,
+            clearingBrokerRevision = ClearingBrokerRevision,
+            executingBrokerId = ExecutingBrokerId,
+            executingBrokerRevision = ExecutingBrokerRevision,
+            positionEffect = PositionEffect
         });
     }
 
@@ -77,8 +80,10 @@ internal static class ExecutionBrokers
         if (!row.GetProperty("brokers_recorded").GetBoolean()) return null;
         object Party(string prefix) => new
         {
-            id = row.Id(prefix + "_id"), revision = int.Parse(row.Text(prefix + "_revision"), CultureInfo.InvariantCulture),
-            code = row.OptionalText(prefix + "_code") ?? throw Unavailable(), name = row.OptionalText(prefix + "_name") ?? throw Unavailable()
+            id = row.Id(prefix + "_id"),
+            revision = int.Parse(row.Text(prefix + "_revision"), CultureInfo.InvariantCulture),
+            code = row.OptionalText(prefix + "_code") ?? throw Unavailable(),
+            name = row.OptionalText(prefix + "_name") ?? throw Unavailable()
         };
         return new
         {

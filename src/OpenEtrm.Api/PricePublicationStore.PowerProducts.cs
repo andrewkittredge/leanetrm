@@ -1,6 +1,5 @@
 using Npgsql;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Power;
 
 namespace OpenEtrm.Api;
@@ -38,7 +37,7 @@ internal sealed partial class PricePublicationStore
         var from = request.Capture.FromDate;
         var to = request.Capture.ThroughDate.AddDays(1); // Capture admission already checked supported date bounds.
         var holidays = PowerPreview.Holidays(read.Data, calendar, from, to);
-        var clock = PublishedClocks.Resolve(read.Data,product.Clock.Code);
+        var clock = PublishedClocks.Resolve(read.Data, product.Clock.Code);
         var mask = IntervalBlocks.Mask(PowerPreview.Membership(request.Block), read.Metadata.Minutes, product.Peak);
         var selected = PowerHours.Compile(from, to, clock, mask, holidays, read.Metadata.Minutes);
         var quantity = PpaQuantitiesStore.Quantity(read.Data, read.Index.Unit.Quantity.Code);
@@ -56,16 +55,38 @@ internal sealed partial class PricePublicationStore
         var byDay = selected.GroupBy(c => c.OperatingDate).ToDictionary(g => g.Key, g => g.ToArray());
         return new
         {
-            capture = read.Receipt, product, request.Block, request.Averaging,
-            calendar = new { reference = read.Data.ReferenceRevision, code = calendar.Text("code"), holidays,
-                coverageFrom = calendar.Text("coverage_from"), coverageTo = calendar.Text("coverage_to") },
-            expectedIntervals = selected.Length, missingIntervals = summary.Missing, complete = summary.Complete, state = summary.State,
-            average = summary.Average, formattedAverage = summary.Average?.ToExactString(), selectedStarts = selected.Select(c => c.Start),
+            capture = read.Receipt,
+            product,
+            request.Block,
+            request.Averaging,
+            calendar = new
+            {
+                reference = read.Data.ReferenceRevision,
+                code = calendar.Text("code"),
+                holidays,
+                coverageFrom = calendar.Text("coverage_from"),
+                coverageTo = calendar.Text("coverage_to")
+            },
+            expectedIntervals = selected.Length,
+            missingIntervals = summary.Missing,
+            complete = summary.Complete,
+            state = summary.State,
+            average = summary.Average,
+            formattedAverage = summary.Average?.ToExactString(),
+            selectedStarts = selected.Select(c => c.Start),
             days = read.Window.GroupBy(c => c.OperatingDate).Select(day =>
             {
                 var cells = byDay.GetValueOrDefault(day.Key, []); var daily = Summary(cells);
-                return new { operatingDate = day.Key, expectedIntervals = cells.Length, missingIntervals = daily.Missing,
-                    complete = daily.Complete, state = daily.State, average = daily.Average, formattedAverage = daily.Average?.ToExactString() };
+                return new
+                {
+                    operatingDate = day.Key,
+                    expectedIntervals = cells.Length,
+                    missingIntervals = daily.Missing,
+                    complete = daily.Complete,
+                    state = daily.State,
+                    average = daily.Average,
+                    formattedAverage = daily.Average?.ToExactString()
+                };
             }).ToArray()
         };
     }

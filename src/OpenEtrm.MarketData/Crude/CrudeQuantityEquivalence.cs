@@ -19,7 +19,7 @@ public sealed record CrudeQuantityEquivalence
         ImmutableArray<int> deliveryDimensions, ImmutableArray<int> pricingDimensions, string implementation,
         UnitConverter deliveryUnits, UnitConverter pricingUnits)
     {
-        static bool Volume(ImmutableArray<int> powers) => !powers.IsDefault && powers.SequenceEqual(new[] {0,3,0,0,0,0,0});
+        static bool Volume(ImmutableArray<int> powers) => !powers.IsDefault && powers.SequenceEqual(new[] { 0, 3, 0, 0, 0, 0, 0 });
         static bool Coherent(QuantitySpecification quantity) => quantity is not null &&
             new[] { quantity.Key, quantity.Commodity, quantity.MeasurementBasis, quantity.Unit, quantity.Dimension }
                 .All(k => k.Revision == quantity.Key.Revision && k.Revision.CatalogId != Guid.Empty &&

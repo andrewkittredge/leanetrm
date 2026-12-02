@@ -86,7 +86,7 @@ public static class RecInventory
                 Range(previous.Action).Lot != Range(request.Action).Lot))
             throw Error("rec_correction", "A revision keeps its original effective occurrence, action kind and lot identity.");
         if (previous is not null && previous.KnownAt > publishedAt) throw Error("rec_knowledge", "A changed business fact cannot precede its retained certified knowledge.");
-        var fact = new RecInventoryFact(new(request.BusinessId, previous is null ? 1 : previous.Key.Revision + 1), request.EffectiveAt, publishedAt, request.Action, previous?.BusinessOrder ?? checked(log.Facts.Select(f=>f.BusinessOrder).DefaultIfEmpty(0).Max()+1));
+        var fact = new RecInventoryFact(new(request.BusinessId, previous is null ? 1 : previous.Key.Revision + 1), request.EffectiveAt, publishedAt, request.Action, previous?.BusinessOrder ?? checked(log.Facts.Select(f => f.BusinessOrder).DefaultIfEmpty(0).Max() + 1));
         var applied = new RecFactOutcome(fact.Key, false);
         var next = log with { Facts = log.Facts.Add(fact), Requests = log.Requests.Add(new(request, applied)) };
         // Validate the complete retained effective horizon, including later
@@ -103,7 +103,7 @@ public static class RecInventory
         // The admitted log carries its certified publication prefix independently
         // of this wall-clock cutoff, so a retained read never invents prior facts.
         var selected = log.Facts.Where(f => f.KnownAt <= context.KnownAt)
-            .GroupBy(f => f.Key.Id).Select(g => g.OrderByDescending(f=>f.KnownAt).ThenByDescending(f=>f.Key.Revision).First())
+            .GroupBy(f => f.Key.Id).Select(g => g.OrderByDescending(f => f.KnownAt).ThenByDescending(f => f.Key.Revision).First())
             .Where(f => f.EffectiveAt <= context.EffectiveAt)
             .OrderBy(f => f.EffectiveAt).ThenBy(f => f.BusinessOrder).ToImmutableArray();
         var segments = new List<RecHoldingSegment>();
@@ -174,12 +174,12 @@ public static class RecInventory
             !Reference(log.Account.Registry, context.References) || log.Facts.IsDefault || log.Requests.IsDefault)
             throw Error("rec_context", "Supply the exact account, reference revision and explicit effective/knowledge selection policy.");
         if (log.Facts.Length > MaximumFacts || log.Requests.Length > MaximumRequests) throw Error("rec_limit", "The inventory log exceeds its bounded input size.");
-        if (log.Facts.Any(f => f is null || f.Key.Id == Guid.Empty || f.Key.Revision <= 0 || f.BusinessOrder<=0 || f.BusinessOrder==long.MaxValue || !Utc(f.EffectiveAt) || !Utc(f.KnownAt)) ||
+        if (log.Facts.Any(f => f is null || f.Key.Id == Guid.Empty || f.Key.Revision <= 0 || f.BusinessOrder <= 0 || f.BusinessOrder == long.MaxValue || !Utc(f.EffectiveAt) || !Utc(f.KnownAt)) ||
             log.Facts.Select(f => f.Key).Distinct().Count() != log.Facts.Length)
             throw Error("rec_fact", "Facts need unique exact revision identities and supported temporal coordinates.");
         foreach (var fact in log.Facts) ValidateAction(fact.Action, context.References, log.Account);
-        if(log.Facts.GroupBy(f=>f.Key.Id).Select(g=>g.First().BusinessOrder).Distinct().Count()!=log.Facts.Select(f=>f.Key.Id).Distinct().Count())
-            throw Error("rec_fact","Distinct business occurrences require distinct explicit stable order within an account.");
+        if (log.Facts.GroupBy(f => f.Key.Id).Select(g => g.First().BusinessOrder).Distinct().Count() != log.Facts.Select(f => f.Key.Id).Distinct().Count())
+            throw Error("rec_fact", "Distinct business occurrences require distinct explicit stable order within an account.");
         foreach (var group in log.Facts.GroupBy(f => f.Key.Id))
         {
             var versions = group.OrderBy(f => f.Key.Revision).ToArray();
@@ -187,7 +187,7 @@ public static class RecInventory
             {
                 if (versions[i].Key.Revision != i + 1 || i > 0 && versions[i].KnownAt < versions[i - 1].KnownAt)
                     throw Error("rec_knowledge", "Business facts require complete revision lineage with nondecreasing certified knowledge.");
-                if (versions[i].BusinessOrder!=versions[0].BusinessOrder || versions[i].EffectiveAt != versions[0].EffectiveAt || versions[i].Action.GetType() != versions[0].Action.GetType() ||
+                if (versions[i].BusinessOrder != versions[0].BusinessOrder || versions[i].EffectiveAt != versions[0].EffectiveAt || versions[i].Action.GetType() != versions[0].Action.GetType() ||
                     Range(versions[i].Action).Lot != Range(versions[0].Action).Lot)
                     throw Error("rec_correction", "A business occurrence retains its original effective coordinate, action kind and lot identity.");
             }
@@ -198,11 +198,11 @@ public static class RecInventory
         foreach (var receipt in log.Requests)
         {
             ValidateRequest(receipt.Request, context.References, log.Account);
-            var fact=log.Facts.SingleOrDefault(f=>f.Key==receipt.Outcome.Fact);
-            if(fact is null)throw Error("rec_fact", "A request outcome must point to an exact retained fact revision.");
-            if(fact.EffectiveAt!=receipt.Request.EffectiveAt||!SameValue(fact.Action,receipt.Request.Action)||
-                !receipt.Outcome.IsBusinessNoOp&&fact.Key.Id!=receipt.Request.BusinessId)
-                throw Error("rec_request_conflict","A request receipt must retain the original effective business value and its actual fact outcome.");
+            var fact = log.Facts.SingleOrDefault(f => f.Key == receipt.Outcome.Fact);
+            if (fact is null) throw Error("rec_fact", "A request outcome must point to an exact retained fact revision.");
+            if (fact.EffectiveAt != receipt.Request.EffectiveAt || !SameValue(fact.Action, receipt.Request.Action) ||
+                !receipt.Outcome.IsBusinessNoOp && fact.Key.Id != receipt.Request.BusinessId)
+                throw Error("rec_request_conflict", "A request receipt must retain the original effective business value and its actual fact outcome.");
         }
     }
     private static void ValidateRequest(RecInventoryRequest request, ReferenceRevision references, RecAccountKey account)
@@ -262,8 +262,11 @@ public static class RecInventory
     private static bool Overlap(RecRange first, RecRange second) => first.Lot == second.Lot && first.From < second.To && second.From < first.To;
     private static RecRange Range(RecInventoryAction action) => action switch
     {
-        RecReceipt receipt => receipt.Range, RecAllocation allocation => allocation.Range, RecRelease release => release.Range,
-        RecTransfer transfer => transfer.Range, RecRetirement retirement => retirement.Range,
+        RecReceipt receipt => receipt.Range,
+        RecAllocation allocation => allocation.Range,
+        RecRelease release => release.Range,
+        RecTransfer transfer => transfer.Range,
+        RecRetirement retirement => retirement.Range,
         _ => throw Error("rec_action", "Supply an implemented inventory action.")
     };
     private static bool SameValue(RecInventoryAction left, RecInventoryAction right) => (left, right) switch

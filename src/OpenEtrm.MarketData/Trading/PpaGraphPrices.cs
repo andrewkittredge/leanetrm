@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using OpenEtrm.MarketData.Power;
-using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.Shared.Temporal;
 
 namespace OpenEtrm.MarketData.Trading;
@@ -11,17 +10,17 @@ internal sealed class PpaPriceGraphCompiler(IntervalValuationInputs inputs, Curv
     ScheduleGraphBuilder graph, IntervalPriceResolver admission, IntervalPriceResolver frozenPrices, CancellationToken cancellation)
 {
 
-    private readonly Dictionary<(CurveKey, DateOnly, bool,PriceSettlementSelection?), PpaGraphPrices> months = [];
+    private readonly Dictionary<(CurveKey, DateOnly, bool, PriceSettlementSelection?), PpaGraphPrices> months = [];
     private readonly Dictionary<(CurveKey, CurveRequest), SchedulePriceColumn> shapes = [];
-    internal PpaGraphPrices Compile(CurveKey key, DateOnly month, bool frozen,PriceSettlementSelection? selection)
+    internal PpaGraphPrices Compile(CurveKey key, DateOnly month, bool frozen, PriceSettlementSelection? selection)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (months.TryGetValue((key, month, frozen,selection), out var prior)) return prior;
+        if (months.TryGetValue((key, month, frozen, selection), out var prior)) return prior;
         var curve = inputs.Read.Curves[key]; var prepared = curve.Period(month);
         // Existing admission owns expiry, actual eligibility, frozen knowledge and
         // selected-anchor validation. Its numeric result is used only for frozen
         // facts; live results are compiled from their actual graph dependencies.
-        var resolutions = (frozen ? frozenPrices : admission).Prices(key, month,selection);
+        var resolutions = (frozen ? frozenPrices : admission).Prices(key, month, selection);
         var grid = PpaQuantityGraphCompiler.Grid(resolutions.Select(p => p.Interval));
         var links = new SchedulePriceCell[resolutions.Length];
         foreach (var group in resolutions.Select((value, index) => (value, index)).GroupBy(p =>
@@ -35,9 +34,9 @@ internal sealed class PpaPriceGraphCompiler(IntervalValuationInputs inputs, Curv
                 var observations = selected.SelectMany(p => p.value.Anchor?.Lineage ?? p.value.ForwardLineage).Distinct().OrderBy(o => o.CatalogId).ThenBy(o => o.Id).ToImmutableArray();
                 var source = new ScheduleSourceKey.FrozenPrice(key, block.Start(0), block.End(block.Count - 1),
                     frozen ? inputs.BaseMarket.Graph.Id : scenario.Graph.Id, group.Key.KnownAt, observations, group.Key.BatchId, group.Key.Revision);
-                var column = graph.FrozenPrices(source, block, [..selected.Select(p => Required(p.value))]);
-                if(selected[0].value.PeriodSelection is not null)
-                    column=graph.Prices(block,[..selected.Select((p,n)=>graph.PeriodPrice(column.Cell(n),p.value.PeriodSelection!))]);
+                var column = graph.FrozenPrices(source, block, [.. selected.Select(p => Required(p.value))]);
+                if (selected[0].value.PeriodSelection is not null)
+                    column = graph.Prices(block, [.. selected.Select((p, n) => graph.PeriodPrice(column.Cell(n), p.value.PeriodSelection!))]);
                 for (var n = 0; n < selected.Length; n++) links[selected[n].index] = column.Cell(n);
                 continue;
             }
@@ -46,9 +45,9 @@ internal sealed class PpaPriceGraphCompiler(IntervalValuationInputs inputs, Curv
                 var block = PpaQuantityGraphCompiler.Grid(selected.Select(p => p.value.Interval));
                 var points = selected.Select(p =>
                 {
-                    if(p.value.Anchor?.Request is not {} request || !scenario.PricingBindings.TryGetValue(request,out var point))
+                    if (p.value.Anchor?.Request is not { } request || !scenario.PricingBindings.TryGetValue(request, out var point))
                         throw PpaErrors.Error("risk_dependency", "price", "The exact admitted connected price binding is unavailable.");
-                    var raw=graph.Price(point);return p.value.PeriodSelection is {} selector?graph.PeriodPrice(raw,selector):raw;
+                    var raw = graph.Price(point); return p.value.PeriodSelection is { } selector ? graph.PeriodPrice(raw, selector) : raw;
                 }).ToImmutableArray();
                 var column = graph.Prices(block, points);
                 for (var n = 0; n < selected.Length; n++) links[selected[n].index] = column.Cell(n);
@@ -61,15 +60,15 @@ internal sealed class PpaPriceGraphCompiler(IntervalValuationInputs inputs, Curv
                 var request = resolved.Anchor?.Request ?? throw PpaErrors.Error("interval_estimate_unavailable", "price", "The bound price has no eligible source anchor.");
                 if (!scenario.PricingBindings.TryGetValue(request, out var point))
                     throw PpaErrors.Error("risk_dependency", "price", "The exact admitted connected price binding is unavailable.");
-                if (prepared.Shape is {} shape)
+                if (prepared.Shape is { } shape)
                 {
-                    if(!shape.Blocks.Any(b=>b.Request==request)){links[selectedCell.index]=graph.Prices(PpaQuantityGraphCompiler.Grid([resolved.Interval]),[graph.Price(point)]).Cell(0);continue;}
+                    if (!shape.Blocks.Any(b => b.Request == request)) { links[selectedCell.index] = graph.Prices(PpaQuantityGraphCompiler.Grid([resolved.Interval]), [graph.Price(point)]).Cell(0); continue; }
                     if (!shapes.TryGetValue((key, request), out var column))
                     {
                         var selectedBlock = shape.Blocks.Single(b => b.Request == request);
                         var cells = selectedBlock.Cells;
                         var source = new ScheduleSourceKey.Shape(inputs.Reference.Definitions, shape.Definition.ShapeSeries, request,
-                            inputs.KnownAt, inputs.KnowledgeContext, [..cells.Select(c => c.Revision)]);
+                            inputs.KnownAt, inputs.KnowledgeContext, [.. cells.Select(c => c.Revision)]);
                         column = graph.Shape(source, graph.Price(point), shape.Definition.Method, cells);
                         shapes.Add((key, request), column);
                     }
@@ -78,8 +77,8 @@ internal sealed class PpaPriceGraphCompiler(IntervalValuationInputs inputs, Curv
                 }
             }
         }
-        var result = new PpaGraphPrices(graph.Gather(grid, [..links]), resolutions);
-        months.Add((key, month, frozen,selection), result); return result;
+        var result = new PpaGraphPrices(graph.Gather(grid, [.. links]), resolutions);
+        months.Add((key, month, frozen, selection), result); return result;
     }
     internal static ExactUnitPrice Required(IntervalPriceResolution value) => value.Price ?? value.Estimate
         ?? throw PpaErrors.Error("interval_estimate_unavailable", "price", "The bound resolver supplies no eligible price or estimate.");
