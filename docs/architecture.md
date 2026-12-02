@@ -77,19 +77,28 @@ D507 records the approved design contract for
 versioned surface definitions and dated default shocks in `market_data`, certified
 per-product bindings, attempt-fenced worker verification, parent-multiplicative
 relative shifts, smooth-model sticky-moneyness transport and same-underlying
-calendar/time bounds. Increment 1 is implemented locally on branch
-`vol-surface-definitions` under
-[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+calendar/time bounds. Increment 1 is pending in PR #441 (`vol-surface-definitions`)
+under [D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
 (migration `0459_vol_surface_definitions.sql`): governed surface definitions and
 dated absolute default volatility shocks in `market_data` (`ReadMarketData` /
 `WriteMarketDefinitions` / `SealMarketDefinitions` without `ReadTrades`), D408
 option analytics consuming the pinned active default shock, attempt-fenced worker
 verification, D238 fit retry across shock revisions, and explicit
 `vol_surface_definition_ambiguous` / `definitionRequired` refusal when multiple
-definitions share a close. Increments 2–8 remain planned work; D304's
-view-only rule for booked option valuation and
-`option_implied_volatility_held_v1` remain the shipped behavior until Increment 2
-is implemented and qualified. See
+definitions share a close. Increment 2 is implemented locally on branch
+`vol-surface-valuation` (stacked on pending PR #441) under
+[D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+(migration `0460_vol_surface_bindings.sql`; not yet pushed, merged or deployed):
+certified per-product surface bindings in `market_data` (`ReadMarketData` /
+`SealMarketDefinitions`, zero `ReadTrades`, zero fabricated bindings), explicit
+opt-in `vol_surface_bound_v1` (`surface-bound-v1`) option valuation keeping
+`FuturesOptionInstrument` surface-unaware and matching
+`option_implied_volatility_held_v1` bit-for-bit with `CalibrationTreePrices == 0`,
+immutable risk-job surface pinning (`risk.job_vol_surfaces`) and attempt-fenced
+worker reads (`risk.read_job_vol_surfaces`), strict solver-policy parity and
+staleness refusal, and lifecycle/pilot-close refusal (`option_policy`). Default
+booked-option valuation remains `option_implied_volatility_held_v1`; Increments
+3–8 and scheduled close-triggered fitting remain planned work. See
 [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects) and
 [volatility surfaces](vol-surfaces.md).
 

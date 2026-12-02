@@ -2,13 +2,15 @@
 
 Status: **approved design (2026-12-01), recorded in [D507](../../decisions.md#d507--volatility-surfaces-as-priced-market-objects).**
 Increment 1 (surface definitions, dated absolute default shocks and D408 option
-analytics consumption) is **implemented locally on branch `vol-surface-definitions`**
+analytics consumption) is **pending in PR #441 (`vol-surface-definitions`)**
 under [D508](../../decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
-(not yet merged or deployed). Increments 2–8 remain planned work. It extends
-D304 (surfaces are view-only), D408 (stored option
-analytics) and D502/D506 (object-owned shock defaults), and will supersede D304's
-view-only rule once Increment 2 is implemented and qualified. Today's shipped
-behavior remains in [volatility surfaces](../../vol-surfaces.md) and
+(not yet merged or deployed). Increment 2 (certified per-product surface bindings
+and explicit opt-in `vol_surface_bound_v1` option valuation) is **implemented
+locally on branch `vol-surface-valuation`** (stacked on pending PR #441) under
+[D509](../../decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+(not yet pushed, merged or deployed). Default shipped valuation remains
+`option_implied_volatility_held_v1`; Increments 3–8 and scheduled close-triggered
+fitting remain planned work. See [volatility surfaces](../../vol-surfaces.md) and
 [futures options](../../futures-options.md#valuation).
 
 ## Purpose
