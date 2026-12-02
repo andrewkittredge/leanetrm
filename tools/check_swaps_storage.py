@@ -18,6 +18,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Checks swap admission, row security, immutable schedules and isolation."""
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]

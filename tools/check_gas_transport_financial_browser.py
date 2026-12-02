@@ -28,6 +28,7 @@ from tools.preview_fixture import catalogue_fixture
 
 
 def main():
+    """Parses tool paths and runs the browser checks on an owned native preview."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["pg-bin", "dotnet", "browser"]:
         parser.add_argument("--" + name, type=Path, required=True)

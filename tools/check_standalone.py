@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
+    """Checks managed projects stay within the standalone dependency boundary."""
     projects = [
         project
         for directory in ("src", "tests", "tools")

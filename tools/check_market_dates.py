@@ -69,6 +69,7 @@ def run_checks(
     manifest: dict[str, Any] | None = None,
     log=None,
 ):
+    """Checks authorized exact-snapshot date availability for the header calendar."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call(

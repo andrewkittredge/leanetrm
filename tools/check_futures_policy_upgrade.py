@@ -6,6 +6,7 @@ from typing import Any
 
 
 def prepare(reference: str, market, manifest: dict[str, Any]):
+    """Returns the fixture rewritten to candidate terms with native source evidence."""
     r = manifest["referenceCatalogId"]
     rev = manifest["referenceRevisionId"]
     source = "20000000-0000-0000-0000-000000000091"
@@ -63,6 +64,8 @@ def run_checks(
     manifest: dict[str, Any],
     migration: str,
 ):
+    """Checks the execution-policy upgrade keeps retained rows and refuses ambiguity."""
+
     def body(sql: str):
         return sql.strip().replace("BEGIN;", "", 1).removesuffix("COMMIT;")
 

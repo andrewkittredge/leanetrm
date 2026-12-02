@@ -21,6 +21,7 @@ def checks(
     port: str,
     rejected: Callable[[Any, str], None],
 ):
+    """Checks one reported flow backs a physical activity and a contract allocation."""
     initial_at = fixture.at
     before_link = fixture.capture()
     source = fixture.source()

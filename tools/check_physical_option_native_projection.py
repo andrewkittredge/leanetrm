@@ -18,6 +18,7 @@ from tools.preview_fixture import futures_brokers_sql
 
 
 def fixture(root: Path):
+    """Returns the native fixture with a synthetic past option series added."""
     reference, market, security, manifest = unique_reference(native_sources(root))
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
     ref_catalog, ref_revision = (
@@ -68,6 +69,7 @@ def option_child(
     contract,
     mark,
 ):
+    """Checks a native option exercise adopts its child at the original strike."""
     catalog = manifest["catalogId"]
     definition = manifest["revisionId"]
 

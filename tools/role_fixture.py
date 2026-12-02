@@ -8,8 +8,11 @@ from uuid import uuid4
 def hold_without(
     query: Callable[[Any], Any], manifest: dict[str, Any], principal: str, *permissions
 ):
-    """Give `principal` one new role in place of every role it holds. The role carries each permission the principal
-    holds now except `permissions`, from now on. The installed roles stay as installed. Returns the role's id."""
+    """Give `principal` one new role in place of every role it holds.
+
+    The role carries each permission the principal holds now except `permissions`, from now on. The installed roles
+    stay as installed. Returns the role's id.
+    """
     if not permissions:
         raise ValueError("Name the permissions this identity must lack.")
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]

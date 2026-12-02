@@ -22,6 +22,7 @@ SIGNATURES = (
 
 
 def before_migration(query: Callable[..., Any], migration):
+    """Records helper ids and checks the final-scope migration's upgrade guard."""
     economic.before_migration(query, migration)
     if migration.name != "0281_lifecycle_projection_final_scope.sql":
         return
@@ -39,6 +40,7 @@ def before_migration(query: Callable[..., Any], migration):
 
 
 def final_scope(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks workers read only declared finals with their exact opening lineage."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -311,6 +313,7 @@ def final_scope(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the economic lifecycle checks, then the final-input scope checks."""
     economic.checks(query, manifest)
     final_scope(query, manifest)
 

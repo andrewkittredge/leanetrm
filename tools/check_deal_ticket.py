@@ -222,8 +222,11 @@ def independent_choice_reads(
 def assert_declared(
     view: dict[str, Any], body: dict[str, Any], description: dict[str, Any]
 ):
-    """Every cell key is a column the served description declares for its side's kind, or a trade column, on every row and the totals;
-    a coming-soon column reads nothing."""
+    """Every cell key is a column the served description declares or a trade column.
+
+    The description declares it for the kind of the cell's side, and this holds on every row and the totals. A
+    coming-soon column reads nothing.
+    """
     columns = {
         k["kind"]: {c["id"] for c in k["columns"] if c["soon"] is None}
         for k in description["sides"]
@@ -283,6 +286,7 @@ COMMIT;""")
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks gas ticket schedules, totals, clock refusals and fuel balance."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

@@ -56,6 +56,7 @@ def principal_plan(
     updates: dict | None = None,
     added: dict[str, str] | None = None,
 ):
+    """Builds the expected delivery principal plan from the literal totals."""
     updates = {} if updates is None else updates
     rows = json.loads(
         query(

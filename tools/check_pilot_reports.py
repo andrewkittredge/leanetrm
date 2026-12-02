@@ -27,6 +27,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Checks saved close reports, their sources and current reader authority."""
     assert (
         query("SELECT to_regclass('automation.pilot_reports') IS NOT NULL;") == "t"
     ), "Durable portfolio reports are not implemented"

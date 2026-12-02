@@ -25,6 +25,8 @@ def run_checks(
     fake: FakeProvider,
     booking: dict[str, Any],
 ):
+    """Checks assistant discovery, pinned cash previews and approved commands."""
+
     def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()

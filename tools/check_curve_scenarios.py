@@ -9,6 +9,7 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url: str, run_worker: Callable[[], None] | None = None):
+    """Checks connected curve scenario targets, isolation and worker parity."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "risk"})

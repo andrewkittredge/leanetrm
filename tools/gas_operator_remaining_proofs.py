@@ -17,7 +17,7 @@ SEAL = "trading.check_gas_operator_settlement_quantity()"
 
 
 class AcceptedDefect(AssertionError):
-    pass
+    """Raised when the native writer accepts a write a proof expects refused."""
 
 
 def _denied(call: Callable[..., Any], sql: str, code: str):
@@ -41,6 +41,7 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
+    """Runs each operator proof probe and fails listing any accepted defect."""
     failures = []
     for label, probe in [
         ("read publication", _read_publication),

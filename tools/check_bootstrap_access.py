@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 
 def run_checks(c: PreviewClient, check: Callable[..., None], query: Callable[..., Any]):
+    """Checks bootstrap access mirrors fresh reads and cannot outlive revocation."""
     legacy = c.call("bootstrap?includeFrames=false")
     check(
         "legacy bootstrap keeps its response shape without an access projection",

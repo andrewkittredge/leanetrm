@@ -8,6 +8,7 @@ from typing import Any
 def run_checks(
     query: Callable[..., Any], manifest: dict[str, Any], receipt: dict[str, Any]
 ):
+    """Checks a committed receipt replays exactly and needs current authority."""
     catalog = manifest["catalogId"]
     operation = receipt["operationId"]
     original = json.loads(

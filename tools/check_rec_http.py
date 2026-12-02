@@ -14,6 +14,7 @@ from tools.preview_client import PreviewClient, initial_frame
 def run_checks(
     client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any]
 ):
+    """Checks REC booking, serial ownership evidence and shared delivery capacity."""
     client.call("market/current", {})
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-15")["id"]

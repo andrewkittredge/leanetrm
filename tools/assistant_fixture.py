@@ -1,5 +1,9 @@
-"""A qualified, enabled provider, priced and enabled model identities and published agents, made through Settings ›
-AI as an administrator would, for the page-assistant checks; owned synthetic preview only."""
+"""A qualified, enabled provider, priced and enabled model identities and published agents.
+
+They are made through Settings › AI as an administrator would, for the page-assistant checks.
+
+Owned synthetic preview only.
+"""
 
 from __future__ import annotations
 
@@ -30,6 +34,7 @@ class Fixture:
     def __init__(
         self, admin: Api | PreviewClient, query, manifest, administrator, stamp, label
     ):
+        """Stores the admin client, query helper, run stamp, label and USD key SQL."""
         self.admin, self.query, self.administrator, self.stamp, self.label = (
             admin,
             query,
@@ -40,6 +45,7 @@ class Fixture:
         self.usd = f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','usd'"
 
     def provider(self):
+        """Returns the `anthropic` provider row from Settings › AI."""
         return next(
             p
             for p in self.admin.call(PROVIDERS)["providers"]
@@ -47,6 +53,7 @@ class Fixture:
         )
 
     def provider_change(self, action: str):
+        """Applies a provider `action` such as `attest` or `enable`."""
         return self.admin.call(
             f"{PROVIDERS}/{action}",
             provider_command("anthropic", self.provider()["version"]),
@@ -74,11 +81,13 @@ class Fixture:
         self.provider_change("enable")
 
     def row_version(self, model_id):
+        """Returns the current row version of model `model_id`."""
         return int(
             self.query(f"SELECT version FROM assistant.models WHERE id='{model_id}';")
         )
 
     def version_of(self, model_id):
+        """Returns the latest capability version recorded for `model_id`."""
         return int(
             self.query(
                 f"SELECT max(version) FROM assistant.model_versions WHERE model_id='{model_id}';"
@@ -86,6 +95,7 @@ class Fixture:
         )
 
     def edit(self, model_id):
+        """Records a 4096-token output limit and low/high reasoning efforts."""
         self.admin.call(
             f"{MODELS}/edit",
             capabilities(
@@ -97,11 +107,15 @@ class Fixture:
         )
 
     def display_name(self, identifier: str):
+        """Returns the synthetic display name for a model identifier."""
         return f"Synthetic {self.label} model {identifier[-12:]}"
 
     def model(self, identifier: str, rates: str = RATES):
-        """A model identity with recorded capabilities, a rate set in force and switched on; `rates` lists its uncached input,
-        cache read, cache write and output rates as SQL, NULL where a dimension is not offered."""
+        """A model identity with recorded capabilities, a rate set in force and switched on.
+
+        `rates` lists its uncached input, cache read, cache write and output rates as SQL, NULL where a dimension is not
+        offered.
+        """
         added = self.admin.call(
             f"{MODELS}/add",
             {
@@ -123,6 +137,7 @@ class Fixture:
         return added["id"]
 
     def create(self, name: str):
+        """Creates an agent named `Synthetic <name>` with the run's stamp."""
         return self.admin.call(
             f"{AGENTS}/create",
             {"operationId": str(uuid4()), "name": f"Synthetic {name} {self.stamp}"},
@@ -141,6 +156,7 @@ class Fixture:
         roles: list[str] | tuple[str, str] = ("trader", "risk_analyst"),
         **limits,
     ):
+        """Saves the agent's model, tools, roles, grant days and limits."""
         return self.admin.call(
             f"{AGENTS}/save",
             {
@@ -170,6 +186,7 @@ class Fixture:
         )
 
     def publish(self, agent_state: dict[str, Any]):
+        """Publishes the agent at its expected version."""
         return self.admin.call(
             f"{AGENTS}/publish",
             {

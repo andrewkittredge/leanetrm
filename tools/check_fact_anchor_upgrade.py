@@ -18,6 +18,7 @@ def run_checks(
     preserve_identity: bool = False,
     private_copies: dict[str, str] | None = None,
 ):
+    """Checks migration `number` refuses drifted helpers and can keep their identity."""
     changes = []
     signatures = signatures or (
         "security.read_observation_facts(uuid,uuid,uuid[])",

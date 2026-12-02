@@ -39,10 +39,12 @@ ENDING_FROM, ENDING_TO = "2020-12-15T15:00:00Z", "2020-12-16T05:00:00Z"
 
 
 def display(value: Fraction):
+    """The value rounded to six decimal places, as text."""
     return str(rounded(value, 6))
 
 
 def price(point: dict[str, Any]):
+    """The exact price of a curve point."""
     return fraction(point["price"])
 
 
@@ -81,6 +83,7 @@ def segments(value: Callable[[Any], str]):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks interval-curve catalog, values, windows and corrections over HTTP."""
     curves = manifest["intervalCurves"]
     marked, observations = curves["marked"], curves["observations"]
     ordinals = {start: n for n, (start, *_) in enumerate(marked_hours())}

@@ -15,6 +15,7 @@ from tools.seed_fixture_market import load_fixture
 
 
 def helpers(query: Callable[[Any], Any], manifest: dict[str, Any]):
+    """Returns a `jsonb` literal helper, a context call and a refusal check."""
     _catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -45,6 +46,8 @@ def helpers(query: Callable[[Any], Any], manifest: dict[str, Any]):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the physical delivery checks, refusing a new v1 margin policy."""
+
     def configured(
         query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]
     ):
@@ -83,6 +86,7 @@ def checks(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Rehearses 0285 on a populated clone, keeping its first receipts."""
     if migration.name != "0285_qualified_physical_margin.sql":
         return
     # Rehearse the actual old schema and accepted facts in a separate native

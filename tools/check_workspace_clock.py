@@ -45,6 +45,7 @@ def capture_fixture_clock(
 
 @contextmanager
 def runtime_session(psql: list[Path | str], environment: dict[str, str]):
+    """Yields a SQL runner bound to one runtime backend for the whole check."""
     # Keep this exact backend across rollback and retry so a PID-only proof fails the check.
     with subprocess.Popen(
         psql,
@@ -80,6 +81,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Checks clock capture requires its exact issuer token, source and authority."""
     catalog, tenant, workspace = (
         str(UUID(manifest[k])) for k in ("catalogId", "tenantId", "workspaceId")
     )

@@ -10,6 +10,7 @@ from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
+    """Checks a settings upgrade guards helpers and preserves prior facts."""
     signatures = re.findall(
         r"\('((?:assistant|security)\.[^']+)','[0-9a-f]{64}',ARRAY",
         migration.read_text(),
@@ -142,6 +143,7 @@ INSERT INTO security.hosted_sessions VALUES('{session}','{human}',1,'2020-01-01'
 
 
 def before_migration(query: Callable[..., Any], migration):
+    """Runs the settings upgrade checks before policy migrations."""
     if migration.name.endswith(
         ("_operating_policies.sql", "_access_policy_consumers.sql")
     ):

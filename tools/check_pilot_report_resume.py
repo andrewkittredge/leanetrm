@@ -26,6 +26,7 @@ def run_checks(
     worker_environment: dict,
     repository: Path,
 ):
+    """Checks that a killed report finish is reused by the replacement worker."""
     request = {
         **body,
         "schedule": {

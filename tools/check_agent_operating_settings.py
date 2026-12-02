@@ -20,6 +20,7 @@ from tools.owned_lifecycle_browser import run as browser_run
 def checks(
     query: Callable[..., Any], manifest: dict[str, Any], dotnet, browser, children: list
 ):
+    """Publishes a gas role in Agent Settings and checks its delegated execution."""
     source = source_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")

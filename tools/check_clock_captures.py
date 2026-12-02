@@ -8,6 +8,7 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks published clock captures: boundaries, coverage and immutability."""
     assert query("SELECT to_regclass('ref_data.clock_captures') IS NOT NULL;") == "t", (
         "Power clock captures must be published reference definitions, not untrusted booking assertions."
     )

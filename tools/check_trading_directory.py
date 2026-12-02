@@ -120,6 +120,7 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
+    """Runs the deferred booking-price directory and priced catalog checks."""
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
     workspace = c.call("workspace")

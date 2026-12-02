@@ -17,6 +17,7 @@ def checks(
     snapshot: str,
     calendar_source,
 ):
+    """Checks swap net profile, lifecycle settlement and source boundaries."""
     catalog = manifest["catalogId"]
 
     def lit(value: dict[str, Any]):

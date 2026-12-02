@@ -9,6 +9,7 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 
 def run_checks(url: str, export: dict[str, Any]):
+    """Checks the mixed-period preview's frames, edits and curve reads over HTTP."""
     passed = 0
 
     def check(label: str, condition: bool):

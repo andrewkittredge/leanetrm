@@ -14,6 +14,7 @@ from tools.preview_fixture import fixture as base_fixture
 
 
 def fixture(root: Path):
+    """Returns the base fixture with the preview identity issuer."""
     reference, market, security, manifest = base_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
@@ -25,6 +26,7 @@ def configure(
     *,
     form_source_counterexamples: bool = True,
 ):
+    """Records the corrected title-transfer loan and returns its facts."""
     baseline(query, manifest, form_source_counterexamples=form_source_counterexamples)
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")

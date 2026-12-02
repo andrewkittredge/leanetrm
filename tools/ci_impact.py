@@ -40,6 +40,7 @@ ROOT_DOCUMENTS = frozenset(("README.md", "CONTRIBUTING.md", "CLA.md", "SECURITY.
 
 
 def consumers(path: str):
+    """Returns the CI groups that consume a changed repository path."""
     parts = PurePosixPath(path).parts
     if path in ROOT_DOCUMENTS or (path.startswith("docs/") and path.endswith(".md")):
         return ("repository",)
@@ -71,6 +72,7 @@ def consumers(path: str):
 
 
 def plan(paths: list[Any] | tuple | None, *, event: str):
+    """Selects CI groups consuming a PR's paths; anything else runs every group."""
     selected = {"repository"}
     reason = "Selected the union of declared path consumers."
     if event != "pull_request" or not paths:
@@ -84,6 +86,8 @@ def plan(paths: list[Any] | tuple | None, *, event: str):
 
 
 def changed_paths(root: Path, event: str, payload: dict[str, Any]):
+    """Lists paths changed by a pull request or push, or `None` if unknown."""
+
     def git(*arguments):
         return subprocess.check_output(
             ["git", *arguments], cwd=root, stderr=subprocess.PIPE
@@ -129,6 +133,7 @@ def changed_paths(root: Path, event: str, payload: dict[str, Any]):
 
 
 def main():
+    """Prints the CI plan for the current event and writes GitHub outputs."""
     event = os.environ.get("GITHUB_EVENT_NAME", "")
     try:
         payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())

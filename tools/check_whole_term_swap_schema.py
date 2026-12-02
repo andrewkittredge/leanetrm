@@ -6,6 +6,7 @@ from typing import Any
 
 
 def run_checks(query: Callable[[str], Any]):
+    """Checks the whole-term swap period tables, projections and authorization."""
     assert (
         query("SELECT to_regclass('trading.swap_side_periods') IS NOT NULL;") == "t"
     ), "Whole-term sides need owned period parameters"

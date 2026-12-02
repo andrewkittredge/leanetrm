@@ -18,6 +18,7 @@ def provision(
     *,
     permissions: tuple,
 ):
+    """Provisions worker `login`, adding only the listed `permissions`."""
     # Risk analyst reads owned gas as installed (D460); this worker holds it only where `permissions` says so.
     provision_worker(query, manifest, login, without=("ReadGasOwnedHoldings",))
     for permission in permissions:
@@ -41,6 +42,7 @@ def run_saved(
     expected_jobs: int,
     verify_mode: str = "--economic-worker-verify",
 ):
+    """Runs saved economic reports through a native worker; checks exact replay."""
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory == packet.parent.resolve() and directory.name.startswith(
         "oetrm-ref-"

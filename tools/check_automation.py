@@ -25,6 +25,7 @@ def checks(
     worker_once: Callable[..., Any] | None = None,
     controller_once: Callable[..., Any] | None = None,
 ):
+    """Asserts job ownership, RLS, claims, fencing and cancellation in SQL."""
     assert query("SELECT to_regclass('automation.jobs') IS NOT NULL;") == "t", (
         "Durable jobs are missing"
     )
@@ -969,6 +970,7 @@ def checks(
 
 
 def main():
+    """Migrates a disposable PostgreSQL cluster and runs the job checks."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--dotnet", type=Path)

@@ -27,8 +27,11 @@ def admitted_future_curve(
     target: str,
     source: str,
 ):
-    """members: [(contract id, label, start, end, last trading date)], whose series the caller inserts. Returns definition SQL to
-    run before the revision is sealed; upgrade checks load the fixture into earlier schemas, which get nothing."""
+    """Returns definition SQL to run before the revision is sealed.
+
+    members: [(contract id, label, start, end, last trading date)], whose series the caller inserts. Upgrade checks
+    load the fixture into earlier schemas, which get nothing.
+    """
     mapping, curve = (
         uuid5(NAMESPACE, f"{code}:dates"),
         uuid5(NAMESPACE, f"{code}:curve"),

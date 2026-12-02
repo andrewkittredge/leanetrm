@@ -23,7 +23,10 @@ HISTORICAL_BOOKING = (
 
 
 class Events:
+    """A live market event stream read on a background thread."""
+
     def __init__(self, client, selection):
+        """Opens the live event stream for `selection` and starts reading it."""
         address = urlsplit(client.url)
         self.connection = http.client.HTTPConnection(
             address.hostname, address.port, timeout=20
@@ -45,6 +48,7 @@ class Events:
         self.thread.start()
 
     def read(self):
+        """Queues each server-sent event until the stream closes."""
         try:
             event = {}
             while line := self.response.readline():
@@ -64,9 +68,11 @@ class Events:
             pass
 
     def next(self, timeout: float = 5):
+        """Returns the next event, waiting at most `timeout` seconds."""
         return self.events.get(timeout=timeout)
 
     def quiet(self):
+        """Fails if any event arrives within a short quiet period."""
         try:
             unexpected = self.next(0.7)
         except queue.Empty:
@@ -76,6 +82,7 @@ class Events:
         )
 
     def close(self):
+        """Shuts down the connection and waits for the reader thread."""
         if self.connection.sock:
             try:
                 self.connection.sock.shutdown(socket.SHUT_RDWR)
@@ -87,6 +94,7 @@ class Events:
 
 
 def run_checks(url: str, manifest: dict[str, Any], query: Callable[[str], Any]):
+    """Checks live contexts reprice, stream committed corrections and refuse booking."""
     live = PreviewClient(url)
     live.bootstrap()
     live.call("profile", {"profile": "viewer"})

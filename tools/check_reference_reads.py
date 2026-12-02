@@ -35,6 +35,7 @@ SEARCH_TABLES = {
 
 
 def run_checks(c: PreviewClient, check: Callable[..., None]):
+    """Checks reference projection, paged search and futures product reads."""
     c.call("profile", {"profile": "viewer"})
     full = c.call("workspace")
     catalog = c.call("workspace/catalog")

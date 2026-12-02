@@ -112,6 +112,7 @@ def prepare(reference: str, market, manifest: dict[str, Any]):
 
 
 def written(query: Callable[..., Any]):
+    """Returns the trade and publication counts as `trades:publications`."""
     return query(
         "SELECT count(*)::text||':'||(SELECT count(*) FROM trading.publications)::text FROM trading.trades;"
     )
@@ -204,6 +205,7 @@ def booking(terms: dict[str, Any], book: str):
 def issue(
     query: Callable[[Any], Any], manifest: dict[str, Any], profile: str = "trader"
 ):
+    """Issues a preview request context for `profile` and returns its token."""
     return query(
         "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
         f"'https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
@@ -216,6 +218,7 @@ def runtime(token, sql: str):
 
 
 def reject(sql: str, message: str):
+    """Wraps `sql` in a `DO` block that passes only if it raises exactly `message`."""
     return (
         f"DO $$ BEGIN PERFORM {sql.removeprefix('SELECT ')} RAISE EXCEPTION 'Expected rejection'; "
         f"EXCEPTION WHEN SQLSTATE 'P0001' THEN IF SQLERRM<>'{message}' THEN RAISE; END IF; END $$;"
@@ -254,6 +257,7 @@ def writer(at: str, pins: list, operation: str):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks swap PV and risk use exactly the published fixings at each date."""
     run_rls_checks(query, manifest)
     c = PreviewClient(url)
     c.bootstrap()
@@ -913,6 +917,7 @@ def run_correction_checks(
 
 
 def run_rls_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks fixing schedules stay scoped under an extra permissive policy."""
     catalog, ref, tenant, workspace = (
         manifest[k]
         for k in ("catalogId", "referenceCatalogId", "tenantId", "workspaceId")

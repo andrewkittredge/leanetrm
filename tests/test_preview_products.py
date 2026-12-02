@@ -6,7 +6,10 @@ from tools.preview_fixture import example_products
 
 
 class PreviewProductsChecks(unittest.TestCase):
+    """Checks the agreement products each interactive preset books."""
+
     def test_combined_presets_retain_their_own_agreement_products(self):
+        """Asserts each preset combination books exactly its own products."""
         for gas, regional, ppa, expected in (
             (False, False, False, {"financial_swap"}),
             (True, False, False, {"physical_gas"}),

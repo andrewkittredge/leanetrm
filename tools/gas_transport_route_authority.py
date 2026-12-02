@@ -23,6 +23,7 @@ def authority(
     operation: str,
     body: dict[str, Any],
 ):
+    """Checks route admissions enforce current authority and original deadlines."""
     q = f.query
     manifest = f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")

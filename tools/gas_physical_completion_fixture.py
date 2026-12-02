@@ -20,6 +20,7 @@ def execute(
     at: str,
     business_date: str,
 ):
+    """Performs one native physical completion and returns its outcome."""
     root = Path(__file__).resolve().parents[1]
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory.name.startswith("oetrm-ref-")
@@ -69,6 +70,7 @@ def complete(
     call: Callable[[str], Any],
     capture: Callable[..., Any],
 ):
+    """Completes the long and short delivery positions to zero remaining."""
     catalog = manifest["catalogId"]
     at = "2026-11-07T16:00:00Z"
 

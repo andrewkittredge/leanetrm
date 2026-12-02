@@ -19,10 +19,12 @@ from tools.owned_lifecycle_browser import run as run_browser
 
 
 def number(value: Decimal):
+    """Formats `value` as plain decimal text without trailing zeros."""
     return "0" if Decimal(value) == 0 else format(Decimal(value).normalize(), "f")
 
 
 def main():
+    """Runs the balance-time fee browser qualification in an owned preview."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["pg-bin", "dotnet", "browser"]:
         parser.add_argument("--" + name, type=Path, required=True)

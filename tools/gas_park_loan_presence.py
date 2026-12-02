@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
 
 def checks(f: ParkLoanFixture, book: str, context, at: str):
+    """Checks closed presence selectors and expired original authority."""
+
     def selected(values: list[str]):
         return "ARRAY[" + ",".join("'" + value + "'" for value in values) + "]::uuid[]"
 

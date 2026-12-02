@@ -16,12 +16,14 @@ from tools.preview_fixture import fixture as base_fixture
 
 
 def fixture(root: Path):
+    """Returns the preview fixture with the synthetic identity issuer recorded."""
     reference, market, security, manifest = base_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks a delegated gas agent records once and replays refuse after revocation."""
     metadata = json.loads(
         query("""SELECT jsonb_agg(jsonb_build_object('signature',p.oid::regprocedure::text,'sourceHash',md5(p.prosrc),
       'language',l.lanname,'owner',r.rolname,'securityDefiner',p.prosecdef,'config',p.proconfig,'volatility',p.provolatile,

@@ -10,6 +10,7 @@ from uuid import uuid4
 
 
 def financial_state(query: Callable[..., Any], catalog: str):
+    """Returns the catalog's loan, fee and receipt rows as canonical JSON text."""
     tables = (
         "publications",
         "knowledge_receipts",
@@ -42,6 +43,7 @@ def checks(
     call: Callable[[str], Any],
     capture: Callable[[], Any],
 ):
+    """Checks the published gas agent's loan and fixed-fee reviews; returns packets."""
     catalog = manifest["catalogId"]
     at = base["at"]
     actor = base["principal"]

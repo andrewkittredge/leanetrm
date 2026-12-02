@@ -11,7 +11,10 @@ from tools.release_bundle import ReleaseError
 
 
 class WorkerReleaseTests(unittest.TestCase):
+    """Checks the release build context for the API and worker outputs."""
+
     def test_api_and_worker_outputs_and_provider_notices_are_packaged(self):
+        """Copies the worker assembly and the provider license into both outputs."""
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for name, assembly in [
@@ -41,6 +44,7 @@ class WorkerReleaseTests(unittest.TestCase):
                 )
 
     def test_missing_worker_is_rejected_before_building_an_image(self):
+        """Raises `ReleaseError` when the worker output directory is missing."""
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             with self.assertRaises(ReleaseError):

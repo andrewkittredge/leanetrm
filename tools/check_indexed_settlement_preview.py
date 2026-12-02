@@ -25,6 +25,7 @@ def run_checks(
     cadence,
     save: Callable[..., Any],
 ):
+    """Checks indexed PPA cash against an independent interval-weighted oracle."""
     catalog = manifest["catalogId"]
     config = manifest["ppa"]["paymentIndexes"][str(cadence)]
     count = 0

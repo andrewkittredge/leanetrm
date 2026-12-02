@@ -16,6 +16,7 @@ def check(
     calculation: dict[str, str],
     context,
 ):
+    """Checks billing refuses or rolls back when `AmendTrade` expires mid-wait."""
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]

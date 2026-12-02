@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 
 def reservation_owner(f: CustodyFixture, accept_policy: str, return_policy: str):
+    """Proves one reservation funds one custody owner until its source refreshes."""
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
     account, book = f.account("synthetic_custody_exclusive_reservations")
     title_policy = f.bind(account, "gas.owned.receive_title")

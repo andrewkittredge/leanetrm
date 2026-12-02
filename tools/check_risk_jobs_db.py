@@ -48,6 +48,7 @@ def provision_worker(
 
 
 def run_checks(query: Callable[[str], Any], manifest, psql=None, environment=None):
+    """Runs the durable risk job ownership, custody and authorization checks."""
     assert query("SELECT to_regclass('risk.jobs') IS NOT NULL;") == "t", (
         "Durable risk storage is missing"
     )
@@ -1578,6 +1579,7 @@ def run_checks(query: Callable[[str], Any], manifest, psql=None, environment=Non
 
 
 def main():
+    """Runs the risk job checks in a newly initialized temporary PostgreSQL cluster."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     args = parser.parse_args()

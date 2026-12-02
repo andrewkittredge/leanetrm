@@ -19,6 +19,7 @@ def run_checks(
     temporary: Path,
     environment: dict[str, str],
 ):
+    """Checks power curve and close admission against two recorded sources."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "approver"})

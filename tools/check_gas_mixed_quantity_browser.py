@@ -17,6 +17,7 @@ from tools.owned_lifecycle_browser import run as run_browser
 
 
 def fixture(root: Path):
+    """Adds the mixed-quantity day calendar to the native fixture."""
     reference, market, security, manifest = native_fixture(root)
     marker = "UPDATE ref_data.revisions SET state='sealed'"
     assert market.count(marker) == 1
@@ -30,6 +31,7 @@ def fixture(root: Path):
 
 
 def main():
+    """Runs the reconciliation checks, correcting the title through the browser."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["pg-bin", "dotnet", "browser"]:
         parser.add_argument("--" + name, type=Path, required=True)

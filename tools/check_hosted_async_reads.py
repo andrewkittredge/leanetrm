@@ -23,6 +23,7 @@ def run_checks(
     psql: list[Path | str] | None,
     environment: dict[str, str] | None,
 ):
+    """Runs hosted sign-in, sign-out and expiry checks for async read channels."""
     assert psql and environment, (
         "Hosted async checks require the owned database controller"
     )

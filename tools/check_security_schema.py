@@ -18,10 +18,12 @@ DELEGATION = "b4000000-0000-0000-0000-000000000001"
 
 
 def principal(n: int):
+    """Returns the synthetic principal UUID numbered `n`."""
     return f"b2000000-0000-0000-0000-{n:012d}"
 
 
 def grant(n: int):
+    """Returns the synthetic role grant UUID numbered `n`."""
     return f"b3000000-0000-0000-0000-{n:012d}"
 
 
@@ -34,6 +36,7 @@ def run_checks(
     environment: dict[str, Any],
     children: list[Any],
 ):
+    """Applies the security migration and checks RLS isolation and grant timing."""
     query(
         (ROOT / "db/migrations/0003_security.sql").read_text(),
         label="security/RLS migration applies",

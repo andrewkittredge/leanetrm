@@ -358,6 +358,7 @@ def _origins(query: Callable[..., Any], manifest: dict[str, Any], zero: dict[str
 
 
 def main():
+    """Seeds loans before 0308 and checks the upgrade keeps their origins."""
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 

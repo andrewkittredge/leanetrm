@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 def run_checks(
     client: PreviewClient, query: Callable[[str], Any], manifest: dict[str, Any], trade
 ):
+    """Runs the swap Blotter head-selection and book-scope checks."""
     client.call("profile", {"profile": "trader"})
     client.call("market/current", {})
     frame = next(

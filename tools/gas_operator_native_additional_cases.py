@@ -20,6 +20,7 @@ def checks(
     amend: Callable[[Any], Any],
     packet: dict[str, Any],
 ):
+    """Runs the zero-cash, ambiguous and physical continuation cases."""
     _zero_cash(query, manifest, call, capture, read, record, amend, packet)
     _ambiguous(query, manifest, call, capture, read, record, amend, packet)
     _physical(query, manifest, call, capture, read, record, packet)

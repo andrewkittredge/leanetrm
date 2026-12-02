@@ -39,7 +39,10 @@ def financial_response(operation: str, value):
 
 
 class Stream:
+    """An authenticated server-sent event stream for one async-read channel."""
+
     def __init__(self, client, channel, headers=None):
+        """Opens the event stream for `channel` with the client's session cookies."""
         address = urlsplit(client.url)
         self.connection = http.client.HTTPConnection(
             address.hostname, address.port, timeout=15
@@ -58,6 +61,7 @@ class Stream:
         self.response = self.connection.getresponse()
 
     def event(self, kind: str):
+        """Returns the data of the next `kind` event, or `None` at stream end."""
         while True:
             fields = {}
             while True:
@@ -74,6 +78,7 @@ class Stream:
                 return json.loads(fields["data"])
 
     def close(self):
+        """Closes the response and its connection."""
         self.response.close()
         self.connection.close()
 
@@ -85,6 +90,7 @@ def run_checks(
     environment: dict[str, str],
     manifest: dict[str, Any],
 ):
+    """Checks SSE workbench reads for HTTP parity, cancellation and isolation."""
     passed = 0
 
     def check(name: str, condition: bool = True, detail=None):

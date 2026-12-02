@@ -14,6 +14,7 @@ SIGNATURE = "security.require_gas_owned_read(uuid,uuid,timestamptz,timestamptz)"
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]):
+    """Checks the choice reader keeps the original gas authority expiry."""
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

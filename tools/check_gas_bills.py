@@ -29,6 +29,7 @@ def bill_checks(
     after: dict[str, str],
     url: str,
 ):
+    """Issues a monthly gas bill and adjustment note and checks their review rules."""
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 

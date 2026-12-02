@@ -6,7 +6,10 @@ from tools.check_close_risk_leases import check_work
 
 
 class CloseRiskWorkTests(unittest.TestCase):
+    """Checks `check_work` against an exact close risk work profile."""
+
     def test_twelve_month_native_quarter_hour_two_side_book(self):
+        """Rejects any work counter or admission that differs from the book."""
         # November 2031 through October 2032 contains 366 days. The fixed
         # payment is unaffected by the 24 monthly peak/off-peak price factors.
         # Base: 70,272 amounts; four physical repricings: 140,544 amounts.

@@ -25,6 +25,7 @@ VIEW = {
 
 
 def trading_context(frame: dict[str, Any], retained: dict[str, Any] | None = None):
+    """Returns a trading workspace context, retained when `retained` is given."""
     return {
         "snapshotId": frame["id"],
         "convention": "trading_workspace_v1",
@@ -36,6 +37,7 @@ def trading_context(frame: dict[str, Any], retained: dict[str, Any] | None = Non
 def trading_workspace(
     c: PreviewClient, context: dict[str, str], catalog: str = "priced_contracts"
 ):
+    """Returns the trading workspace read for `context` and booking `catalog`."""
     return c.call(
         "trading/workspace",
         {"context": context, "view": VIEW, "bookingCatalog": catalog},
@@ -72,6 +74,7 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
+    """Checks exact primary pins and certified supplemental market corrections."""
     c.call("profile", {"profile": "editor"})
     c.call("market/current", {})
     data = c.call("workspace")

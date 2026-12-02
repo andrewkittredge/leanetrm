@@ -18,6 +18,7 @@ SIGNATURES = (
 
 
 def qualification():
+    """Runs the migration harness with the 0318 payment-day upgrade checks."""
     predecessor = []
     migration_path = (
         Path(__file__).resolve().parents[1]

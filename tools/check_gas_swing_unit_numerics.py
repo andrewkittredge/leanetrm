@@ -18,6 +18,7 @@ ATOM = D("1e-18")
 
 
 def value(case: dict[str, Any], spacing: int):
+    """Returns the held swing value by exact enumeration on a `spacing`-second grid."""
     days = case["Days"]
     stops = [row["Seconds"] for row in days]
     ticks = sorted({0, *stops, *range(stops[0] % spacing, stops[-1] + 1, spacing)})
@@ -87,6 +88,8 @@ def value(case: dict[str, Any], spacing: int):
 
 
 def run(dotnet: Path):
+    """Checks managed swing values against exact and analytic/finer references."""
+
     def row(seconds: int, physical: str, fixed: str, sigma: str):
         return {
             "Seconds": seconds,

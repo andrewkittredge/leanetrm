@@ -38,6 +38,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 def select_captured_inputs(
     client: PreviewClient, query: Callable[[Any], Any], identifier: str
 ):
+    """Reselects captured context `identifier` over HTTP and checks it."""
     from tools.native_read_transport import captured_input
 
     source = captured_input(query, identifier)
@@ -68,6 +69,7 @@ def run_checks(
     admin_load: Callable[..., Any],
     browse: Callable[[Any], Any] | None = None,
 ):
+    """Checks in-term gas refusal, administrator loading and recorded cash."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -1184,8 +1186,8 @@ def expired_mark_checks(
     body: dict[str, Any],
     forward: dict[str, Any],
 ):
-    calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     """An undelivered day whose contract expired without its final settlement is that trade's own refusal, never the read's."""
+    calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     last = deepcopy(body)
     last.update(operationId=str(uuid4()), profile="fixed_gas_composition_v1")
     last["physicalSides"][0].update(deliveryFrom="2026-11-30", deliveryTo="2026-12-01")
@@ -1298,8 +1300,8 @@ def final_determination(
     body: dict[str, Any],
     load: Callable[..., Any],
 ):
-    calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     """A fixed-price in-term day with a D338 final determination shows it beside the contract-estimate accrual."""
+    calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     single = deepcopy(body)
     single.update(operationId=str(uuid4()), profile="fixed_gas_composition_v1")
     single["physicalSides"][0].update(
@@ -1436,8 +1438,8 @@ def payment_revision_checks(
     body: dict[str, Any],
     load: Callable[[dict[str, Any]], Any],
 ):
-    calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     """A later revision that moves a payment's paid instant past the view's business time leaves that view unpaid."""
+    calendar = body["physicalSides"][0]["calendarPolicy"]["delivery"]["calendar"]
     catalog = manifest["catalogId"]
     single = deepcopy(body)
     single.update(profile="fixed_gas_composition_v1")
@@ -1730,6 +1732,7 @@ def refusal_checks(
 
 
 def lifecycles(query: Callable[..., Any], catalog: str, instrument):
+    """Maps each side slot of `instrument` to its output-guard lifecycles."""
     rows = query(
         f"SELECT s.slot,r.parameters->>'lifecycle' FROM trading.instrument_side_schedules s JOIN trading.side_schedule_rows r USING(catalog_id,schedule_id)"
         f" WHERE(s.catalog_id,s.instrument_id,r.operation)=('{catalog}','{instrument}','output_guard') GROUP BY 1,2;"

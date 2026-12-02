@@ -12,6 +12,7 @@ from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
 
 def rejected(work: Callable[..., Any], code: str):
+    """Asserts `work` raises a `RuntimeError` naming `code`."""
     try:
         work()
     except RuntimeError as error:
@@ -21,6 +22,7 @@ def rejected(work: Callable[..., Any], code: str):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Qualifies whole-rights Transport marks, state and fixed-fee cash."""
     f = FinancialTransportFixture(query, manifest)
     # Other products can inspect future valuation dates with an earlier knowledge
     # cutoff. An empty Transport scope must not impose its valuation restriction.

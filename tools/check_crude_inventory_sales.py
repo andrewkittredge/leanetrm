@@ -16,6 +16,7 @@ def run_checks(
     manifest: dict[str, Any],
     booked: dict[str, Any],
 ):
+    """Checks owned-lot disposals and sales cash against independent oracles."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

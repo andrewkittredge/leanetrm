@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 
 def widget(kind: str, config: dict[str, Any], x: int, y: int):
+    """Returns a new 4x3 dashboard widget of `kind` placed at (`x`, `y`)."""
     return {
         "id": str(uuid4()),
         "kind": kind,

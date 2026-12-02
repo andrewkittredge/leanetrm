@@ -22,6 +22,7 @@ from tools.preview_fixture import catalogue_fixture
 
 
 def main():
+    """Publishes a point mark through the browser and checks its trading effects."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["pg-bin", "dotnet", "browser"]:
         parser.add_argument("--" + name, type=Path, required=True)

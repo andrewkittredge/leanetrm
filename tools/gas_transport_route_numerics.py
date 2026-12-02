@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 
 def microseconds(f: RouteFixture, refuses: Callable[[Any, str], None]):
+    """Checks exact microsecond route arithmetic and approximate refusals."""
     definition = f.definition("synthetic_route_microsecond_capacity")
     ent = definition["entitlementId"]
     path = identity("gas_transport_path_v1:synthetic_micro_path", ent)

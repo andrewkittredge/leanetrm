@@ -21,6 +21,7 @@ def checks(
     *,
     after_counterparts: Callable[..., Any] | None = None,
 ):
+    """Checks operator source corrections, counterparts, use choices and cashout."""
     # Preserve the original title, loan, cashout and ordinary valuation oracles
     # before introducing any correction to their source-known counterparts.
     owned_checks(query, manifest, form_source_counterexamples=False)

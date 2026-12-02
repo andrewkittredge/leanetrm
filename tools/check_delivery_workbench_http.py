@@ -22,6 +22,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def fixture(root: Path):
+    """Returns the preview fixture extended with the crude input market."""
     reference, market, access, manifest = preview_fixture(root, fixing_frames=True)
     reference, market, manifest = prepare_crude(reference, market, manifest)
     manifest["inputMarkets"] = [manifest.pop("crudeMarket")]
@@ -138,6 +139,7 @@ def daily_route(f: RouteFixture, *, quantity: str = "100"):
 
 
 def main():
+    """Builds assets and runs the delivery workbench HTTP and browser checks."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["pg-bin", "dotnet", "browser"]:
         parser.add_argument("--" + name, type=Path, required=True)

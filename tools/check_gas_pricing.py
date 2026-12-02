@@ -16,6 +16,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def request(c: PreviewClient):
+    """Return a booking context and a gas composition with pricing entries."""
     workspace = c.call("workspace")
     context = {
         "snapshotId": initial_frame(workspace, "2020-12-18")["id"],
@@ -121,6 +122,7 @@ def run_checks(
     run_worker,
     admin_load,
 ):
+    """Book gas pricing entries, run every pricing check and return the trade."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -236,6 +238,7 @@ def run_checks(
 
 
 def modern_ticket_replay(c: PreviewClient, context, source):
+    """Check ticket retries replay unchanged commands and conflict on change."""
     body = deepcopy(source)
     body["operationId"] = str(uuid4())
     body["cashSides"] = [
@@ -291,6 +294,7 @@ def modern_ticket_replay(c: PreviewClient, context, source):
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: Path):
+    """Check the upgrade refuses drifted predecessors and ignores search path."""
     from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
@@ -369,6 +373,7 @@ def staged_booking(
 
 
 def native_admission(query: Callable[..., Any], manifest: dict[str, Any], body):
+    """Check native admission refuses invalid share, band and date entries."""
     mutations = [
         ("share", None),
         ("share", "0"),
@@ -398,6 +403,7 @@ def billing_checks(
     booked: dict[str, Any],
     plain,
 ):
+    """Check billing refuses pricing entries but accepts whole fixed cash."""
     from tools.check_booked_side_programs import runtime_query
 
     after = {
@@ -485,6 +491,7 @@ def billing_checks(
 
 
 def route_checks(c, context, body, booked, run_worker, admin_load):
+    """Check pricing entry values on the preview, editor, Blotter and risk routes."""
     from tools.check_portfolio_risk import VIEW, financial
 
     trade = booked["tradeId"]

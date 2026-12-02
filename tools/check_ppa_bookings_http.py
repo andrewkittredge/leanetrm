@@ -19,6 +19,7 @@ def run_checks(
     api_pid: int | None = None,
     dotnet=None,
 ):
+    """PPA navigation, capability and durable booking checks over HTTP."""
     client = PreviewClient(url)
     client.bootstrap()
     from tools.check_market_navigation import run_checks as navigation_checks
@@ -75,6 +76,7 @@ def durable_checks(
     client: PreviewClient,
     frame,
 ):
+    """Durable PPA booking checks against independent oracles."""
     from copy import deepcopy
     from fractions import Fraction
     from uuid import uuid4

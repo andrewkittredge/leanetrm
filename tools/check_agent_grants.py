@@ -1,6 +1,9 @@
-"""Grants (docs/ai-assistant.md §5.1, §5.4, §7.1, §8): a user's grant to an agent version, derived from the stored
-version; one current grant per user and agent; coverage; Revoke; Retire revoking open grants; the grant audit; a
-workspace's grants for those who administer its access; through the API; owned synthetic preview only."""
+"""Grants (docs/ai-assistant.md §5.1, §5.4, §7.1, §8) through the API; owned synthetic preview only.
+
+Covers a user's grant to an agent version, derived from the stored version; one current grant per user and agent;
+coverage; Revoke; Retire revoking open grants; the grant audit; a workspace's grants for those who administer its
+access.
+"""
 
 from __future__ import annotations
 
@@ -46,8 +49,10 @@ EPOCH = "SELECT generation FROM security.epoch WHERE id=true;"
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0068 applies: it refuses to start while any delegation is unrevoked, since a grant is a delegation with
-    a grant record, and refuses changed helpers."""
+    """Before 0068 applies: it refuses to start while any delegation is unrevoked, and refuses changed helpers.
+
+    Any unrevoked delegation counts, since a grant is a delegation with a grant record.
+    """
     body = migration_body(migration)
     tenant, workspace, agent, user = uuid4(), uuid4(), uuid4(), uuid4()
     setup = (

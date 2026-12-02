@@ -15,6 +15,7 @@ from tools.seed_fixture_market import load_fixture
 
 
 def run():
+    """Qualifies the 0352 capacity upgrade over populated retained facts."""
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 

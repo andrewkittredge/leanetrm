@@ -20,6 +20,7 @@ def run_checks(
     manifest: dict[str, Any],
     run_worker: Callable[..., Any],
 ):
+    """Checks a daily indexed gas booking and returns its amended revision."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -376,6 +377,7 @@ def check_location_purchase_and_sale(
     calendar,
     indexed_ticket: dict[str, Any],
 ):
+    """Checks a fixed purchase and indexed sale at two locations."""
     selection = {
         "agreements": "one_agreement",
         "purchasePrice": "fixed",
@@ -473,6 +475,7 @@ def check_native(
     saved: dict[str, Any],
     body: dict[str, Any],
 ):
+    """Checks native indexed-cash shape refusals and runtime write privileges."""
     catalog = manifest["catalogId"]
     instrument = saved["instrumentId"]
     schedule = query(

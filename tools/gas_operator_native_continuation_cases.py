@@ -31,6 +31,7 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
+    """Checks original receipts are acknowledged and accepted prefixes continue."""
     print(
         "Operator315 exact native predecessors: "
         + query(

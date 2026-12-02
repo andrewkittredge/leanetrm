@@ -8,6 +8,7 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks timed cash identities and native cash header admission."""
     reference = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]
     vectors = [

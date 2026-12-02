@@ -12,10 +12,12 @@ from tools.check_booked_side_programs import runtime_query
 
 
 def literal(value: dict[str, Any] | list):
+    """Quote `value` as a SQL `jsonb` literal."""
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 def run_checks(query: Callable[..., Any], manifest):
+    """Check atomic mark batches, certified cutoffs, heads and receipt owners."""
     cat = manifest["catalogId"]
 
     def run(statement, **kwargs):

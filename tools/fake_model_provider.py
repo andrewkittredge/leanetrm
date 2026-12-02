@@ -1,6 +1,8 @@
 """A loopback fake of the Messages API for the page-assistant checks: synthetic recordings only, never a real provider.
+
 It answers each request with the next scripted response and records every request it receives. A trap listener
-stands for anything a request must never reach, such as a proxy named in the environment or a redirect target."""
+stands for anything a request must never reach, such as a proxy named in the environment or a redirect target.
+"""
 
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ USAGE = {
 
 
 def event(name: str, data: dict[str, Any]):
+    """One server-sent event named `name` with compact JSON `data`."""
     return f"event: {name}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
 
 
@@ -38,8 +41,11 @@ def recording(
 
 
 def tool_use(model: str, requests, text: str | None = None, usage=None):
-    """A synthetic stream that stops to use tools: optional text, then a tool_use block for each (id, name, input)
-    request, its input arriving as partial JSON split in two."""
+    """A synthetic stream that stops to use tools.
+
+    It has optional text, then a tool_use block for each (id, name, input) request, its input arriving as partial JSON
+    split in two.
+    """
     blocks = "" if text is None else _text(0, text)
     for index, (identifier, name, arguments) in enumerate(
         requests, start=0 if text is None else 1
@@ -170,6 +176,8 @@ def echo():
 def status(
     code: int, body: dict[str, dict[str, str] | str] | None = None, headers: tuple = ()
 ):
+    """A response with status `code`, extra `headers` and an optional JSON `body`."""
+
     def respond(handler):
         payload = b"" if body is None else json.dumps(body).encode()
         handler.send_response(code)
@@ -184,8 +192,11 @@ def status(
 
 
 def scripted(spec: dict[str, Any], releases: dict[str, Any]):
-    """A response a browser check names in JSON, served as the model the request names: `text`, a call for `tools` after
-    optional text, or either held after its first content block until the release `hold` names is set."""
+    """A response a browser check names in JSON, served as the model the request names.
+
+    It is `text`, a call for `tools` after optional text, or either held after its first content block until the
+    release `hold` names is set.
+    """
     if (
         not isinstance(spec, dict)
         or not set(spec) <= {"text", "tools", "hold"}
@@ -217,7 +228,10 @@ def scripted(spec: dict[str, Any], releases: dict[str, Any]):
 
 
 class FakeProvider:
+    """Serves scripted responses in order and records every request received."""
+
     def __init__(self):
+        """Starts the fake on a loopback port with an empty script."""
         self.received = []
         self.script = []
         self.controlled = 0
@@ -230,15 +244,19 @@ class FakeProvider:
 
     @property
     def url(self):
+        """The fake's loopback base URL."""
         return f"http://127.0.0.1:{self.server.server_port}"
 
     def respond(self, *responses):
+        """Appends `responses` to the script, to be served in order."""
         self.script.extend(responses)
 
     def control(self):
-        """A loopback listener for the browser checks, which run in another process: POST /respond appends the responses
-        a JSON list names, POST /release/<name> lets a held one finish, and GET /state counts what was received and what
-        is still scripted. Returns its URL."""
+        """A loopback listener for the browser checks, which run in another process.
+
+        POST /respond appends the responses a JSON list names, POST /release/<name> lets a held one finish, and GET
+        /state counts what was received and what is still scripted. Returns its URL.
+        """
         self.controller = ThreadingHTTPServer(("127.0.0.1", 0), _Control)
         self.controller.daemon_threads = True
         self.controller.fake = self
@@ -246,6 +264,7 @@ class FakeProvider:
         return f"http://127.0.0.1:{self.controller.server_port}"
 
     def close(self):
+        """Shuts down the fake and its control listener, if started."""
         for server in (self.server, self.controller):
             if server is not None:
                 server.shutdown()
@@ -333,6 +352,7 @@ class Trap:
     """Counts the connections that must never be made."""
 
     def __init__(self):
+        """Starts counting connections to a loopback listening socket."""
         self.socket = socket.socket()
         self.socket.bind(("127.0.0.1", 0))
         self.socket.listen(16)
@@ -341,6 +361,7 @@ class Trap:
 
     @property
     def url(self):
+        """The trap's loopback URL."""
         return f"http://127.0.0.1:{self.socket.getsockname()[1]}"
 
     def _accept(self):
@@ -353,4 +374,5 @@ class Trap:
             connection.close()
 
     def close(self):
+        """Closes the listening socket."""
         self.socket.close()

@@ -1,7 +1,8 @@
 """Migration 0252 against its reviewed predecessors and a populated database, inside the owned preview only.
 
 The drift checks run in every owned preview. The populated-database qualification runs once, under the contract
-observation curve check, on a minimal synthetic catalogue and real published combination on the prior schema."""
+observation curve check, on a minimal synthetic catalogue and real published combination on the prior schema.
+"""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -12,6 +13,7 @@ from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
+    """Checks migration 0252 refuses panel guard and node-constraint drift."""
     text = migration.read_text()
     signatures = (
         "market_data.guard_panel_weight()",
@@ -52,6 +54,7 @@ def run_checks(query: Callable[[str], Any], migration: Path):
 def populated_checks(
     query: Callable[[str], Any], migration: Path, manifest: dict[str, Any]
 ):
+    """Checks 0252 on a populated database keeps a published combination intact."""
     text = migration.read_text()
     # A populated database from the prior schema: the fixtures and one published computed-curve combination, then a
     # draft successor on which each panel guard is probed before and after the migration. Everything is rolled back.

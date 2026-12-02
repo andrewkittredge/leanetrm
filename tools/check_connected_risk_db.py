@@ -10,6 +10,7 @@ from tools.native_read_transport import select_owned_inputs
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any], job_id):
+    """Checks a completed job retains its connected markets and curve pins."""
     assert query("SELECT to_regclass('risk.job_custom_curves') IS NOT NULL") == "t", (
         "Connected risk retention is missing"
     )

@@ -17,14 +17,17 @@ from tools.storage_facility_fixture import StorageFacilityFixture
 
 
 def instant(value):
+    """An ISO 8601 timestamp as a UTC `datetime`."""
     return datetime.fromisoformat(value).astimezone(UTC)
 
 
 def utc(value: datetime):
+    """A UTC `datetime` as an ISO 8601 string with a `Z` suffix."""
     return value.isoformat().replace("+00:00", "Z")
 
 
 def main():
+    """Builds the assets unless `--no-build`, then runs the facility browser checks."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["pg-bin", "dotnet", "browser"]:
         parser.add_argument("--" + name, type=Path, required=True)

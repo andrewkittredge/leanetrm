@@ -1,5 +1,8 @@
-"""A European listed futures option on an owned synthetic source (D449): the stored exercise style, booking,
-value beside an American series on the same future, refused early exercise and expiry by the product's rule."""
+"""A European listed futures option on an owned synthetic source (D449).
+
+The stored exercise style, booking, value beside an American series on the same future, refused early exercise and
+expiry by the product's rule.
+"""
 
 import json
 import os
@@ -23,6 +26,7 @@ FRAME = "2026-10-16T16:00:00Z"
 
 
 def fixture(root: Path):
+    """Adds a European call and put on the cash option fixture's future."""
     # The cash option fixture supplies a cash-settled future valued at synthetic daily settlements and an American call
     # on it. This adds a European product on the same future, cloned from that product: a call and a put struck at 3.10,
     # each settling 0.2 above its intrinsic value in every frame.
@@ -87,6 +91,7 @@ def fixture(root: Path):
 
 
 def checks(query, manifest: dict[str, Any]):
+    """Checks the European product's storage, booking, value, exercise and expiry."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

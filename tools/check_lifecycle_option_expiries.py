@@ -26,6 +26,7 @@ CASES = (
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Checks migration 0293 refuses drifted helpers and keeps their identity."""
     if migration.name != "0293_option_instruction_review.sql":
         return
     from tools.assistant_context import check_guard
@@ -75,6 +76,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def fixture(root: Path):
+    """Adds synthetic option series, contracts and prices for the expiry cases."""
     reference, market, security, manifest = task_fixture(root)
     catalog, revision, rcat, rrev = (
         manifest[k]
@@ -153,6 +155,7 @@ INSERT INTO market_data.curve_members SELECT '{catalog}','{revision}','nymex_on'
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks the expiry rule matrix, instructions and exercise windows."""
     catalog = manifest["catalogId"]
     issuer = manifest["identityIssuer"]
     query(

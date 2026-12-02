@@ -23,6 +23,7 @@ def run_checks(
     run_worker: Callable[[], None],
     admin_load: Callable[..., Any],
 ):
+    """Checks cash-out booking, P&L, amendments, statements and authority."""
     failures = []
     c = PreviewClient(url)
     c.bootstrap()
@@ -2131,6 +2132,7 @@ def worker_scope(
     booked: dict[str, Any],
     failures: list[str],
 ):
+    """Checks that cash-out statements are readable only in worker scope."""
     cat, trade, binding = (
         manifest["catalogId"],
         booked["tradeId"],
@@ -2227,6 +2229,7 @@ def worker_scope(
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: Path):
+    """Runs the upgrade guard checks for the gas imbalance migration."""
     from tools.check_fact_anchor_upgrade import run_checks
 
     run_checks(
@@ -2254,6 +2257,7 @@ def route_values(
     queued: bool = True,
     unpublished: bool = False,
 ):
+    """Checks cash-out route values, unknown days, totals and queued risk."""
     from fractions import Fraction
 
     from tools.check_portfolio_risk import VIEW, financial

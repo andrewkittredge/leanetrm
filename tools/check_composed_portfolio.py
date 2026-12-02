@@ -24,6 +24,7 @@ def run_checks(
     parent_price: Fraction,
     signed_price: Fraction,
 ):
+    """Runs the composed portfolio publish, booking, risk and worker checks."""
     client.call("profile", {"profile": "editor"})
     signed = deepcopy(signed)
     signed.update(code="synthetic_signed_parent", name="Synthetic signed parent")

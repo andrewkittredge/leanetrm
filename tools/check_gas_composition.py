@@ -11,6 +11,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query=None, manifest=None, run_worker=None):
+    """Checks multi-side gas booking, conservation, fees and queued risk."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

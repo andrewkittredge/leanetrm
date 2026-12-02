@@ -55,6 +55,7 @@ SECOND_MAPPING = (
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
+    """Checks migration 0060 refuses drifted helpers and repeated sources."""
     check_guard(
         query,
         migration,
@@ -87,6 +88,7 @@ def check_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_directory_upgrade(query: Callable[[str], Any], migration: str):
+    """Checks migration 0061 refuses drifted provider directory helpers."""
     check_guard(
         query,
         migration,
@@ -106,6 +108,7 @@ def check_directory_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_identifier_policy_upgrade(query: Callable[[str], Any], migration: str):
+    """Checks migration 0105 keeps retained facts and labels versions fixed."""
     check_guard(
         query,
         migration,
@@ -219,10 +222,12 @@ def capabilities(model: str, expected: int, **changes):
 
 
 def command(model: str, expected: int):
+    """A model command for `model` at its expected version."""
     return {"operationId": str(uuid4()), "modelId": model, "expectedVersion": expected}
 
 
 def check_identifier_policy_cutover(query: Callable[..., Any]):
+    """Checks the retired writer and implicit identifier policy default are gone."""
     old = "assistant.edit_model(uuid,uuid,integer,integer,text,date,text[],text,date,text,date,text[],text,date,text,date,text,date)"
     assert query(f"SELECT to_regprocedure('{old}') IS NULL;").strip() == "t", (
         "Retired fixed-only SQL writer remains executable"

@@ -137,6 +137,7 @@ def _changes(signature: str):
 
 
 def checks(query: Callable[..., Any], migration: Path):
+    """Checks upgrade refusals for drifted dependencies and retains identities."""
     global retained
     if migration.name != MIGRATION:
         return
@@ -214,6 +215,7 @@ def checks(query: Callable[..., Any], migration: Path):
 
 
 def verify(query: Callable[..., Any]):
+    """Checks the migration kept identities and the view, changing only bodies."""
     assert retained is not None, (
         "Capture native operator predecessor identities before its actual migration."
     )

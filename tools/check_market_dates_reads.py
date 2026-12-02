@@ -37,6 +37,7 @@ EXPECTED = {
 
 
 def require_constant_statements(counts: dict):
+    """Asserts statement counts are equal and nonzero across unselected closes."""
     assert len(set(counts.values())) == 1 and min(counts.values()) > 0, (
         f"Statements grow with unselected closes: {counts}"
     )
@@ -925,6 +926,7 @@ def run_checks(
     *,
     verify: bool = True,
 ):
+    """Checks calendar reads match the original and keep constant statement counts."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})

@@ -12,6 +12,7 @@ FORECAST_CONTRACT = "50000000-0000-0000-0000-000000000053"
 
 
 def prepare(reference: str, market, manifest: dict[str, Any], *, indexed: bool = False):
+    """Adds synthetic crude references, a marked forward curve and its frames."""
     refs = f"""
 {commodity(R, "synthetic_crude", "Synthetic crude oil", "volume", "drop")}
 INSERT INTO ref_data.commodity_units VALUES ({R},'synthetic_crude','petroleum_barrel','volume');

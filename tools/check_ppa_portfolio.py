@@ -37,6 +37,7 @@ MONEY_BY_BOOK = {
 
 
 def check(name: str, condition: bool, detail: dict | list | None = None):
+    """Asserts `condition`, reporting `detail` on failure, and prints a pass."""
     assert condition, f"{name}: {detail}"
     print("PASS", name, flush=True)
 
@@ -141,6 +142,7 @@ def run_checks(
     psql: list[Path | str],
     database_environment: dict[str, str],
 ):
+    """Checks whole-book consumers refuse a PPA book subset the Blotter reports."""
     catalog, tenant, workspace = [
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     ]

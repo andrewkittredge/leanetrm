@@ -20,6 +20,7 @@ from tools.preview_fixture import (
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks futures margin journals, corrections, history and sealing."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

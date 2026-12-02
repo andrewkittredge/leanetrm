@@ -19,6 +19,7 @@ def assert_batch_equivalence(
     at: str,
     include_history: bool = True,
 ):
+    """Asserts batch quantity heads and history equal the row-secured reads."""
     from tools.check_booked_side_programs import runtime_query
 
     bind = (
@@ -53,6 +54,7 @@ def assert_batch_equivalence(
 
 
 def run_checks(url, query=None, manifest=None):
+    """Checks daily gas quantity recording, selection, history and authority."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

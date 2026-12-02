@@ -21,15 +21,17 @@ REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 
 
 class ReleaseError(RuntimeError):
-    pass
+    """A release artifact failed a strict envelope check."""
 
 
 def require(condition, message: str):
+    """Raise `ReleaseError` with `message` unless `condition` holds."""
     if not condition:
         raise ReleaseError(message)
 
 
 def sha256(path: Path):
+    """Return the SHA-256 hex digest of a file, read in 1 MiB parts."""
     result = hashlib.sha256()
     with Path(path).open("rb") as source:
         for part in iter(lambda: source.read(1024 * 1024), b""):
@@ -38,6 +40,7 @@ def sha256(path: Path):
 
 
 def read_exact(source, count: int):
+    """Read exactly `count` bytes, rejecting a truncated archive."""
     parts = []
     while count:
         part = source.read(min(count, 1024 * 1024))
@@ -172,6 +175,7 @@ def unpack(
 def require_baseline(
     manifest: dict[str, Any], baseline: list[dict[str, str]], compose_sha256: str
 ):
+    """Require migrations and compose configuration to match the reviewed baseline."""
     migrations = {
         name.removeprefix("migrations/"): value
         for name, value in manifest["files"].items()

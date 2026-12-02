@@ -30,6 +30,7 @@ def configure(
     mark_definition_revision_id=None,
     mark_curve: str | None = None,
 ):
+    """Saves an owned account, delivery policy and futures delivery profile."""
     catalog = manifest["catalogId"]
 
     def lit(value: dict[str, Any]):

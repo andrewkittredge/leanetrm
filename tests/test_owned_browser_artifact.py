@@ -1,3 +1,5 @@
+"""Behavior checks for the storage facility browser's `--api-bin` admission."""
+
 import contextlib
 import io
 import sys
@@ -10,12 +12,16 @@ from tools import check_storage_facility_browser as storage_browser
 
 
 class StorageBrowserArtifactTests(unittest.TestCase):
+    """Checks how the storage browser entry point admits API artifacts."""
+
     def setUp(self):
+        """Restores `os.environ` after each test."""
         environment = patch.dict("os.environ")
         environment.start()
         self.addCleanup(environment.stop)
 
     def arguments(self, directory: Path):
+        """Returns `main` arguments for stub tools created in `directory`."""
         for name in ["psql", "dotnet", "browser"]:
             (directory / name).touch()
         return [
@@ -30,6 +36,7 @@ class StorageBrowserArtifactTests(unittest.TestCase):
         ]
 
     def test_incomplete_explicit_artifact_refuses_before_database_provision(self):
+        """An incomplete `--api-bin` exits 2 before provisioning or building."""
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             artifact = directory / "api"
@@ -56,6 +63,7 @@ class StorageBrowserArtifactTests(unittest.TestCase):
             build.assert_not_called()
 
     def test_ordinary_no_build_invocation_keeps_its_existing_provisioning_path(self):
+        """Without `--api-bin`, provisioning uses `--pg-bin` and nothing is built."""
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             with (
@@ -74,6 +82,7 @@ class StorageBrowserArtifactTests(unittest.TestCase):
     def test_complete_explicit_artifact_is_admitted_without_building_or_replacing_source_bins(
         self,
     ):
+        """A complete `--api-bin` provisions without building web assets."""
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             artifact = directory / "frozen-api"

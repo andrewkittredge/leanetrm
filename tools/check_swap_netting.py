@@ -19,6 +19,7 @@ def run(
     currency,
     url: str,
 ):
+    """Books a swap and checks net settlement, gross reversals and replay."""
     body = deepcopy(legacy)
     body["operationId"] = str(uuid4())
     body["fixed"]["price"] = "3"

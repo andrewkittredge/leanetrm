@@ -16,6 +16,7 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
+    """Checks navigation matches the catalog without evaluating pilot authority."""
     c.call("profile", {"profile": "viewer"})
     original = query(
         "SELECT pg_get_functiondef('automation.pilot_context_live(uuid)'::regprocedure);"

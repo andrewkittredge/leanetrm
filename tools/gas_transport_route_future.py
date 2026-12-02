@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 def future_memberships(
     f: RouteFixture, refuses: Callable[[Any, str], None], route, other
 ):
+    """Checks a future own membership blocks adoption but not other releases."""
+
     def release(facts: dict[str, Any], key: str, evidence: str):
         previous = next(p for p in facts["plans"] if p["business_key"] == key)
         return {

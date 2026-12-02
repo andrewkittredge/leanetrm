@@ -18,6 +18,7 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[[], None],
 ):
+    """Checks daily custom projection PV, risk, amendments and workers."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

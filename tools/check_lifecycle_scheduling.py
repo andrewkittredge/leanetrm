@@ -39,6 +39,7 @@ SCOPE_HELPERS = (
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Runs the action upgrade checks, then the 0279 and 0284 helper guards."""
     action_upgrade_checks(query, migration)
     selected = (
         SCHEDULE_HELPERS
@@ -81,6 +82,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def fixture(root: Path):
+    """The physical fixture with a synthetic lifecycle calendar added."""
     reference, market, security, manifest = physical_fixture(root)
     marker = "UPDATE ref_data.revisions SET state='sealed'"
     assert market.count(marker) == 1
@@ -93,6 +95,7 @@ def fixture(root: Path):
 
 
 def configured(query, manifest: dict[str, Any], setup: dict[str, Any]):
+    """Checks lifecycle task admission, retries, execution and review."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -734,6 +737,7 @@ def configured(query, manifest: dict[str, Any], setup: dict[str, Any]):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks lifecycle function identities and grants, then physical checks."""
     for signature, identity in _PUBLIC_OIDS.items():
         assert query(f"SELECT to_regprocedure('{signature}')::oid;") == identity, (
             "A qualified public lifecycle function identity changed"

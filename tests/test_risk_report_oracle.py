@@ -8,6 +8,7 @@ from tools.check_risk_report import verify_samples
 
 
 def complete_report():
+    """Returns a complete synthetic two-currency Monte Carlo risk report."""
     return {
         "excludedPositions": [],
         "work": {"unitPricerCalls": 6, "uniqueValuations": 2},
@@ -48,10 +49,15 @@ def complete_report():
 
 
 class RiskReportOracleChecks(unittest.TestCase):
+    """`verify_samples` acceptance of Monte Carlo report evidence."""
+
     def test_complete_two_currency_report(self):
+        """A complete two-currency report passes verification."""
         verify_samples(complete_report(), 2)
 
     def test_incomplete_or_duplicate_evidence_is_refused(self):
+        """Excluded, missing or duplicate evidence fails verification."""
+
         def excluded(r: dict[str, Any]):
             r["excludedPositions"].append({"reason": "missing_input"})
 

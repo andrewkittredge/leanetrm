@@ -16,6 +16,7 @@ _upgrade = {}
 
 
 def bootstrap(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Loads trading fixtures, operating policies and the reference catalogue."""
     query(trading_fixture(manifest["catalogId"]))
     query(
         f"SELECT security.initialize_operating_policies('{manifest['tenantId']}','{manifest['workspaceId']}');"
@@ -24,6 +25,7 @@ def bootstrap(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def before_migration(query: Callable[..., Any], migration):
+    """Before 0271, seeds a close session and captures an old date context."""
     if migration.name != "0271_lifecycle_projection_horizon.sql":
         return
     reference, market, security, manifest = fixture(Path(__file__).resolve().parents[1])
@@ -50,10 +52,12 @@ def before_migration(query: Callable[..., Any], migration):
 
 
 def loaded_fixture(root: Path):
+    """Returns the pre-upgrade manifest if seeded, else the baseline fixture."""
     return ("", "", "", _upgrade["manifest"]) if _upgrade else fixture(root)
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks certified horizon selection, native finals and old cutoff refusal."""
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
     if not _upgrade:
         bootstrap(query, manifest)

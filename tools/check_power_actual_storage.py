@@ -62,6 +62,7 @@ def prepare_market(market, manifest: dict[str, Any]):
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Runs the power actual curve/source storage checks."""
     catalog, revision, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (

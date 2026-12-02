@@ -37,6 +37,7 @@ UNPRICED_FEBRUARY = "2021-01-16T08:00:00"
 
 
 def prepare(market, manifest: dict[str, Any]):
+    """Adds scheduled-power frames, curves and observations to the market fixture."""
     for frame in manifest["frames"]:
         frame["observationIds"] = list(frame["observationIds"])
     base = next(
@@ -755,6 +756,7 @@ def check_running_amendment(
 
 
 def run_checks(url, query=None, manifest=None, *, run_worker):
+    """Checks scheduled swap valuation, amendment, settlement and cash over HTTP."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

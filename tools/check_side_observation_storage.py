@@ -16,6 +16,7 @@ def run_checks(
     weighted: dict[str, Any],
     paired: dict[str, Any],
 ):
+    """Checks Side observation keys, quantities, RLS and immutable records."""
     catalog = manifest["catalogId"]
     reference = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]

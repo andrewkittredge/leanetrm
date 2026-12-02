@@ -24,6 +24,7 @@ BLOTTER_READ_SECONDS = 60
 
 
 def render_template(template: str, values: dict[str, Any]):
+    """Substitutes validated operator values into the gateway template."""
     if set(values) != VARIABLES:
         raise ValueError("Supply every explicit gateway placeholder.")
     for name, value in values.items():
@@ -47,6 +48,7 @@ def render_template(template: str, values: dict[str, Any]):
 
 
 def render_gateway(template: str, values: dict[str, Any], limits: dict[str, int]):
+    """Fills bounded API limits into the template, then the operator values."""
     selected = {}
     for name, minimum, maximum in [
         ("requestBytes", 1024, 32768),
@@ -77,6 +79,7 @@ def render_gateway(template: str, values: dict[str, Any], limits: dict[str, int]
 
 
 def main():
+    """Renders the gateway configuration to a new output file."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", type=Path, required=True)
     parser.add_argument(

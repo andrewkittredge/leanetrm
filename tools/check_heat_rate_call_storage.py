@@ -17,6 +17,7 @@ POWER, FUEL = identity("5", 10), identity("5", 8)
 
 
 def exercise(day: str, exercised: str, energy: str = "24"):
+    """Returns a heat-rate exercise for `day` on the synthetic contracts."""
     return {
         "deliveryDay": day,
         "exerciseAt": exercised,
@@ -28,6 +29,7 @@ def exercise(day: str, exercised: str, energy: str = "24"):
 
 
 def run_checks(query: Callable[..., Any], manifest):
+    """Checks heat-rate call booking authority, refusals, replay and positions."""
     catalog = manifest["catalogId"]
 
     def runtime(sql: str, actor: str = "trader"):

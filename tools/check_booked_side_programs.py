@@ -13,6 +13,7 @@ from tools.native_read_transport import captured_input
 def runtime_query(
     query, manifest, statement, profile="trader", prefix="", commit=True, attest=None
 ):
+    """Runs `statement` as `profile` in a new runtime context transaction."""
     token = query(
         f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
     )
@@ -25,6 +26,7 @@ def runtime_query(
 
 
 def capture_context(query: Callable[..., Any], manifest: dict[str, Any], day: str):
+    """Resolves the catalog's operation context for `day` as a trader."""
     return runtime_query(
         query,
         manifest,
@@ -33,6 +35,7 @@ def capture_context(query: Callable[..., Any], manifest: dict[str, Any], day: st
 
 
 def append_program(catalog, request, schedule, content):
+    """Returns SQL that seals `content` as the program of `schedule`."""
     encoded = content.encode("utf-8") if isinstance(content, str) else content
     return f"SELECT security.seal_side_schedule_program('{catalog}','{request}','{schedule}',decode('{encoded.hex()}','hex'));"
 
@@ -97,6 +100,8 @@ def check_literal_program(
     program: dict[str, Any],
     reject: Callable[[str, str], str],
 ):
+    """Checks sealing refuses altered programs and exact retries keep their bytes."""
+
     def append(document: dict[str, Any]):
         return append_program(
             catalog, request, schedule, json.dumps(document, separators=(",", ":"))
@@ -460,6 +465,7 @@ def run_direct_read_checks(
 def book_native_programs(
     url: str, manifest: dict[str, Any], query: Callable[[str], Any]
 ):
+    """Books three native-schedule PPA trades and returns their expected reads."""
     from copy import deepcopy
     from uuid import uuid4
 
@@ -619,6 +625,7 @@ def run_authority_checks(
     entry: dict[str, Any],
     before_context,
 ):
+    """Checks scoped reads, history, revocation and worker claims of programs."""
     from uuid import uuid4
 
     catalog = manifest["catalogId"]
@@ -894,6 +901,7 @@ def run_authority_checks(
 
 
 def run_schema_checks(query: Callable[[str], Any]):
+    """Checks schedule ownership, forced temporal reads and mandatory sealing."""
     assert (
         query("SELECT to_regclass('trading.side_schedule_programs') IS NOT NULL;")
         == "t"

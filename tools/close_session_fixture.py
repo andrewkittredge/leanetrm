@@ -17,6 +17,7 @@ def draft(
     curves: list[str] | tuple = ("future",),
     effective: tuple[str, str] = ("2020-12-01", "2021-12-01"),
 ):
+    """Build a synthetic close-session draft body."""
     return {
         "code": code,
         "name": f"Synthetic {code}",
@@ -45,6 +46,7 @@ def publish(
 
 
 def principal(query: Callable[[Any], Any], manifest: dict[str, Any], login: str):
+    """Look up the principal id of `login` in the manifest's workspace."""
     return query(
         f"SELECT principal_id FROM security.workspace_memberships WHERE(tenant_id,workspace_id,login_handle)=('{manifest['tenantId']}','{manifest['workspaceId']}','{login}');"
     )
@@ -57,6 +59,7 @@ def grant(
     login: str,
     session: str,
 ):
+    """Grant `login` the close `session` from 2020 with no practical end."""
     return admin.call(
         "close-sessions/grants",
         {
@@ -112,9 +115,12 @@ def record(
     request_id: str | None = None,
     expected: int = 200,
 ):
-    """Record a close of a frame for its business day in a synthetic UTC session at the frame's time of day and curves,
-    publishing that session and granting the recorder once per preview. Built-in closes keep their own sessions. A check
-    expecting a refusal passes its status, so the recording reaches the refusal past the session grant."""
+    """Record a close of a frame for its business day in a synthetic UTC session.
+
+    The session is at the frame's time of day and curves. The close publishes that session and grants the recorder once
+    per preview. Built-in closes keep their own sessions. A check expecting a refusal passes its status, so the
+    recording reaches the refusal past the session grant.
+    """
     curves = sorted(frame["curveContracts"])
     cutoff = frame["at"][11:16]
     code = f"test_close_{cutoff.replace(':', '')}_{hashlib.sha256(','.join(curves).encode()).hexdigest()[:8]}"

@@ -9,6 +9,7 @@ from tools.preview_fixture import futures_brokers, trade_booking
 
 
 def run_checks(Client: type, check: Callable[..., None]):
+    """Checks futures booking, retries, holdings and P&L through `Client`."""
     convention = "contract_lot_execution_pnl_v2"
     trader = Client()
     trader.bootstrap()

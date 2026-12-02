@@ -10,7 +10,10 @@ from tools import run_preview
 
 
 class PpaExampleTests(unittest.TestCase):
+    """Preview startup with the explicit `--with-ppa` example."""
+
     def test_explicit_ppa_example_reaches_startup_without_running_checks(self):
+        """`--with-ppa` reaches process startup without running standalone checks."""
         with (
             patch.object(
                 sys,

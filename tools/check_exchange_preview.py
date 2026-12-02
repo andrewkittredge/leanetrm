@@ -14,6 +14,7 @@ def run_checks(
     query: Callable[[str], Any] | None = None,
     manifest: dict[str, Any] | None = None,
 ):
+    """Checks exchange futures, deal precision, scenarios and administration."""
     base = PreviewClient(url)
     base.bootstrap()
     base.call("profile", {"profile": "trader"})

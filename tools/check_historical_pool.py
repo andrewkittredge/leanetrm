@@ -25,6 +25,7 @@ def historical_shifts(
     day: str,
     convention: str,
 ):
+    """Returns the nonzero settlement-quote shifts of `day` from the fixture."""
     # Only the fixture driver reads the synthetic observation pins. Workers use
     # ordinary authorized, pinned risk requests and never query a history by date.
     (frame,) = [f for f in manifest["frames"] if f["at"][:10] == day]
@@ -72,6 +73,7 @@ def run(
     worker: Callable[[dict[str, Any]], None],
     barrier: Callable[[], ReadBarrier],
 ):
+    """Checks historical replays match between direct and managed workers."""
     _, base = selected_request(risk)
     catalog = risk.call(
         "portfolio/risk/catalog",

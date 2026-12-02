@@ -51,6 +51,7 @@ transport = None
 
 
 def query(sql: str, checked: bool = True):
+    """Runs `sql` through `psql` on the owned cluster and returns its output."""
     r = subprocess.run(
         psql,
         input=transport.prepare(sql) if transport else sql,
@@ -69,6 +70,7 @@ def query(sql: str, checked: bool = True):
 
 
 def literal(value: CompletedProcess[str] | str):
+    """Returns `value` as a single-quoted SQL string literal."""
     return "'" + str(value).replace("'", "''") + "'"
 
 
@@ -159,6 +161,7 @@ try:
     )
 
     def token(ttl: int = 60):
+        """Issues a trader request-context token valid for `ttl` seconds."""
         return query(
             "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',{ttl});"
@@ -201,9 +204,11 @@ try:
     }
 
     def submit(operation: str):
+        """Returns the SQL call that submits the fit request as `operation`."""
         return f"risk.submit_vol_surface_fit('{catalog}','{operation}','{context}','{manifest['revisionId']}','{frame_at}',{literal(json.dumps(request))}::jsonb,{literal(json.dumps(frame))}::jsonb)"
 
     def bind(issued: CompletedProcess[str] | str, application: str):
+        """Returns SQL that binds `issued` and the fit contexts under `application`."""
         return (
             f"SET application_name='{application}';SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{issued}');"
             f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{frame_at}');"
@@ -217,6 +222,7 @@ try:
     original_job = json.loads(initial.splitlines()[-1])["jobId"]
 
     def run_case(mode: str):
+        """Checks a `mode` fit refuses when its token expires during a lock wait."""
         operation = first if mode == "replay" else str(uuid4())
         if mode == "replay":
             text = tenant + workspace + actor + operation

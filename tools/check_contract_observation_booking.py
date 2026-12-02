@@ -11,6 +11,7 @@ from tools.preview_fixture import CAT, REV, R, identity
 
 
 def prepare(market, manifest: dict[str, Any]):
+    """Adds the carry curve, a fixing-instant frame and daily settlements."""
     partial = next(
         f for f in manifest["frames"] if f["at"].startswith("2021-01-15T08:00:00")
     )
@@ -82,6 +83,7 @@ END $fixture$;
 
 
 def run(c, context, template, query, run_worker=None, *, manifest):
+    """Books a dated-contract swap and checks its daily cash against oracles."""
     body = deepcopy(template)
     body["operationId"] = str(uuid4())
     for name in ("first", "second"):

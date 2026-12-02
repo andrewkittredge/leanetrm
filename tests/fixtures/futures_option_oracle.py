@@ -1,6 +1,8 @@
-"""Generates futures-option-oracle.json: reference exp/ln/sqrt values,
-Black-76 European option values and sensitivities on a future and American
-option values on a strike-centred (Leisen-Reimer) tree.
+"""Generates futures-option-oracle.json.
+
+Reference exp/ln/sqrt values, Black-76 European option values and
+sensitivities on a future and American option values on a strike-centred
+(Leisen-Reimer) tree.
 
 Uses only the standard library `decimal` at 60 digits, rounded half-even to
 30 fractional digits. Run: python3 -I tests/fixtures/futures_option_oracle.py
@@ -68,10 +70,12 @@ NEGATIVE = [
 
 
 def q(value: Decimal):
+    """Formats `value` rounded half-even to 30 fractional digits."""
     return format(value.quantize(QUANTUM, rounding=ROUND_HALF_EVEN), "f")
 
 
 def rows(inputs: list[str], fn: Callable[[Any], Any]):
+    """Returns `x`/`y` oracle rows of `fn` applied to each decimal input."""
     return [{"x": x, "y": q(fn(Decimal(x)))} for x in inputs]
 
 
@@ -139,20 +143,25 @@ BLACK76_GREEKS = [
 
 
 def peizer_pratt(deviations: Decimal, steps):
-    """The Peizer-Pratt method 2 inversion: the probability whose binomial
-    distribution over an odd number of steps has, above its middle, the
-    normal distribution's mass below the given number of deviations."""
+    """The Peizer-Pratt method 2 inversion.
+
+    The probability whose binomial distribution over an odd number of steps
+    has, above its middle, the normal distribution's mass below the given
+    number of deviations.
+    """
     scaled = deviations / (steps + Decimal(1) / 3 + Decimal("0.1") / (steps + 1))
     half = (1 - (-scaled * scaled * (steps + Decimal(1) / 6)).exp()).sqrt() / 2
     return Decimal("0.5") + (half if deviations >= 0 else -half)
 
 
 def leisen_reimer(right, futures, strike, volatility, years, discount, steps):
-    """An American option on a future on the Leisen-Reimer tree, by backward
-    induction with exercise at every node. The up probability is the
-    inversion at d2; the up and down factors are the ratios of the inversions
-    at d1 and d2 and of their complements, so the tree is a martingale and
-    its two middle terminal nodes lie either side of the strike."""
+    """An American option on a future on the Leisen-Reimer tree.
+
+    Valued by backward induction with exercise at every node. The up
+    probability is the inversion at d2; the up and down factors are the ratios
+    of the inversions at d1 and d2 and of their complements, so the tree is a
+    martingale and its two middle terminal nodes lie either side of the strike.
+    """
     f, k, s, t, df = (
         Decimal(v) for v in (futures, strike, volatility, years, discount)
     )
@@ -184,6 +193,7 @@ def leisen_reimer(right, futures, strike, volatility, years, discount, steps):
 
 
 def leisen_reimer_row(right, futures, strike, volatility, years, discount, steps):
+    """Returns a Leisen-Reimer case with its tree value as an oracle row."""
     return {
         "right": right,
         "futures": futures,
@@ -199,12 +209,14 @@ def leisen_reimer_row(right, futures, strike, volatility, years, discount, steps
 
 
 def pi():
-    """pi from Machin's formula, 16*atan(1/5) - 4*atan(1/239), at the current precision."""
+    """Returns pi from Machin's formula, 16*atan(1/5) - 4*atan(1/239), at the current precision."""
     return machin_pi(getcontext().prec)
 
 
 @functools.cache
 def machin_pi(precision: int):
+    """Computes pi by Machin's formula to `precision` digits, cached per precision."""
+
     def atan_inverse(n: int):
         total, power, k, sign = Decimal(0), Decimal(1) / n, 1, 1
         while power:
@@ -222,7 +234,7 @@ def machin_pi(precision: int):
 
 
 def erf(x: Decimal):
-    """erf by its Taylor series, 2/sqrt(pi) * sum (-1)^k x^(2k+1) / (k! (2k+1)).
+    """Returns erf by its Taylor series, 2/sqrt(pi) * sum (-1)^k x^(2k+1) / (k! (2k+1)).
 
     The terms grow to about exp(x^2) before they shrink, so the series runs at
     70 + x^2/ln(10) digits to keep more than 60 after cancellation, and stops
@@ -246,6 +258,7 @@ def erf(x: Decimal):
 
 
 def ncdf(x: Decimal):
+    """Returns the standard normal cumulative distribution at `x`."""
     return (1 + erf(x / Decimal(2).sqrt())) / 2
 
 
@@ -256,6 +269,7 @@ def black76(
     years: Decimal | str,
     discount: str,
 ):
+    """Returns the discounted Black-76 call and put values on a future."""
     f, k, s, t, df = (
         Decimal(v) for v in (futures, strike, volatility, years, discount)
     )
@@ -268,6 +282,7 @@ def black76(
 
 
 def black76_row(futures, strike, volatility, years, discount):
+    """Returns a Black-76 case with its discounted and undiscounted values."""
     call, put = black76(futures, strike, volatility, years, discount)
     forward_call, forward_put = black76(futures, strike, volatility, years, "1")
     return {
@@ -284,9 +299,12 @@ def black76_row(futures, strike, volatility, years, discount):
 
 
 def black76_greeks_row(futures, strike, price, seconds: int):
-    """The volatility a call price implies at a unit discount, by bisection,
-    and the sensitivities there: delta per unit of futures price, gamma per
-    unit squared and vega per 1.00 of volatility."""
+    """The volatility a call price implies at a unit discount and its sensitivities.
+
+    The volatility is found by bisection; the sensitivities there are delta per
+    unit of futures price, gamma per unit squared and vega per 1.00 of
+    volatility.
+    """
     f, k, target = Decimal(futures), Decimal(strike), Decimal(price)
     years = Decimal(seconds) / (365 * 86400)
     low, high = Decimal("0.01"), Decimal(3)
@@ -315,6 +333,7 @@ def black76_greeks_row(futures, strike, price, seconds: int):
 
 
 def main():
+    """Computes every oracle table at 60 digits and writes the JSON file."""
     getcontext().prec = 60
     oracle = {
         "exp": rows(EXPONENTS + NEGATIVE, lambda x: x.exp()),

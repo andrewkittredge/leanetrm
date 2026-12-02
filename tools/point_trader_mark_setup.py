@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 
 def setup(f: PointTraderMarkFixture, rejected: Callable[[Any, str], None]):
+    """Checks pure-market setup of an empty point keeps exact coordinates."""
     at = "2020-12-19T16:00:00.000001Z"
     context = f.market_context()
     filters = {

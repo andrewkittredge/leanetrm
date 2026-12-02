@@ -18,6 +18,7 @@ def run_checks(
     manifest: dict[str, Any],
     expected_base: int = 49000,
 ):
+    """Checks retained LNG and futures PV, shocks and queued risk replay parity."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

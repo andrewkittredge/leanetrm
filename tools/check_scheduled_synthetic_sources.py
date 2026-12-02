@@ -20,6 +20,7 @@ def run(
     projection: dict[str, Any],
     saved: dict[str, Any],
 ):
+    """Checks forecast-priced cash, version pinning and index precedence."""
     # The synthetic two-date mean uses independently specified fixture marks:
     # December17=3.09 and December18=3.10; quantity100 and fixed3 give9.5.
     initial = c.call(

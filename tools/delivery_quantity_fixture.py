@@ -24,6 +24,7 @@ def add_fixture(
     clock: str = "test_utc",
     months: tuple = (("2021-01-01", "2021-02-01"),),
 ):
+    """Adds a synthetic delivery point and location curve marked on every frame."""
     point, curve, group, assignment = (
         prefix + suffix for suffix in ("_point", "_location", "_group", "_assignment")
     )

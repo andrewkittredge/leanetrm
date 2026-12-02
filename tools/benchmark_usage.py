@@ -7,7 +7,8 @@ every 37th call has unknown usage, and each user's last turn is still running wi
 and calls are written by the database owner, as the usage checks write theirs, after the provider, models and agents
 are made through Settings › AI. The access administrator then reads the year grouped by user, in SQL and over HTTP,
 and exports it; each answer is checked against the counts the workload declares, and a refusal, a timeout or a wrong
-count fails the run naming its step. The launcher prints the report as JSON (docs/verification.md, "Usage at volume")."""
+count fails the run naming its step. The launcher prints the report as JSON (docs/verification.md, "Usage at volume").
+"""
 
 from __future__ import annotations
 

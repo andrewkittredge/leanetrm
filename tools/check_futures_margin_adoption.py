@@ -24,6 +24,7 @@ from tools.preview_fixture import (
 
 
 def margin_fixture(root: Path):
+    """Returns the base fixture with an added alternate futures mark curve."""
     reference, market, security, manifest = fixture(root)
     marker = "UPDATE market_data.revisions SET state='sealed'"
     assert market.count(marker) == 1
@@ -49,12 +50,14 @@ def successor_grants(
     from_entry: bool = False,
     lapsed: bool = False,
 ):
-    """Gives `profile` `permission` through an original grant that ends three seconds into its term, or with `lapsed`
-    has already ended, and a successor grant that starts three seconds into it. The term starts once any other
-    session waits for the security epoch, which every admission takes first, so the start-up of the block's actor
-    falls outside it; until then the profile lacks the permission, and a block in which nothing waits fails.
-    `from_entry` starts the term on entry instead, for a block that pauses before its actor is admitted or whose
-    actor reads its authority before it first waits for the epoch."""
+    """Gives `profile` `permission` through an original grant and a successor grant.
+
+    The original grant ends three seconds into its term, or with `lapsed` has already ended, and the successor grant
+    starts three seconds into it. The term starts once any other session waits for the security epoch, which every
+    admission takes first, so the start-up of the block's actor falls outside it; until then the profile lacks the
+    permission, and a block in which nothing waits fails. `from_entry` starts the term on entry instead, for a block
+    that pauses before its actor is admitted or whose actor reads its authority before it first waits for the epoch.
+    """
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     principal = query(
         f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{issuer}' AND subject='{profile}';"
@@ -129,6 +132,7 @@ def successor_grants(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the saved margin policy, adoption and margin authority checks."""
     catalog = manifest["catalogId"]
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     query(trading_fixture(catalog))

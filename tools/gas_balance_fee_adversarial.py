@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 
 def acknowledgement_checks(f: ParkLoanFixture, checkpoint: dict[str, Any]):
+    """Checks a deferred fee acknowledgement needs reference scope and actor."""
     query, catalog = f.query, f.catalog
     # The future producer intentionally omits source/actor admission. Table guards
     # must protect the same financial contract independently of the public producer.
@@ -69,6 +70,7 @@ def acknowledgement_checks(f: ParkLoanFixture, checkpoint: dict[str, Any]):
 
 
 def uncommitted_source_check(f: ParkLoanFixture, trade, selection: dict[str, str]):
+    """Checks a source certificate cannot include its uncommitted fee publication."""
     context = f.capture()
     rejected(
         lambda: f.call(
@@ -86,6 +88,7 @@ def uncommitted_source_check(f: ParkLoanFixture, trade, selection: dict[str, str
 def typed_fact_probe(
     f: ParkLoanFixture, trade, head: dict[str, Any], through: str, effective: str
 ):
+    """Installs a test-only fee fact writer; returns a function that attempts it."""
     catalog = f.catalog
     name = "synthetic_balance_fee_fact_" + head["id"].replace("-", "")[:12]
     f.query(
@@ -140,6 +143,7 @@ def typed_fact_probe(
 
 
 def typed_fact_checks(f: ParkLoanFixture, trade, head):
+    """Checks deferred fee proof refuses wrong totals, members and receipts."""
     attempt = typed_fact_probe(
         f, trade, head, "2020-12-20T13:00:00Z", "2020-12-20T13:10:00Z"
     )

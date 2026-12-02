@@ -15,10 +15,12 @@ CTX = f"'{CAT}','{REV}'"
 
 
 def contract(n: int):
+    """Returns the synthetic market contract UUID numbered `n`."""
     return f"50000000-0000-0000-0000-{n:012d}"
 
 
 def observation(n: int):
+    """Returns the synthetic observation UUID numbered `n`."""
     return f"70000000-0000-0000-0000-{n:012d}"
 
 
@@ -31,6 +33,7 @@ def run_checks(
     environment: dict[str, Any],
     children: list[Any],
 ):
+    """Applies the market migration and checks its constraints and corrections."""
     query(
         (ROOT / "db/migrations/0002_market_data.sql").read_text(),
         label="market migration applies",

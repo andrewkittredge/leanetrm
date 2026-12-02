@@ -21,6 +21,7 @@ DAYS = ["2021-01-31", "2021-02-01", "2021-02-02"]
 
 
 def denied(call: str):
+    """Returns a DO block that passes only when `call` is refused for privilege."""
     return f"DO $proof$ BEGIN BEGIN PERFORM {call};RAISE EXCEPTION 'Unexpected election authority';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END$proof$;"
 
 
@@ -203,6 +204,7 @@ def action_grant_transition(
 
 
 def ticket_source_lookups(client: PreviewClient, context: dict[str, Any], draft):
+    """Checks ticket source lookups at a daily-only point and an overlapping one."""
     from copy import deepcopy
     from decimal import Decimal
 
@@ -263,6 +265,7 @@ def native_authority_fences(
     replay: str,
     target: dict[str, Any],
 ):
+    """Checks native swing replays keep their own receipts and deadlines."""
     read_grant_transition(query, manifest, reader)
     cat = manifest["catalogId"]
     assert (
@@ -325,6 +328,7 @@ def election_checks(
     plain: dict[str, Any],
     run_worker: Callable[[], None],
 ):
+    """Records swing elections and checks budgets, authority, concurrency and replay."""
     cat = manifest["catalogId"]
     right = {
         **booking["swingRights"][0],
@@ -916,6 +920,7 @@ def check_worker(
     accepted: dict[str, Any],
     run_worker: Callable[..., Any],
 ):
+    """Checks the swing reader admits only the worker's leased, current holding."""
     cat = manifest["catalogId"]
 
     def reader(catalog: str, trade, binding):
@@ -1043,9 +1048,12 @@ def finalized_election_receipt(
 
 
 class ElectionFixture:
+    """A booked swing trade with helpers to read and record its elections."""
+
     def __init__(
         self, client: PreviewClient, context: dict[str, Any], booking: dict[str, Any]
     ):
+        """Books `booking` and keeps the client, context and trade identifiers."""
         self.client = client
         self.context = context
         saved = client.call(
@@ -1054,11 +1062,13 @@ class ElectionFixture:
         self.ids = {k: saved[k] for k in ("tradeId", "instrumentId")}
 
     def read(self, context: dict[str, Any] | None = None):
+        """Reads the trade's swing elections at `context` or the fixture's own."""
         return self.client.call(
             "gas/swing/read", dict(context=context or self.context, **self.ids)
         )
 
     def retained(self):
+        """Returns the fixture's context retained at the trade's current read."""
         return dict(
             self.context,
             knowledgeMode="retained",
@@ -1066,6 +1076,7 @@ class ElectionFixture:
         )
 
     def command(self, *rows):
+        """Builds a record command for `rows` against the current election heads."""
         heads = [
             {"day": h["day"], "revisionId": h["revisionId"]}
             for h in self.read()["heads"]
@@ -1081,9 +1092,11 @@ class ElectionFixture:
         )
 
     def record(self, command: dict[str, Any], **kwargs):
+        """Sends `command` to the swing record operation."""
         return self.client.call("gas/swing/record", command, **kwargs)
 
     def prepare(self, view: dict[str, Any], row: dict[str, Any]):
+        """Prepares a one-day elect or withdraw command for `row` from `view`."""
         decision = "withdraw" if row["quantity"] is None else "elect"
         return self.client.call(
             "gas/swing/prepare",
@@ -1102,6 +1115,7 @@ class ElectionFixture:
         )["command"]
 
     def periods(self, context: dict[str, str] | None = None):
+        """Returns the ticket's swing recording periods at `context` or its own."""
         ticket = self.client.call(
             "tickets/trade",
             {
@@ -1115,6 +1129,7 @@ class ElectionFixture:
 
 
 def acceptance(day: str, amount: str | None, at: str):
+    """Returns a synthetic election of `amount` on `day`, submitted `at`."""
     return {
         "day": day,
         "quantity": amount,
@@ -1128,6 +1143,7 @@ def acceptance(day: str, amount: str | None, at: str):
 def period_history(
     client: PreviewClient, context: dict[str, Any], booking: dict[str, Any]
 ):
+    """Checks period and term caps across retained cuts, corrections and replays."""
     from tools.check_gas_swing_activation import january
 
     january_trade = ElectionFixture(client, context, january(booking))
@@ -1217,6 +1233,7 @@ def period_history(
 def monthly_count_history(
     client: PreviewClient, context: dict[str, Any], booking: dict[str, Any]
 ):
+    """Checks monthly election counts reserve and release slots independently."""
     terms = dict(
         booking["swingRights"][0],
         limitPeriod="delivery_month",
@@ -1265,6 +1282,7 @@ def late_booking_history(
     booking: dict[str, Any],
     before_booking: dict[str, str],
 ):
+    """Checks elections on a trade booked after its first election deadline."""
     from datetime import datetime
 
     terms = dict(booking["swingRights"][0], leadHours=1080)
@@ -1349,6 +1367,7 @@ def late_booking_history(
 
 
 def native_election(catalog: str, command: dict[str, Any]):
+    """Returns SQL that records `command` through the native election function."""
     wire = json.dumps({k: v for k, v in command.items() if k != "context"}).replace(
         "'", "''"
     )
@@ -1362,6 +1381,7 @@ def amendment_orderings(
     context: dict[str, Any],
     booking: dict[str, Any],
 ):
+    """Races an amendment and an election in both orders; only the winner commits."""
     from tools.check_gas_exercise import amend_rights
 
     cat = manifest["catalogId"]
@@ -1451,6 +1471,7 @@ def receipt_authority(
     context: dict[str, Any],
     booking: dict[str, Any],
 ):
+    """Checks election receipts under successor grants, hidden books and lock waits."""
     cat = manifest["catalogId"]
     trade = ElectionFixture(client, context, booking)
     draft = trade.prepare(trade.read(), acceptance(DAYS[0], "1000", AT))

@@ -16,6 +16,7 @@ def check(
     calculation: dict[str, str | None],
     context,
 ):
+    """Checks gas operations recheck authority after observed storage waits."""
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]

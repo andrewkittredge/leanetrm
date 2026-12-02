@@ -13,6 +13,7 @@ from tools.seed_fixture_market import load_fixture
 
 
 def run():
+    """Checks the route upgrade preserves populated capacity sources and receipts."""
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 

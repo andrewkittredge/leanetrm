@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs financial Transport PRICE on the retained worker and checks authority."""
     if not os.environ.get("DOTNET"):
         raise RuntimeError(
             "DOTNET must select the installed SDK for required financial Transport worker qualification."

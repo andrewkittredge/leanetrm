@@ -17,6 +17,7 @@ from tools.check_reference_editing import main
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Runs the delivery upgrade checks, then guards 0277's known-history read."""
     performance_upgrade_checks(query, migration)
     if migration.name != "0277_gas_applied_source_reconciliation.sql":
         return
@@ -57,6 +58,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the delivery checks, then checks knowledge-only physical attachments."""
     performance_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

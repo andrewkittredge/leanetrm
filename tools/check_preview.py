@@ -13,6 +13,7 @@ def run_checks(
     direct_reads,
     after_browser,
 ):
+    """Runs the preview HTTP checks and returns the final workspace read."""
     passed = 0
 
     class Client(PreviewClient):

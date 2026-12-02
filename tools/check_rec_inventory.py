@@ -16,6 +16,7 @@ def run_checks(
     psql: list[Path | str] | None = None,
     environment: dict[str, str] | None = None,
 ):
+    """Checks REC account roles, evidence and serial ranges; returns the count."""
     catalog = manifest["catalogId"]
     passed = 0
 
@@ -506,6 +507,7 @@ def run_checks(
 
 
 def before_migration(query: Callable[..., Any], migration):
+    """Grants two credit-officer reads by hand before 0411 applies."""
     if migration.name == MIGRATION:
         # An installation may already have granted some of these by hand; the migration keeps those grants. Only reads
         # of a role the missing-role case below names are granted here, so no later step runs on a hand grant alone.

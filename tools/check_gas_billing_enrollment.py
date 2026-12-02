@@ -26,6 +26,7 @@ def run_checks(
     *,
     dotnet,
 ):
+    """Checks billing scope scans, child lineage and enrollment controls."""
     catalog = manifest["catalogId"]
     book = str(uuid4())
     query(

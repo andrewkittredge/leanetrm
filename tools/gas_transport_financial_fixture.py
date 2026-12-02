@@ -17,12 +17,16 @@ EXPIRY_POLICY = "fixed_window_capacity_rights_expire_at_through_v1"
 
 
 class FinancialTransportFixture(TransportCapacityFixture):
+    """A capacity fixture with whole-rights package quotes and financial commands."""
+
     def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
+        """Sets up the capacity fixture and installs the financial package source."""
         super().__init__(query, manifest)
         self._install_financial_source()
 
     @classmethod
     def from_capacity(cls, operating):
+        """Builds the financial fixture from an existing capacity fixture's state."""
         result = cls.__new__(cls)
         result.__dict__.update(operating.__dict__)
         result._install_financial_source()
@@ -57,6 +61,7 @@ class FinancialTransportFixture(TransportCapacityFixture):
         self._install_package_quote()
 
     def package_capacity(self, key: str):
+        """Returns a `key` capacity definition whose limits all end on its through."""
         definition = self.definition(key)
         definition["through"] = "2020-12-21T00:00:00Z"
         for scope in [
@@ -72,6 +77,7 @@ class FinancialTransportFixture(TransportCapacityFixture):
     def new_capacity(
         self, key: str, *, effective: str | None = None, name: str | None = None
     ):
+        """Records a `key` package in a new book; returns book, definition, outcome."""
         original_book, book = self.book, str(uuid4())
         label = "Synthetic independent financial package" if name is None else name
         self.query(
@@ -232,6 +238,7 @@ COMMIT;"""
         fee: str = "12.5",
         direction: str = "pay",
     ):
+        """Returns a complete whole-rights Transport booking request."""
         return {
             "operationId": str(uuid4()),
             "snapshotId": str(uuid4()),
@@ -262,6 +269,7 @@ COMMIT;"""
         }
 
     def book_financial(self, body: dict[str, Any]):
+        """Books a financial Transport agreement and returns the native outcome."""
         return json.loads(
             self.call(
                 f"SELECT security.book_gas_transport_financial('{self.catalog}',"
@@ -278,6 +286,7 @@ COMMIT;"""
         profile: str = "trader",
         business_date=None,
     ):
+        """Reads a trade's financial Transport state at the given context and time."""
         selected, when = context or self.capture(), at or self.valuation_at
         day = when[:10] if business_date is None else business_date
         return json.loads(
@@ -290,6 +299,7 @@ COMMIT;"""
         )
 
     def mark(self, trade, state):
+        """Returns an adopt-rights-mark action for the trade's financial state."""
         return {
             "kind": "adopt_rights_mark",
             "tradeId": trade,
@@ -315,6 +325,7 @@ COMMIT;"""
         context: bool | None = None,
         at: str | None = None,
     ):
+        """Records a financial Transport lifecycle action from `body`."""
         return json.loads(
             self.call(
                 f"SELECT security.record_gas_transport_financial('{self.catalog}','{operation or uuid4()}',"
@@ -325,6 +336,7 @@ COMMIT;"""
         )
 
     def expiry_policy(self):
+        """Saves a manual rights expiry policy and returns its id."""
         policy = str(uuid4())
         body = {
             "operationId": str(uuid4()),
@@ -377,6 +389,7 @@ COMMIT;"""
         }
 
     def empty_pricing_definition(self):
+        """Seals a market definition revision with no curves; returns its id."""
         definition = str(uuid4())
         self.query(
             f"BEGIN;INSERT INTO market_data.revisions VALUES('{self.catalog}','{definition}','{self.reference}','{self.valuation_reference}','draft',0);"

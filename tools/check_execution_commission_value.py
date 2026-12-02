@@ -1,7 +1,10 @@
-"""Commission lines in futures and option reads and the Blotter (D496). A trade's line states, per currency, what of its
-commission cash is unpaid and what is paid, beside gross execution P&L and never inside it or an option's value. A
-determined fee counts from the effective time of the revision that recorded it, a payment from its paid time, both under
-the read's knowledge cutoff; an amendment's reversal nets with the fee it reverses."""
+"""Commission lines in futures and option reads and the Blotter (D496).
+
+A trade's line states, per currency, what of its commission cash is unpaid and what is paid, beside gross execution
+P&L and never inside it or an option's value. A determined fee counts from the effective time of the revision that
+recorded it, a payment from its paid time, both under the read's knowledge cutoff; an amendment's reversal nets with
+the fee it reverses.
+"""
 
 from __future__ import annotations
 
@@ -97,8 +100,11 @@ def run_checks(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
-    """Futures on the standard example: booking, a payment, an amendment read at two dates, Determine commissions read under
-    two knowledge cutoffs, the Blotter's totals and gross execution P&L."""
+    """Futures on the standard example.
+
+    Covers booking, a payment, an amendment read at two dates, Determine commissions read under two knowledge cutoffs,
+    the Blotter's totals and gross execution P&L.
+    """
     check, passed = _checker()
     c = client or PreviewClient(url)
     c.bootstrap()
@@ -468,8 +474,10 @@ def run_checks(
 
 
 def run_option_checks(url: str, query: Callable[[str], Any], manifest):
-    """Futures options on the exchange example: the option row states the trade's line, its premium row none, and a
-    commission changes neither row's value."""
+    """Futures options on the exchange example.
+
+    The option row states the trade's line, its premium row none, and a commission changes neither row's value.
+    """
     check, passed = _checker()
     base = PreviewClient(url)
     base.bootstrap()

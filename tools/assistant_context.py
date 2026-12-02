@@ -15,10 +15,12 @@ WINDOW = "CURRENT_TIMESTAMP-INTERVAL '1 day',CURRENT_TIMESTAMP+INTERVAL '1 day'"
 
 
 def expect(sql: str, code: str):
+    """Wraps `sql` in a `DO` block that passes only if it fails with SQLSTATE `code`."""
     return f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; EXCEPTION WHEN SQLSTATE '{code}' THEN NULL; END $$;"
 
 
 def refused(sql: str, message: str):
+    """Wraps `sql` in a `DO` block that passes only if it raises exactly `message`."""
     # Any other error, and the sentinel itself, escapes the handler.
     return (
         f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; "
@@ -60,8 +62,10 @@ def check_guard(
 
 
 def refused_at(failure: str | None, code: str, site: str):
-    """Whether a verbose error output refuses with `code` at the frame matching `site`: for an
-    authorization error, the recheck that called actor()."""
+    """Whether a verbose error output refuses with `code` at the frame matching `site`.
+
+    For an authorization error, that frame is the recheck that called actor().
+    """
     frames = [line.removeprefix("CONTEXT:  ") for line in (failure or "").splitlines()]
     frames = [frame for frame in frames if frame.startswith("PL/pgSQL function")]
     if code not in (failure or "") or not frames:
@@ -93,8 +97,10 @@ def state(*tables):
 def holding(
     psql, environment, lock: str, work: Callable[..., Any], ending: str = "ROLLBACK"
 ):
-    """Runs `work` while another session holds `lock`, so a command needing it waits there; that session then ends
-    its transaction with `ending`."""
+    """Runs `work` while another session holds `lock`, so a command needing it waits there.
+
+    That session then ends its transaction with `ending`.
+    """
     holder = subprocess.Popen(
         psql,
         env=environment,
@@ -132,6 +138,7 @@ class Contexts:
     """Binds request contexts in the preview workspace, or in identities that roll back with their check."""
 
     def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
+        """Stores `query` and resolves the tenant, workspace and administrator."""
         self.query = query
         self.tenant, self.workspace = (
             str(UUID(manifest[key])) for key in ("tenantId", "workspaceId")
@@ -141,6 +148,7 @@ class Contexts:
         )
 
     def runtime(self, profile: str, statement: str):
+        """Runs `statement` as the runtime role in a new context for `profile`."""
         token = self.query(
             "SET SESSION AUTHORIZATION preview_authenticator; SELECT security.issue_context("
             f"'{ISSUER}','{profile}','human_interactive','{self.tenant}','{self.workspace}',NULL,'preview_runtime',60);"
@@ -158,6 +166,7 @@ class Contexts:
         delegation: str,
         statement: str,
     ):
+        """Runs `setup`, then `statement` in a context for `subject`, and rolls back."""
         return self.query(
             f"BEGIN; {setup}\nSET SESSION AUTHORIZATION preview_authenticator;\n"
             f"SELECT security.issue_context('{ISSUER}','{subject}','{login_kind}','{self.tenant}','{workspace}',{delegation},"
@@ -168,9 +177,12 @@ class Contexts:
     def delegated_agent(
         self, statement: str, permission: str = "ManageModelProviders", also: tuple = ()
     ):
-        """An agent with access_administrator and a current delegation of `permission`, and of those `also` names, runs
-        `statement`. Agent principals hold only the agent reader role (migration 0066); the setup lifts that guard inside
-        its own rolled-back transaction, so an operation's refusal of a delegated context shows on its own."""
+        """An agent runs `statement` under a current delegation of `permission`.
+
+        The agent holds access_administrator, and the delegation also covers those `also` names. Agent principals hold
+        only the agent reader role (migration 0066); the setup lifts that guard inside its own rolled-back transaction,
+        so an operation's refusal of a delegated context shows on its own.
+        """
         agent, delegation, permissions = uuid4(), uuid4(), (permission, *also)
         return self.rolled_back(
             f"INSERT INTO security.principals VALUES('{agent}','agent',true);"
@@ -221,15 +233,16 @@ class Contexts:
         subject: str = "admin",
         admission: str = "security.use_context",
     ):
-        """Runs `statement` directly as the person `subject`, preview administrator by default, bound by
-        `admission`, while another session holds `lock`, until their role grants that `grants` selects
-        (`expiry` 'grant') or their request context ('context') have expired. The grants end by a write
-        once the statement is seen waiting. A context ends by the clock, as its transaction locks its
-        row: it is issued last, so only its binding and the guards before the wait fall inside its term.
-        `warm` runs first in the same session, before the lock is taken, so a first-use wait such as
-        compiling a function lands elsewhere. `held` names a (relation, lock mode) the session must
-        already hold once it waits, proving where it waits. Returns the statement's verbose error
-        output, or None if it succeeded."""
+        """Runs `statement` directly as the person `subject` until their authority expires.
+
+        The statement runs while another session holds `lock`. `subject`, preview administrator by default, is bound by
+        `admission`. Their authority is the role grants that `grants` selects (`expiry` 'grant') or their request
+        context ('context'). The grants end by a write once the statement is seen waiting. A context ends by the clock,
+        as its transaction locks its row: it is issued last, so only its binding and the guards before the wait fall
+        inside its term. `warm` runs first in the same session, before the lock is taken, so a first-use wait such as
+        compiling a function lands elsewhere. `held` names a (relation, lock mode) the session must already hold once it
+        waits, proving where it waits. Returns the statement's verbose error output, or None if it succeeded.
+        """
         principal = self.query(
             f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{ISSUER}' AND subject='{subject}';"
         )

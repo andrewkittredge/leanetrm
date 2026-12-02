@@ -17,9 +17,11 @@ EPOCH_FIRST = "BEGIN;SELECT 1 FROM security.epoch WHERE id=true FOR UPDATE;"
 
 
 def change_beside_reader(query: Callable[..., Any], change: str):
-    """Commits `change`, which alters reads of ref_data.units, while a reader is mid-request. Like every authorized
-    request, the reader holds the security epoch; it reads units only once the change waits for it. The change must let
-    that reader finish rather than deadlock with it."""
+    """Commits `change`, which alters reads of ref_data.units, while a reader is mid-request.
+
+    Like every authorized request, the reader holds the security epoch; it reads units only once the change waits
+    for it. The change must let that reader finish rather than deadlock with it.
+    """
     application = "delivery_unit_reader_" + uuid4().hex
     changer = application + "_change"
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -55,6 +57,7 @@ def check(
     query: Callable[[Any], Any],
     manifest: dict[str, Any],
 ):
+    """Checks that `ReadMarketData` expiring in the unit-label wait refuses."""
     principal = query(
         "SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';"
     )

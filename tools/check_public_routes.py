@@ -25,24 +25,30 @@ from tools.gateway_configuration import render_gateway
 
 
 def available_port():
+    """Returns a currently free local TCP port."""
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         return listener.getsockname()[1]
 
 
 class SyntheticApplication(BaseHTTPRequestHandler):
+    """A synthetic upstream that records requests and mimics the application routes."""
+
     def log_message(self, *_args):
-        pass
+        """Suppresses request logging."""
 
     def do_GET(self):
+        """Answers a GET or HEAD request."""
         self.respond()
 
     do_HEAD = do_GET
 
     def do_POST(self):
+        """Answers a POST request."""
         self.respond()
 
     def respond(self):
+        """Records the request and answers as the synthetic sign-in, stream or page."""
         body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
         self.server.requests.append((self.command, self.path, dict(self.headers)))
         path = urlsplit(self.path).path
@@ -113,6 +119,7 @@ class SyntheticApplication(BaseHTTPRequestHandler):
 
 
 def run_checks(nginx):
+    """Runs the gateway route checks with owned nginx and a synthetic upstream."""
     if not __debug__:
         raise RuntimeError(
             "Assertion-enabled Python is required; do not use -O for routing verification."
@@ -658,6 +665,7 @@ def run_checks(nginx):
 
 
 def main():
+    """Runs the public route checks with the explicitly supplied nginx."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--nginx",

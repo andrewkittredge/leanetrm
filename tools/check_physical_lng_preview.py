@@ -12,6 +12,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks native LNG references, pricing, booking replay and inspection."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

@@ -16,6 +16,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str] | None,
 ):
+    """Checks the observation upgrade keeps prior rows and receipts exact."""
     root = Path(__file__).resolve().parents[1]
     name = "openetrm_observation_upgrade_" + uuid4().hex
     target = list(psql)

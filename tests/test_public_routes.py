@@ -10,7 +10,10 @@ from tools.gateway_configuration import render_template
 
 
 class PublicRouteRendering(unittest.TestCase):
+    """Checks gateway template rendering and its configuration validation."""
+
     def setUp(self):
+        """Sets valid synthetic gateway configuration values."""
         self.values = {
             "PUBLIC_HOST": "public.example.test",
             "CERTIFICATE_CHAIN": "/private/tls.crt",
@@ -22,6 +25,7 @@ class PublicRouteRendering(unittest.TestCase):
         }
 
     def test_only_explicit_placeholders_are_rendered(self):
+        """Substitutes `${NAME}` placeholders and leaves nginx variables intact."""
         template = "server_name ${PUBLIC_HOST}; root ${LANDING_ROOT}; include ${LANDING_HEADERS}; return 308 https://${PUBLIC_HOST}$request_uri;"
         self.assertEqual(
             render_template(template, self.values),
@@ -29,6 +33,7 @@ class PublicRouteRendering(unittest.TestCase):
         )
 
     def test_missing_and_unknown_configuration_fail(self):
+        """Rejects a missing configuration value or an unknown placeholder."""
         with self.assertRaises(ValueError):
             render_template(
                 "${PUBLIC_HOST}",
@@ -42,6 +47,7 @@ class PublicRouteRendering(unittest.TestCase):
             render_template("${UNKNOWN}", self.values)
 
     def test_configuration_cannot_inject_nginx_directives(self):
+        """Rejects values carrying nginx syntax, whitespace or path traversal."""
         for name, value in [
             ("PUBLIC_HOST", "public.example.test; include /private/config;"),
             ("UPSTREAM_ADDRESS", "127.0.0.1\n}"),
@@ -54,6 +60,7 @@ class PublicRouteRendering(unittest.TestCase):
                 render_template("${PUBLIC_HOST}", {**self.values, name: value})
 
     def test_upstream_port_is_explicit_and_bounded(self):
+        """Accepts upstream ports 1 to 65535 and rejects anything else."""
         for value in [0, 65536, -1, "not-a-port"]:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 render_template(
@@ -68,6 +75,7 @@ class PublicRouteRendering(unittest.TestCase):
             )
 
     def test_gateway_uses_the_selected_process_budgets(self):
+        """Derives body limits and read timeouts from the process budgets."""
         from tools.gateway_configuration import render_gateway
 
         limits = {
@@ -104,6 +112,7 @@ class PublicRouteRendering(unittest.TestCase):
                 )
 
     def test_optimized_python_refuses_verification_before_starting_nginx(self):
+        """Refuses verification under `python -O` without executing nginx."""
         with tempfile.TemporaryDirectory() as temporary:
             sentinel = Path(temporary) / "synthetic-nginx"
             sentinel.write_text('#!/bin/sh\n: > "$0.started"\nexit 0\n')

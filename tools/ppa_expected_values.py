@@ -28,15 +28,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def instant(value):
+    """Parses an ISO 8601 date-time."""
     return datetime.fromisoformat(value)
 
 
 def exact(value: Fraction | int):
+    """Exports `value` as decimal-string numerator and denominator."""
     value = Fraction(value)
     return {"numerator": str(value.numerator), "denominator": str(value.denominator)}
 
 
 def expected(fixture: dict[str, Any]):
+    """Computes every oracle path of the synthetic PPA cases exactly."""
     if fixture["schema"] != "synthetic_ppa_oracle_v1":
         raise ValueError("Unsupported fixture schema")
     result = {}
@@ -353,6 +356,7 @@ def expected(fixture: dict[str, Any]):
 
 
 def compare(actual: dict[str, Any], oracle: dict[str, Any], require_all: bool = False):
+    """Raises on any unknown or differing path; returns a coverage report."""
     if not isinstance(actual, dict) or not actual:
         raise ValueError(
             "Comparison requires a nonempty object of exported oracle paths"
@@ -375,6 +379,7 @@ def compare(actual: dict[str, Any], oracle: dict[str, Any], require_all: bool = 
 
 
 def main():
+    """Writes the oracle, or the report comparing an export with it."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--inputs", type=Path, default=ROOT / "tests/fixtures/ppa-oracle-inputs.json"

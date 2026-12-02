@@ -45,7 +45,8 @@ def declared(client, path: str, body: dict[str, Any]):
     """(status, code, message) of the server's answer to a POST that declares the body's size with Expect: 100-continue.
 
     The body is never sent, so an early refusal cannot race the upload; a server that asks for it
-    (100 Continue) has accepted the size, and the read times out."""
+    (100 Continue) has accepted the size, and the read times out.
+    """
     address = urlsplit(client.url)
     jar = next(
         h.cookiejar
@@ -69,8 +70,11 @@ def declared(client, path: str, body: dict[str, Any]):
 
 
 def chunked(client, path: str, size: int):
-    """(status, code, message) of the answer to a POST whose body, over `size` bytes, is sent chunked with no
-    declared length, so only reading it can find it too large."""
+    """(status, code, message) of the answer to a POST whose body is sent chunked.
+
+    The body is over `size` bytes and has no declared length. With no declared length, only reading the body can find it
+    too large.
+    """
     address = urlsplit(client.url)
     jar = next(
         h.cookiejar
@@ -102,6 +106,7 @@ def chunked(client, path: str, size: int):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks interval series HTTP authoring, imports, retries and temporal reads."""
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     passed = 0
 

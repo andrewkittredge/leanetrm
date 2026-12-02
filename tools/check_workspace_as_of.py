@@ -26,12 +26,14 @@ def open_tab(account: PreviewClient, identifier: UUID | None = None):
 
 
 def prepare(tab: PreviewClient, day: str, mode: str = "current", at: str | None = None):
+    """The date-schedule context `tab` resolves for `day`, `mode` and `at`."""
     return tab.call(
         "date-schedules/context", {"effectiveOn": day, "mode": mode, "knownAt": at}
     )["context"]
 
 
 def select(tab: PreviewClient, context: dict[str, Any]):
+    """Applies `context` as the tab's market cutoff, asserting it is unchanged."""
     result = tab.call(
         "market/context",
         {
@@ -47,6 +49,7 @@ def select(tab: PreviewClient, context: dict[str, Any]):
 
 
 def priced(tab: PreviewClient, day: str):
+    """The tab's context, the origin of its `day` close and that close's prices."""
     navigation = tab.call("workspace/navigation")
     matching = [
         row
@@ -69,6 +72,7 @@ def priced(tab: PreviewClient, day: str):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks tab-local selection, exact replay and historical discovery."""
     catalog = manifest["catalogId"]
 
     def counts():
@@ -204,6 +208,7 @@ def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
 
 
 def history_counts(query: Callable[..., Any], catalog: str):
+    """Whether each retained-context table exists, as 1 or 0."""
     tables = (
         "market_data.temporal_contexts",
         "market_data.market_contexts",
@@ -252,6 +257,8 @@ def saved_mapping(
     query: Callable[..., Any],
     catalog: str,
 ):
+    """Checks a saved date mapping keeps its coordinates and retries once."""
+
     def counts():
         return history_counts(query, catalog)
 

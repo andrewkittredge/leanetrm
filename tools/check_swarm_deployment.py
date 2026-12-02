@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def validate(stack: dict[str, Any]):
+    """Raises unless the worker stack keeps its placement and secret boundaries."""
     services = stack["services"]
     if set(services) != {"scheduler", "controller"}:
         raise ValueError("The worker stack must contain only its two trusted services.")
@@ -54,6 +55,7 @@ def validate(stack: dict[str, Any]):
 
 
 def main():
+    """Renders the synthetic worker stack and validates it."""
     settings = {
         "WORKER_IMAGE": "registry.invalid/synthetic@sha256:" + "a" * 64,
         "WORKER_POLL_SECONDS": "2",

@@ -13,6 +13,7 @@ from tools.preview_fixture import fixture as native_fixture
 
 
 def fixture(root: Path):
+    """Returns the native fixture with a synthetic fee currency added."""
     reference, market, security, manifest = native_fixture(root)
     assert (
         reference.count("COMMIT;") == 1
@@ -39,6 +40,7 @@ def checks(
     after_amendments: Callable[[Any, dict[str, Any], dict[str, Any]], Any]
     | None = None,
 ):
+    """Runs the owned-holdings baseline, then checks fixed loan fee sources."""
     # Keep the shared native/managed financial baseline. Its separate ordinary
     # qualifier also tests a deliberately pending cashout source correction;
     # this consumer needs an uncontested whole-book source for ordinary fee PV.

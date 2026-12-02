@@ -15,6 +15,7 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[..., Any],
 ):
+    """Checks Monte Carlo and PCA risk results, worker replay and authority."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})

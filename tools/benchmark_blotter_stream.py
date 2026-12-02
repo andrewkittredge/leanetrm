@@ -46,6 +46,7 @@ MANY_FROM, MANY_TO, MANY_CONTRACTS = "2031-11-01", "2033-11-01", 8
 
 
 def p50(values: list):
+    """Returns the median of `values`."""
     return statistics.median(values)
 
 
@@ -82,6 +83,7 @@ def retained(c: PreviewClient, context: dict[str, str], view: dict[str, Any]):
 
 
 def timed_stream(c: PreviewClient, body: dict[str, Any]):
+    """Returns the stream frames with first-rows and completion times in ms."""
     started = time.perf_counter()
     frames, first = [], None
     for frame in c.stream(STREAM, body):
@@ -179,6 +181,7 @@ def run_benchmark(
     output,
     browser=None,
 ):
+    """Measures each API scope and the browser load; writes and returns the report."""
     c = seeded(url, manifest, run_id, owned_root)
     frame = next(
         f

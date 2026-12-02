@@ -16,6 +16,7 @@ def run_checks(
     environment: dict[str, str],
     manifest: dict[str, Any],
 ):
+    """Checks schedule and TOU storage guards, RLS and publication immutability."""
     catalog = str(UUID(manifest["catalogId"]))
     tenant = str(UUID(manifest["tenantId"]))
     workspace = str(UUID(manifest["workspaceId"]))

@@ -14,6 +14,7 @@ def run_checks(
     legacy: str,
     current,
 ):
+    """Checks exact pin reads match archived RLS and refuse altered authority."""
     catalog, revision, tenant, workspace = (
         manifest[k] for k in ("catalogId", "revisionId", "tenantId", "workspaceId")
     )

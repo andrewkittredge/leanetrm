@@ -15,6 +15,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, run_worker):
+    """Runs the multi-month gas amendment, retry and retained-risk checks."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -377,6 +378,7 @@ def check_restrictions(
     terms: dict[str, Any],
     context: dict[str, str],
 ):
+    """Checks which booked gas trades refuse a whole-term replacement."""
     from tools.check_booked_side_programs import runtime_query
 
     catalog = manifest["catalogId"]
@@ -669,6 +671,7 @@ def check_restrictions(
 def check_concurrency(
     url: str, c: PreviewClient, terms: dict[str, Any], context: dict[str, str]
 ):
+    """Races two sessions amending one head; exactly one succeeds."""
     from concurrent.futures import ThreadPoolExecutor
 
     saved = c.call("gas/composition/book", {**terms, "operationId": str(uuid4())})

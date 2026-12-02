@@ -7,6 +7,7 @@ from typing import Any
 
 
 def check(query: Callable[..., Any], manifest: dict[str, Any], operation: str):
+    """Checks that authority expiring during a storage lock is not recovered."""
     catalog = manifest["catalogId"]
 
     def token():

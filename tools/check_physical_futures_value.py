@@ -19,10 +19,12 @@ from tools.rate_curve_fixture import discount_default
 
 
 def fixture(root: Path):
+    """Returns the physical delivery fixture with a second inventory source."""
     return inventory_fixture(physical_fixture(root))
 
 
 def inventory_fixture(source):
+    """Clones the far contract, curve and rates into a second sealed source."""
     reference, market, security, manifest = source
     calendar = "'source_business_days','test_utc',96,'2026-10-13','2026-10-17'"
     assert market.count(calendar) == 1
@@ -82,6 +84,7 @@ def checks(
     | None = None,
     option_value: Callable[..., Any] | None = None,
 ):
+    """Checks physical future PV through historical and Monte Carlo workers."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

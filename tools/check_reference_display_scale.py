@@ -10,6 +10,7 @@ from tools.check_reference_editing import main
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: Path):
+    """Checks the upgrade refuses a changed predecessor and keeps its attributes."""
     function = "ref_data.require_close_reproduces_milestones()"
     identity = f"'{function}'::regprocedure"
     attributes = f"SELECT (to_jsonb(p)-ARRAY['oid','prosrc'])::text FROM pg_proc p WHERE p.oid={identity};"
@@ -54,6 +55,7 @@ def run_checks(
     extra_milestones: bool = False,
     deadline_seconds: int = 5,
 ):
+    """Renames a display item in a large copied catalog within a statement deadline."""
     catalog, original, tenant, workspace = [
         manifest[k]
         for k in (

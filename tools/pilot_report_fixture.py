@@ -6,6 +6,7 @@ from uuid import uuid4
 
 
 def prepare_alias(query: Callable[..., Any], manifest: dict[str, Any], trade_id):
+    """Publishes a copy of a futures trade on an alias instrument; returns its id."""
     catalog = manifest["catalogId"]
     alias, trade, binding, event, operation = (str(uuid4()) for _ in range(5))
     query(f"""BEGIN;

@@ -38,6 +38,7 @@ SQL_TERMS = (
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
+    """Checks migration 0058 refuses drifted provider qualification helpers."""
     check_guard(
         query,
         migration,
@@ -77,6 +78,7 @@ def terms(vendor: str, expected, **changes):
 
 
 def command(vendor: str, expected):
+    """A qualification command for `vendor` at its expected version."""
     return {"operationId": str(uuid4()), "vendor": vendor, "expectedVersion": expected}
 
 

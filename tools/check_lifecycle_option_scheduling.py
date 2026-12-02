@@ -19,6 +19,7 @@ from tools.scheduler_fixture import native as native_scheduler
 
 
 def fixture(root: Path):
+    """Return the action fixture with a synthetic scheduled option series."""
     reference, market, security, manifest = action_fixture(root)
     catalog, revision, rcat, rrev = (
         manifest[k]
@@ -251,6 +252,7 @@ def checks(
     *,
     terminal_boundary: bool = False,
 ):
+    """Check scheduled expiry exercises one right into its strike-basis future."""
     prepared = prepare(query, manifest)
     (
         call,

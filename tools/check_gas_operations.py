@@ -1,15 +1,14 @@
+"""Synthetic manual gas scheduling and independent statement imbalance lifecycle."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import contextmanager
 from fractions import Fraction
 from typing import Any
-
-from tools.check_physical_operations import january_delivery_frame
-
-"""Synthetic manual gas scheduling and independent statement imbalance lifecycle."""
-from contextlib import contextmanager
 from uuid import uuid4
 
+from tools.check_physical_operations import january_delivery_frame
 from tools.preview_client import PreviewClient, initial_frame
 from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
@@ -21,6 +20,7 @@ def check_confirmation_agreements(
     manifest: dict[str, Any],
     booking: dict[str, Any],
 ):
+    """Checks separate confirmations keep chosen agreements and one group receipt."""
     import base64
     import json
     from copy import deepcopy
@@ -138,9 +138,12 @@ def run_checks(
     manifest: dict[str, Any],
     probe_database: bool = True,
 ):
-    """Records the synthetic gas operations history and checks it. `probe_database` adds the checks that alter schema or
-    authority, or count reads across sessions. They need the database to themselves, so the interactive demo, which an
-    open page may be reading, records the history without them."""
+    """Records the synthetic gas operations history and checks it.
+
+    `probe_database` adds the checks that alter schema or authority, or count reads across sessions. They need the
+    database to themselves, so the interactive demo, which an open page may be reading, records the history without
+    them.
+    """
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

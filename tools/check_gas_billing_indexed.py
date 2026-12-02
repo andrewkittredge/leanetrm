@@ -25,6 +25,7 @@ MONTHLY_FIXING = identity("7", 94610 * 100 + 90)
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks indexed gas billing with fixings and quantity corrections."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

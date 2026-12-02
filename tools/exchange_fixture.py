@@ -30,10 +30,12 @@ NAMESPACE = UUID("5a935d8a-8e48-43d6-83fd-4b7b7d4f991d")
 
 
 def key(name: str):
+    """A stable UUID derived from `name` in the fixture namespace."""
     return str(uuid5(NAMESPACE, name))
 
 
 def remap(text: str):
+    """Replaces each UUID in `text`, except `a0000000-` ones, with its derived key."""
     return re.sub(
         r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
         lambda m: m[0] if m[0].startswith("a0000000-") else key(m[0]),
@@ -593,11 +595,13 @@ AUTOMATIC_EXERCISE = {
 def source_row(
     R: str, code: str, kind: str, locator: str, note: str, retrieved: str = "2026-11-01"
 ):
+    """The INSERT of a reference source; only manual entries are redistributable."""
     review = "redistributable" if kind == "manual_entry" else "not_reviewed"
     return f"INSERT INTO ref_data.sources(catalog_id,revision_id,code,kind,locator,retrieved_at,license_reference,distribution_review) VALUES({R},'{code}','{kind}','{locator}','{retrieved}T00:00:00Z','{note}','{review}');"
 
 
 def close_time(R: str, milestone: str, product: str, setting: tuple[str, str, str]):
+    """The INSERT of a product's configured local close time for a milestone."""
     local, clock, source = setting
     column = (
         "futures_product_code" if milestone == "last_trading" else "option_product_code"
@@ -617,6 +621,7 @@ def local_instant(day: str, setting: tuple[str, str, str]):
 
 
 def black76(root: Path):
+    """The Black-76 pricer loaded from the independent futures option test oracle."""
     spec = importlib.util.spec_from_file_location(
         "futures_option_oracle", root / "tests/fixtures/futures_option_oracle.py"
     )
@@ -750,6 +755,7 @@ def fixture(
         USD_RATES
     ),
 ):
+    """The baseline fixture rebuilt around exchange products and generated prices."""
     reference, old_market, security, manifest = baseline(root, publish_clocks=False)
     reference = reference.replace(
         "'synthetic', 'Synthetic test catalog'",

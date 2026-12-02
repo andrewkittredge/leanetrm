@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks balance fee PRICE jobs for report parity, replay and no writes."""
     f = ParkLoanFixture(query, manifest)
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory.name.startswith("oetrm-ref-")

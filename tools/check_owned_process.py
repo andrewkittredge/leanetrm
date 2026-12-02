@@ -12,6 +12,7 @@ EXITING = PermissionError(errno.EPERM, "Operation not permitted")
 
 
 def check(label: str, code: str, exits_first: bool = False, refused: bool = False):
+    """Runs `code` in a new session and checks its whole group is stopped."""
     process = subprocess.Popen(
         [sys.executable, "-u", "-c", code],
         stdout=subprocess.PIPE,
@@ -38,6 +39,7 @@ def check(label: str, code: str, exits_first: bool = False, refused: bool = Fals
 
 
 def check_refused_survivor():
+    """Checks a group that survives refused signals is reported, not stopped."""
     process = subprocess.Popen(
         [sys.executable, "-u", "-c", 'import time;print("ready");time.sleep(60)'],
         stdout=subprocess.PIPE,
@@ -65,6 +67,7 @@ def check_refused_survivor():
 
 
 def check_partial_cleanup():
+    """Checks partial cleanup keeps only the group that could not be stopped."""
     groups = [
         subprocess.Popen(
             [sys.executable, "-u", "-c", 'import time;print("ready");time.sleep(60)'],

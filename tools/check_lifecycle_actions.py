@@ -20,6 +20,7 @@ from tools.preview_fixture import fixture as baseline
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Checks lifecycle migrations refuse drifted guarded functions."""
     from tools.assistant_context import check_guard
 
     if migration.name == "0262_option_lifecycle_actions.sql":
@@ -145,6 +146,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def fixture(root: Path, *, rate_inputs: list[tuple[str, Decimal]] | None = None):
+    """The exchange fixture with two extra direct curves and baseline roles."""
     reference, market, security, trading, manifest = (
         exchange(root)
         if rate_inputs is None
@@ -176,6 +178,7 @@ INSERT INTO market_data.curve_members SELECT catalog_id,revision_id,'nymex_ng_wr
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks lifecycle action policies, option economics and margin adoption."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

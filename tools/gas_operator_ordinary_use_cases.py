@@ -23,6 +23,7 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
+    """Checks explicit ordinary-use closure, zero withdrawal and policy identity."""
     catalog = manifest["catalogId"]
     case = next(row for row in packet["counterpartCases"] if row["receiptLotId"])
     claim = case["claimId"]

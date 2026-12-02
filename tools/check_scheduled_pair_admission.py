@@ -13,6 +13,7 @@ from tools.synthetic_schedule_stage import copy_stage
 def run_checks(
     query: Callable[..., Any], manifest: dict[str, Any], request: dict[str, Any]
 ):
+    """Admits a matching scheduled pair and refuses differing currency or quantity."""
     catalog = manifest["catalogId"]
     rc = manifest["referenceCatalogId"]
     rr = manifest["referenceRevisionId"]

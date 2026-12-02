@@ -6,6 +6,7 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, previous_known_at=None, client: PreviewClient | None = None):
+    """Checks unit conversions, amount display and unit catalog versions."""
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "viewer"})

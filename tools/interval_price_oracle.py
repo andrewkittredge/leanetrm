@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 
 def hours(first: date, last: date, zone: str = "America/New_York"):
+    """Yields each UTC hour from `first` to `last` with its civil time in `zone`."""
     clock = ZoneInfo(zone)
     start = datetime.combine(first, datetime.min.time(), clock).astimezone(UTC)
     end = datetime.combine(last, datetime.min.time(), clock).astimezone(UTC)

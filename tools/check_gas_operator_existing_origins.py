@@ -740,6 +740,7 @@ def _future_loss(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def main():
+    """Runs migrations through 0309, seeding settlements before it and verifying after."""
     prepared = {}
     root = Path(__file__).resolve().parents[1]
     target = "0309_gas_operator_quantity_reconciliation.sql"

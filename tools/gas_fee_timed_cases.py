@@ -20,6 +20,7 @@ def checks(
     policy,
     at,
 ):
+    """Checks zero-origin, overdue and due-only fixed-fee examples."""
     catalog = manifest["catalogId"]
     account = fee["accountId"]
     title_at = "2020-12-20T15:00:00Z"

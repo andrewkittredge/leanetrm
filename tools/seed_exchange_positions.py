@@ -10,6 +10,7 @@ from tools.preview_fixture import futures_brokers
 
 
 def seed_positions(url: str, run_id: str, owned_root: Path):
+    """Books one futures position per monthly family in the owned exchange example."""
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()

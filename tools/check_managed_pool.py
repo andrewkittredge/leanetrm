@@ -1,4 +1,5 @@
 """Exercise the pool UI's HTTP operations and actual worker on disposable PostgreSQL.
+
 The controller inventory and service observations in this fixture are synthetic.
 """
 
@@ -19,10 +20,14 @@ from tools.preview_client import PreviewClient
 
 
 class ReadBarrier:
+    """Holds an exclusive lock on trade revisions in a separate psql session."""
+
     def __init__(self, psql: list[Path | str], environment: dict[str, str]):
+        """Stores the psql command and environment for the barrier session."""
         self.psql, self.environment = psql, environment
 
     def __enter__(self):
+        """Starts psql and waits until it holds the trade revisions lock."""
         self.process = subprocess.Popen(
             self.psql,
             env=self.environment,
@@ -47,12 +52,14 @@ class ReadBarrier:
         return self
 
     def __exit__(self, *_):
+        """Rolls back the barrier transaction, releasing its lock."""
         out, error = self.process.communicate("ROLLBACK;\n\\q\n", timeout=10)
         if self.process.returncode:
             raise AssertionError("Owned read barrier failed: " + out + error)
 
 
 def selected_request(client: PreviewClient):
+    """Returns the Dec 18 frame and a retained two-bump risk request."""
     workspace = client.call("workspace")
     frame = next(f for f in workspace["frames"] if f["at"].startswith("2020-12-18"))
     context = {
@@ -97,6 +104,7 @@ NODE = "syntheticnode0000000000001"
 
 
 def check_scoped_access(query: Callable[..., Any]):
+    """Checks a finished run's context offers no worker pool scaling."""
     # Bind a disposable runtime context to a finished run. Its actor retains
     # operator registration, while the run grants no current scale authority.
     token, run = uuid4(), uuid4()
@@ -130,6 +138,7 @@ def check(
     controller: Callable[[], None],
     read_barrier: Callable[[], ReadBarrier],
 ):
+    """Scales the worker pool and checks capacity, cancellation and draining."""
     query(f"""INSERT INTO automation.risk_pools(cluster_id,worker_login,service_id,approved_spec,maximum)
         VALUES('{CLUSTER}','preview_risk_worker','{SERVICE}','{{"Labels":{{}},"Mode":{{"Replicated":{{}}}}}}',2);
         INSERT INTO security.role_permissions SELECT id,permission FROM security.roles

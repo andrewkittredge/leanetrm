@@ -17,6 +17,7 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[[], None],
 ):
+    """Checks a custom projection through drafts, booking, amendment and risk."""
     assert query("SELECT to_regclass('risk.job_custom_curves') IS NOT NULL") == "t", (
         "Connected job retention is missing"
     )

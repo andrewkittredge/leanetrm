@@ -8,6 +8,7 @@ from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
+    """Checks that 0200 refuses drifted splice guards or node-kind constraints."""
     signatures = (
         "market_data.guard_panel_weight()",
         "market_data.guard_panel_publication()",

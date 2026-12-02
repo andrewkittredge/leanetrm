@@ -7,7 +7,10 @@ from tools.check_portfolio_risk import financial
 
 
 class FinancialComparisonTests(unittest.TestCase):
+    """Checks which report fields the `financial` replay comparison keeps."""
+
     def report(self):
+        """Returns a synthetic portfolio risk report with work counters."""
         return {
             "totals": [{"amount": "25/3"}],
             "context": {"id": "synthetic-cutoff"},
@@ -33,6 +36,7 @@ class FinancialComparisonTests(unittest.TestCase):
         }
 
     def test_cache_history_does_not_change_financial_comparison(self):
+        """Different curve-graph cache counters compare equal and are not mutated."""
         initial = self.report()
         replay = deepcopy(initial)
         replay["work"]["curveGraphEvaluatedNodes"] = 0
@@ -44,6 +48,7 @@ class FinancialComparisonTests(unittest.TestCase):
         )
 
     def test_economic_evidence_and_pricing_work_remain_exact(self):
+        """Changing amounts, context, manifest or pricer work changes the result."""
         for field in (
             "amount",
             "context",
@@ -66,6 +71,7 @@ class FinancialComparisonTests(unittest.TestCase):
                 self.assertNotEqual(financial(self.report()), financial(changed))
 
     def test_physical_counters_must_be_nonnegative_integers(self):
+        """Negative, boolean, string or missing cache counters are rejected."""
         for field in ("curveGraphEvaluatedNodes", "curveGraphReusedReads"):
             for invalid in (-1, True, "12", None):
                 with self.subTest(field=field, invalid=invalid):

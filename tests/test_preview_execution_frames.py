@@ -7,7 +7,10 @@ from tools.seed_preview_positions import EXECUTIONS, execution_frames
 
 
 class PreviewExecutionFramesTests(unittest.TestCase):
+    """Checks selection of the example trades' execution frames."""
+
     def workspace(self):
+        """Returns a workspace with one initial frame per example execution."""
         frames = [
             {"id": str(i), "at": day + "T16:00:00Z"}
             for i, (day, *_) in enumerate(EXECUTIONS)
@@ -15,6 +18,7 @@ class PreviewExecutionFramesTests(unittest.TestCase):
         return {"frames": frames, "initialFrameIds": [row["id"] for row in frames]}
 
     def test_selects_only_the_explicit_trade_example_dates(self):
+        """Ignores an extra history frame when selecting execution frames."""
         workspace = self.workspace()
         extra = {"id": "history", "at": "2020-12-01T16:00:00Z"}
         workspace["frames"].append(extra)
@@ -25,6 +29,7 @@ class PreviewExecutionFramesTests(unittest.TestCase):
         )
 
     def test_missing_duplicate_and_wrong_time_remain_rejected(self):
+        """Rejects missing, duplicated or wrongly timed execution frames."""
         for mode in ("missing", "duplicate", "wrong_time"):
             with self.subTest(mode=mode):
                 workspace = self.workspace()
@@ -39,7 +44,10 @@ class PreviewExecutionFramesTests(unittest.TestCase):
 
 
 class RecordedCashFrameTests(unittest.TestCase):
+    """Checks selection of the recorded-cash working frame."""
+
     def test_original_working_frame_is_selected_independently_of_order(self):
+        """Selects the initial non-close frame at the instant in either order."""
         at = "2026-10-16T16:00:00Z"
         working = {"id": "working", "at": "2026-10-16T16:00:00+00:00"}
         recorded = {"id": "close", "at": at, "close": {"session": "synthetic_west"}}
@@ -55,6 +63,7 @@ class RecordedCashFrameTests(unittest.TestCase):
                 self.assertEqual(working_frame_at(workspace, at), working)
 
     def test_missing_or_ambiguous_working_frame_is_refused(self):
+        """Refuses when no frame or several frames match the instant."""
         at = "2026-10-13T16:00:00Z"
         for ids in ([], ["one", "two"]):
             with self.subTest(ids=ids), self.assertRaises(AssertionError):

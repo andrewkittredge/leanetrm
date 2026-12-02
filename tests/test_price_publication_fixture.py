@@ -7,7 +7,10 @@ from tools.price_publication_fixture import index_binding
 
 
 class PricePublicationFixtureChecks(unittest.TestCase):
+    """Checks for the price publication fixture's `index_binding`."""
+
     def test_choice_projects_only_explicit_binding_fields(self):
+        """`index_binding` drops display fields and leaves its input unmodified."""
         expected = {
             "key": {"code": "index"},
             "commodity": {"code": "gas"},

@@ -10,6 +10,7 @@ from tools.gas_park_loan_fixture import ParkLoanFixture, fixture
 
 
 def run():
+    """Checks the Park and Loan upgrade guards and its retained gas facts."""
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 

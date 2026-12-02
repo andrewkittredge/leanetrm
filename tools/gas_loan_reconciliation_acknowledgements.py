@@ -11,6 +11,7 @@ def checks(
     command: Callable[..., Any],
     catalog: str,
 ):
+    """Checks that forged acknowledgement receipts refuse at their seal."""
     before = query(
         f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"
     )

@@ -11,6 +11,7 @@ from tools.preview_fixture import gas_purchase, held_gas_measures
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks gas setup drafts, publication, contextual reads and price pins."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

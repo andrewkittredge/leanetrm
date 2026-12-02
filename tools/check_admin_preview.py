@@ -5,6 +5,7 @@ from uuid import uuid4
 
 
 def run_checks(Client: type, check: Callable[..., None]):
+    """Runs the member, role, suspension and audit administration checks."""
     viewer = Client()
     viewer.bootstrap()
     viewer.call("profile", {"profile": "viewer"})

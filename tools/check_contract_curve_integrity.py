@@ -6,6 +6,7 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks that pinned contract curves seal only exact, ordered positions."""
     cat, original, rcat, rrev, tenant, workspace = [
         manifest[key]
         for key in (

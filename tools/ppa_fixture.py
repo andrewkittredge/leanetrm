@@ -17,6 +17,7 @@ FROM, SWITCH, TO = (
 
 
 def prepare(reference: str, market: str, security: str, manifest: dict[str, Any]):
+    """Adds synthetic PPA assets, series, REC units and location assignments."""
     manifest = deepcopy(manifest)
     refs = [
         f"INSERT INTO ref_data.locations(catalog_id,revision_id,code,name,type_code,clock_code) VALUES({R},'synthetic_unmapped_power_location','Synthetic unpriced power location','test_physical_site','test_utc');",

@@ -42,8 +42,11 @@ CURVE_NAMES = {
 
 
 def commodity(key: str, code: str, name: str, dimension: str, icon: str):
-    """One commodity row that names its icon. An upgrade check loads fixtures before the icon column exists, so the row is
-    built from named fields: an earlier schema ignores the icon, and the migration that adds the column then assigns one."""
+    """One commodity row that names its icon.
+
+    An upgrade check loads fixtures before the icon column exists, so the row is built from named fields: an earlier
+    schema ignores the icon, and the migration that adds the column then assigns one.
+    """
     return (
         "INSERT INTO ref_data.commodities SELECT(jsonb_populate_record(NULL::ref_data.commodities,jsonb_build_object("
         f"'catalog_id',k.c,'revision_id',k.r,'code','{code}','name','{name}','quantity_dimension_code','{dimension}','icon_code','{icon}'))).* "
@@ -127,10 +130,12 @@ END $tou_fixture$;""".replace("\n", " ")
 
 
 def identity(prefix: str, n: int):
+    """A synthetic UUID with a one-character `prefix` and number `n`."""
     return f"{prefix}0000000-0000-0000-0000-{n:012d}"
 
 
 def monthly_value(kind: int, month: int, distance: int = 0):
+    """The synthetic value of series `kind` for a month, `distance` days before close."""
     m = Decimal(month)
     d = Decimal(distance)
     return {
@@ -883,6 +888,7 @@ COMMIT;
 
 
 def security_fixture(catalog: str, reference_catalog: str):
+    """SQL for the preview tenant, workspace, personas, operator and login roles."""
     security = [
         f"INSERT INTO security.tenants VALUES ('{TENANT}','preview');",
         f"INSERT INTO security.workspaces VALUES ('{TENANT}','{WORKSPACE}','synthetic_market');",
@@ -952,6 +958,7 @@ def blank_agreement_pdf():
 
 
 def example_products(example: str, *, gas: bool, regional: bool, ppa: bool):
+    """The product kinds the standard example seeds; other examples seed none."""
     if example != "standard":
         return []
     products = ["physical_gas"] if gas else ["financial_swap"]
@@ -1048,7 +1055,10 @@ COMMIT;"""
 
 def held_gas_measures(read, preview: dict[str, Any]):
     """A held gas read also reports its started-delivery measures; an unbooked preview has no recorded cash and reports none.
-    Before delivery nothing is realized unsettled and the labelled sum is the contractual PV. Returns the read without them."""
+
+    Before delivery nothing is realized unsettled and the labelled sum is the contractual PV. Returns the read without
+    them.
+    """
     held = dict(read)
     measures = held.pop("measures")
     assert preview["measures"] is None and (
@@ -1070,9 +1080,12 @@ def trade_booking():
 
 
 def futures_brokers(parties: dict[str, Any] | str):
-    """Broker choices for a futures or futures-option booking or amendment (D494): the booking's own counterparty version
-    clears it, with no executing broker and no stated position effect. `parties` holds counterpartyId and
-    counterpartyRevision, as a mapping or its JSON text, so the choice exists in every fixture's own party ids."""
+    """Broker choices for a futures or futures-option booking or amendment (D494).
+
+    The booking's own counterparty version clears it, with no executing broker and no stated position effect. `parties`
+    holds counterpartyId and counterpartyRevision, as a mapping or its JSON text, so the choice exists in every
+    fixture's own party ids.
+    """
     import json
 
     if isinstance(parties, str):

@@ -23,6 +23,7 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def measurement_client(url: str):
+    """Return a freshly bootstrapped trader client for one measured phase."""
     # Fixture preparation may use most of the preview's 30-minute login. Each
     # measured phase gets ordinary fresh authority before selecting its inputs.
     client = PreviewClient(url)
@@ -32,6 +33,7 @@ def measurement_client(url: str):
 
 
 def measure_claim(query: Callable[..., Any], manifest: dict[str, Any], dotnet):
+    """Claim the next lifecycle job and time its managed child execution."""
     host = Path(query("SHOW unix_socket_directories;"))
     assert (host / ".openetrm-preview").is_file()
     claim = json.loads(
@@ -162,6 +164,7 @@ def measure_discovery_page(
 
 
 def run(c, query: Callable[..., Any], manifest, terms, *, dotnet, api_pid):
+    """Measure gas billing discovery scans and a separate child-execution sample."""
     catalog = manifest["catalogId"]
     owned = Path(query("SHOW unix_socket_directories;"))
     if not (owned / ".openetrm-preview").is_file():

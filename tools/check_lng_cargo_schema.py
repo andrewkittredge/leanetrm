@@ -13,6 +13,7 @@ from tools.lng_fixture import REVISION
 
 
 def physical_selection(manifest: dict[str, Any]):
+    """The synthetic LNG product, terminals and custody points to resolve."""
     return {
         "referenceCatalogId": manifest["referenceCatalogId"],
         "referenceRevisionId": manifest["referenceRevisionId"],
@@ -28,6 +29,7 @@ def physical_selection(manifest: dict[str, Any]):
 
 
 def run_schema_checks(query: Callable[[str], Any]):
+    """Checks the LNG tables and booking function exist with forced row security."""
     required = [
         "lng_products",
         "lng_custody_points",
@@ -60,6 +62,7 @@ def run_schema_checks(query: Callable[[str], Any]):
 
 
 def run_resolution_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks LNG delivery resolution maps exact physical terms and coverage."""
     catalog = manifest["catalogId"]
     context = capture_context(query, manifest, "2020-12-18")
     bind = f"SELECT security.use_market_context('{catalog}','{context}');"

@@ -45,6 +45,7 @@ def checks(
     claim,
     context,
 ):
+    """Checks an expired operator source read refuses at its final return."""
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

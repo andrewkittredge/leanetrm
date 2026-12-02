@@ -11,6 +11,7 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def run(url: str, query: Callable[[Any], Any], manifest, at: str, trade):
+    """Checks the retained quantity worker's DST bounds and authority fences."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "risk"})

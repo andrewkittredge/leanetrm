@@ -14,6 +14,7 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Corrects applied dispatch and cashout sources, then runs the native check."""
     # This financial counterfactual starts with clear accepted source facts.
     # The standalone owned-holdings qualifier separately tests form discovery
     # with an unrelated contract and a deliberately nonfinal correction head.

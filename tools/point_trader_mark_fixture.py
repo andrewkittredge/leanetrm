@@ -13,6 +13,7 @@ POLICY = "manual_final_direct_point_trader_mark_v1"
 
 
 def instant(value: str):
+    """Returns an ISO instant in UTC with microseconds and a `Z` suffix."""
     return (
         datetime.fromisoformat(value)
         .isoformat(timespec="microseconds")
@@ -21,6 +22,7 @@ def instant(value: str):
 
 
 def identity(domain: str, fields: list[str]):
+    """Returns `domain` with the SHA-256 of its length-prefixed fields."""
     payload = b"".join(
         str(len(value.encode("utf-8"))).encode("ascii") + b":" + value.encode("utf-8")
         for value in [domain, *fields]
@@ -29,7 +31,10 @@ def identity(domain: str, fields: list[str]):
 
 
 class PointTraderMarkFixture(FinancialTransportFixture):
+    """A financial Transport fixture over a revision without direct points."""
+
     def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
+        """Seals a copied revision with fresh rate pins and no point marks."""
         super().__init__(query, manifest)
         original, selected = self.definition_revision, str(uuid4())
         self.imported_definition, self.imported_observation = original, self.observation
@@ -129,6 +134,7 @@ class PointTraderMarkFixture(FinancialTransportFixture):
         series: str | None = None,
         at: str | None = None,
     ):
+        """Returns the exact point and source identity a trader mark targets."""
         at = instant(at or self.valuation_at)
         series = series or self.series
         point = [
@@ -164,6 +170,7 @@ class PointTraderMarkFixture(FinancialTransportFixture):
         target: dict[str, Any] | None = None,
         evidence: str = "Synthetic explicitly entered signed point value",
     ):
+        """Returns a manual trader-mark command for `value` at a point target."""
         return {
             "policy": POLICY,
             "target": target or self.point_target(),
@@ -173,6 +180,7 @@ class PointTraderMarkFixture(FinancialTransportFixture):
         }
 
     def market_context(self, *, profile: str = "editor", day: str | None = None):
+        """Resolves an operation context for `day` as `profile`."""
         return self.call(
             f"SELECT {self.context_operation}('{self.catalog}','{day or self.valuation_at[:10]}',NULL);",
             profile=profile,
@@ -187,6 +195,7 @@ class PointTraderMarkFixture(FinancialTransportFixture):
         profile: str = "editor",
         commit: bool = True,
     ):
+        """Records a point trader mark and returns its receipt."""
         operation = operation or str(uuid4())
         context = context or self.market_context(profile=profile)
         return json.loads(
@@ -199,6 +208,7 @@ class PointTraderMarkFixture(FinancialTransportFixture):
         )
 
     def publication_heads(self):
+        """Counts the catalog's observations, knowledge events and publications."""
         return self.query(
             f"SELECT jsonb_build_array((SELECT count(*) FROM market_data.observations WHERE catalog_id='{self.catalog}'),"
             f"(SELECT count(*) FROM market_data.knowledge_events WHERE catalog_id='{self.catalog}'),"

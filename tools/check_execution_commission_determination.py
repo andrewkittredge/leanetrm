@@ -17,6 +17,7 @@ def run_checks(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
+    """Checks commission determination at booking, amendment and on request."""
     passed = 0
 
     def check(name: str, condition: bool):

@@ -24,6 +24,7 @@ def run_checks(
     environment: dict[str, str],
     owned_root: Path,
 ):
+    """Checks that billing reads return the same pinned result in every layout."""
     root = Path(owned_root).resolve()
     assert (root / ".openetrm-preview").is_file()
     assert Path(query("SHOW data_directory;")).resolve() == root / "data"

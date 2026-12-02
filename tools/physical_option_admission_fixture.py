@@ -11,6 +11,7 @@ from tools.economic_worker_fixture import provision
 
 
 def prepare(query: Callable[..., Any], manifest: dict[str, Any], login: str):
+    """Provisions the worker, a source reader and gapped gas read grants."""
     provision(query, manifest, login, permissions=())
     reader = str(uuid4())
     query(f"""WITH role AS(INSERT INTO security.roles VALUES('{reader}','synthetic_option_source_reader','Synthetic read-only option source reader') RETURNING id),
@@ -36,6 +37,7 @@ def check(
     foreign: dict[str, Any],
     original_until,
 ):
+    """Checks the worker's native physical option read admission and cutoffs."""
     receipts = json.loads(packet.with_suffix(".economic-worker.json").read_text())
     selected = json.loads(packet.read_text())
     catalog = manifest["catalogId"]

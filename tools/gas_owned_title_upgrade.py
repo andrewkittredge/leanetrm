@@ -38,6 +38,7 @@ def _identities(query: Callable[..., Any]):
 
 
 def checks(query: Callable[..., Any], migration: Path):
+    """Checks the title upgrade refuses drifted helpers and retains identities."""
     global retained
     if migration.name != MIGRATION:
         return
@@ -83,6 +84,7 @@ def checks(query: Callable[..., Any], migration: Path):
 
 
 def verify(query: Callable[..., Any]):
+    """Checks the applied upgrade kept the retained native identities and ACLs."""
     assert retained is not None, (
         "Capture title/principal predecessor identities before its actual migration."
     )

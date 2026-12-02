@@ -16,6 +16,7 @@ def run_checks(
     manifest: dict[str, Any],
     temporary: Path,
 ):
+    """Checks risk publication is refused once a permission expires mid-response."""
     risk = Client()
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})

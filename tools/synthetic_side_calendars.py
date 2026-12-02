@@ -20,6 +20,7 @@ def all_dates_policy(*, observation):
 def side_calendar_policy(
     reference: dict[str, Any], *, delivery: bool, observation: bool, payment: bool
 ):
+    """Build policy terms using `reference` for each applicable calendar purpose."""
     return dict(
         implementation="side_calendar_policy_v1",
         **{

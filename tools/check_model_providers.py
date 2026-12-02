@@ -27,6 +27,7 @@ def check_wait_authority(
     contexts: Contexts,
     check: Callable[..., None],
 ):
+    """Checks provider operations that wait on a lock refuse once authority expires."""
     # Exercise the granted SQL entry point directly: the API's final permission
     # check must not be the only thing preventing an expired database operation.
     provider = query("SELECT id FROM assistant.providers WHERE vendor='anthropic';")
@@ -88,8 +89,11 @@ def run_checks(
     dotnet,
     admin: PreviewClient,
 ):
-    """Runs in the administrator session `admin`; returns the viewer session and a second administrator session it opens,
-    which the later page-assistant modules reuse."""
+    """Runs in the administrator session `admin`.
+
+    Returns the viewer session and a second administrator session it opens,
+    which the later page-assistant modules reuse.
+    """
     contexts = Contexts(query, manifest)
     passed = 0
 

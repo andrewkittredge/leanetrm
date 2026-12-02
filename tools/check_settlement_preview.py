@@ -64,6 +64,7 @@ def run_checks(
     *,
     quarter_only: bool = False,
 ):
+    """Checks monthly gross settlement previews, rounding, lineage and access."""
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]

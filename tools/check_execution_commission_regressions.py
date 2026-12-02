@@ -49,6 +49,7 @@ ALIASES = (
 
 
 def helper_state(query: Callable[..., Any]):
+    """Returns the signature, metadata and source of each commission helper."""
     names = ",".join(
         "'" + name + "'"
         for name in HELPERS + ALIASES + ("require_legacy_execution_replay",)
@@ -63,6 +64,7 @@ def helper_state(query: Callable[..., Any]):
 
 
 def upgrade_guards(query: Callable[..., Any], migration: Path, helpers, valid_row):
+    """Checks that the forward repair refuses each drifted predecessor."""
     from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
@@ -128,10 +130,12 @@ def upgrade_guards(query: Callable[..., Any], migration: Path, helpers, valid_ro
 
 
 def literal(value: dict[str, Any]):
+    """Returns `value` as a quoted SQL `jsonb` literal."""
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 def fixture(root: Path):
+    """Returns the baseline preview fixture with the trading fixture added."""
     reference, market, security, manifest = baseline(root)
     return (
         reference,
@@ -142,6 +146,7 @@ def fixture(root: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], case):
+    """Runs the upgrade, retry, due-rule or currency regression `case` names."""
     catalog, tenant, workspace, rcat, rrev = (
         manifest[k]
         for k in (

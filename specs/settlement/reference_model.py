@@ -17,15 +17,17 @@ APPROVAL = "two_principals_exact_action_24h_v1"
 
 
 class Refusal(ValueError):
-    pass
+    """A contract refusal raised with its structured refusal code."""
 
 
 def require(condition, code: str):
+    """Raises `Refusal` with `code` unless `condition` holds."""
     if not condition:
         raise Refusal(code)
 
 
 def native_month(year: int, month: int, zone: str, minutes: int):
+    """Returns the UTC cells of a local-zone month at a 15- or 60-minute cadence."""
     require(minutes in (15, 60), "cadence")
     z = ZoneInfo(zone)
     start = datetime(year, month, 1, tzinfo=z).astimezone(UTC)
@@ -45,6 +47,7 @@ def gross_cash(
     strike: Fraction,
     sign: int,
 ):
+    """Returns signed cash for the contract's MW share of whole-asset energy."""
     require(len(whole_asset_mwh) == len(capacity_mw) > 0, "asset_coverage")
     require(all(x is not None and x >= 0 for x in whole_asset_mwh), "meter_required")
     require(
@@ -61,6 +64,7 @@ def gross_cash(
 
 
 def round_cash(amount: Fraction | int, policy: str):
+    """Rounds cash half-even to cents under the named rounding policy."""
     require(policy == ROUND, "rounding_policy")
     scaled = abs(F(amount)) * 100
     quotient, remainder = divmod(scaled.numerator, scaled.denominator)
@@ -73,6 +77,8 @@ def round_cash(amount: Fraction | int, policy: str):
 
 @dataclass(frozen=True)
 class Family:
+    """A settlement family's fixed payment terms and trusted lineage."""
+
     catalog: str
     trade: str
     name: str
@@ -85,11 +91,14 @@ class Family:
     assignments: tuple  # trusted explicit (binding, side) lineage mappings
 
     def occurrence(self, year: int, month: int):
+        """Returns the family's occurrence key for a settlement month."""
         return self.catalog, self.trade, self.name, year, month
 
 
 @dataclass(frozen=True)
 class Binding:
+    """A trade head's binding: term, MW, strike, payment terms and assets."""
+
     id: str
     side: str
     start: datetime
@@ -105,6 +114,8 @@ class Binding:
 
 @dataclass(frozen=True)
 class Contribution:
+    """One native cell's contribution from its covering binding."""
+
     key: tuple  # excludes caller occurrence/lineage aliases
     binding: Binding
     start: datetime
@@ -113,6 +124,8 @@ class Contribution:
 
 @dataclass(frozen=True)
 class PlannedOccurrence:
+    """The planned contributions and required keys of one occurrence."""
+
     rows: tuple
     required_keys: frozenset
     occurrence: tuple
@@ -130,6 +143,7 @@ def plan(
     active_to: datetime,
     as_of: datetime,
 ):
+    """Plans one contribution per active native cell from the selected head."""
     grid = native_month(year, month, family.zone, minutes)
     require(as_of >= grid[-1][1], "month_not_complete")
     require(
@@ -173,6 +187,8 @@ def plan(
 
 @dataclass(frozen=True)
 class Reading:
+    """A revisioned metered energy reading for one asset interval."""
+
     target: tuple  # asset/source/stage, UTC start, UTC end; excludes revision
     revision: str
     energy: F
@@ -181,6 +197,8 @@ class Reading:
 
 @dataclass(frozen=True)
 class Finality:
+    """A sequenced finality head for a target and the reading it finalizes."""
+
     target: tuple
     id: str
     sequence: int
@@ -198,6 +216,7 @@ def select_final(
     as_of: datetime,
     known_at: datetime,
 ):
+    """Returns the visible final reading and its finality head for a target."""
     # Validate supplied facts before selection, including excluded future facts.
     require(
         len({(r.target, r.revision) for r in readings}) == len(readings),
@@ -246,6 +265,8 @@ def select_final(
 
 @dataclass(frozen=True)
 class Proposal:
+    """A priced settlement proposal pinned to its heads and policies."""
+
     occurrence: tuple
     book: str
     trade_head: int
@@ -275,6 +296,7 @@ def preview(
     rounding,
     approval_policy: str,
 ):
+    """Prices a planned occurrence from final readings into a `Proposal`."""
     rows = planned.rows
     require(
         planned.occurrence == family.occurrence(year, month)
@@ -324,6 +346,8 @@ def preview(
 
 @dataclass(frozen=True)
 class Actor:
+    """An account's principal, book, grants and delegation state."""
+
     account: str
     principal: str
     book: str
@@ -334,6 +358,7 @@ class Actor:
 
 
 def authority(actors, account, permission, book):
+    """Returns the actor's principal if it holds `permission` on `book`."""
     actor = next((a for a in actors if a.account == account), None)
     require(
         actor is not None
@@ -349,6 +374,8 @@ def authority(actors, account, permission, book):
 
 @dataclass(frozen=True)
 class Approval:
+    """A maker-checker approval of an exact proposal and version."""
+
     id: str
     proposal: Proposal
     expected: int
@@ -370,6 +397,7 @@ def approve(
     expires: datetime,
     actors: tuple[Actor, ...],
 ):
+    """Issues a two-principal approval expiring within 24 hours."""
     m = authority(actors, maker, "propose", proposal.book)
     c = authority(actors, checker, "approve", proposal.book)
     require(m != c, "separation")
@@ -379,6 +407,8 @@ def approve(
 
 @dataclass(frozen=True)
 class Command:
+    """An actor's acceptance command for an approved proposal."""
+
     actor: str
     id: str
     proposal: Proposal
@@ -388,6 +418,8 @@ class Command:
 
 @dataclass(frozen=True)
 class Accepted:
+    """An accepted occurrence revision and its rounded amount or delta."""
+
     occurrence: tuple
     revision: int
     proposal: Proposal
@@ -398,6 +430,8 @@ class Accepted:
 
 @dataclass(frozen=True)
 class State:
+    """Accepted receipts, claimed contribution keys and used approvals."""
+
     accepted: tuple = ()
     claims: frozenset = frozenset()
     used_approvals: frozenset = frozenset()
@@ -413,6 +447,7 @@ def accept(
     now,
     certified_at,
 ):
+    """Accepts an approved command, returning the new state and receipt."""
     p, approval = command.proposal, command.approval
     permission = "accept" if command.expected == 0 else "adjust"
     authority(actors, command.actor, permission, p.book)
@@ -481,6 +516,8 @@ def accept(
 
 @dataclass(frozen=True)
 class Balance:
+    """Primary, overdue and complete values with the unaccepted count."""
+
     primary: F
     overdue: F
     complete: F | None
@@ -489,6 +526,8 @@ class Balance:
 
 @dataclass(frozen=True)
 class PaymentEvidence:
+    """External evidence of a full payment of an accepted obligation."""
+
     obligation: tuple  # (occurrence, accepted revision)
     amount: F
     effective: datetime
@@ -503,7 +542,7 @@ def value_partition(
     known_at: datetime,
     discount: Fraction | None,
 ):
-    """paid is immutable external S4 evidence, not a payment command.
+    """`paid` is immutable external S4 evidence, not a payment command.
 
     provisional: (contribution key, signed exact cash, due) known rows only.
     Discount is explicit, even for no-discounting (factor1).

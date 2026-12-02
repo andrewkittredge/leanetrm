@@ -19,6 +19,7 @@ def run_checks(
     dotnet,
     environment: dict[str, str],
 ):
+    """Checks reference import budgets, receipts, retries and authorization."""
     catalog = manifest["referenceCatalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]

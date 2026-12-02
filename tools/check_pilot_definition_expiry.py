@@ -91,6 +91,7 @@ def run_checks(
     environment: dict[str, str],
     job,
 ):
+    """Checks job details refuse when ReadTrades expires during the payload read."""
     owner = query(f"SELECT owner_id FROM automation.jobs WHERE id='{job}';")
     roles = json.loads(
         query(
@@ -163,6 +164,7 @@ def run_context_checks(
     claim: dict[str, Any],
     token,
 ):
+    """Checks run details refuse when the lease expires during the payload read."""
     run = claim["id"]
     original = query(f"SELECT lease_until::text FROM automation.runs WHERE id='{run}';")
     before = query(

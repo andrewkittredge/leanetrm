@@ -7,6 +7,8 @@ from typing import Any
 
 
 def run_checks(query: Callable[[str], Any], root: Path, retained: list):
+    """Checks the five gas migrations keep populated prior-schema rows unchanged."""
+
     def body(sql: str):
         return re.sub(r"(?m)^(BEGIN|COMMIT);\s*$", "", sql)
 

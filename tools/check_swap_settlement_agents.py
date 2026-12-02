@@ -8,6 +8,7 @@ from tools.preview_fixture import TENANT, WORKSPACE, identity
 
 
 def prepare(query: Callable[[str], Any], fixture: dict[str, Any]):
+    """Delegates synthetic settlement agents and returns the extended fixture."""
     agent, readonly_agent, delegation, readonly, revoked, delegator_role = (
         str(uuid4()) for _ in range(6)
     )

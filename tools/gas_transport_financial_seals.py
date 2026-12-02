@@ -18,6 +18,7 @@ def source_and_seals(
     outcome: dict[str, Any],
     rejected: Callable[[Any, str], None],
 ):
+    """Checks quote corrections and deferred seals on financial Transport values."""
     from tools.gas_transport_financial_managed import value
 
     trade = outcome["tradeId"]

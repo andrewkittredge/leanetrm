@@ -6,6 +6,7 @@ from uuid import uuid4
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks close session instants, grants and the close-in-force rule in SQL."""
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     reference = (
         "'10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001'"

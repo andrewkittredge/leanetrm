@@ -11,6 +11,8 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks curve definition previews, publication, window admission and rolling."""
+
     def client(profile: str):
         value = PreviewClient(url)
         value.bootstrap()

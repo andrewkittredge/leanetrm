@@ -177,6 +177,7 @@ def run_checks(
     operating_predecessors: dict[str, Any] | None,
     other_plans: list[Any] | tuple = (),
 ):
+    """Runs the operating-right trade booking, replay and reopening checks."""
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-15")["id"]
     route = "physical/power-trades/"
@@ -588,6 +589,7 @@ def check_composition(
     frame,
     context: dict[str, str],
 ):
+    """Checks a booked assembly of independent operating Sides over HTTP."""
     from datetime import date, timedelta
 
     request = deepcopy(legacy)

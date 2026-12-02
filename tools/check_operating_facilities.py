@@ -24,6 +24,7 @@ def run_checks(
     psql: list[str] | None = None,
     environment: dict[str, str] | None = None,
 ):
+    """Checks facility authority, idempotent versioned saves and exact reads."""
     catalog, definition, reference, revision, tenant, workspace = [
         manifest[k]
         for k in (
@@ -597,6 +598,7 @@ def run_checks(
 
 
 def main():
+    """Runs the operating-facility checks in a new disposable PostgreSQL cluster."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     args = parser.parse_args()

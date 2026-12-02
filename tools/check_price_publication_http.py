@@ -24,6 +24,7 @@ def prepare_market(market, manifest: dict[str, Any]):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks price publication catalog, save, preview, ingestion and correction."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})

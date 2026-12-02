@@ -11,6 +11,7 @@ from tools.authority_wait import lock_holder
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks immutable reference metadata edits, retries and isolation."""
     catalog, source, tenant, workspace = [
         manifest[k]
         for k in [
@@ -597,6 +598,7 @@ def main(
     through_migration=None,
     server_settings=(),
 ):
+    """Runs `checks` on a disposable PostgreSQL cluster with the migrated fixture."""
     import argparse
     import os
     import shlex

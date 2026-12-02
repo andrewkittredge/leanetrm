@@ -6,6 +6,7 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any], child, parent):
+    """Checks published source bindings, storage, completeness and revocation."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

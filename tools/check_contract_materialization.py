@@ -19,6 +19,8 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Checks schedule-first contract admission, replay and authority."""
+
     def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()

@@ -1,6 +1,9 @@
-"""HTTP checks of volatility surfaces fitted as jobs on the retained risk-job queue and read from their stored revisions, in
-the owned exchange example. A synthetic role gives the trader PublishMarketData, so the trader may fit; the risk analyst
-reads market data and trades but may not. Fit jobs run in the risk worker exactly as portfolio risk jobs do."""
+"""HTTP checks of volatility surfaces fitted as jobs, in the owned exchange example.
+
+The jobs run on the retained risk-job queue, and the surfaces are read from their stored revisions. A synthetic role
+gives the trader PublishMarketData, so the trader may fit; the risk analyst reads market data and trades but may not.
+Fit jobs run in the risk worker exactly as portfolio risk jobs do.
+"""
 
 from __future__ import annotations
 
@@ -55,6 +58,8 @@ def run_checks(
     run_worker: Callable[..., Any],
     worker_login: str,
 ):
+    """Checks surface fit jobs, stored reads, analyses and option chains over HTTP."""
+
     def sign_in():
         base = PreviewClient(url)
         base.bootstrap()
@@ -128,8 +133,11 @@ def run_checks(
         )
 
     def selection_at(snapshot):
-        """The selection a fit at this frame states: a recorded close counts its day on its convention's clock and names
-        none; a working snapshot names one."""
+        """The selection a fit at this frame states.
+
+        A recorded close counts its day on its convention's clock and names none; a working
+        snapshot names one.
+        """
         at_close = any(
             f["id"] == snapshot and f.get("close")
             for f in c.call("workspace")["frames"]
@@ -2028,8 +2036,11 @@ def run_checks(
 
 
 def grant_browser_fitter(query: Callable[[str], Any], manifest):
-    """Gives the trader PublishMarketData again, through the synthetic fitter role run_checks created, for the Vol surfaces
-    browser checks, which fit as the trader in a risk worker the preview serves for them."""
+    """Gives the trader PublishMarketData again for the Vol surfaces browser checks.
+
+    The grant goes through the synthetic fitter role run_checks created; those checks fit as
+    the trader in a risk worker the preview serves for them.
+    """
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     query(f"""INSERT INTO security.role_grants SELECT gen_random_uuid(),m.principal_id,r.id,'{tenant}','{workspace}',clock_timestamp(),'9999-12-31',false
     FROM security.workspace_memberships m,security.roles r

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 
 def run_checks(Client: type, check: Callable[..., None]):
+    """Checks schedule knowledge contexts, corrections and their authority."""
     editor = Client()
     editor.bootstrap()
     editor.call("profile", {"profile": "editor"})

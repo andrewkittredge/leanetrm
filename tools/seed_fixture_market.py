@@ -40,6 +40,7 @@ def load_market(
     resume_phase: Callable[..., Any] | None = None,
     identity=None,
 ):
+    """Load `market` in publication phases and return the deferred security SQL."""
     # Some interval fixtures place their author identities beside series rows.
     # Move those exact setup facts before the first authenticated publication.
     identity_prefixes = tuple(

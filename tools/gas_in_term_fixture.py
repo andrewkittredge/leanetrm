@@ -1,6 +1,9 @@
-"""The in-term gas demo as synthetic market data: a hub location whose daily index fixes from
-September through November 9 2026, priced at the Friday 6 November 21:00 UTC close from daily hub plus basis
-marks through November and one monthly hub plus basis point for December. Conventions are synthetic."""
+"""The in-term gas demo as synthetic market data.
+
+A hub location whose daily index fixes from September through November 9 2026, priced at the Friday 6 November
+21:00 UTC close from daily hub plus basis marks through November and one monthly hub plus basis point for December.
+Conventions are synthetic.
+"""
 
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -73,8 +76,10 @@ def fixing(day: date):
 
 def marks():
     """Hub and basis marks at the close as (source, start, end, hub, basis); hub plus basis is the location price.
+
     The daily branch covers the whole daily term, since the published curve is evaluated over its complete
-    shape; an ended gas day is marked at its own fixing and is never demanded by the started lifecycle."""
+    shape; an ended gas day is marked at its own fixing and is never demanded by the started lifecycle.
+    """
     basis = Decimal("0.08")
 
     def hub(day: date):
@@ -97,6 +102,7 @@ def marks():
 
 
 def add_fixture(reference: str, market, security, manifest: dict[str, Any]):
+    """Add the in-term hub location, curves, fixings, marks and accounts."""
     for frame in manifest["frames"]:
         frame["observationIds"] = list(frame["observationIds"])
     refs = [

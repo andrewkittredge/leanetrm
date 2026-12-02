@@ -14,6 +14,7 @@ SESSION = "synthetic_operator_physical_value"
 
 
 def fixture(root: Path):
+    """Returns the base fixture with a calendar closed on 21-22 December 2020."""
     reference, market, security, manifest = base_fixture(root)
     catalog, revision = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
     # This consumer crosses the known Tuesday loss at the next stated close.

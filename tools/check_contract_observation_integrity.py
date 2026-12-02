@@ -5,6 +5,7 @@ from typing import Any
 
 
 def run(query: Callable[..., Any]):
+    """Checks stored prompt selections reject invalid definition/reference edits."""
     # The ordinary booking just completed with prompt selection and no selected
     # contract. Its definition must still be constrained despite that NULL key.
     assert (
@@ -56,6 +57,7 @@ ROLLBACK;""")
 
 
 def check_snapshots(query: Callable[..., Any]):
+    """Checks exact snapshot foreign keys reject wrong or missing revisions."""
     query("""BEGIN;
 CREATE SCHEMA observation_integrity_probe;
 DO $check$
@@ -111,6 +113,7 @@ ROLLBACK;""")
 
 
 def check_parent_snapshots(query: Callable[..., Any]):
+    """Checks observation terms and children match their parent snapshots."""
     query("""BEGIN;
 CREATE SCHEMA observation_integrity_probe;
 ALTER TABLE trading.swap_contract_observation_terms DISABLE TRIGGER immutable_record;
@@ -164,6 +167,7 @@ ROLLBACK;""")
 
 
 def check_series_contract(query: Callable[..., Any]):
+    """Checks a stored observation rejects another contract's series."""
     query("""BEGIN;
 ALTER TABLE trading.swap_contract_observations DISABLE TRIGGER immutable_record;
 DO $check$

@@ -33,6 +33,8 @@ def run_checks(
     environment: dict[str, str],
     owned_root: Path,
 ):
+    """Checks assistant physical reads, previews and approved native writes."""
+
     def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()

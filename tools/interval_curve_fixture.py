@@ -41,6 +41,7 @@ EDITOR = identity("c", 2)  # The synthetic editor defines the shape series.
 
 
 def tou_product(code: str):
+    """The synthetic identity of the TOU product `code`."""
     return identity(
         "d",
         next(
@@ -75,6 +76,7 @@ def marked_hours():
 
 
 def mark(ordinal: int):
+    """The synthetic mark of marked hour `ordinal`: 40 plus 0.25 per hour."""
     return Decimal(40) + Decimal(ordinal) / 4
 
 
@@ -96,6 +98,7 @@ def block_contracts():
 
 
 def next_month(day: date):
+    """The first day of the month after `day`."""
     return date(day.year + day.month // 12, day.month % 12 + 1, 1)
 
 
@@ -118,6 +121,7 @@ def moved(security: str):
 
 
 def prepare(reference: str, market, security, manifest: dict[str, Any]):
+    """Adds the synthetic interval curves, shapes, block marks and their frames."""
     manifest = deepcopy(manifest)
     refs = [
         f"INSERT INTO ref_data.calendars VALUES({R},'{HOLIDAYS}','synthetic_eastern',96,'2020-01-01','2032-01-01');",

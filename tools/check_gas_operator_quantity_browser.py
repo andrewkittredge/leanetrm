@@ -23,12 +23,14 @@ from tools.owned_lifecycle_browser import run as run_browser
 
 
 def fixture(root: Path):
+    """Returns the physical fixture with the preview identity issuer set."""
     reference, market, security, manifest = physical_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
 
 
 def main():
+    """Runs the operator quantity correction browser review in an owned preview."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["pg-bin", "dotnet", "browser"]:
         parser.add_argument("--" + name, type=Path, required=True)

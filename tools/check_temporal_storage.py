@@ -11,6 +11,7 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(query, psql, environment: dict[str, Any], manifest: dict[str, Any], url):
+    """Checks RLS scoping, commit certification and knowledge cutoff visibility."""
     catalog = str(UUID(manifest["catalogId"]))
     tenant = str(UUID(manifest["tenantId"]))
     workspace = str(UUID(manifest["workspaceId"]))

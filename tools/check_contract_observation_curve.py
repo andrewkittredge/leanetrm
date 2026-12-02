@@ -1,7 +1,8 @@
 """The synthetic indexed crude formula curve, saved, published and previewed over HTTP in an owned preview.
 
 The output for 2027-01 is the business-day average of the prompt future over January, plus the 2:1 weighted December
-roll spreads of F against G and H, plus the 2027-01 differential. Each context's price is stated literally."""
+roll spreads of F against G and H, plus the 2027-01 differential. Each context's price is stated literally.
+"""
 
 from __future__ import annotations
 
@@ -134,6 +135,7 @@ DEFINITION = {
 
 
 def observed(definition: dict[str, Any]):
+    """Returns the `crude` contract observation node of a curve definition."""
     return next(node for node in definition["nodes"] if node["id"] == "crude")
 
 
@@ -145,6 +147,7 @@ def run_checks(
     owned_root: Path,
     environment: dict[str, str],
 ):
+    """Saves, publishes and previews the formula curve and checks its prices."""
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -511,9 +514,12 @@ def projections(
     owned_root: Path,
     environment: dict[str, str],
 ):
-    """D391: a published curve that reads contract observation terms, directly or through a published source, is no trade
-    projection. The consumer and an ordinary differential curve are published beside the formula curve; the managed check
-    asks projection choices and projection admission for all three under the trading read of the working frame."""
+    """D391: a published curve reading contract observation terms is no trade projection.
+
+    This holds whether it reads them directly or through a published source. The consumer and an ordinary differential
+    curve are published beside the formula curve; the managed check asks projection choices and projection admission for
+    all three under the trading read of the working frame.
+    """
     ordinary = {
         "code": "synthetic_crude_mark",
         "name": "Synthetic crude differential mark",

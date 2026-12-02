@@ -76,6 +76,7 @@ def _booking(f: FinancialTransportFixture, definition, key: str):
 
 
 def booking_eligibility(f: FinancialTransportFixture, rejected: Callable[..., None]):
+    """Checks financial booking refuses a source not strictly live at valuation."""
     previous = f.at, f.valuation_at
     try:
         f.at, f.valuation_at = "2020-12-19T23:59:59.999999Z", "2020-12-19T16:00:00Z"
@@ -132,6 +133,7 @@ def booking_eligibility(f: FinancialTransportFixture, rejected: Callable[..., No
 
 
 def mark_eligibility(f: FinancialTransportFixture, rejected: Callable[..., None]):
+    """Checks adopting an expired member of a mixed source refuses atomically."""
     previous = f.at, f.valuation_at
     try:
         f.at, f.valuation_at = "2020-12-19T23:59:59.999999Z", "2020-12-19T16:00:00Z"
@@ -167,5 +169,6 @@ def mark_eligibility(f: FinancialTransportFixture, rejected: Callable[..., None]
 
 
 def eligibility(f: FinancialTransportFixture, rejected: Callable[[Any, str], None]):
+    """Runs the booking and mark source eligibility checks."""
     booking_eligibility(f, rejected)
     mark_eligibility(f, rejected)

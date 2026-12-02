@@ -45,6 +45,7 @@ def checks(
     claim,
     context,
 ):
+    """Checks the loan source reader refuses once its original grant has expired."""
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

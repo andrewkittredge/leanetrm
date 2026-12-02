@@ -1,5 +1,6 @@
-"""Blotter rows state their commodity, swap direction and mark minus price, pivots group by commodity, and the
-desk gets its summary groupings and curve shapes from single reads.
+"""Blotter rows state their commodity, swap direction and mark minus price; pivots group by commodity.
+
+The desk gets its summary groupings and curve shapes from single reads.
 
 The fixture is the seeded standard example: eight futures and sixteen swaps, all valued at the Dec 18, 2020 close
 this check reads. The seeding books only pay-fixed swaps, so the check also books a receive-fixed swap and a
@@ -110,6 +111,7 @@ def partition(item: dict[str, Any]):
 
 
 def exact(value):
+    """Returns `value` as an exact `Fraction`, or None when it is None."""
     return None if value is None else Fraction(value)
 
 
@@ -120,12 +122,16 @@ def total(rows: list, field: str):
 
 
 def unvalued(rows: list):
+    """Counts the distinct trades among rows that have no valuation."""
     return len({r["tradeId"] for r in rows if r["unavailableReason"] is not None})
 
 
 def money_key(item: dict[str, Any], fields: tuple = ()):
-    """What a money group keeps apart: its dimension, instrument type and exact currency; never the quantity unit. A row's market is
-    its curve, or the several curves its scheduled periods project from together, as the backend keys them (D214)."""
+    """What a money group keeps apart: its dimension, instrument type and exact currency; never the quantity unit.
+
+    A row's market is its curve, or the several curves its scheduled periods project from together, as the backend
+    keys them (D214).
+    """
     return (
         *(
             item.get("marketKey") or item[f] if f == "curve" else item[f]
@@ -582,8 +588,11 @@ def check_curve_shapes(
     context: dict[str, str],
     held: list,
 ):
-    """One read prices every requested curve exactly as /evaluate does for it, at the same pin and under the same permission,
-    and states each curve the pinned data cannot read with the code /evaluate raises for it."""
+    """One read prices every requested curve exactly as /evaluate does for it.
+
+    It reads at the same pin and under the same permission, and states each curve the pinned data cannot read with
+    the code /evaluate raises for it.
+    """
 
     def shapes(body: dict[str, Any], **options):
         return c.call(
@@ -815,8 +824,11 @@ def check_curve_shapes(
 
 
 def held_contracts(c: PreviewClient, swap_context: dict[str, str], rows):
-    """What the valued positions are priced from at the close, as (definition revision, curve, contract): a future's own contract,
-    and the contract of each reset of a swap that the close still projects, as the swap's own editor read states it."""
+    """What the valued positions are priced from at the close, as (definition revision, curve, contract).
+
+    A future's own contract, and the contract of each reset of a swap that the close still projects, as the swap's own
+    editor read states it.
+    """
     held = set()
     for r in rows:
         if r["unavailableReason"] is not None:
@@ -851,9 +863,12 @@ def check_held_targets(
     rows,
     when: str,
 ):
-    """The risk catalog names the scenario targets of what the positions are priced from, for the presets Shock every held
-    contract and Parallel shift: one contract target per distinct held contract and one whole-curve target per curve they are
-    on, each one the catalog offers, so that the browser never matches identifiers. Returns the catalog."""
+    """The risk catalog names the scenario targets of what the positions are priced from.
+
+    The targets serve the presets Shock every held contract and Parallel shift: one contract target per distinct held
+    contract and one whole-curve target per curve they are on, each one the catalog offers, so that the browser never
+    matches identifiers. Returns the catalog.
+    """
     held = held_contracts(c, swap_context, rows)
     c.call("profile", {"profile": "risk"})
     try:
@@ -924,8 +939,10 @@ def check_held_run(
     desk_context: dict[str, str],
     rows,
 ):
-    """Shock every held contract runs as parts of at most sixteen shocks, all at the catalog's one retained context, and every
-    valued position moves under the target of a contract it is priced from: the preset leaves no position out."""
+    """Shock every held contract runs as parts of at most sixteen shocks, all at the catalog's one retained context.
+
+    Every valued position moves under the target of a contract it is priced from: the preset leaves no position out.
+    """
     targets = {t["id"]: t for t in catalog["scenarioTargets"]}
     retained = {
         **desk_context,
@@ -998,6 +1015,7 @@ def check_held_run(
 
 
 def run_checks(url: str):
+    """Runs the blotter desk field checks against the preview API at `url`."""
     passed = 0
 
     def check(name: str, condition):

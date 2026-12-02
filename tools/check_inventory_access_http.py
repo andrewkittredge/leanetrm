@@ -1,7 +1,8 @@
 """Which installed roles reach REC inventory and owned gas through the public routes.
 
 The owned gas account, its action rules and the park and loan agreement are made first through the native operations,
-by the demo operator and the demo Trader. Each role is then run as one person against the routes."""
+by the demo operator and the demo Trader. Each role is then run as one person against the routes.
+"""
 
 import json
 from collections.abc import Callable
@@ -57,6 +58,7 @@ ACCESS.update(viewer=set(), market_data_editor=set(), market_data_approver=set()
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks which installed roles reach REC inventory and owned gas routes."""
     client = PreviewClient(url)
     client.bootstrap()
 

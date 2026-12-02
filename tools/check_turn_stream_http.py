@@ -1,8 +1,10 @@
-"""The live event stream over HTTP (docs/ai-assistant.md §8): admission, replay and resume, live text, the wire format,
-one stream per unfinished turn, the endings of a stream and of the session it binds, against the loopback fake
-provider; owned synthetic preview only. It opens no session: it streams in the administrator and trader sessions the
-turn checks hand it, acts as other people by switching the administrator's profile, and sends the rest without a
-cookie."""
+"""The live event stream over HTTP (docs/ai-assistant.md §8), against the loopback fake provider.
+
+Covers admission, replay and resume, live text, the wire format, one stream per unfinished turn, and the endings of a
+stream and of the session it binds; owned synthetic preview only. It opens no session: it streams in the administrator
+and trader sessions the turn checks hand it, acts as other people by switching the administrator's profile, and sends
+the rest without a cookie.
+"""
 
 from __future__ import annotations
 
@@ -41,23 +43,28 @@ CORS = (
 
 
 def jar(client):
+    """The cookie jar of `client`'s opener."""
     return next(
         h for h in client.opener.handlers if isinstance(h, HTTPCookieProcessor)
     ).cookiejar
 
 
 def cookies(client: PreviewClient):
+    """The `Cookie` header value carrying `client`'s session cookies."""
     return "; ".join(f"{c.name}={c.value}" for c in jar(client))
 
 
 class Stream:
-    """A conversation's event stream requested as native EventSource requests it from the application's own page: with the
-    session's cookie, `Sec-Fetch-Site: same-origin` and `Sec-Fetch-Mode: cors`, and no Origin. `headers` overrides any of
-    them, leaving out those it sets to None."""
+    """A conversation's event stream requested as native EventSource requests it from the application's own page.
+
+    It carries the session's cookie, `Sec-Fetch-Site: same-origin` and `Sec-Fetch-Mode: cors`, and no Origin.
+    `headers` overrides any of them, leaving out those it sets to None.
+    """
 
     def __init__(
         self, client, conversation, after, last_event_id=None, headers=None, timeout=25
     ):
+        """Sends the stream request and records the response status and headers."""
         address = urlsplit(client.url)
         self.connection = http.client.HTTPConnection(
             address.hostname, address.port, timeout=timeout
@@ -133,6 +140,7 @@ class Stream:
         return frames
 
     def close(self):
+        """Closes the stream's HTTP connection."""
         self.connection.close()
 
 
@@ -152,6 +160,7 @@ def run_checks(
     admin: PreviewClient,
     trader: PreviewClient,
 ):
+    """Runs the event stream checks in the given sessions and returns them."""
     assert not fake.script, "An earlier suite left responses scripted."
     contexts = Contexts(query, manifest)
     passed = 0
@@ -250,9 +259,11 @@ def run_checks(
     def stored_as_streamed(
         turn: dict[str, Any], frames: list, session: PreviewClient = trader
     ):
-        """Whether the streamed events are the turn's stored events after the first one streamed, in order, without a gap or
-        a repeat, each with its stored kind and payload, its turn and its hidden marker, and the terminal event with whether
-        the turn is incomplete."""
+        """Whether the streamed events are the turn's stored events after the first one streamed.
+
+        They match in order, without a gap or a repeat, each with its stored kind and payload, its turn and its hidden
+        marker, and the terminal event with whether the turn is incomplete.
+        """
         current, stored = read(turn, session)
         streamed = [f for f in events(frames) if f["event"] in STORED]
         if not streamed:

@@ -30,8 +30,11 @@ SESSION_MARGIN = 10
 
 
 def reserve_port(requested: int):
-    """Return the API's loopback port and the socket the caller closes when it launches the API. A port chosen here
-    (requested 0) stays bound until then, so a fixture's listener started in between cannot be given it."""
+    """Return the API's loopback port and the socket the caller closes when it launches the API.
+
+    A port chosen here (requested 0) stays bound until then, so a fixture's listener started in between cannot be
+    given it.
+    """
     reservation = socket.socket()
     if requested == 0:
         reservation.bind(("127.0.0.1", 0))
@@ -124,6 +127,7 @@ def measure_worker(command, cwd: Path | None, env: dict[str, Any], timeout: int)
 
 
 def main():
+    """Parse the options, then run the owned workbench or the selected checks."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--ephemeral-context-check",

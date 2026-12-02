@@ -9,6 +9,7 @@ from uuid import uuid4
 def run_checks(
     query: Callable[..., Any], manifest: dict[str, Any], target_revision: str
 ):
+    """Checks storage rejects display edits and activations with invalid item links."""
     catalog = manifest["referenceCatalogId"]
     source = manifest["referenceRevisionId"]
     actor = query(

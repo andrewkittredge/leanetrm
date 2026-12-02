@@ -21,6 +21,7 @@ BODY = "Steps: open a synthetic trade, amend it, compare the totals.\nExpected: 
 def run_checks(
     url: str, query: Callable[[str], Any], tracker: FakeIssueTracker, log: Path
 ):
+    """Checks issue report submission, uncertain outcomes and bounds."""
     answers = []
 
     def client(profile: str):

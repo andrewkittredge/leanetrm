@@ -22,6 +22,8 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Checks shared contract date rules, publication, cutoffs and authority."""
+
     def client(profile: str):
         value = PreviewClient(url)
         value.bootstrap()

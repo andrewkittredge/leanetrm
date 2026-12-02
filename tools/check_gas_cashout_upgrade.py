@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def fixture(root: Path):
+    """Returns the baseline fixture with gas pricing and imbalance days added."""
     from tools.gas_pricing_fixture import add_fixture
 
     reference, market, access, manifest = add_fixture(
@@ -38,6 +39,7 @@ def fixture(root: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], dotnet):
+    """Upgrades a populated 0444 database to 0445 and checks cash-out data holds."""
     from tools.check_gas_pricing import request
     from tools.preview_client import PreviewClient
     from tools.run_preview import reserve_port

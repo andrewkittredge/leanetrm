@@ -9,6 +9,7 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[..., Any]):
+    """Checks reference display edits, retries and historical labels over HTTP."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

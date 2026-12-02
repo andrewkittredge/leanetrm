@@ -20,11 +20,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def sha256(path):
+    """Return the hex SHA-256 digest of the file at `path`."""
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def validate_file_record(record: dict[str, Any], suffix: str):
+    """Reject a file pin with an unsafe name, malformed digest or bad size."""
     if (
         not re.fullmatch(
             r"[A-Za-z0-9][A-Za-z0-9_.+~-]*" + re.escape(suffix), record["file"]
@@ -37,6 +39,7 @@ def validate_file_record(record: dict[str, Any], suffix: str):
 
 
 def validate_url(url: str):
+    """Reject a URL that is not HTTP(S) or carries credentials, query or fragment."""
     parsed = urlsplit(url)
     if (
         parsed.scheme not in ("https", "http")
@@ -52,6 +55,7 @@ def validate_url(url: str):
 
 
 def validate_lock(lock: dict[str, Any]):
+    """Reject an unsupported lock, an invalid package pin or a duplicate file."""
     if (
         lock["format"] != 1
         or lock["platform"] != "ubuntu-24.04-amd64"
@@ -76,6 +80,7 @@ def validate_lock(lock: dict[str, Any]):
 
 
 def verify(path, record: dict[str, Any]):
+    """Reject a file that is a link or differs from its pinned size or digest."""
     if (
         path.is_symlink()
         or not path.is_file()
@@ -86,6 +91,7 @@ def verify(path, record: dict[str, Any]):
 
 
 def download(url: str, path):
+    """Fetch a public dependency URL to `path` with bounded curl retries."""
     # These are public dependency bytes. No credentials, cookies or private configuration.
     validate_url(url)
     subprocess.run(
@@ -222,6 +228,7 @@ def select_installation(
 
 
 def install_packages(lock: dict[str, Any], packages: list):
+    """Install the selected verified packages offline through a local apt index."""
     release = dict(
         line.split("=", 1)
         for line in Path("/etc/os-release").read_text().splitlines()
@@ -309,6 +316,7 @@ def install_packages(lock: dict[str, Any], packages: list):
 
 
 def main():
+    """Acquire and verify the locked packages, then install them unless told not to."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--lock", type=Path, default=ROOT / "tools/ci/postgresql.lock.json"

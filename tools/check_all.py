@@ -125,6 +125,7 @@ def run_checks(
     group: str = "all",
     run: Callable[..., Any] = subprocess.run,
 ):
+    """Runs every verification command in `group` with the given tools."""
     if group not in ("all", *ALL_GROUPS):
         raise ValueError(f"Unknown verification group: {group}")
     if not __debug__ or os.environ.get("PYTHONOPTIMIZE") not in (None, "", "0"):
@@ -1904,6 +1905,7 @@ def run_checks(
 
 
 def main():
+    """Validates the supplied tools and Node version, then runs the checks."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--pg-bin", type=Path, required=True, help="Installed stock PostgreSQL binaries"

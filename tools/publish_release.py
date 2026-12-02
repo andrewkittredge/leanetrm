@@ -12,6 +12,7 @@ from tools.release_bundle import COMMIT, REPOSITORY, require
 
 
 def main():
+    """Publishes the attested release for a master push, resuming a matching draft."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--attestation", type=Path, required=True)

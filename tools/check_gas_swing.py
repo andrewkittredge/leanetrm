@@ -38,6 +38,7 @@ def overload_guard(
     guard: str,
     signatures: list[str],
 ):
+    """Checks the migration guard refuses a boolean overload of each signature."""
     changes = [
         (
             f"CREATE FUNCTION {signature.split('(')[0]}(boolean) RETURNS boolean LANGUAGE sql AS 'SELECT $1';",
@@ -49,6 +50,7 @@ def overload_guard(
 
 
 def predecessor(query: Callable[..., Any], migration):
+    """Runs the 0403 gas swing upgrade guard checks for the writer."""
     overload_guard(query, migration, "0403", "gas_swing_upgrade", [WRITER])
     check_upgrade_guard(
         query, migration, number="0403", guard="gas_swing_upgrade", signatures=[WRITER]
@@ -56,6 +58,7 @@ def predecessor(query: Callable[..., Any], migration):
 
 
 def period_predecessor(query: Callable[..., Any], migration: Path):
+    """Checks the 0405 guards and rolled-back activation; returns the shape source."""
     activated = [
         WRITER,
         SHAPE,
@@ -120,6 +123,7 @@ def overlapping_upgrade(
     base,
     right: dict[str, Any],
 ):
+    """Checks swing programs sealed by the predecessor writer survive the upgrade."""
     from tools.check_gas_exercise import amend_rights
     from tools.check_gas_swing_routes import upgraded_book_checks
 
@@ -185,6 +189,7 @@ def run_checks(
     check_prefix: Callable[[Any], None],
     book_native,
 ):
+    """Runs the HTTP and native physical gas swing booking checks."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})
@@ -833,6 +838,7 @@ def observed_operation(operation: Callable[[], Any], read: Callable[[], Any]):
 
 
 def workload_routes(url, query, manifest, run_worker, api_pid, length):
+    """Runs route workloads while sampling API RSS, then checks values and memory."""
     import subprocess
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
@@ -887,6 +893,7 @@ def workload_routes(url, query, manifest, run_worker, api_pid, length):
 
 
 def cancellation_elapsed(start: float, observed: float):
+    """Returns the cancellation latency, raising if it exceeds one second."""
     elapsed = observed - start
     if elapsed > 1:
         raise AssertionError(
@@ -896,6 +903,7 @@ def cancellation_elapsed(start: float, observed: float):
 
 
 def require_host_memory(api_kib: int, workers_kib: dict[str, Any]):
+    """Requires positive worker RSS within 1 GiB and API RSS within 2 GiB."""
     if api_kib > 2 * 1024**2:
         raise AssertionError(
             f"API RSS {api_kib} KiB exceeded the 2 GiB qualification threshold"
@@ -1334,6 +1342,7 @@ def workload_values(url, query, manifest, run_worker, samples, lengths):
 
 
 def kernel_workloads(root: Path, dotnet: str, no_build):
+    """Runs the Release swing kernel workloads and checks time, memory and values."""
     import os
     import platform
     import subprocess

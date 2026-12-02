@@ -1,9 +1,11 @@
-"""Independent oracles for futures options in the Blotter and portfolio risk of the owned exchange example: one book holds
-a CL future, a long ON call, a short LO put and the deep in-the-money ON series that settles at intrinsic, each option
-with its premium paid up front. Expected values come from the catalog's settlement prices, the public ON/LO multipliers
-and the fixture's synthetic USD zero rate under simple ACT/365F compounding, never from the pricer's own output. The
-reference for an option's delta and gamma is an independent binary64 tree with early exercise at the futures price,
-volatility and discount its calibration receipt records."""
+"""Independent oracles for futures options in the Blotter and portfolio risk of the owned exchange example.
+
+One book holds a CL future, a long ON call, a short LO put and the deep in-the-money ON series that settles at
+intrinsic, each option with its premium paid up front. Expected values come from the catalog's settlement prices, the
+public ON/LO multipliers and the fixture's synthetic USD zero rate under simple ACT/365F compounding, never from the
+pricer's own output. The reference for an option's delta and gamma is an independent binary64 tree with early exercise
+at the futures price, volatility and discount its calibration receipt records.
+"""
 
 import os
 import platform
@@ -40,6 +42,7 @@ TIMEOUT = 300
 def run_checks(
     url: str, query: Callable[[str], Any], manifest, *, run_worker: Callable[..., Any]
 ):
+    """The Blotter and portfolio risk checks against the independent oracles."""
     base = PreviewClient(url)
     base.bootstrap()
     c = PreviewClient(url, "exchange")
@@ -743,8 +746,10 @@ def run_checks(
     )
 
     def greeks_off(run: dict[str, Any], key: str, lift: int = 0):
-        """The option's delta, in contracts, and gamma, as a share, from the independent tree at the run's own calibration receipt
-        and its base futures price, lifted by any nested stress."""
+        """The option's delta, in contracts, and gamma, as a share, from the independent tree.
+
+        The tree is at the run's own calibration receipt and its base futures price, lifted by any nested stress.
+        """
         option, values = held[key][1], position(key, run=run)["values"]
         receipt = next(
             r
@@ -1350,8 +1355,11 @@ def centred_price_step(
     expiry_years: Decimal,
     steps: int = 401,
 ):
-    """The price step of the strike-centred tree under discounting, its level spacing: futures × (u ÷ d − 1), where u = h(d1) ÷ h(d2),
-    d = (1 − h(d1)) ÷ (1 − h(d2)) and h is the Peizer-Pratt inversion (futures-options.md)."""
+    """The price step of the strike-centred tree under discounting, its level spacing.
+
+    It is futures × (u ÷ d − 1), where u = h(d1) ÷ h(d2), d = (1 − h(d1)) ÷ (1 − h(d2)) and h is the Peizer-Pratt
+    inversion (futures-options.md).
+    """
     with localcontext() as exact_context:
         exact_context.prec = 50
 
@@ -1389,9 +1397,11 @@ def american_greeks(
     discount: float,
     steps: int = 1000,
 ):
-    """Delta and gamma per unit of quote from an independent binary64 Cox-Ross-Rubinstein tree with early exercise. The tree starts
-    two steps before the valuation instant, so the futures price and both its neighbours are nodes, and the Greeks are read from
-    those three nodes rather than from repricing."""
+    """Delta and gamma per unit of quote from an independent binary64 Cox-Ross-Rubinstein tree with early exercise.
+
+    The tree starts two steps before the valuation instant, so the futures price and both its neighbours are nodes, and
+    the Greeks are read from those three nodes rather than from repricing.
+    """
     spread = volatility * sqrt(expiry_years / steps)
     up, step_discount = (
         (1 - exp(-spread)) / (exp(spread) - exp(-spread)),
@@ -1422,6 +1432,7 @@ def american_greeks(
 
 
 def booked_premium(query: Callable[..., Any], manifest: dict[str, Any], trade):
+    """The premium booked for `trade`, without trailing zeros."""
     return query(
         f"SELECT trim_scale(premium) FROM trading.futures_option_trade_revisions WHERE catalog_id='{manifest['catalogId']}' AND trade_id='{trade}';"
     )

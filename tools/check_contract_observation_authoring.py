@@ -5,6 +5,7 @@ from uuid import uuid4
 
 
 def run(c, context, template):
+    """Checks generated observations, preview/book parity and refusals."""
     catalog = c.call("swaps/catalog", context)
     sources = catalog["contractObservationSources"]
     source = next(s for s in sources if s["curve"] == "future")

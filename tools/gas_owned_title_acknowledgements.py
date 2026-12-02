@@ -11,6 +11,7 @@ from tools.check_gas_fee_existing_origins import _tables as gas_tables
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]):
+    """Checks title and loan acknowledgements preserve original fixed-fee terms."""
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )

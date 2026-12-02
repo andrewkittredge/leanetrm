@@ -11,6 +11,7 @@ from tools.gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejec
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks balance-time fee booking, accruals and refunds on the actual ledger."""
     f = ParkLoanFixture(query, manifest)
     owned, book = f.account("balance_fee_borrower")
     for action in ["gas.loan.borrow", "gas.loan.repay", "gas.cash.record_payment"]:

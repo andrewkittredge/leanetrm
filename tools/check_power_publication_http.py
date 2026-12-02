@@ -60,6 +60,7 @@ def run_checks(
     first_prices: list[str],
     second_prices: list[str],
 ):
+    """Inspects captured hourly publications and checks their grid and cutoffs."""
     client.call("profile", {"profile": "editor"})
     client.call(
         "price-publications/preview",

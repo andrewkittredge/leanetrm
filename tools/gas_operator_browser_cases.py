@@ -21,6 +21,7 @@ def seed(
     *,
     zero: bool,
 ):
+    """Configures the active or `zero` operator browser case."""
     catalog = manifest["catalogId"]
 
     def read(claim, context):
@@ -53,6 +54,7 @@ def prepare(
     *,
     zero: bool,
 ):
+    """Records corrected evidence and adds the form's claims to `state`."""
     catalog = manifest["catalogId"]
     at = "2020-12-23T16:00:00Z"
 
@@ -190,6 +192,7 @@ def verify(
     capture: Callable[..., Any],
     state: dict[str, Any],
 ):
+    """Checks the operator source and holdings after the browser correction."""
     catalog = manifest["catalogId"]
     at = "2020-12-23T16:00:00Z"
     context = capture("2020-12-23")

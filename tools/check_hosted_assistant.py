@@ -1,7 +1,9 @@
-"""The page assistant under --hosted-pilot (docs/ai-assistant.md §11): Settings › AI under the installation's credential key
-files, a grant, an ask whose read runs on the hosted agent pools, and the stream through the hosted TLS proxy, against the
-loopback fake provider; each turn bound to its account's sign-in session, which signing out, a password reset and
-disabling the member revoke. Owned synthetic hosted check only."""
+"""The page assistant under --hosted-pilot (docs/ai-assistant.md §11).
+
+Settings › AI under the installation's credential key files, a grant, an ask whose read runs on the hosted agent pools,
+and the stream through the hosted TLS proxy, against the loopback fake provider; each turn bound to its account's
+sign-in session, which signing out, a password reset and disabling the member revoke. Owned synthetic hosted check only.
+"""
 
 from __future__ import annotations
 
@@ -32,10 +34,14 @@ REPORT = {"page": "curves", "selection": {"view": "curve", "curve": "future"}}
 
 
 class HostedStream(Stream):
-    """A conversation's event stream as native EventSource requests it from the hosted page: through the TLS proxy, with the
-    signed-in browser's cookies, `Sec-Fetch-Site: same-origin` and `Sec-Fetch-Mode: cors`, and no Origin."""
+    """A conversation's event stream as native EventSource requests it from the hosted page.
+
+    It goes through the TLS proxy, with the signed-in browser's cookies, `Sec-Fetch-Site: same-origin` and
+    `Sec-Fetch-Mode: cors`, and no Origin.
+    """
 
     def __init__(self, client, origin, tls, conversation, after=0):
+        """Opens the hosted event stream of `conversation` after event `after`."""
         address = urlsplit(origin)
         self.connection = http.client.HTTPSConnection(
             address.hostname, address.port, context=tls, timeout=25
@@ -64,9 +70,11 @@ class Api:
     """A signed-in hosted client as the assistant fixture calls one: paths under /api/, answers only."""
 
     def __init__(self, client: PreviewClient):
+        """Stores the signed-in hosted `client`."""
         self.client = client
 
     def call(self, path: str, body: dict[str, Any] | None = None, expected: int = 200):
+        """Calls `path` under /api/ and returns only the answer."""
         return self.client.call("/api/" + path, body, expected=expected)[0]
 
 
@@ -82,8 +90,10 @@ def run_checks(
     keys: list[str],
     password: str,
 ):
-    """`Client` signs in over the hosted proxy, `provision` invites and claims an account with `password`, and `keys` names
-    the installation's two credential key files."""
+    """`Client` signs in over the hosted proxy, and `provision` invites and claims an account with `password`.
+
+    `keys` names the installation's two credential key files.
+    """
     passed = 0
 
     def check(name: str, condition: bool = True, observed: tuple | None = None):
@@ -93,8 +103,10 @@ def run_checks(
         print("PASS " + name, flush=True)
 
     def admitted(work: Callable[..., Any]):
-        """Runs a sign-in or claim, which share the installation's limit of 12 a minute (HostedAuthentication): one refused
-        429 is tried again once that minute has passed."""
+        """Runs a sign-in or claim, which share the installation's limit of 12 a minute (HostedAuthentication).
+
+        One refused 429 is tried again once that minute has passed.
+        """
         deadline = time.monotonic() + 75
         while True:
             try:

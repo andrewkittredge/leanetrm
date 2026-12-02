@@ -1,11 +1,15 @@
-"""Option reference and market storage in the owned exchange example: sourced product facts,
-configured close-of-trading times, explicit strikes, synthetic settlements and exact-version keys."""
+"""Option reference and market storage in the owned exchange example.
+
+Sourced product facts, configured close-of-trading times, explicit strikes, synthetic settlements and exact-version
+keys.
+"""
 
 from collections.abc import Callable
 from typing import Any
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks stored option products, close times, strikes, settlements and keys."""
     R = f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'"
     in_revision = f"(catalog_id,revision_id)=({R})"
 

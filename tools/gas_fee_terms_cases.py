@@ -21,6 +21,7 @@ def amendments(
     zero,
     at: str,
 ):
+    """Checks fixed and zero loan fee amendments post exact signed cash once."""
     catalog = manifest["catalogId"]
     account = fee["accountId"]
     loan = fee["loan_id"]

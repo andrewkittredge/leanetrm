@@ -2,7 +2,8 @@
 
 PL/pgSQL ends the condition of `IF ... THEN` at the first THEN outside parentheses, so a CASE expression
 spliced into one has to be parenthesized: its own WHEN ... THEN would otherwise end the condition early and
-the patched function would not compile."""
+the patched function would not compile.
+"""
 
 import re
 import unittest
@@ -48,9 +49,12 @@ def condition_of(statement: str):
 
 
 class SplicedConditionChecks(unittest.TestCase):
+    """Checks that CASE text spliced into `IF` conditions stays inside them."""
+
     def test_a_parenthesized_case_stays_inside_its_condition_and_a_bare_one_does_not(
         self,
     ):
+        """A bare CASE's THEN ends the condition; parentheses and literals do not."""
         bare = "x IS DISTINCT FROM CASE k WHEN 'a' THEN 'b' END"
         self.assertEqual(
             condition_of(f"IF {bare} THEN RAISE EXCEPTION 'e';END IF;"),
@@ -66,6 +70,7 @@ class SplicedConditionChecks(unittest.TestCase):
         )
 
     def test_the_surface_solver_policy_of_a_product_is_one_whole_condition(self):
+        """Migration 0398's spliced solver-policy CASE stays one whole condition."""
         migration = (
             ROOT / "db/migrations/0398_european_option_surfaces.sql"
         ).read_text()

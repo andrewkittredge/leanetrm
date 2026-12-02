@@ -13,6 +13,7 @@ from tools.preview_fixture import futures_brokers_sql, trade_booking
 def run_checks(
     query, manifest: dict[str, Any], psql: list[Path | str], environment: dict[str, str]
 ):
+    """Checks futures storage RLS, temporal visibility and immutable booking."""
     catalog = str(UUID(manifest["catalogId"]))
     tenant = str(UUID(manifest["tenantId"]))
     workspace = str(UUID(manifest["workspaceId"]))

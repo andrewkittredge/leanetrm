@@ -21,6 +21,7 @@ from tools.preview_fixture import futures_brokers_sql
 def configured(
     query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]
 ):
+    """Checks physical admission authority and delegated discovery with no stock."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -331,6 +332,7 @@ def configured(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the physical delivery checks using `configured` for configuration."""
     physical_checks(query, manifest, configuration_checks=configured)
 
 

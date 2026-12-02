@@ -15,12 +15,14 @@ if TYPE_CHECKING:
 
 
 def install_proxy(query: Callable[..., Any]):
+    """Installs a definer wrapper that records a trading history boundary."""
     query("""CREATE FUNCTION public.synthetic_history_boundary(catalog uuid,operation uuid,source uuid) RETURNS void
         LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS
         $$SELECT trading.record_history_boundary($1,$2,$3)$$;""")
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks the trading archive boundary admits or refuses each context."""
     catalog, tenant, workspace = [
         str(UUID(manifest[k])) for k in ("catalogId", "tenantId", "workspaceId")
     ]

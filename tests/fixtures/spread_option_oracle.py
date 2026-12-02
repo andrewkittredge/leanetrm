@@ -1,5 +1,6 @@
-"""Generates spread-option-oracle.json: reference values for a European call
-on the spread of two futures, max(long - short - strike, 0).
+"""Generates spread-option-oracle.json: reference values for a European spread call.
+
+Each call is on the spread of two futures, max(long - short - strike, 0).
 
 `kirk` evaluates Kirk's approximation with the standard library `decimal` at
 60 digits, rounded half-even to 30 fractional digits. `integral` is independent
@@ -51,6 +52,7 @@ CASES = [
 
 
 def kirk(long, short, strike, long_vol, short_vol, correlation, years, discount):
+    """Returns Kirk's approximation of the discounted spread call in `Decimal`."""
     f1, f2, k, s1, s2, rho, t, df = (
         Decimal(v)
         for v in (
@@ -84,6 +86,7 @@ def integral(
     points: int = 20000,
     width: float = 10.0,
 ):
+    """Returns the spread call by Simpson's rule over the short future's driver."""
     f1, f2, k, s1, s2, rho, t, df = (
         float(v)
         for v in (
@@ -121,6 +124,7 @@ def integral(
 
 
 def row(case: tuple):
+    """Returns a case's inputs with its Kirk, integral and any Black-76 values."""
     value = {
         "long": case[0],
         "short": case[1],
@@ -147,6 +151,7 @@ def row(case: tuple):
 
 
 def main():
+    """Writes spread-option-oracle.json beside this script."""
     getcontext().prec = 60
     path = pathlib.Path(__file__).with_name("spread-option-oracle.json")
     path.write_text(

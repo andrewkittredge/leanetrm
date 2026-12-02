@@ -15,6 +15,7 @@ def prepare(
     *,
     daily_lifecycle: bool = False,
 ):
+    """Returns the fixture SQL and manifest extended with synthetic NG panels."""
     manifest = deepcopy(manifest)
     refs = [
         f'INSERT INTO ref_data.futures_products SELECT (jsonb_populate_record(NULL::ref_data.futures_products,to_jsonb(p)||\'{{"code":"custom_ng_future","name":"Synthetic NG recipe future"}}\'::jsonb)).* FROM ref_data.futures_products p WHERE(p.catalog_id,p.revision_id,p.code)=({R},\'test_gas_future\');',

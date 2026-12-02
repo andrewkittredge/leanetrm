@@ -58,9 +58,12 @@ def check_option_strip(
     options: dict,
     selection: dict[str, Any],
 ):
-    """One call on each of a few underlying futures months of two curves, held across both closes, under one bump selection.
-    Each option is at the money, where its tree value bends. Two price steps put its half, nominal and double steps on one,
-    two and four whole steps. Four put its double step eight steps out, where its gamma estimate lies more than 2% below its nominal."""
+    """One call on each of a few underlying futures months of two curves.
+
+    The calls are held across both closes, under one bump selection. Each option is at the money, where its tree value
+    bends. Two price steps put its half, nominal and double steps on one, two and four whole steps. Four put its double
+    step eight steps out, where its gamma estimate lies more than 2% below its nominal.
+    """
     held = len(months)
     factors = report["factors"]
     assert len(factors) == held
@@ -304,6 +307,7 @@ def run_checks(
     manifest,
     verify_persistence: Callable[[Any], None] | None = None,
 ):
+    """Checks recorded cash, its history and expiry fences, and full P&L."""
     base = PreviewClient(url)
     base.bootstrap()
     c = PreviewClient(url, "exchange")

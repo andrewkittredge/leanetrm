@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 
 def run_checks(Client: type, check: Callable[..., None]):
+    """Checks schedule sources, shortcut previews and their exact pins over HTTP."""
     c = Client()
     c.bootstrap()
     c.call("schedules", expected=403)

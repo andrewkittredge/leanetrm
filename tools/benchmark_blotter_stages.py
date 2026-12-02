@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
 
 def seed_gas(c: PreviewClient, frame: dict[str, Any]):
+    """Books 26 three-Side gas contracts; returns expected PV by trade id."""
     context = {
         "snapshotId": frame["id"],
         "convention": "physical_gas_fixed_quantity_v4",
@@ -122,6 +123,7 @@ def seed_gas(c: PreviewClient, frame: dict[str, Any]):
 
 
 def check_gas_values(rows, expected):
+    """Asserts each seeded gas trade appears once with its expected PV."""
     gas = [row for row in rows if row["instrumentType"] == "physical_gas"]
     identities = [row["tradeId"] for row in gas]
     assert len(identities) == len(set(identities)) == len(expected), (
@@ -145,6 +147,7 @@ def run_benchmark(
     owned_root: Path,
     output,
 ):
+    """Runs the benchmark, copying owned logs beside `output` on failure."""
     try:
         return measured(
             url,
@@ -177,6 +180,7 @@ def measured(
     owned_root: Path,
     output,
 ):
+    """Seeds the portfolio, samples stream stage arrivals and writes the report."""
     c = seeded(url, manifest, run_id, owned_root)
     frame = next(
         f

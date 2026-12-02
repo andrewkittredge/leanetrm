@@ -5,6 +5,8 @@ from typing import Any
 
 
 def run_checks(query: Callable[[str], Any], migration: str):
+    """Checks that unsafe cash rounding retirement refuses atomically."""
+
     def reject(prefix: str, code: str):
         try:
             query("\\set VERBOSITY verbose\n" + prefix + migration)

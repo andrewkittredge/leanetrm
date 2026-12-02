@@ -18,6 +18,7 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[[], None],
 ):
+    """Runs the saved curve lookup interpolation, booking and worker checks."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

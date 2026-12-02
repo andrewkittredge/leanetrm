@@ -18,6 +18,7 @@ def run_checks(
     fee,
     premium,
 ):
+    """Checks the commission ledger upgrade preserves rows, facts and identity."""
     migrations = Path(__file__).resolve().parents[1] / "db/migrations"
     predecessor = next(migrations.glob("0250_*.sql")).read_text()
     start = predecessor.index("CREATE FUNCTION security.read_cash_payment_ledger(")

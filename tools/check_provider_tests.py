@@ -1,6 +1,8 @@
-"""Provider Test records: exact cost, opening and closing a test under the agent worker's generation, and their
-recovery; owned synthetic preview only. The checks take the agent-worker lock over from whichever session holds it,
-as another preview process would, and give it up at the end."""
+"""Provider Test records: exact cost, opening and closing a test, and their recovery.
+
+A test is opened and closed under the agent worker's generation; owned synthetic preview only. The checks take the
+agent-worker lock over from whichever session holds it, as another preview process would, and give it up at the end.
+"""
 
 from __future__ import annotations
 
@@ -52,6 +54,7 @@ def released(query: Callable[..., Any]):
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
+    """Checks the 0062 provider test upgrade refuses helper drift."""
     check_guard(
         query,
         migration,
@@ -71,6 +74,7 @@ def check_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_start_upgrade(query: Callable[[str], Any], migration: str):
+    """Checks the 0065 worker start upgrade refuses helper drift."""
     check_guard(
         query,
         migration,
@@ -90,6 +94,7 @@ def check_start_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_directory_upgrade(query: Callable[[str], Any], migration: str):
+    """Checks the 0064 provider directory upgrade refuses helper drift."""
     check_guard(
         query,
         migration,
@@ -117,8 +122,10 @@ def check_directory_upgrade(query: Callable[[str], Any], migration: str):
 
 
 class Worker:
-    """A session holding the agent-worker lock, as another preview process would: it ends the current holder's
-    connection, takes the lock and, unless told not to, starts the next generation."""
+    """A session holding the agent-worker lock, as another preview process would.
+
+    It ends the current holder's connection, takes the lock and, unless told not to, starts the next generation.
+    """
 
     def __init__(
         self,
@@ -127,6 +134,7 @@ class Worker:
         query: Callable[..., Any],
         start: bool = True,
     ):
+        """Opens a psql session that takes the lock and, if `start`, a generation."""
         self.query = query
         query(f"SELECT pg_terminate_backend(pid) FROM({HOLDERS})h;")
         released(query)
@@ -148,14 +156,17 @@ class Worker:
         )
 
     def run(self, sql: str):
+        """Runs SQL in the worker session and returns its output."""
         self.send(sql)
         return self.receive()
 
     def send(self, sql: str):
+        """Sends SQL to the worker session, followed by an end marker."""
         self.process.stdin.write(f"{sql}\n\\echo WORKER_DONE\n")
         self.process.stdin.flush()
 
     def receive(self):
+        """Reads the worker session's output up to the end marker."""
         lines = []
         while (line := self.process.stdout.readline()).strip() != "WORKER_DONE":
             assert line, self.process.stderr.read()
@@ -163,6 +174,7 @@ class Worker:
         return "\n".join(lines)
 
     def stop(self):
+        """Ends the worker session and waits until the lock is released."""
         if self.process.poll() is None:
             self.process.stdin.close()
             self.process.wait(timeout=10)

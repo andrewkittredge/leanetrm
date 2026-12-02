@@ -6,6 +6,7 @@ from typing import Any
 
 
 def checks(query: Callable[..., Any], migration: Path):
+    """Checks the 0315 upgrade refuses each change to the shared read helper."""
     if migration.name != "0315_gas_read_original_deadline.sql":
         return
     from tools.assistant_context import migration_body

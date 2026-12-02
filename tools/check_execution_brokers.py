@@ -15,6 +15,7 @@ def run_checks(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
+    """Runs the futures execution broker and position effect checks."""
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

@@ -19,6 +19,7 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
+    """Seals a new alias bundle and checks conflicting and shared alias bounds."""
     catalog = manifest["catalogId"]
     revision, contract, series, observation = (str(uuid4()) for _ in range(4))
     aliases = ["synthetic_native_alias_a", "synthetic_native_alias_b"]

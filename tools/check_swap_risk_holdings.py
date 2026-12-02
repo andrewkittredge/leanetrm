@@ -23,6 +23,7 @@ def run_checks(
     environment: dict[str, str],
     psql: list[Path | str],
 ):
+    """Books swaps and a future, then runs managed risk holdings checks on them."""
     frozen_id = str(uuid4())
     query(f"""INSERT INTO market_data.observations
      SELECT (jsonb_populate_record(NULL::market_data.observations,to_jsonb(o)||jsonb_build_object(

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 
 def run_checks(c: PreviewClient, check: Callable[..., None], query: Callable[..., Any]):
+    """Checks priced trading reads required milestones but no unrelated metadata."""
     c.call("profile", {"profile": "trader"})
     view = {
         "mode": "trades",

@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 
 def prepare(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Creates one synthetic book per browser settlement case, keyed by name."""
     catalog = str(UUID(manifest["catalogId"]))
     books = {
         name: str(uuid4())

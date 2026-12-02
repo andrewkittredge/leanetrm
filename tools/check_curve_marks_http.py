@@ -16,6 +16,7 @@ from tools.preview_client import PreviewClient
 
 
 def add_grid_curves(market):
+    """Adds twenty synthetic grid curves to the `market` seed SQL."""
     # The maximum-size browser desk shares the synthetic future's admitted contracts.
     # Its display names exercise both a spaced name and a long unbroken label.
     from tools.preview_fixture import M
@@ -38,6 +39,8 @@ def add_grid_curves(market):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks curve mark publishing, review, races and receipts over HTTP."""
+
     def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()
@@ -435,6 +438,7 @@ def check_native_receipt(
     curves,
     counts: Callable[[], Any],
 ):
+    """Checks native canonical mark admission, refusals and exact retry."""
     catalog = manifest["catalogId"]
 
     def native(sql: str):

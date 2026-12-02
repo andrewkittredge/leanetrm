@@ -22,6 +22,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, Any],
 ):
+    """Checks display reference allocation across archives, failures and concurrency."""
     run_upgrade_checks(query, psql, environment)
     catalog = str(UUID(manifest["catalogId"]))
     publication = query(
@@ -348,6 +349,7 @@ def run_upgrade_checks(
 def run_http_checks(
     url: str, query: Callable[..., Any], client: PreviewClient | None = None
 ):
+    """Checks native booking retries return the same reference over HTTP."""
     from tools.preview_client import PreviewClient
     from tools.preview_fixture import trade_booking
 

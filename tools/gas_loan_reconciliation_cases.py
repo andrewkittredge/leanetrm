@@ -16,6 +16,7 @@ def checks(
     state: dict[str, Any],
     manifest: dict[str, Any],
 ):
+    """Checks loan request and outcome faults refuse and history is preserved."""
     catalog, account, loan, at = (
         manifest["catalogId"],
         state["account"],

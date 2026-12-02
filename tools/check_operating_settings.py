@@ -9,6 +9,7 @@ from tools.check_reference_editing import main
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks operating policies, user preferences and access policy settings."""
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
 
     def call(profile: str, sql: str, permission: str | None = None):

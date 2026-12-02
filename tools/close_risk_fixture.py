@@ -11,6 +11,7 @@ from tools.preview_fixture import CAT, REV, M, R, identity
 
 
 def prepare(reference: str, market, security, manifest: dict[str, Any]):
+    """Adds a close six minutes ahead with live, held and discount input frames."""
     manifest = deepcopy(manifest)
     config = manifest["ppaBookings"]["workloads"]["60"]
     now = datetime.now(UTC)

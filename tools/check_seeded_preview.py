@@ -11,6 +11,7 @@ from tools.seed_preview_positions import BOOKS, seed_positions
 
 
 def run_checks(url: str, run_id: str, owned_root: Path):
+    """Checks seeded demo holdings are weekday-dated, idempotent and knowledge-bound."""
     passed = 0
 
     def check(name: str, condition: bool):

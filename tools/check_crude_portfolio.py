@@ -11,6 +11,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url: str, receipt: dict[str, Any], *, run_worker: Callable[..., Any]):
+    """Checks crude, futures and gas portfolio PV, shocks and queued replay."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

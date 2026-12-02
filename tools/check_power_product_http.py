@@ -23,6 +23,7 @@ def run_checks(
     capture,
     collector: Collector,
 ):
+    """Checks product selection over sourced PJM hours, holidays and corrections."""
     publish = collector.publish
     client.call("profile", {"profile": "editor"})
     catalog = client.call("price-publications?snapshotId=" + capture["snapshotId"])

@@ -38,7 +38,10 @@ ROUND = "cash_2dp_half_even_per_occurrence_v1"
 
 
 class NumericalContract(unittest.TestCase):
+    """Numerical checks of gross monthly cash and per-occurrence rounding."""
+
     def test_base_month_and_single_interval_correction(self):
+        """Asserts the base month total and one- and all-interval correction deltas."""
         cells = native_month(2031, 11, "America/New_York", 60)
         self.assertEqual(len(cells), 721)
         base = sum(gross_cash((F(50),), (F(100),), F(80), F(40), -1) for _ in cells)
@@ -57,6 +60,7 @@ class NumericalContract(unittest.TestCase):
         self.assertEqual(all_cells - base, -23072)
 
     def test_round_once_and_difference_of_rounded_totals(self):
+        """Asserts half-even cash rounding and differences of rounded totals."""
         self.assertEqual(round_cash(F("-1.005"), ROUND), F("-1.00"))
         self.assertEqual(round_cash(F("-1.015"), ROUND), F("-1.02"))
         self.assertEqual(
@@ -66,7 +70,10 @@ class NumericalContract(unittest.TestCase):
 
 
 class ContractCases(unittest.TestCase):
+    """Acceptance cases for planning, previewing and accepting monthly cash."""
+
     def setUp(self):
+        """Builds a two-interval synthetic occurrence, final readings and actors."""
         self.grid = native_month(2031, 11, "America/New_York", 60)
         self.now = self.grid[-1][1] + timedelta(hours=1)
         self.due = self.now + timedelta(days=10)
@@ -119,6 +126,7 @@ class ContractCases(unittest.TestCase):
         self.p = self.make_preview()
 
     def make_plan(self, bindings: tuple, **kw):
+        """Returns a plan of `bindings`, overriding the fixture arguments with `kw`."""
         args = {
             "family": self.family,
             "year": 2031,
@@ -134,6 +142,7 @@ class ContractCases(unittest.TestCase):
         return plan(**args)
 
     def make_preview(self, **kw):
+        """Returns a fixture occurrence preview, overriding arguments with `kw`."""
         args = {
             "family": self.family,
             "year": 2031,
@@ -154,6 +163,7 @@ class ContractCases(unittest.TestCase):
     def command(
         self, p: Proposal | None = None, expected: int = 0, ident: str = "command", **kw
     ):
+        """Returns an approved acceptance command for proposal `p`."""
         p = p or self.p
         a = approve(
             "approval-" + ident,
@@ -168,6 +178,7 @@ class ContractCases(unittest.TestCase):
         return replace(Command("executor", ident, p, expected, a), **kw)
 
     def commit(self, state=None, command=None, **kw):
+        """Accepts `command` into `state` under the fixture's current authority."""
         state = state or State()
         command = command or self.command()
         args = {
@@ -183,6 +194,7 @@ class ContractCases(unittest.TestCase):
     def correction(
         self, energy: Fraction = F(51), seq: int = 2, prior: str = "h0", **kw
     ):
+        """Returns a preview with a later final reading for the first interval."""
         r = Reading(self.readings[0].target, "r" + str(seq), energy, self.now)
         h = Finality(
             r.target,
@@ -199,14 +211,17 @@ class ContractCases(unittest.TestCase):
         )
 
     def provisional(self):
+        """Returns provisional cash rows for each planned row, due at `self.due`."""
         return tuple((r.key, F(-1600), self.due) for r in self.rows)
 
     def test_complete_plan_cannot_omit_an_interval(self):
+        """Refuses a preview whose plan omits an interval of the occurrence."""
         omitted = replace(self.planned, rows=self.planned.rows[:-1])
         with self.assertRaisesRegex(Refusal, "contribution_coverage"):
             self.make_preview(planned=omitted)
 
     def test_dst_and_native_quarter_hours(self):
+        """Asserts DST-day hour counts and quarter-hour totals equal to hourly cash."""
         z = ZoneInfo("America/New_York")
         self.assertEqual(sum(s.astimezone(z).day == 2 for s, _ in self.grid), 25)
         spring = native_month(2031, 3, "America/New_York", 60)
@@ -227,6 +242,7 @@ class ContractCases(unittest.TestCase):
         self.assertEqual(len(set(repeated)), 2)
 
     def test_multi_asset_missing_and_explicit_zero(self):
+        """Accepts a zero reading; refuses a missing meter or a zero quantity."""
         self.assertEqual(
             gross_cash((F(50), F(0)), (F(100), F(100)), F(80), F(40), -1), -800
         )
@@ -236,6 +252,7 @@ class ContractCases(unittest.TestCase):
             gross_cash((F(50),), (F(0),), F(80), F(40), -1)
 
     def test_capacity_version_and_amended_terms(self):
+        """Prices amended capacity and terms per segment within one occurrence."""
         first = replace(self.binding, end=self.grid[0][1])
         second = replace(
             self.binding,
@@ -255,6 +272,7 @@ class ContractCases(unittest.TestCase):
         )
 
     def test_one_selected_trade_head_and_termination(self):
+        """Plans only the selected trade head and refuses an incomplete month."""
         old = replace(self.binding, end=self.grid[2][1])
         rows = self.make_plan((self.binding,), history={0: (old,), 1: (self.binding,)})
         self.assertEqual(len(rows.rows), 2)
@@ -263,6 +281,7 @@ class ContractCases(unittest.TestCase):
             self.make_plan((self.binding,), as_of=self.grid[3][1])
 
     def test_gap_overlap_and_missing_lineage(self):
+        """Refuses bindings with coverage gaps, overlaps or unmapped lineage."""
         for bindings in (
             (replace(self.binding, end=self.grid[0][1]),),
             (self.binding, self.binding),
@@ -273,6 +292,7 @@ class ContractCases(unittest.TestCase):
             self.make_plan((replace(self.binding, side="unmapped"),))
 
     def test_incompatible_terms_refuse_whole_occurrence(self):
+        """Refuses bindings that differ in due date, currency, sign or parties."""
         for b in (
             replace(self.binding, due=self.due + timedelta(days=1)),
             replace(self.binding, currency="OTHER"),
@@ -283,6 +303,7 @@ class ContractCases(unittest.TestCase):
                 self.make_plan((b,))
 
     def test_missing_finality_and_explicit_policy(self):
+        """Refuses a preview without finality, rounding or approval policy."""
         with self.assertRaisesRegex(Refusal, "missing_finality"):
             self.make_preview(publications=())
         for name in ("rounding", "approval_policy"):
@@ -290,11 +311,13 @@ class ContractCases(unittest.TestCase):
                 self.make_preview(**{name: None})
 
     def test_unverified_raw_correction_keeps_published_finality(self):
+        """Ignores a raw reading revision until a finality head publishes it."""
         r = Reading(self.readings[0].target, "r2", F(99), self.now)
         self.assertEqual(self.make_preview(readings=self.readings + (r,)).exact, -3200)
         self.assertEqual(self.correction().exact, -3232)
 
     def test_later_known_finality_and_business_visibility(self):
+        """Applies a later finality head only once both clocks reach it."""
         r = Reading(self.readings[0].target, "r2", F(51), self.now)
         h = Finality(
             r.target,
@@ -317,6 +340,7 @@ class ContractCases(unittest.TestCase):
         )
 
     def test_withdrawal_and_suspension_do_not_fall_back(self):
+        """Refuses withdrawn or suspended finality instead of using an earlier head."""
         for status in ("withdrawn", "suspended"):
             h = Finality(
                 self.readings[0].target,
@@ -332,6 +356,7 @@ class ContractCases(unittest.TestCase):
                 self.make_preview(publications=self.heads + (h,))
 
     def test_duplicate_revision_and_invalid_excluded_cell(self):
+        """Refuses duplicate or invalid readings and a broken finality head chain."""
         with self.assertRaisesRegex(Refusal, "duplicate_reading"):
             self.make_preview(readings=self.readings + (self.readings[0],))
         bad = Reading(
@@ -346,6 +371,7 @@ class ContractCases(unittest.TestCase):
             )
 
     def test_initial_acceptance_is_immutable(self):
+        """Accepts into a new state without mutating the input; checks receipt times."""
         empty = State()
         state, receipt = self.commit(empty)
         self.assertEqual(empty, State())
@@ -357,6 +383,7 @@ class ContractCases(unittest.TestCase):
             self.commit(certified_at=self.now)
 
     def test_preview_rounds_once_across_amendment_segments(self):
+        """Rounds the occurrence total once rather than per amendment segment."""
         first = replace(self.binding, end=self.grid[0][1], mw=F(1), strike=F(".01"))
         second = replace(
             first, id="b2", side="s2", start=self.grid[1][0], end=self.grid[1][1]
@@ -367,6 +394,7 @@ class ContractCases(unittest.TestCase):
         self.assertEqual(round_cash(F("-.005"), ROUND) * 2, 0)
 
     def test_accepted_adjustment_is_difference_of_rounded_totals(self):
+        """Sets an adjustment to the difference of rounded cumulative totals."""
         # The two-cell occurrence has one tiny positive meter reading and explicit zero.
         readings = (
             replace(self.readings[0], energy=F("1.005") / 32),
@@ -389,6 +417,7 @@ class ContractCases(unittest.TestCase):
         )
 
     def test_corrections_use_cumulative_rounded_cash(self):
+        """Posts corrections as cumulative deltas, keeping the original receipt."""
         state, original = self.commit()
         p = self.correction()
         state2, correction = self.commit(state, self.command(p, 1, "correction"))
@@ -407,12 +436,14 @@ class ContractCases(unittest.TestCase):
         self.assertEqual(sum(a.amount for a in state3.accepted), -3200)
 
     def test_previously_accepted_target_cannot_be_accepted_again(self):
+        """Refuses accepting a superseded proposal target again."""
         state, _ = self.commit()
         state, _ = self.commit(state, self.command(self.correction(), 1, "correction"))
         with self.assertRaisesRegex(Refusal, "already_accepted"):
             self.commit(state, self.command(self.p, 2, "old-target"))
 
     def test_zero_correction_advances_evidence(self):
+        """Accepts a zero correction once without adding claims."""
         state, _ = self.commit()
         p = self.correction(F(50))
         state, receipt = self.commit(state, self.command(p, 1, "zero-correction"))
@@ -422,6 +453,7 @@ class ContractCases(unittest.TestCase):
             self.commit(state, self.command(p, 2, "again"))
 
     def test_zero_original_claims_and_alias_cannot_reaccept(self):
+        """Records zero-original claims and refuses an alias reaccepting them."""
         zero = tuple(replace(r, energy=F(0)) for r in self.readings)
         p = self.make_preview(readings=zero)
         state, receipt = self.commit(command=self.command(p))
@@ -443,6 +475,7 @@ class ContractCases(unittest.TestCase):
         )
 
     def test_exact_replay_survives_new_heads_and_expiry(self):
+        """Replays a repeated command's outcome; refuses conflicts or lost authority."""
         command = self.command()
         state, receipt = self.commit(command=command)
         replay_state, replay = self.commit(
@@ -460,12 +493,14 @@ class ContractCases(unittest.TestCase):
             self.commit(state, command, actors=())
 
     def test_new_command_does_not_duplicate_financial_action(self):
+        """Refuses a second command for an already accepted occurrence."""
         state, _ = self.commit()
         with self.assertRaisesRegex(Refusal, "already_accepted"):
             self.commit(state, self.command(ident="another-worker"))
         self.assertEqual(len(state.accepted), 1)
 
     def test_same_human_alias_cannot_check(self):
+        """Refuses approval where the maker and checker share one principal."""
         actors = tuple(
             replace(a, principal="person-a") if a.account == "checker" else a
             for a in self.actors
@@ -483,6 +518,7 @@ class ContractCases(unittest.TestCase):
             )
 
     def test_approval_expiry_equality_and_maximum(self):
+        """Refuses an approval used at its expiry or valid for over 24 hours."""
         c = self.command()
         with self.assertRaisesRegex(Refusal, "approval_expired"):
             self.commit(
@@ -501,6 +537,7 @@ class ContractCases(unittest.TestCase):
             )
 
     def test_current_authority_for_all_participants(self):
+        """Refuses acceptance when any participant lacks current authority."""
         for account in ("maker", "checker", "executor"):
             for change in (
                 {"grants": frozenset()},
@@ -519,6 +556,7 @@ class ContractCases(unittest.TestCase):
                     self.commit(actors=actors)
 
     def test_approval_content_and_failed_transition_atomicity(self):
+        """Refuses an approval for other content and leaves the state unchanged."""
         state = State()
         command = replace(self.command(), proposal=self.correction())
         with self.assertRaisesRegex(Refusal, "approval_content"):
@@ -528,6 +566,7 @@ class ContractCases(unittest.TestCase):
         self.assertEqual(len(state.used_approvals), 1)
 
     def test_publication_acceptance_serial_orders(self):
+        """Refuses a stale proposal, then accepts the original and its correction."""
         changed = self.correction()
         with self.assertRaisesRegex(Refusal, "stale_proposal"):
             self.commit(current_heads=changed.heads)
@@ -537,6 +576,7 @@ class ContractCases(unittest.TestCase):
         self.assertEqual(adjustment.amount, -32)
 
     def test_expected_revision_race(self):
+        """Refuses a second correction carrying an outdated expected revision."""
         state, _ = self.commit()
         p1 = self.correction(F(51))
         p2 = self.correction(F(52))
@@ -550,6 +590,7 @@ class ContractCases(unittest.TestCase):
         self.assertEqual(len(state.accepted), 2)
 
     def test_correction_cannot_reprice_original_terms(self):
+        """Refuses a correction whose rows change the original binding terms."""
         state, _ = self.commit()
         p = self.correction()
         changed_row = replace(
@@ -560,6 +601,7 @@ class ContractCases(unittest.TestCase):
             self.commit(state, self.command(p, 1, "changed-terms"))
 
     def test_value_partition_no_double_count_and_explicit_discount(self):
+        """Values accepted cash in place of provisional rows; requires a discount."""
         before = value_partition(
             self.provisional(), (), (), self.now, self.now, F("0.9")
         )
@@ -574,6 +616,7 @@ class ContractCases(unittest.TestCase):
             value_partition(self.provisional(), (), (), self.now, self.now, None)
 
     def test_historical_partition_uses_both_clocks(self):
+        """Hides an acceptance until both effective and known times reach it."""
         state, receipt = self.commit()
         for effective, known in ((self.now, receipt.known), (receipt.known, self.now)):
             b = value_partition(
@@ -582,6 +625,7 @@ class ContractCases(unittest.TestCase):
             self.assertEqual(b.unaccepted_count, 2)
 
     def test_due_equality_and_net_zero_overdue(self):
+        """Treats cash at its due time as overdue and nets offsetting revisions."""
         state, receipt = self.commit()
         b = value_partition(
             self.provisional(), state.accepted, (), self.due, self.due, F(1)
@@ -592,6 +636,7 @@ class ContractCases(unittest.TestCase):
         self.assertEqual((b.overdue, b.complete), (0, None))
 
     def test_full_payment_and_later_adjustment_remain_separate(self):
+        """Keeps a later adjustment overdue after full payment of the original."""
         state, original = self.commit()
         state, correction = self.commit(
             state, self.command(self.correction(), 1, "correction")
@@ -606,6 +651,7 @@ class ContractCases(unittest.TestCase):
         self.assertEqual(correction.amount, -32)
 
     def test_payment_temporal_visibility(self):
+        """Applies payment evidence only once both clocks reach it."""
         state, original = self.commit()
         payment = PaymentEvidence(
             (original.occurrence, 1),
@@ -625,6 +671,7 @@ class ContractCases(unittest.TestCase):
         self.assertEqual((b.primary, b.overdue, b.complete), (0, 0, 0))
 
     def test_invalid_payment_evidence(self):
+        """Refuses partial, excess, wrong-sign, unknown or duplicate payments."""
         state, original = self.commit()
         p = PaymentEvidence(
             (original.occurrence, 1), original.amount, self.due, self.due

@@ -16,6 +16,7 @@ from tools.role_fixture import hold_without, person
 
 
 def fixture(root: Path):
+    """Returns the action fixture with two synthetic carrying rate inputs."""
     return action_fixture(
         root,
         rate_inputs=[("2026-12-31", Decimal("0.04")), ("2027-06-30", Decimal("0.045"))],
@@ -23,6 +24,7 @@ def fixture(root: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], *, carrying: str):
+    """Checks carrying profile lineage in SQL, then runs the native carrying check."""
     delivery_checks(query, manifest, carrying=carrying)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

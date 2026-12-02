@@ -62,6 +62,7 @@ APPEND_PRICE = (
 
 
 def check_upgrade(query: Callable[[str], Any], migration: str):
+    """Checks migration 0051 refuses changed helper settings or grants."""
     check_guard(
         query,
         migration,
@@ -81,6 +82,7 @@ def check_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_rule_upgrade(query: Callable[[str], Any], migration: str):
+    """Checks migration 0053 refuses changed price-append or currency helpers."""
     check_guard(
         query,
         migration,
@@ -97,6 +99,7 @@ def check_rule_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_name_rule_upgrade(query: Callable[[str], Any], migration: str):
+    """Checks migration 0059's helper guard, isolation and stored display names."""
     check_guard(
         query,
         migration,

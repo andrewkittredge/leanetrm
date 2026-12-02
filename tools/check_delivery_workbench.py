@@ -15,6 +15,7 @@ from tools.storage_facility_fixture import StorageFacilityFixture
 
 
 def refuses(action: Callable[..., Any], code: str):
+    """Asserts that `action` raises a `RuntimeError` containing `code`."""
     try:
         action()
     except RuntimeError as error:
@@ -24,6 +25,7 @@ def refuses(action: Callable[..., Any], code: str):
 
 
 def before(query: Callable[..., Any], migration):
+    """Runs the upgrade guard checks before the delivery workbench migration."""
     if migration.name != "0358_delivery_workbench_allocations.sql":
         return
     from tools.check_fact_anchor_upgrade import run_checks as guard_checks
@@ -38,6 +40,7 @@ def before(query: Callable[..., Any], migration):
 
 
 def source_setup(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Books a source and daily route with two recorded allocation plans."""
     if not os.environ.get("DOTNET"):
         raise ValueError(
             "Set DOTNET to qualify ordinary managed booking and source allocation."
@@ -90,6 +93,7 @@ def source_setup(query: Callable[..., Any], manifest: dict[str, Any]):
 def temporal_target_regression(
     f: RouteFixture, source: dict[str, Any], route: dict[str, Any]
 ):
+    """Checks that a future release cannot free a currently allocated target."""
     f.at, f.effective = "2021-01-15T23:59:59.999999Z", "2021-01-15T08:00:00Z"
     facts = f.route_read(route["routeId"])
     plans = {p["business_key"]: p for p in facts["plans"]}
@@ -225,6 +229,7 @@ def temporal_target_regression(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks delivery workbench sources, history, ingress and storage."""
     prepared = source_setup(query, manifest)
     f = prepared["f"]
     assert (

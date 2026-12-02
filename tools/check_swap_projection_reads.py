@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 def run_checks(
     client: PreviewClient, query: Callable[[str], Any], manifest: dict[str, Any]
 ):
+    """Checks retained swap projection reads stay bounded and refuse hidden quotes."""
     client.call("profile", {"profile": "trader"})
     client.call("market/current", {})
     frame = next(

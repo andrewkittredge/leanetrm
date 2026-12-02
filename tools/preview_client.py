@@ -27,6 +27,8 @@ def initial_frame(workspace: dict[str, Any], effective_on):
 
 
 class PreviewClient:
+    """Cookie and CSRF session against one explicit loopback preview example."""
+
     # The sessions clients open in each example's scope, which the preview caps (Program.cs): each new session cookie the
     # preview sets is one.
     sessions: ClassVar[collections.Counter] = collections.Counter()
@@ -36,6 +38,7 @@ class PreviewClient:
     }
 
     def __init__(self, url: str, example: str = "baseline"):
+        """Validate the loopback `url` and set up an empty cookie session."""
         address = urlsplit(url)
         if (
             address.scheme != "http"
@@ -64,6 +67,7 @@ class PreviewClient:
         self.last_status = None
 
     def remember_inputs(self, value):
+        """Record the input coordinates of each complete context in `value`."""
         if isinstance(value, dict):
             keys = ("contextId", "effectiveOn", "knownAt", "knownThrough")
             if all(value.get(key) is not None for key in keys):
@@ -77,6 +81,7 @@ class PreviewClient:
                 self.remember_inputs(child)
 
     def reference_headers(self, body: dict[str, Any] | None, path: str = ""):
+        """Return the read-reference header for proofs named in `body` or `path`."""
         selected = {}
 
         def visit(value: dict[str, Any] | None):
@@ -232,6 +237,7 @@ class PreviewClient:
                 yield frame
 
     def bootstrap(self):
+        """Fetch the bootstrap and keep its CSRF token for later posts."""
         boot = self.call("bootstrap")
         self.token = boot["csrfToken"]
         return boot

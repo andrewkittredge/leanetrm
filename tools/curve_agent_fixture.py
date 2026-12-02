@@ -17,6 +17,7 @@ def prepare(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
+    """Sets up an older schedule with an absent calendar; returns its catalog and id."""
     if client is None:
         client = PreviewClient(url)
         client.bootstrap()

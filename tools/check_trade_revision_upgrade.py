@@ -17,6 +17,7 @@ def run_checks(
     fixture: list,
     manifest: dict[str, Any],
 ):
+    """Checks booking upgrades preserve original rows, events and history."""
     name = "leanetrm_upgrade_" + uuid4().hex
     target = list(psql)
     target[target.index("-d") + 1] = name

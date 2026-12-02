@@ -19,12 +19,14 @@ from tools.preview_fixture import fixture as base_fixture
 
 
 def fixture(root: Path):
+    """Returns the base fixture with the preview identity issuer."""
     reference, market, security, manifest = base_fixture(root)
     manifest["identityIssuer"] = "https://preview.invalid"
     return reference, market, security, manifest
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any], *, probe: str = "base"):
+    """Checks that a base wait cannot recapture Gas scope authority or publish."""
     assert probe in ("base", "callback", "both")
     baseline(query, manifest, economic_worker=worker_checks)
     host = Path(query("SHOW unix_socket_directories;"))
@@ -179,6 +181,7 @@ if __name__ == "__main__":
     from tools.gas_projection_scope_upgrade import checks as scope_upgrade
 
     def upgrade(query: Callable[..., Any], migration):
+        """Runs the worker and projection scope upgrade checks."""
         worker_upgrade(query, migration)
         scope_upgrade(query, migration)
 

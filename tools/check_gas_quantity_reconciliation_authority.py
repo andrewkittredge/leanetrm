@@ -17,6 +17,7 @@ def read_check(
     *,
     phase: str = "result",
 ):
+    """Returns whether a reconciliation read refuses once grants expire mid-read."""
     catalog = manifest["catalogId"]
     principal = query(
         f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{manifest['identityIssuer']}' AND subject='trader';"

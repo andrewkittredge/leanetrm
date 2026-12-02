@@ -19,11 +19,13 @@ from tools.check_reference_editing import main
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Runs the known and quantity upgrade checks against `migration`."""
     known_upgrade_checks(query, migration)
     quantity_upgrade_checks(query, migration)
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks quantity amendments retire title and keep historical financial heads."""
     known_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

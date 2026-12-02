@@ -102,6 +102,7 @@ def checks(
     fee: dict[str, Any],
     at: str,
 ):
+    """Checks fee seals, A-B-A acknowledgement and fee source closure refusals."""
     catalog = manifest["catalogId"]
     loan = fee["loan_id"]
     candidate = {

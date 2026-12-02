@@ -15,7 +15,10 @@ KEYS = ("credential.key", "credential-retry.key")
 
 
 class CredentialKeyChecks(unittest.TestCase):
+    """Checks the credential key files that hosted provisioning writes."""
+
     def assert_private_keys(self, directory: Path):
+        """Asserts both keys are distinct 32-byte files with mode 0600."""
         written = [(directory / name).read_bytes() for name in KEYS]
         self.assertEqual([len(key) for key in written], [32, 32])
         self.assertNotEqual(written[0], written[1])
@@ -23,6 +26,7 @@ class CredentialKeyChecks(unittest.TestCase):
             self.assertEqual(stat.S_IMODE((directory / name).stat().st_mode), 0o600)
 
     def test_a_new_installation_gets_both_key_files_with_its_other_private_files(self):
+        """`prepare` writes both keys and seeds no clock rules by default."""
         with tempfile.TemporaryDirectory() as root:
             output = Path(root) / "pilot"
             prepare("https://pilot.synthetic.invalid", str(uuid4()), "2026c", output)
@@ -32,6 +36,7 @@ class CredentialKeyChecks(unittest.TestCase):
             )
 
     def test_explicit_clock_coverage_is_rendered_before_sealing(self):
+        """Requested clock coverage is rendered after clock rules, before sealing."""
         with tempfile.TemporaryDirectory() as root:
             output = Path(root) / "pilot"
 
@@ -71,6 +76,7 @@ class CredentialKeyChecks(unittest.TestCase):
             )
 
     def test_collection_requires_explicit_captured_clock_coverage(self):
+        """`prepare` rejects a collection without explicit clock coverage."""
         with (
             tempfile.TemporaryDirectory() as root,
             self.assertRaisesRegex(ValueError, "clock coverage"),
@@ -84,6 +90,7 @@ class CredentialKeyChecks(unittest.TestCase):
             )
 
     def test_an_existing_installation_gets_just_the_two_files_for_the_api_account(self):
+        """`credential_keys` adds only the two keys, owned by the given account."""
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
             (directory / "host.json").write_text("{}")
@@ -101,6 +108,7 @@ class CredentialKeyChecks(unittest.TestCase):
             )
 
     def test_an_existing_key_file_is_never_replaced(self):
+        """`credential_keys` refuses to overwrite an existing key file."""
         for existing in KEYS:
             with self.subTest(existing=existing), tempfile.TemporaryDirectory() as root:
                 directory = Path(root)
@@ -111,6 +119,7 @@ class CredentialKeyChecks(unittest.TestCase):
                 self.assertEqual([p.name for p in directory.iterdir()], [existing])
 
     def test_a_failure_while_writing_leaves_no_key_file(self):
+        """A write failure during `credential_keys` leaves the directory empty."""
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
             with (

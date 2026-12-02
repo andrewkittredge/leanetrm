@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 
 def run_checks(Client: type, check: Callable[..., None]):
+    """Checks schedule drafts, publication permissions and published resolution."""
     editor = Client()
     editor.bootstrap()
     editor.call("profile", {"profile": "editor"})

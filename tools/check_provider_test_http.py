@@ -1,6 +1,9 @@
-"""Provider Test over HTTP against the loopback fake provider: the one request a test sends, its outcomes, the
-deadline and an abort, retries, losing the agent worker, a permission lost mid-test, and egress; owned synthetic
-preview only. Runs first among the provider test checks, while the agent worker the API started still holds the lock."""
+"""Provider Test over HTTP against the loopback fake provider, on an owned synthetic preview only.
+
+Covers the one request a test sends, its outcomes, the deadline and an abort, retries, losing the agent worker, a
+permission lost mid-test, and egress. Runs first among the provider test checks, while the agent worker the API
+started still holds the lock.
+"""
 
 from __future__ import annotations
 

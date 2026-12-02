@@ -25,6 +25,7 @@ def cross(
     snapshot,
     calendar,
 ):
+    """Checks the cross-trade payment ledger: discharge, replay and reversal."""
     catalog = manifest["catalogId"]
 
     def lit(value: dict[str, Any]):
@@ -590,6 +591,7 @@ def cross(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks netting role permissions, then the swap and cross-trade checks."""
     common = {
         "ReadMarketData",
         "ReadTrades",
@@ -622,6 +624,7 @@ def checks(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def upgrade(query: Callable[..., Any], migration: Path):
+    """Before 0452 applies: it refuses drifted swap state or cash helpers."""
     if migration.name.startswith("0452_"):
         from tools.assistant_context import check_guard
 

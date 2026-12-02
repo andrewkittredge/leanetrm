@@ -65,6 +65,7 @@ READERS += (
 
 
 def helper_metadata(query: Callable[..., Any]):
+    """Returns the OID and source hash of each tracked helper and reader."""
     result = {}
     for signature in HELPERS + READERS:
         result[signature] = json.loads(
@@ -80,6 +81,7 @@ _before = {}
 
 
 def before_migration(query: Callable[..., Any], migration: Path):
+    """Records helper metadata and runs upgrade guard checks before migration 0278."""
     if migration.name != "0278_economic_lifecycle_risk_jobs.sql":
         return
     _before.update(helper_metadata(query))
@@ -105,6 +107,7 @@ def checks(
     manifest,
     read_policy_checks: Callable[..., Any] | None = None,
 ):
+    """Checks economic risk custody, worker source scope and read deadlines."""
     after = helper_metadata(query)
     for signature, previous in _before.items():
         assert after[signature]["oid"] == previous["oid"], (

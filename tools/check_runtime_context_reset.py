@@ -7,6 +7,7 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
+    """Checks the context cutover migration refuses changed predecessors atomically."""
     sql = migration.read_text()
     assert sql.count("\nBEGIN;") == 1 and sql.rstrip().endswith("COMMIT;")
     candidate = (

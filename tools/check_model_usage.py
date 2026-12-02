@@ -1,8 +1,12 @@
-"""Usage (docs/ai-assistant.md §5.3, §5.4, §9): ReadModelUsage; a report of model calls, tokens and exact cost by model,
-user or agent over a half-open range of local dates in a named zone, a call falling on the local date of its start, with
-provider tests as their own row; and its audited, listed export. Through the API and in SQL, over synthetic calls and
-turns the check writes as the database owner at chosen past instants, since a call records its own start; owned
-synthetic preview only."""
+"""Usage (docs/ai-assistant.md §5.3, §5.4, §9): ReadModelUsage, a report and its export.
+
+The report gives model calls, tokens and exact cost by model, user or agent over a half-open range of local dates in a
+named zone, a call falling on the local date of its start, with provider tests as their own row. Its export is audited
+and listed.
+
+Through the API and in SQL, over synthetic calls and turns the check writes as the database owner at chosen past
+instants, since a call records its own start; owned synthetic preview only.
+"""
 
 from __future__ import annotations
 
@@ -85,9 +89,12 @@ def ratio(part, whole: int, places: int, percent: bool = False):
 
 
 class Call:
-    """A synthetic call: its model with its price's currency and rates, its turn or none for a provider test, the local date
-    it falls on in the March range in New York and, once closed, its outcome, usage status and per dimension a count
-    reported, 'nb' not billed or None unknown."""
+    """A synthetic call.
+
+    Its model with its price's currency and rates, its turn or none for a provider test, the local date it falls on in
+    the March range in New York and, once closed, its outcome, usage status and per dimension a count reported, 'nb'
+    not billed or None unknown.
+    """
 
     def __init__(
         self,
@@ -100,6 +107,7 @@ class Call:
         status: str,
         counts: tuple,
     ):
+        """Stores the call's model, pricing, turn, day, outcome, status and counts."""
         self.model, self.currency, self.rates, self.turn, self.day = (
             model,
             currency,
@@ -126,6 +134,7 @@ class Call:
 
     @property
     def state(self):
+        """The call's report state: open, its usage status, priced or unpriced."""
         if self.outcome is None:
             return "open"
         if self.status != "recognized":
@@ -147,6 +156,7 @@ def run_checks(
     manifest: dict[str, Any],
     environment: dict[str, str],
 ):
+    """Runs the model usage report, export and permission checks."""
     contexts = Contexts(query, manifest)
     passed = 0
 
@@ -443,8 +453,11 @@ def run_checks(
     conversations, turns, calls = {}, {}, {}
 
     def turn(key: str, owner, agent_state: dict[str, Any], state: str, asked: str):
-        """A turn of the owner's conversation with the agent's published version, in `state`, holding a question, page report
-        and answer that no report may show. These text-only usage facts perform no financial read."""
+        """A turn of the owner's conversation with the agent's published version.
+
+        The turn is in `state` and holds a question, page report and answer that no report may show. These text-only
+        usage facts perform no financial read.
+        """
         if (owner, agent_state["id"]) not in conversations:
             conversation, delegation = str(uuid4()), str(uuid4())
             agent_principal = query(
@@ -730,8 +743,10 @@ def run_checks(
         return result
 
     def expected(view: str):
-        """Per exact currency reference in the March range: the total, a row per member with provider tests as their own, and
-        each day's cost."""
+        """Per exact currency reference in the March range: the total, rows and daily cost.
+
+        The rows are one per member, with provider tests as their own.
+        """
         result = {}
         for reference in {c.currency for c in calls.values() if c.day}:
             held = [c for c in calls.values() if c.day and c.currency == reference]

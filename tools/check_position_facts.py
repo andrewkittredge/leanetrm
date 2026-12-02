@@ -24,6 +24,7 @@ def run_checks(
     environment: dict[str, str],
     owned_root: Path,
 ):
+    """Checks paged position facts, progressive pricing and their authority."""
     root = Path(owned_root)
     assert (root / ".openetrm-preview").is_file() and (
         root / "data/postmaster.pid"
@@ -573,6 +574,7 @@ def _publication_authority(
 def check_exact_position_curves(
     client: PreviewClient, context: dict[str, str], query: Callable[[Any], Any]
 ):
+    """Checks position metadata reads only the exact curves its sides name."""
     request = {
         "context": context,
         "bookIds": [],

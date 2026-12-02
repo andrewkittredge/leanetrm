@@ -16,6 +16,7 @@ def checks(
     *,
     issuer: str = "https://preview.invalid",
 ):
+    """Checks a successor grant cannot extend a command's expired gas read term."""
     catalog = manifest["catalogId"]
     before = query(
         f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"

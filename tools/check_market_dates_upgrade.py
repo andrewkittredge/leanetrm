@@ -8,6 +8,7 @@ from tools.assistant_context import check_guard
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
+    """Asserts the close-reader upgrade refuses drifted predecessor functions."""
     if migration.name.startswith("0363_"):
         guard = "close_batch_upgrade"
         signatures = [

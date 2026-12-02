@@ -27,6 +27,7 @@ def run_checks(
     environment: dict[str, str],
     owned_root: Path,
 ):
+    """Runs the selected fact history read, policy and cutoff checks."""
     from tools.native_read_transport import captured_input, register_captured_input
 
     inputs = captured_input(query, context)
@@ -655,6 +656,7 @@ def run_frame_checks(
     owned_root: Path,
     dotnet,
 ):
+    """Checks managed frame batches keep their original authority deadline."""
     from tools.native_read_transport import captured_input
 
     inputs = captured_input(query, context)

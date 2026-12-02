@@ -65,6 +65,7 @@ def run_checks(
     run_browser: Callable[[Any], Any] | None = None,
     run_assistant: Callable[[Any], Any] | None = None,
 ):
+    """Checks indexed crude booking, determinations, payments and allocations."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

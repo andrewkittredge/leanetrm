@@ -6,7 +6,10 @@ from tools.preview_diagnostics import failure_identifiers
 
 
 class PreviewDiagnosticsTests(unittest.TestCase):
+    """Tests for `failure_identifiers` log extraction."""
+
     def test_exact_known_messages_are_extracted_and_deduplicated(self):
+        """Extracts known identifiers once each, most recent last."""
         source = [
             "fail: OpenEtrm.Api[0]\n",
             "      Preview operation failed: InvalidOperationException\n",
@@ -19,6 +22,7 @@ class PreviewDiagnosticsTests(unittest.TestCase):
         )
 
     def test_single_line_console_prefix_is_exactly_recognized(self):
+        """Accepts the exact console level prefix and rejects other prefixes."""
         self.assertEqual(
             failure_identifiers(
                 [
@@ -44,6 +48,7 @@ class PreviewDiagnosticsTests(unittest.TestCase):
         )
 
     def test_other_log_material_cannot_escape(self):
+        """Ignores unknown, prefixed, suffixed or control-character lines."""
         source = [
             "connection=private-value",
             "Stack trace secret/path",
@@ -58,6 +63,7 @@ class PreviewDiagnosticsTests(unittest.TestCase):
         self.assertEqual(failure_identifiers(source), ())
 
     def test_only_project_code_identifiers_are_accepted(self):
+        """Accepts bounded `OpenEtrm` code names and rejects any other code."""
         code = "OpenEtrm.Api.SwapStore+<QuantityPeriodBounds>d__42.MoveNext"
         self.assertEqual(
             failure_identifiers(["Preview failure code: " + code]), ("code=" + code,)
@@ -77,6 +83,7 @@ class PreviewDiagnosticsTests(unittest.TestCase):
                 )
 
     def test_output_is_bounded_and_keeps_the_latest_failure(self):
+        """Caps output at 16 identifiers and keeps the most recent one."""
         lines = [
             "Database operation rejected: " + value
             for value in (

@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the custody PRICE checks through the retained worker and managed API."""
     print("Loaded custody migrations into the owned disposable cluster.", flush=True)
     f = CustodyFixture(query, manifest)
     directory = Path(query("SHOW unix_socket_directories;")).resolve()

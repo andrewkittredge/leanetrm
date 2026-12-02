@@ -14,6 +14,7 @@ POLICY = "complete_effective_timeline_v1"
 
 
 def run_checks(url: str, manifest: dict[str, Any], query: Callable[..., Any]):
+    """Checks activation selection, pins, gaps, idempotent writes and authority."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

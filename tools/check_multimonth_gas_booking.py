@@ -11,6 +11,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, run_worker):
+    """Books whole-term gas cases and checks dated quantities and prices."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

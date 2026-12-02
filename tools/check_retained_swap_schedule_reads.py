@@ -21,6 +21,7 @@ PERIODS = (
 
 
 def predecessor_readers(query: Callable[[str], Any]):
+    """Copies the pre-upgrade swap readers and projection under `public` names."""
     names = (*PERIODS, "scheduled_swap_terms")
     for name in names:
         arguments = (
@@ -65,6 +66,7 @@ SIGNATURE = "trading.scheduled_swap_terms(uuid,uuid,integer,uuid)"
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Checks the 0297 upgrade refuses drifted helpers, views and worker policies."""
     from tools.check_lifecycle_risk_jobs import before_migration as risk_upgrade_checks
 
     risk_upgrade_checks(query, migration)
@@ -151,6 +153,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks the upgrade keeps helper and view OIDs and the invoker reader grants."""
     assert (
         query(
             f"SELECT helper='{SIGNATURE}'::regprocedure::oid AND projection='trading.swap_revision_projection'::regclass::oid FROM public.synthetic_retained_swap_reader_identity;"
@@ -176,6 +179,7 @@ def checks(query: Callable[..., Any], manifest: dict[str, Any]):
 def child_visibility_checks(
     query: Callable[..., Any], manifest: dict[str, Any], prepared: bool = False
 ):
+    """Books a native scheduled swap and checks its projection parity."""
     from tools.check_index_fixings import RULE
     from tools.preview_fixture import catalogue_fixture, trade_booking, trading_fixture
 
@@ -320,6 +324,7 @@ def child_visibility_checks(
 def selected_view_authority(
     query: Callable[..., Any], read: Callable[[], Any], role: str
 ):
+    """Checks selected terms preserve view and column permissions for `role`."""
     view = "trading.scheduled_swap_term_projection"
     columns = ["catalog_id", "trade_id", "revision", "instrument_id", "scheduled_data"]
     baseline = read()
@@ -356,6 +361,7 @@ def selected_view_authority(
 
 
 def selected_term_work(query: Callable[..., Any], manifest: dict[str, Any], as_of: str):
+    """Checks an exact term selection renders two Sides and skips absent revisions."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -391,6 +397,7 @@ def projection_parity(
     as_of: str,
     require_observations: bool = True,
 ):
+    """Checks the projection matches its predecessor; returns its rows."""
     selected_term_work(query, manifest, as_of)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -529,6 +536,7 @@ def worker_policy_checks(
     frame,
     submit: Callable[..., Any],
 ):
+    """Checks worker reads recheck cancellation, lease and authority expiry."""
     from tools.check_risk_jobs_db import provision_worker
 
     catalog, tenant, workspace = (

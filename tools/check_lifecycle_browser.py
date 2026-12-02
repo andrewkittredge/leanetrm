@@ -17,6 +17,8 @@ from tools.preview_fixture import futures_brokers_sql
 def run(
     query: Callable[..., Any], manifest: dict[str, Any], dotnet, browser, children: list
 ):
+    """Drives the full Lifecycle UI over the prepared physical and gas fixture."""
+
     def prepared(
         query: Callable[..., Any], manifest: dict[str, Any], setup: dict[str, Any]
     ):
@@ -168,6 +170,7 @@ def run(
 
 
 def main():
+    """Builds assets and runs the Lifecycle browser check in owned PostgreSQL."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--dotnet", type=Path, required=True)

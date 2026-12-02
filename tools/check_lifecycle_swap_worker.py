@@ -23,6 +23,7 @@ def workers(
     managed: Callable[..., Any],
     packet: dict[str, Any],
 ):
+    """Runs the native swap economic worker and checks it writes no sources."""
     directory = path.parent.resolve()
     assert directory.name.startswith("oetrm-ref-")
     query(
@@ -198,6 +199,7 @@ def workers(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the lifecycle swap checks with the economic worker checks."""
     swap_checks(query, manifest, economic_worker=workers)
 
 

@@ -1,6 +1,8 @@
-"""The volatility surface fit of the owned exchange example's option products, run in the managed checks against the
-real example data. The managed check derives the expected observation ids from each series calibrated alone; this runner
-selects, in SQL, the option settlements a derived frame leaves out."""
+"""The volatility surface fit of the owned exchange example's option products.
+
+It runs in the managed checks against the real example data. The managed check derives the expected observation ids from
+each series calibrated alone; this runner selects, in SQL, the option settlements a derived frame leaves out.
+"""
 
 import json
 import subprocess
@@ -26,6 +28,7 @@ def run_checks(
     owned_root: Path,
     environment: dict[str, str],
 ):
+    """Writes the fit frames, with derived gaps, and runs the managed fit check."""
     base = PreviewClient(url)
     base.bootstrap()
     client = PreviewClient(url, "exchange")

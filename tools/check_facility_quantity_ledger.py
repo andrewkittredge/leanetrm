@@ -36,6 +36,7 @@ def upgrade_checks(query: Callable[[str], Any], migration: Path):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks facility ledger references, corrections, conservation and retries."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

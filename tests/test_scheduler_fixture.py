@@ -1,3 +1,5 @@
+"""Startup and unexpected-exit reporting of the scheduler fixture."""
+
 import contextlib
 import io
 import sys
@@ -13,11 +15,13 @@ class SchedulerStartupTests(unittest.TestCase):
     """`start` runs `[dotnet, worker]`; a Python interpreter and script stand in for the worker host."""
 
     def worker(self, directory: str, body: str):
+        """Writes `body` as a worker script in `directory` and returns its path."""
         script = Path(directory) / "worker.py"
         script.write_text(body)
         return script
 
     def test_a_worker_that_exits_during_startup_raises_with_its_log(self):
+        """A worker that exits during startup raises with its exit code and log."""
         with tempfile.TemporaryDirectory() as directory:
             script = self.worker(
                 directory,
@@ -38,6 +42,7 @@ class SchedulerStartupTests(unittest.TestCase):
             )
 
     def test_a_started_worker_that_stops_unexpectedly_is_reported_with_its_log(self):
+        """An unexpected stop after startup prints a warning with the worker log."""
         with tempfile.TemporaryDirectory() as directory:
             script = self.worker(
                 directory,
@@ -61,6 +66,7 @@ class SchedulerStartupTests(unittest.TestCase):
             self.assertIn("Scheduler tick did not complete", output.getvalue())
 
     def test_a_stop_the_preview_requested_is_not_reported(self):
+        """A stop the preview requested prints no warning."""
         with tempfile.TemporaryDirectory() as directory:
             script = self.worker(
                 directory,

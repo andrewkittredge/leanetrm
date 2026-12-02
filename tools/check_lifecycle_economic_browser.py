@@ -25,6 +25,7 @@ from tools.owned_process import stop_owned_groups
 
 
 def browser_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture: Path):
+    """Runs the worker checks, then drives the real economic app in a browser."""
     worker_checks(query, manifest, fixture)
     directory = fixture.parent.resolve()
     f = json.loads(fixture.read_text())
@@ -168,6 +169,7 @@ def browser_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture:
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the gas checks with the economic browser checks as the worker step."""
     gas_checks(query, manifest, economic_worker=browser_checks)
 
 

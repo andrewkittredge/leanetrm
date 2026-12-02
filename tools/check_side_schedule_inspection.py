@@ -12,6 +12,7 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def check_ppa(client: PreviewClient, frame, trade, binding, native_rows: list):
+    """Checks PPA schedule windows, pages, detail and totals match native rows."""
     position = {
         "context": {
             "snapshotId": frame,
@@ -102,6 +103,7 @@ def check_ppa(client: PreviewClient, frame, trade, binding, native_rows: list):
 
 
 def check_pivot(client: PreviewClient, position: dict[str, Any], slot: int, rows: list):
+    """Checks Side pivot groups sum the inspected rows and refuse a price measure."""
     spec = {
         "convention": "schedule_row_totals_v1",
         "groupBy": ["side"],
@@ -168,6 +170,7 @@ def check_totals(totals: dict[str, Any], rows: list):
 
 
 def fraction_text(value: dict[str, Any]):
+    """Returns a fraction value as `numerator/denominator` text."""
     return (
         str(value)
         if isinstance(value, str)
@@ -181,6 +184,7 @@ def check_swap(
     saved: dict[str, Any],
     instrument_type: str = "financial_swap",
 ):
+    """Checks each swap Side's schedule PV matches the native valuation."""
     position = {
         "context": {
             "snapshotId": frame["id"],
@@ -264,6 +268,7 @@ def check_swap(
 def check_swap_head(
     client, query, manifest: dict[str, Any], frame, saved, booking: dict[str, Any]
 ):
+    """Checks a hidden amended head refuses reads while pinned knowledge still reads."""
     position = {
         "context": {
             "snapshotId": frame["id"],
@@ -326,6 +331,7 @@ def run_checks(
     manifest: dict[str, Any],
     saved: dict[str, Any],
 ):
+    """Checks gas Side schedule pages, evidence, paging and authority refusals."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -584,6 +590,7 @@ def run_checks(
 def check_due_swap(
     client: PreviewClient, before: dict[str, Any], later: dict[str, Any]
 ):
+    """Checks a due swap payment without recorded cash shows no value or paid state."""
     from tools.preview_fixture import trade_booking
 
     context = {
@@ -697,6 +704,7 @@ def check_physical(
     instrument_type: str,
     expected: list[int],
 ):
+    """Checks each physical Side's schedule PV sums to its `expected` total."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

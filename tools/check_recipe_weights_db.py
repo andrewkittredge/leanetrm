@@ -6,6 +6,7 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[[Any], Any], manifest: dict[str, Any], curve_id):
+    """Checks the weighted recipe's foreign keys, immutability and worker scope."""
     assert (
         query(
             "SELECT to_regclass('market_data.custom_curve_contract_weights') IS NOT NULL"

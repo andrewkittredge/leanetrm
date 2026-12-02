@@ -51,10 +51,12 @@ TABLES = (
 
 
 def literal(value: str):
+    """Quote `value` as a SQL string literal."""
     return "'" + value.replace("'", "''") + "'"
 
 
 def history_sql(catalog: str):
+    """Return SQL digesting each operating table's rows in `catalog`."""
     values = []
     for table in TABLES:
         rows = (
@@ -80,7 +82,7 @@ def run_checks(
     positions: list[dict[str, Any]],
     predecessors: dict[str, Any] | None,
 ):
-    """positions contain the actual legacy battery, thermal and solar bookings."""
+    """`positions` contain the actual legacy battery, thermal and solar bookings."""
     root = Path(__file__).resolve().parents[1]
     catalog = str(UUID(manifest["catalogId"]))
     assert {row["kind"] for row in positions} == {"battery", "thermal", "solar"}

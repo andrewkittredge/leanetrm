@@ -15,6 +15,7 @@ from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query: Callable[[str], Any], manifest, psql=None, environment=None):
+    """Checks authored side observations through drafts, booking, PV and risk."""
     if psql is not None:
         from tools.check_side_observation_upgrade import run_checks as check_upgrade
 

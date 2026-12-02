@@ -1,8 +1,10 @@
-"""Turns in the database (docs/ai-assistant.md §5.1, §7.1–§7.6, §8): an ask in the person's own context, admission, the
-owned input record, the worker's writes under the turn's token, a turn's calls, their retries and its
-tool steps, the source set and its rechecks, earlier turns' inclusion, cancellation and the sources that request it,
-recovery at a worker start, the owner's reads and the Providers directory's tests; in SQL, playing the asking request
-and the worker; owned synthetic preview only."""
+"""Turns in the database (docs/ai-assistant.md §5.1, §7.1–§7.6, §8).
+
+An ask in the person's own context, admission, the owned input record, the worker's writes under the turn's token, a
+turn's calls, their retries and its tool steps, the source set and its rechecks, earlier turns' inclusion, cancellation
+and the sources that request it, recovery at a worker start, the owner's reads and the Providers directory's tests; in
+SQL, playing the asking request and the worker; owned synthetic preview only.
+"""
 
 from __future__ import annotations
 
@@ -189,8 +191,11 @@ STEP_HELPERS = (
 
 
 def check_steps_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0072 applies: it refuses a changed helper the tool steps rely on or definition they replace, or one whose
-    privileges differ."""
+    """Before 0072 applies: it refuses a changed helper or definition for the tool steps.
+
+    The helper is one the tool steps rely on and the definition one they replace; one whose privileges differ is refused
+    too.
+    """
     check_guard(
         query,
         migration,
@@ -230,8 +235,11 @@ STREAM_HELPERS = (
 
 
 def check_stream_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0078 applies: it refuses a changed helper the stream's read relies on or definition it replaces, or one whose
-    privileges differ, among them the risk worker's to the market and reference access functions (0073)."""
+    """Before 0078 applies: it refuses a changed helper or definition for the stream's read.
+
+    The helper is one the stream's read relies on and the definition one it replaces. One whose privileges differ is
+    refused too, among them the risk worker's to the market and reference access functions (0073).
+    """
     check_guard(
         query,
         migration,
@@ -274,8 +282,11 @@ NAVIGATION_HELPERS = (
 
 
 def check_navigation_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0086 applies: it refuses a changed helper a Navigate step relies on or definition it replaces, or one whose
-    privileges differ."""
+    """Before 0086 applies: it refuses a changed helper or definition for a Navigate step.
+
+    The helper is one a Navigate step relies on and the definition one it replaces; one whose privileges differ is
+    refused too.
+    """
     check_guard(
         query,
         migration,
@@ -310,8 +321,11 @@ HOSTED_HELPERS = (
 
 
 def check_hosted_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0087 applies: it refuses a changed helper a hosted turn's session binding relies on or definition it replaces,
-    or one whose privileges differ."""
+    """Before 0087 applies: it refuses a changed helper or definition for hosted sessions.
+
+    The helper is one a hosted turn's session binding relies on and the definition one it replaces; one whose privileges
+    differ is refused too.
+    """
     check_guard(
         query,
         migration,
@@ -332,6 +346,7 @@ def check_hosted_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def check_curve_proposals_upgrade(query: Callable[[str], Any], migration: str):
+    """Before 0089 applies: it refuses a changed helper or one whose privileges differ."""
     helpers = (
         "assistant.agent_tools()",
         "assistant.is_navigation_target(assistant.turns,jsonb)",
@@ -422,8 +437,11 @@ def check_curve_drafts(
     follow,
     other,
 ):
-    """The assistant's draft-save scope (D260), playing saved drafts in SQL: `first` and `follow` are turns of one
-    conversation, `other` a turn of another conversation that has recorded tool steps under one model call."""
+    """The assistant's draft-save scope (D260), playing saved drafts in SQL.
+
+    `first` and `follow` are turns of one conversation, `other` a turn of another conversation that has recorded tool
+    steps under one model call.
+    """
     from tools.typed_recipe_fixture import author_token, draft_recipe, publish_recipe
 
     catalog = manifest["catalogId"]
@@ -596,12 +614,15 @@ def check_agent_curve_writes(
     call,
     elsewhere,
 ):
-    """D260 in SQL under the agent's own request context: `turn` runs a published version that switches on Save curve draft,
-    asked by a market data editor under a covering grant, with fencing `token`; `call` is one of its model calls, and
-    `elsewhere` is another person's turn in another conversation. The agent writes a draft only for the curve version it
-    claimed, with the turn's token, for one successful save step of that turn, while it holds DraftCustomCurves and its
-    delegator holds WriteMarketDefinitions at every write and at commit; each claim saves exactly one new generation, recorded
-    as that step's, and the agent never publishes, activates or writes anything else."""
+    """D260 in SQL under the agent's own request context.
+
+    `turn` runs a published version that switches on Save curve draft, asked by a market data editor under a covering
+    grant, with fencing `token`; `call` is one of its model calls, and `elsewhere` is another person's turn in another
+    conversation. The agent writes a draft only for the curve version it claimed, with the turn's token, for one
+    successful save step of that turn, while it holds DraftCustomCurves and its delegator holds WriteMarketDefinitions
+    at every write and at commit; each claim saves exactly one new generation, recorded as that step's, and the agent
+    never publishes, activates or writes anything else.
+    """
     principal, delegation = query(
         "SELECT a.principal_id||' '||t.delegation_id FROM assistant.turns t JOIN assistant.agents a ON a.id=t.agent_id "
         f"WHERE t.id='{turn}';"
@@ -949,10 +970,13 @@ def check_assistant_curve_saves(
     token,
     call,
 ):
-    """D260 through the managed store (CustomCurvesStore.Save) under the agent's own context, as the Save curve draft tool
-    will run it: `turn` is a running turn of a drafting agent with fencing `token` and `call` one of its model calls. Each
-    generation the store writes records who saved it; the assistant's identical save writes nothing; a refused claim
-    writes nothing, unless the exact references it resolves to have moved; and no read or receipt carries the turn's token."""
+    """D260 through the managed store under the agent's own context.
+
+    It calls CustomCurvesStore.Save as the Save curve draft tool will run it. `turn` is a running turn of a drafting
+    agent with fencing `token` and `call` one of its model calls. Each generation the store writes records who saved it;
+    the assistant's identical save writes nothing; a refused claim writes nothing, unless the exact references it
+    resolves to have moved; and no read or receipt carries the turn's token.
+    """
     principal, delegation = query(
         "SELECT a.principal_id||' '||t.delegation_id FROM assistant.turns t JOIN assistant.agents a ON a.id=t.agent_id "
         f"WHERE t.id='{turn}';"
@@ -1151,10 +1175,13 @@ def check_curve_draft_tool(
     worker: Worker,
     end_turn: Callable[..., Any],
 ):
-    """Save curve draft as the worker runs it (D260): AgentTools.Run, on running turns of a drafting agent a market data editor
-    granted, records each successful save step in the save's own transaction and leaves every refused one to the worker's
-    ordinary record. `tool_turn` gives a turn of that agent asked from Curve builder, pinned to a working frame, whose call
-    stopped for tools; `editor` saves and `approver` publishes as a person; `worker` holds the agent-worker lock."""
+    """Save curve draft as the worker runs it (D260).
+
+    AgentTools.Run, on running turns of a drafting agent a market data editor granted, records each successful save step
+    in the save's own transaction and leaves every refused one to the worker's ordinary record. `tool_turn` gives a turn
+    of that agent asked from Curve builder, pinned to a working frame, whose call stopped for tools; `editor` saves and
+    `approver` publishes as a person; `worker` holds the agent-worker lock.
+    """
     definition = {
         "code": f"synthetic_tool_{stamp}",
         "name": "Synthetic tool draft",
@@ -1421,8 +1448,11 @@ PIN = "assistant.pin_turn(uuid,bytea,date,jsonb,integer)"
 
 
 def check_pin_bound_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0122 applies: it refuses a changed pin_turn or one whose privileges differ, and applies over a database whose
-    pin_turn already carries 0122's definition, as the hosted pilot's has since its hotfix (D256)."""
+    """Before 0122 applies: it refuses a changed pin_turn or one whose privileges differ.
+
+    It applies over a database whose pin_turn already carries 0122's definition, as the hosted pilot's has since its
+    hotfix (D256).
+    """
     check_guard(
         query,
         migration,
@@ -1445,8 +1475,11 @@ def check_pin_bound_upgrade(query: Callable[[str], Any], migration: str):
 
 
 def conversation_0072():
-    """The conversation read as 0072 defined it, in a schema of its own so that its parameters keep their names, for a
-    transaction that creates it to compare with the read that replaced it and then rolls back."""
+    """The conversation read as 0072 defined it, in a schema of its own.
+
+    A schema of its own lets its parameters keep their names. It is for a transaction that creates it to compare with
+    the read that replaced it and then rolls back.
+    """
     text = (ROOT / "db/migrations/0072_tool_steps.sql").read_text()
     start = text.index("CREATE OR REPLACE FUNCTION assistant.conversation(")
     definition = text[start : text.index("END $$;", start) + len("END $$;")]
@@ -1461,6 +1494,7 @@ def conversation_0072():
 
 
 def literal(value):
+    """Returns `value` as a quoted SQL literal, or `NULL` for None."""
     return "NULL" if value is None else "'" + str(value).replace("'", "''") + "'"
 
 
@@ -1485,6 +1519,7 @@ class Turn:
     """A turn's fencing token, held only by the process that asked."""
 
     def __init__(self):
+        """Draws a random token and its SHA-256 digest; the id starts unset."""
         self.token = secrets.token_bytes(32)
         self.digest = hashlib.sha256(self.token).hexdigest()
         self.id = None
@@ -1498,6 +1533,7 @@ def run_checks(
     environment: dict[str, str],
     dotnet,
 ):
+    """Runs the turn, tool step, source, cancellation and recovery checks."""
     contexts = Contexts(query, manifest)
     passed = 0
 
@@ -1738,8 +1774,11 @@ def run_checks(
         target=None,
         token=None,
     ):
-        """A step answering `turn`'s next tool request; `access` lists what a read ran under, as (function, catalog,
-        permission) or as JSON, and `target` is the JSON of the navigation target a Navigate step issued."""
+        """A step answering `turn`'s next tool request.
+
+        `access` lists what a read ran under, as (function, catalog, permission) or as JSON, and `target` is the JSON of
+        the navigation target a Navigate step issued.
+        """
         accesses = (
             access
             if isinstance(access, str) or access is None
@@ -2973,8 +3012,11 @@ def run_checks(
     )
 
     def hosted_cancel(revoke: Callable[..., Any]):
-        """Runs `revoke` while an account's turn runs in a sign-in session `revoke` names, and another account's turn runs on: the cancel
-        it requests, how the worker's next call then ends the turn, and the other turn's state."""
+        """Runs `revoke` while an account's turn runs in a sign-in session `revoke` names.
+
+        Another account's turn runs on meanwhile. Returns the cancel it requests, how the worker's next call then ends
+        the turn, and the other turn's state.
+        """
         person, other = (
             hosted_account(f"r{uuid4().hex[:6]}"),
             hosted_account(f"o{uuid4().hex[:6]}"),
@@ -4197,8 +4239,11 @@ def run_checks(
     )
 
     def waited(name: str, write: Callable[[Any], str]):
-        """The answer of the write `write` gives for a running turn of a new person's, sent while a revocation of their role
-        holds the epoch row, once that commits."""
+        """The answer of the write `write` gives for a running turn of a new person's.
+
+        The write is sent while a revocation of their role holds the epoch row, and the answer is taken once that
+        revocation commits.
+        """
         grant(persona(name, ["trader"]), reader)
         turn = Turn()
         ran(turn, login(name), agent_id=reader["id"])

@@ -14,9 +14,11 @@ LIMIT = 32 * 1024
 
 
 def unreadable(body: dict[str, Any], text: str, overflow: dict[str, Any]):
-    """The unreadable variants of a readable body, each with the status and code of its answer. `text` names one of the
-    body's text members, whose value every variant carries; `overflow` is the body with a whole number beyond its
-    member's range."""
+    """The unreadable variants of a readable body, each with the status and code of its answer.
+
+    `text` names one of the body's text members, whose value every variant carries;
+    `overflow` is the body with a whole number beyond its member's range.
+    """
     encoded = json.dumps(body)
     return [
         ("a whole number beyond its range", overflow, 400, "request_format"),

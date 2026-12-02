@@ -15,6 +15,7 @@ from tools.preview_fixture import trade_booking
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any], **_):
+    """PPA authoring, directory pages and retained schedule inspection."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

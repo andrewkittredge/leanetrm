@@ -21,7 +21,8 @@ TRADER = "trader"
 def page_view(c: PreviewClient, name: str, context: dict[str, Any] | None = None):
     """Record the selected view's page reads in an existing session, so no session is spent.
 
-    A historical view refuses current-only TOU definitions; that refusal is its page read."""
+    A historical view refuses current-only TOU definitions; that refusal is its page read.
+    """
     full = c.call("workspace")
     effective = context["effectiveOn"] if context else "2020-12-17"
     frame = initial_frame(full, effective)
@@ -81,9 +82,12 @@ def page_view(c: PreviewClient, name: str, context: dict[str, Any] | None = None
 
 
 def trade_view(c: PreviewClient):
-    """Record trading pages as a trader, who may read trades: the workspace over working data
-    captured now with two summaries, a re-read of that capture and a selected historical context,
-    and the booking directory, a pivoted Blotter and trade detail under the re-read."""
+    """Record trading pages as a trader, who may read trades.
+
+    The workspace over working data captured now with two summaries, a re-read of that capture and a
+    selected historical context, and the booking directory, a pivoted Blotter and trade detail under
+    the re-read.
+    """
     c.call("profile", {"profile": TRADER})
     full = c.call("workspace")
     frame = initial_frame(full, "2020-12-18")
@@ -178,6 +182,7 @@ def run_checks(
     directory: Path,
     query: Callable[[str], Any],
 ):
+    """Runs the managed direct-read and stream-fault checks on recorded pages."""
     from tools.assistant_context import Contexts
     from tools.native_read_transport import select_context_inputs
 

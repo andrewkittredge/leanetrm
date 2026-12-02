@@ -18,6 +18,7 @@ PREFIX_SERIES = identity("9", 879001)
 
 
 def prepare(market, manifest: dict[str, Any]):
+    """Adds the `future_prefix` curve, led by a later-listed prompt contract."""
     manifest["schedules"].append(
         dict(
             curve="future_prefix",
@@ -72,6 +73,7 @@ def run(
     template: dict[str, Any],
     query: Callable[..., Any],
 ):
+    """Checks a prompt offset cannot skip the ineligible prompt prefix in SQL."""
     body = deepcopy(template)
     floating = body["scheduled"]["second"]["periods"][0]["floating"]
     floating["curve"] = "future_prefix"

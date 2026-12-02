@@ -21,6 +21,7 @@ children = []
 
 
 def label_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture: Path):
+    """Checks native gas labels keep exact memberships and surviving cash."""
     selected = json.loads(fixture.read_text())
     catalog = manifest["catalogId"]
     context = selected["contextId"]
@@ -116,6 +117,7 @@ def worker_checks(
     submit_mode: str = "--economic-worker-submit",
     check_labels: bool = True,
 ):
+    """Runs the actual economic workers and checks reports and cancellation."""
     if check_labels:
         label_checks(query, manifest, fixture)
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
@@ -363,10 +365,12 @@ def worker_checks(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the owned gas checks with the economic worker qualification."""
     gas_checks(query, manifest, economic_worker=worker_checks)
 
 
 def upgrade_checks(query: Callable[..., Any], migration):
+    """Runs the fact-anchor guard checks for the 0287 labels migration."""
     if migration.name == "0287_gas_owned_valuation_labels.sql":
         from tools.check_fact_anchor_upgrade import run_checks
 

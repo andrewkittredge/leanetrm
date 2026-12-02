@@ -30,6 +30,7 @@ PILLARS = ["2021-01-18", "2021-06-18", "2021-12-18"]
 
 
 def compile_plan(dotnet, dll: Path, owned_root: Path):
+    """Compile the synthetic date schedules and mappings with the managed tool."""
     root = Path(owned_root)
     schedules = []
     for order, (symbol, name, dates) in enumerate(
@@ -98,6 +99,8 @@ def compile_plan(dotnet, dll: Path, owned_root: Path):
 
 
 def schedule_sql(plan: dict[str, Any], catalog: str):
+    """Return SQL inserting the plan's published date schedules."""
+
     def quoted(value: str):
         return "'" + value.replace("'", "''") + "'"
 
@@ -134,7 +137,9 @@ def verify_instrument_dates(
     outside_plan: tuple = (),
 ):
     """Refuse demo rows whose actual dates did not come from the compiled plan.
-    `outside_plan` names, by id, the contracts of a fixture that carries its own dates."""
+
+    `outside_plan` names, by id, the contracts of a fixture that carries its own dates.
+    """
     from datetime import datetime
 
     mappings = {m["code"]: m["contracts"] for m in plan["mappings"]}

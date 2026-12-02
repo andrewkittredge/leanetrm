@@ -15,6 +15,7 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[[], None],
 ):
+    """Runs the historical full-PV and empirical risk report checks."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})

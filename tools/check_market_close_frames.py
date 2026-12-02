@@ -21,6 +21,7 @@ def run_checks(
     close_id,
     context: dict[str, Any],
 ):
+    """Checks close-parts guards, context refusal and the recent-close index."""
     catalog = manifest["catalogId"]
     cut = json.loads(
         Contexts(query, manifest).runtime(
@@ -209,6 +210,7 @@ def check_generated_history(
     curve: str,
     contract_id,
 ):
+    """Checks a generated close's history lists its exact price and lineage."""
     reader = PreviewClient(url)
     reader.bootstrap()
     reader.call("profile", {"profile": "viewer"})

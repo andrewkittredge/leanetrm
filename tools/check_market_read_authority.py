@@ -26,6 +26,7 @@ TABLES = (
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks market rows are read only under fresh, current, scoped authority."""
     catalog, revision, tenant, workspace = [
         str(UUID(manifest[key]))
         for key in ["catalogId", "revisionId", "tenantId", "workspaceId"]

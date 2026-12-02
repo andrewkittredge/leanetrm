@@ -6,6 +6,7 @@ from uuid import uuid4
 
 
 def run_checks(Client: type, check: Callable[..., None]):
+    """Checks shared-scenario risk pins, reuse, stresses and authority."""
     risk = Client()
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})

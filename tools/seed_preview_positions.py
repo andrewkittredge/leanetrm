@@ -30,6 +30,7 @@ CONVENTION = "contract_lot_execution_pnl_v2"
 
 
 def execution_frames(workspace: dict[str, Any]):
+    """Returns the four 16:00 initial frames on the demo execution days."""
     days = {row[0] for row in EXECUTIONS}
     frames = [
         frame
@@ -50,6 +51,7 @@ def execution_frames(workspace: dict[str, Any]):
 def seed_positions(
     url: str, run_id: str, owned_root: Path, client: PreviewClient | None = None
 ):
+    """Books the weekday futures executions into both synthetic books."""
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()

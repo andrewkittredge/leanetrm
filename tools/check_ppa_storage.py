@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks exact PPA reference storage, sealing and consumer coverage."""
     catalog, revision, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (

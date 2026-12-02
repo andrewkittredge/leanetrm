@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 
 def final_admission(f: PointTraderMarkFixture, rejected: Callable[[Any, str], None]):
+    """Checks final source admission keeps one genuine point head."""
     original = f.valuation_at
     try:
         f.valuation_at = "2020-12-19T16:00:00.000030Z"

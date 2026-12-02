@@ -23,6 +23,7 @@ def checks(
     *,
     form_source_counterexamples: bool = True,
 ):
+    """Checks gas title, loans, cashout, concurrency and retained revisions."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

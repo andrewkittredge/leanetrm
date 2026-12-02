@@ -14,6 +14,7 @@ from tools.seed_fixture_market import load_fixture
 
 
 def run():
+    """Checks financial Transport installs over retained routes unchanged."""
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 

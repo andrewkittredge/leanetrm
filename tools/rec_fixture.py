@@ -5,6 +5,7 @@ from typing import Any
 
 
 def extend(reference: str, market, security, manifest: dict[str, Any]):
+    """Adds the synthetic certificate product, mark curve and frame pins."""
     catalog = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]
     key = f"'{catalog}','{revision}'"

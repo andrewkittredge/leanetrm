@@ -30,6 +30,7 @@ REFERENCE_POINT = "synthetic_charge_reference"
 
 
 def utc_instant(value):
+    """Parses an ISO instant into UTC seconds and its exact fractional part."""
     # Retain all fractional digits, including ticks finer than a Python microsecond.
     parts = re.fullmatch(
         r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})", value
@@ -42,6 +43,7 @@ def utc_instant(value):
 
 
 def add_quote_fixture(reference: str, market, security, manifest: dict[str, Any]):
+    """Adds a synthetic quote, settlement index and mapped point fixture."""
     # Publish a distinct quote, settlement index and mapped point with the same
     # explicit pipeline clock and authority as the ordinary location fixture.
     prefix = "synthetic_charge"
@@ -84,6 +86,7 @@ def add_quote_fixture(reference: str, market, security, manifest: dict[str, Any]
 
 
 def add_reference_fixture(reference: str, market, security, manifest: dict[str, Any]):
+    """Adds an eastern-clock location, reference frames and reference point."""
     clock = "synthetic_charge_east"
     refs = f"""INSERT INTO ref_data.clock_rules VALUES({R},'{clock}','fixed_offset',50400,NULL,NULL);
         INSERT INTO ref_data.calendars VALUES({R},'synthetic_charge_year_one','{clock}',0,'0001-01-01','0001-03-01');"""
@@ -121,6 +124,7 @@ def add_reference_fixture(reference: str, market, security, manifest: dict[str, 
 
 
 def reference_routes(c, query, manifest, body, run_worker, admin_load):
+    """Checks charge values across closes, payments, scale and risk bumps."""
     workspace = c.call("workspace")
     frames = [initial_frame(workspace, at[:10]) for at in REFERENCE_DATES]
     assert [(utc_instant(f["at"]), f["originCloseId"]) for f in frames] == [
@@ -594,6 +598,7 @@ def billing_refusal(
     held: dict[str, Any],
     context: dict[str, str],
 ):
+    """Checks that final billing admits fixed consideration but not charges."""
     trade = held["tradeId"]
     day = "2021-04-01"
     selection = c.call(
@@ -683,6 +688,7 @@ def run_checks(
     admin_load,
     check_boundary: Callable[[Any], None],
 ):
+    """Checks gas charge terms, payments, booked values, replay and refusals."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -915,6 +921,7 @@ def run_checks(
 def non_unit_quote_checks(
     c: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any], context, body
 ):
+    """Checks a multiplier-two quote's price, units, schedule and refusals."""
     point = next(
         p
         for p in c.call("gas/catalog", context)["locations"]
@@ -991,6 +998,7 @@ def payment_checks(
     context,
     currency,
 ):
+    """Checks charge payment admission, replay and signed nominal amounts."""
     lump = body["chargeSides"][0]
 
     # The first owned capacity day lies after physical delivery. Its boundary, to the
@@ -1084,6 +1092,7 @@ def rejection_checks(
     manifest: dict[str, Any],
     body: dict[str, Any],
 ):
+    """Checks that invalid charge sides refuse as `gas_composition_input`."""
     lump = body["chargeSides"][0]
     bad = []
     for changes in [
@@ -1140,6 +1149,7 @@ def lifecycle_admission(
     body: dict[str, Any],
     calendar_policy: dict[str, dict[str, None] | str],
 ):
+    """Checks schedule completion and lifecycle refusals for charge bookings."""
     lump, capacity = body["chargeSides"]
     # An ordinary payment is matched to the same physical term, quantity and
     # selected source. The sealed two-month fixed program belongs only to a charge.
@@ -1231,6 +1241,7 @@ def exercise_premium(
     body: dict[str, Any],
     calendar_policy: dict[str, dict[str, None] | str],
 ):
+    """Checks that a charge adds exactly its premium to an exercise right."""
     lump = body["chargeSides"][0]
     exercise = deepcopy(body)
     exercise["chargeSides"] = [lump]
@@ -1304,6 +1315,7 @@ def amendment_checks(
     context,
     body: dict[str, Any],
 ):
+    """Checks future gas charge replacement refusals and completed replay."""
     # At this close the selected 15:00 gas day starts exactly at the amendment instant.
     at = REFERENCE_DATES[1]
     context = {

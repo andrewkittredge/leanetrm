@@ -9,6 +9,7 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks exact contract terms through the authored-curve HTTP routes."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

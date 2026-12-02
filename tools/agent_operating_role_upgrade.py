@@ -6,6 +6,7 @@ from typing import Any
 
 
 def checks(query: Callable[..., Any], migration: Path):
+    """Asserts migration 0311 refuses drifted helper metadata, bodies and grants."""
     if migration.name != "0311_agent_operating_roles.sql":
         return
     body = (

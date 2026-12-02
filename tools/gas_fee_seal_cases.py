@@ -12,6 +12,7 @@ def checks(
     body,
     capture: Callable[..., Any],
 ):
+    """Checks the loan fee seal rejects a producer-corrupted outcome."""
     original = query(
         "SELECT pg_get_functiondef('security.amend_gas_loan_fee_terms(uuid,uuid,uuid,jsonb,timestamptz,uuid,uuid,integer,boolean)'::regprocedure);"
     )

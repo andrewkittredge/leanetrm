@@ -23,6 +23,7 @@ from tools.preview_fixture import fixture as baseline
 
 
 def fixture(root: Path):
+    """Returns the baseline preview fixture with fixing frames enabled."""
     return baseline(root, fixing_frames=True)
 
 
@@ -37,6 +38,7 @@ def checks(
     | None = None,
     job_checks: Callable[[Any, Any, Any], Any] | None = None,
 ):
+    """Runs the futures economic workers and checks source and margin replay."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

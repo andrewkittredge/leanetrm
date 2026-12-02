@@ -10,6 +10,7 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks PPA profile and capacity reads against exact Fraction oracles."""
     fixture = manifest["ppa"]
     passed = 0
 

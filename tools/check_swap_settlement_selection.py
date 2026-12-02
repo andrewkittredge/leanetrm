@@ -127,6 +127,7 @@ def run_checks(
     manifest: dict[str, Any],
     frames: dict,
 ):
+    """Checks selected settlement indices in pricing, risk and booking."""
     from tools.check_blotter_valuation_status import risk_request
     from tools.check_index_fixings import booking, draft, swap_index
 

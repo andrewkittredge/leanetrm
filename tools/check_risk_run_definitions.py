@@ -12,6 +12,7 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def client(url: str, profile: str):
+    """A new preview session switched to `profile`."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": profile})

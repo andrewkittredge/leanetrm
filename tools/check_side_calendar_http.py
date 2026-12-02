@@ -11,6 +11,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query: Callable[[str], Any], manifest):
+    """Checks Side calendar authoring over HTTP and its native retention."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

@@ -9,6 +9,7 @@ PUBLISHED = "1918e843d3f761ae794312ab0ce254df33ef0197aedd8004e1893454bc701098"
 
 
 def owner_only_prefix(query: Callable[..., Any], prefix: str):
+    """Checks a prefix keeps the published writer and owner-only swing calls."""
     assert (
         query("""SELECT to_regclass('security.gas_swing_booking_frames') IS NULL AND
         to_regprocedure('security.attest_gas_swing_booking_frame(uuid,uuid,uuid,jsonb,uuid,timestamptz,timestamptz)') IS NULL""")
@@ -72,6 +73,7 @@ def owner_only_prefix(query: Callable[..., Any], prefix: str):
 
 
 def resource_cases(query: Callable[..., Any]):
+    """Checks native swing booking work against the portable resource fixture."""
     import json
     from pathlib import Path
 
@@ -179,6 +181,7 @@ def resource_cases(query: Callable[..., Any]):
 
 
 def install_chain(query: Callable[[str], Any], migrations):
+    """Installs the swing migrations in order, checking guards and each prefix."""
     from tools.check_fact_anchor_upgrade import run_checks
     from tools.check_gas_swing import overload_guard, period_predecessor, predecessor
 
@@ -217,6 +220,7 @@ def native_prefixes(
     label: str,
     retained: Callable[[], None] | None = None,
 ):
+    """Checks booking replay and expanded-booking refusal at each migration prefix."""
     import json
     from copy import deepcopy
     from uuid import uuid4

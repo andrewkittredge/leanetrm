@@ -10,6 +10,7 @@ from tools.check_reference_editing import main
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks 0425 refuses drift and preserves retained display history."""
     catalog, source, tenant, workspace = [
         manifest[key]
         for key in (

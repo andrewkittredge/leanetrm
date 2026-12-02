@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def differences(expected, actual, path: str = "$"):
+    """Returns the JSON paths where `expected` and `actual` differ."""
     if isinstance(expected, dict) and isinstance(actual, dict):
         return [
             item
@@ -41,6 +42,7 @@ def differences(expected, actual, path: str = "$"):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Qualifies the frozen PRICE worker's fences, authority and report parity."""
     f = ParkLoanFixture(query, manifest)
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     assert directory.name.startswith("oetrm-ref-")

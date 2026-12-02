@@ -142,6 +142,7 @@ def seed_policies(url: str, example: str, catalog: str):
 
 
 def tail(log: Path, lines: int = 40):
+    """Return the last `lines` lines of `log`, or `(no log)` when absent."""
     path = Path(log)
     return (
         "\n".join(path.read_text(errors="replace").splitlines()[-lines:])

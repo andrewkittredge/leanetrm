@@ -20,6 +20,7 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
+    """Runs the managed operator correction check on a reallocated selection."""
     context = capture()
     selection = copy.deepcopy(packet["body"])
     for claim in selection["claims"]:

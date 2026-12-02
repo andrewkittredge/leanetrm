@@ -30,6 +30,7 @@ PROBE_DELAY = 0.05
 
 
 def summary(milliseconds: list, wire_bytes):
+    """Median and maximum milliseconds alongside the sampled wire bytes."""
     return {
         "medianMs": round(statistics.median(milliseconds), 1),
         "maxMs": round(max(milliseconds), 1),
@@ -92,6 +93,7 @@ def channel_read(c: PreviewClient, stream, channel, operation: str, body):
 
 
 def measure(c: PreviewClient, client_id: str, operation: str, path, body):
+    """Ordinary and channel timings of one read, each after a warm-up."""
     opened = c.call("async-reads/channels", {"clientId": client_id})
     stream = Stream(c, opened["channelId"])
     try:
@@ -163,6 +165,7 @@ def run_benchmark(
     dotnet,
     api_pid: int,
 ):
+    """Runs every covered read and access wait and returns the report."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})

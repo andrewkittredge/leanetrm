@@ -27,6 +27,7 @@ def checks(
     command: Callable[..., Any],
     partial_return: dict[str, str | None],
 ):
+    """Checks Park and Loan correction ordering, current authority and refusals."""
     catalog, trade = f.catalog, booked["tradeId"]
     original_at, original_day = f.at, f.day
     f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"

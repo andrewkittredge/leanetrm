@@ -441,6 +441,7 @@ def run_reference_publication_checks(
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks exact crude delivery/pricing bindings, replay and original valuation."""
     catalog_id, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -995,6 +996,7 @@ def run_booking_checks(
     *,
     run_worker: Callable[..., Any],
 ):
+    """Checks mapped crude booking, resolution refusals and retained replay."""
     from tools.preview_fixture import trade_booking
 
     c = PreviewClient(url)

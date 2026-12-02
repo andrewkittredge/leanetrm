@@ -17,13 +17,17 @@ from tools.preview_fixture import catalogue_fixture, trading_fixture
 
 
 def identity(domain: str, scope: str, ordinal: int = 0):
+    """Derives a deterministic UUID from a domain, scope and ordinal."""
     return str(
         UUID(hashlib.sha256(f"{domain}:{scope}:{ordinal}".encode()).hexdigest()[:32])
     )
 
 
 class TransportCapacityFixture:
+    """Synthetic direct-path transport capacity commands and reads."""
+
     def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
+        """Stores the query and manifest and seeds trading fixtures and grants."""
         self.query, self.manifest = query, manifest
         self.context_operation = (
             "security.resolve_operation_context"
@@ -48,17 +52,20 @@ class TransportCapacityFixture:
         )
 
     def call(self, sql: str, *, profile: str = "trader", commit: bool = True):
+        """Runs `sql` through the native client under a runtime profile."""
         return runtime_query(
             self.query, self.manifest, sql, profile=profile, commit=commit
         )
 
     def capture(self, *, day: str | None = None, cutoff: str | None = None):
+        """Captures an operation context for `day` with an optional cutoff."""
         cut = "NULL" if cutoff is None else "'" + cutoff + "'"
         return self.call(
             f"SELECT {self.context_operation}('{self.catalog}','{day or self.at[:10]}',{cut});"
         )
 
     def read(self, entitlement, *, context=None):
+        """Reads an entitlement's capacity facts under a captured context."""
         return json.loads(
             self.call(
                 f"SELECT security.use_market_context('{self.catalog}','{context or self.capture()}');"
@@ -76,6 +83,7 @@ class TransportCapacityFixture:
         context=None,
         effective: str | None = None,
     ):
+        """Records a capacity command and its witness under a captured context."""
         return json.loads(
             self.call(
                 f"SELECT security.record_gas_transport_capacity('{self.catalog}','{operation or uuid4()}',"
@@ -118,6 +126,7 @@ class TransportCapacityFixture:
             return json.loads(response.read_text())["commands"]
 
     def definition(self, key: str = "synthetic_direct_capacity"):
+        """Returns a define command for a two-path direct capacity entitlement."""
         entitlement = identity("gas_transport_entitlement_v1:" + key, self.book)
         limit = [
             dict(
@@ -199,6 +208,7 @@ class TransportCapacityFixture:
         empty: bool = False,
         admission_policy: str = "complete_feasible_replacement_v1",
     ):
+        """Returns an operation id and a plan claiming one hour on one path."""
         operation = operation or str(uuid4())
         path = next(p for p in facts["paths"] if p["path_key"] == path_key)
         previous = next(

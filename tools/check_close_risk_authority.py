@@ -8,6 +8,7 @@ from uuid import UUID
 
 
 def run_checks(query: Callable[..., Any], claim: dict[str, Any]):
+    """Checks close-risk workers recheck fresh authority once per check and pin set."""
     run = str(UUID(claim["id"]))
     worker = str(UUID(claim["workerId"]))
     fence = int(claim["fence"])

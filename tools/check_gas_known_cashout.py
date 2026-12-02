@@ -25,6 +25,7 @@ def checks(
     amend: Callable[..., Any],
     packet,
 ):
+    """Runs the known-cashout worker cases and checks no financial fact persists."""
     selected = configure(query, manifest, call, capture, read, record, amend, packet)
     selected["cases"] = [
         configure(
@@ -48,6 +49,7 @@ def checks(
 
 
 def main():
+    """Parses arguments, builds the checks project and runs the cashout checks."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--dotnet", type=Path, required=True)

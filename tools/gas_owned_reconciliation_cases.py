@@ -17,6 +17,7 @@ def checks(
     selected: dict[str, Any],
     policy: str,
 ):
+    """Checks ordinary gas correction resources and source-capacity interpretation."""
     at = selected["at"]
     preserve = "preserve_unallocated_source_quantity_v1"
     withdraw = "withdraw_all_source_allocations_v1"

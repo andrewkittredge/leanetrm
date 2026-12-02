@@ -12,6 +12,7 @@ from tools.rec_fixture import extend
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks REC forward receipt authority and atomic booking admission."""
     catalog = manifest["catalogId"]
 
     def runtime(sql: str, actor: str = "trader"):

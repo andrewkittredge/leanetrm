@@ -17,6 +17,7 @@ def run_checks(
     environment: dict[str, str],
     claim: dict[str, Any],
 ):
+    """Checks a claim refuses once service permission expires during a wait."""
     service = query(
         "SELECT principal_id FROM automation.workers WHERE login='pilot_fixture_scheduler';"
     )

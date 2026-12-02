@@ -1,3 +1,5 @@
+"""Checks for gas swing reference oracles, workloads and worker RSS sampling."""
+
 import json
 import subprocess
 import sys
@@ -15,7 +17,11 @@ from tools import run_preview
 
 
 class SwingOracleChecks(unittest.TestCase):
+    """Gas swing oracle, workload timing and worker RSS sampling checks."""
+
     def test_wrong_unit_reference_value_fails_in_optimized_mode_too(self):
+        """A wrong unit-reference value raises explicitly and prints nothing."""
+
         def incorrect_solver(args, **_):
             cases = json.loads(Path(args[-2]).read_text())
             Path(args[-1]).write_text(json.dumps(["0"] * len(cases)))
@@ -29,6 +35,7 @@ class SwingOracleChecks(unittest.TestCase):
         output.assert_not_called()
 
     def test_long_root_and_monthly_sum_refuse_wrong_values(self):
+        """Wrong long-term root or monthly optimum sums raise."""
         with (
             patch.object(
                 reference, "long_reference", return_value=(Decimal(1), (Decimal(1),))
@@ -45,6 +52,7 @@ class SwingOracleChecks(unittest.TestCase):
             reference.check_long_value(365, "1000")
 
     def test_interrupted_rss_sampler_invalidates_workload(self):
+        """A failed RSS sample propagates out of the workload run."""
         sampled = Event()
 
         def failed_read(*args, **kwargs):
@@ -63,6 +71,7 @@ class SwingOracleChecks(unittest.TestCase):
             workload.workload_routes(None, None, None, None, 1, 90)
 
     def test_worker_rss_rejects_live_sample_failures_and_reaps_child(self):
+        """Invalid or lost live RSS samples raise and kill and reap the worker."""
         valid = subprocess.CompletedProcess(["ps"], 0, "200 R")
         failures = [
             subprocess.CompletedProcess(["ps"], 1, ""),
@@ -117,6 +126,7 @@ class SwingOracleChecks(unittest.TestCase):
                 self.assertEqual({}, process.wait.call_args.kwargs)
 
     def test_worker_rss_start_race_accepts_zero_until_the_worker_first_runs(self):
+        """Zero RSS is accepted only before a runnable worker first has pages."""
         # A started process has no resident pages until it runs: Linux reports it runnable (R) or waiting on its image (D).
         for state in ("R", "D"):
             with self.subTest(state=state):
@@ -156,6 +166,7 @@ class SwingOracleChecks(unittest.TestCase):
             run_preview.measure_worker(["worker"], None, {}, 1)
 
     def test_worker_rss_exit_race_requires_a_positive_sample_and_reaps(self):
+        """An exiting worker needs an earlier positive sample and is reaped."""
         # A vanished PID returns no match. A worker can lose its pages in exit before waitpid is ready.
         exit_readings = [(1, ""), (0, "0 ?E"), (0, "0 Z")]
         for first, (status, output) in product(([], [128, 256]), exit_readings):
@@ -188,6 +199,7 @@ class SwingOracleChecks(unittest.TestCase):
                 process.wait.assert_called_once()
 
     def test_ps_error_at_exit_is_not_a_vanished_pid(self):
+        """A `ps` error with stderr is rejected, not read as a vanished PID."""
         process = Mock(pid=123, returncode=0)
         reads = [
             subprocess.CompletedProcess(["ps"], 0, "128 R", ""),
@@ -205,6 +217,7 @@ class SwingOracleChecks(unittest.TestCase):
         process.wait.assert_called_once()
 
     def test_worker_rss_zero_runnable_sample_requires_confirmed_exit(self):
+        """A zero runnable sample counts only once the worker exit is confirmed."""
         # Linux can release the pages before ps observes the process's exit state.
         for state, values, exit_code in product(("R", "D"), ([], [128, 256]), (0, 9)):
             with self.subTest(state=state, values=values, exit_code=exit_code):
@@ -238,6 +251,7 @@ class SwingOracleChecks(unittest.TestCase):
                 process.wait.assert_called_once()
 
     def test_worker_rss_waits_briefly_for_exit_after_pages_are_released(self):
+        """Zero RSS while runnable waits up to a second for the worker to exit."""
         # ps can report zero while the kernel still reports the exiting child as runnable.
         for state, exit_code in product(("R", "D"), (0, 9)):
             with self.subTest(state=state, exit_code=exit_code):
@@ -276,6 +290,7 @@ class SwingOracleChecks(unittest.TestCase):
                 self.assertEqual([], reads)
 
     def test_worker_process_timeout_and_unsuccessful_exit_are_reaped(self):
+        """Timed-out workers are killed and failed exits raise; both are reaped."""
         process = Mock(pid=123, returncode=None)
         process.poll.return_value = None
         with (
@@ -299,6 +314,7 @@ class SwingOracleChecks(unittest.TestCase):
         process.wait.assert_called_once()
 
     def test_sample_error_reaps_a_real_owned_worker(self):
+        """A sampling error terminates and reaps a real child process."""
         process = subprocess.Popen(
             [sys.executable, "-c", "import time; time.sleep(10)"]
         )
@@ -316,15 +332,18 @@ class SwingOracleChecks(unittest.TestCase):
             process.wait()
 
     def test_zero_worker_rss_cannot_qualify(self):
+        """A zero worker RSS fails the host memory requirement."""
         with self.assertRaisesRegex(AssertionError, "price"):
             workload.require_host_memory(1, {"price": 0})
 
     def test_native_cancellation_duration_boundary(self):
+        """Cancellation passes at exactly one second and fails just beyond it."""
         self.assertEqual(1, workload.cancellation_elapsed(100, 101))
         with self.assertRaisesRegex(AssertionError, "cancellation"):
             workload.cancellation_elapsed(100, 101.001)
 
     def test_role_specific_host_rss_boundaries_in_kib(self):
+        """API and per-role worker RSS limits are enforced at their KiB bounds."""
         workload.require_host_memory(
             2_097_152, {"price": 1_048_576, "volatility": 1_048_576}
         )
@@ -336,6 +355,7 @@ class SwingOracleChecks(unittest.TestCase):
             )
 
     def test_direct_swing_preview_refuses_optimized_mode_before_checking(self):
+        """Swing check entry points refuse to run under `python -O`."""
         sentinel = [
             "--pg-bin",
             "/missing/synthetic",

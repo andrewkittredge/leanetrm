@@ -9,6 +9,7 @@ from tools.preview_fixture import catalogue_fixture, trading_fixture
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks explicit trading business dates and immutable command sources."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

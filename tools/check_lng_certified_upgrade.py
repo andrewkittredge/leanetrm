@@ -16,6 +16,7 @@ def run_checks(
     receipt: dict[str, Any],
     migrations: list[Path],
 ):
+    """Checks a populated LNG cargo survives the certified contract upgrade."""
     catalog = manifest["catalogId"]
     tables = [
         "lng_instruments",

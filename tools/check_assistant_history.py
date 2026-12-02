@@ -20,6 +20,8 @@ def run_checks(
     query: Callable[..., Any],
     stamp: str,
 ):
+    """Checks opt-in history search is owner-bound, retry-stable and authorized."""
+
     def search_preference(enabled: bool):
         saved = owner.call("settings/preferences")
         current = saved["current"]

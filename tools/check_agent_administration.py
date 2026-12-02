@@ -1,5 +1,8 @@
-"""Agent administration (docs/ai-assistant.md §5.1, §5.4, §7.5, §9): the agent permissions and the agent reader role,
-agents and their versions, and create, save, Publish and Retire through the API; owned synthetic preview only."""
+"""Agent administration (docs/ai-assistant.md §5.1, §5.4, §7.5, §9).
+
+The agent permissions and the agent reader role, agents and their versions, and create, save, Publish and Retire
+through the API; owned synthetic preview only.
+"""
 
 from __future__ import annotations
 
@@ -147,8 +150,11 @@ SAVE_0066 = (
 
 
 def check_read_limit_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0120 applies: it refuses a changed definition it replaces, or one whose privileges differ, and gives each version
-    saved before it the 5-second bound ToolRead put on every read, or its time per turn when that is less (D245)."""
+    """Before 0120 applies: it refuses a changed definition it replaces, or one whose privileges differ.
+
+    It gives each version saved before it the 5-second bound ToolRead put on every read, or its time per turn when
+    that is less (D245).
+    """
     replaced = (
         "assistant.start_turn(uuid,bytea)",
         "assistant.agent_version_state(uuid,integer)",
@@ -212,8 +218,11 @@ SAVE_0120 = (
 
 
 def check_history_window_upgrade(query: Callable[[str], Any], migration: str):
-    """Before 0121 applies: it refuses a changed definition it replaces, or one whose privileges differ, and gives each version
-    saved before it a window of 1,000 earlier turns, which sends every earlier turn of any conversation it has run (D249)."""
+    """Before 0121 applies: it refuses a changed definition it replaces, or one whose privileges differ.
+
+    It gives each version saved before it a window of 1,000 earlier turns, which sends every earlier turn of any
+    conversation it has run (D249).
+    """
     from tools.check_agent_turns import ASK
 
     replaced = (ASK, "assistant.agent_version_state(uuid,integer)", SAVE_0120)

@@ -13,6 +13,7 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Records corrected and final settlements, then runs the native margin check."""
     catalog = manifest["catalogId"]
     host = query("SHOW unix_socket_directories;")
     assert Path(host).resolve().name.startswith("oetrm-ref-")

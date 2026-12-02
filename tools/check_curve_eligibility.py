@@ -16,6 +16,7 @@ FINAL = identity("7", 8800001)
 
 
 def prepare(reference: str, market, manifest: dict[str, Any]):
+    """Moves the February expiry earlier, freezes its final and adds frames."""
     old = (
         "'test_gas_202102','last_trading','known','2021-01-28','2021-01-28 15:30:00+00'"
     )
@@ -61,6 +62,8 @@ def prepare(reference: str, market, manifest: dict[str, Any]):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Runs the expired-future live capture and empty-curve checks."""
+
     def client(profile: str):
         value = PreviewClient(url)
         value.bootstrap()

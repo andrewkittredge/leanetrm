@@ -12,6 +12,7 @@ from uuid import uuid4
 
 @contextmanager
 def control(query: Callable[..., Any], manifest: dict[str, Any], directory: Path):
+    """Yields a nonce; revokes and restores the trader's gas permission on request."""
     assert directory.name.startswith("oetrm-ref-")
     request = directory / "operator-authority-request.json"
     response = directory / "operator-authority-response.json"

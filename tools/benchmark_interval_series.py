@@ -4,7 +4,8 @@ An editor drives the same authorized HTTP routes as the Interval series screen; 
 (about 1.2 MB) exceed the default 32 KiB request limit and fit the revise route's 8 MiB limit. Every
 step checks its own interval counts and values, and a refusal, timeout or wrong count fails the run
 naming the workload and step. The report is a dictionary of measurements; the launcher prints it as
-JSON (docs/implementation.md, "Audited interval series")."""
+JSON (docs/implementation.md, "Audited interval series").
+"""
 
 from __future__ import annotations
 
@@ -69,6 +70,7 @@ SERIES_START = midnight_eastern(2027)
 
 
 def instant(at: datetime):
+    """An instant as the API takes it, in UTC with a `Z` suffix."""
     return at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -78,6 +80,7 @@ def stored(at):
 
 
 def require(condition, message: str):
+    """Raises `RuntimeError` with `message` unless `condition` holds."""
     if not condition:
         raise RuntimeError(message)
 
@@ -88,6 +91,7 @@ def cycle_value(index: int, shift: int = 0):
 
 
 def corrected_value(index: int):
+    """The value the correction writes: the cycle value with a 5 appended."""
     return cycle_value(index) + "5"
 
 
@@ -120,8 +124,10 @@ def verify_values(
     revision_at: Callable[[Any], Any],
     shift: int,
 ):
-    """Rows must be exactly the cycling values of `count` consecutive intervals from `first`, each from the revision
-    `revision_at` names for its start."""
+    """Rows must be exactly the cycling values of `count` consecutive intervals from `first`.
+
+    Each comes from the revision `revision_at` names for its start.
+    """
     require(
         len(rows) == count, f"{label}: read {len(rows)} intervals, expected {count}"
     )
@@ -141,6 +147,7 @@ def verify_values(
 
 
 def revision(series, expected: int, first: datetime, values: list, reason: str):
+    """A revise request writing `values` from `first` over revision `expected`."""
     return {
         "requestId": str(uuid4()),
         "seriesId": series,
@@ -173,6 +180,7 @@ def storage(query: Callable[..., Any]):
 
 
 def window(client: PreviewClient, name: str, series, first, span, label: str):
+    """A read request for `span` from `first`, pinned to a fresh cutoff."""
     # Each read pins a fresh certified cutoff, as the screen does on every catalog load.
     _, catalog = timed(
         f"{name}: fetch the cutoff for {label}", lambda: client.call("interval-series")
@@ -277,6 +285,7 @@ def run_workload(
     workload: dict[str, Any],
     imports,
 ):
+    """Imports, reads, corrects and audits one workload; returns its report."""
     name, minutes = workload["name"], workload["minutes"]
     step = timedelta(minutes=minutes)
     offset = (WINDOW_START - SERIES_START) // step
@@ -415,8 +424,10 @@ def run_rewrites(
     workload: dict[str, Any],
     imports,
 ):
-    """Successive full rewrites of one series, each timed, then one 366-day read of the last: the read and every later
-    write meet as many stored revisions per interval as there were rewrites."""
+    """Successive full rewrites of one series, each timed, then one 366-day read of the last.
+
+    The read and every later write meet as many stored revisions per interval as there were rewrites.
+    """
     name, step = workload["name"], timedelta(minutes=workload["minutes"])
     _, (table_before, index_before) = timed(
         f"{name}: measure storage before", lambda: storage(query)
@@ -465,6 +476,7 @@ def api_resident_bytes(pid: int):
 
 
 def environment(query: Callable[..., Any], dotnet):
+    """The database, SDK, hardware and topology the benchmark ran on."""
     sdk = subprocess.run(
         [str(dotnet), "--version"],
         cwd=ROOT,

@@ -36,6 +36,7 @@ class ProcessRssSampler:
     """
 
     def __init__(self, pid: int | None, interval_seconds: float = 0.1, read=None):
+        """Store the process, interval and reader and prepare the thread."""
         from tools.benchmark_interval_series import api_resident_bytes
 
         self.pid, self.interval = pid, interval_seconds
@@ -57,12 +58,14 @@ class ProcessRssSampler:
             self._sample()
 
     def __enter__(self):
+        """Take a boundary sample and start background sampling."""
         self.started = time.perf_counter()
         self._sample()
         self.thread.start()
         return self
 
     def __exit__(self, *_):
+        """Stop sampling and take a final sample unless the thread is stuck."""
         self.stop.set()
         # The production reader itself has a ten-second subprocess deadline.
         # A stuck sampler must not prevent the measured failure being reported.
@@ -74,6 +77,7 @@ class ProcessRssSampler:
         self.ended = time.perf_counter()
 
     def report(self):
+        """Summarize sample count, gaps, peak and completion RSS and errors."""
         gaps = [b[0] - a[0] for a, b in zip(self.samples, self.samples[1:])]
         return {
             "status": "sampled" if self.samples and not self.errors else "incomplete",
@@ -129,10 +133,12 @@ def api_artifacts(pid: int | None):
 
 
 def instant(value: datetime):
+    """Format a datetime as a UTC ISO instant with a `Z` suffix."""
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def midnight(day: str, zone: str):
+    """Return local midnight of `day` in `zone` as a UTC datetime."""
     return datetime.fromisoformat(day).replace(tzinfo=ZoneInfo(zone)).astimezone(UTC)
 
 
@@ -167,6 +173,7 @@ def terms(
     last: str = "2031-12-01",
     five: bool = True,
 ):
+    """Build PPA profile terms for a workload, optionally with five Sides."""
     from tools.check_ppa_bookings_http import profile_terms
 
     result = profile_terms(manifest)
@@ -218,7 +225,10 @@ def terms(
 
 
 class HttpFixture:
+    """Trader and editor preview clients for the PPA HTTP workloads."""
+
     def __init__(self, url: str, manifest: dict[str, Any], frame):
+        """Open trader and editor sessions and select a non-PPA frame."""
         self.manifest, self.frame, self.heads = manifest, frame, {}
         self.client = PreviewClient(url)
         self.client.bootstrap()
@@ -233,9 +243,11 @@ class HttpFixture:
         self.editor.bootstrap()
 
     def cutoff(self):
+        """Return the current interval-series knowledge cutoff."""
         return self.client.call("interval-series")["knownAt"]
 
     def revise(self, series, first: str, values: list[Any]):
+        """Revise one interval-series segment and track its head revision."""
         body = {
             "requestId": str(uuid4()),
             "seriesId": series,
@@ -252,6 +264,7 @@ class HttpFixture:
         return result
 
     def load(self, minutes: int, first: str, last: str):
+        """Upload shape and forecast inputs in chunks; return the count."""
         fixture = self.manifest["ppaBookings"]["workloads"][str(minutes)]
         start, end = midnight(first, fixture["zone"]), midnight(last, fixture["zone"])
         step = timedelta(minutes=minutes)
@@ -279,6 +292,7 @@ class HttpFixture:
         expected: int = 200,
         **changes,
     ):
+        """Request a PPA preview for draft terms, trades or books."""
         body = {
             "snapshotId": frame or self.frame,
             "definitionRevisionId": selected_terms["definitionRevisionId"],
@@ -306,6 +320,7 @@ class HttpFixture:
         book: str | None = None,
         quantity: str = "80",
     ):
+        """Build a new PPA booking request body for the given coverage."""
         if book is None:
             book = "d1000000-0000-0000-0000-000000000002"
         body = {
@@ -333,6 +348,7 @@ class HttpFixture:
         book: str | None = None,
         quantity: str = "80",
     ):
+        """Book PPA terms once; return the outcome and request body."""
         body = self.booking_request(selected_terms, first, last, book, quantity)
         return self.client.call("ppa/book", body), body
 
@@ -448,6 +464,7 @@ def retained_storage(query: Callable[[Any], Any]):
 
 
 def storage_delta(before: dict[str, dict[str, int]], after: dict[str, dict[str, int]]):
+    """Return per-table metric differences between two storage readings."""
     return {
         table: {metric: values[metric] - before[table][metric] for metric in values}
         for table, values in after.items()
@@ -457,6 +474,7 @@ def storage_delta(before: dict[str, dict[str, int]], after: dict[str, dict[str, 
 def run_benchmark(
     fixture: HttpFixture, query: Callable[..., Any], api_pid: int | None, dotnet
 ):
+    """Run the reuse check and timed hourly and quarter-hour PPA workloads."""
     from tools.benchmark_interval_series import environment
 
     metadata = environment(query, dotnet)

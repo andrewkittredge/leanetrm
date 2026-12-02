@@ -19,6 +19,7 @@ def run_checks(
     client: PreviewClient | None = None,
     administrator=None,
 ):
+    """Checks booking facts are server-set, replayed exactly and immutable."""
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

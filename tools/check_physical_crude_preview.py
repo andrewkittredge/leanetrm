@@ -12,6 +12,7 @@ from tools.preview_fixture import trade_booking
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Books fixed-volume crude over HTTP and checks volume, signs and authority."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

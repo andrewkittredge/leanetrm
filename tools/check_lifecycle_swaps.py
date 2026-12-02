@@ -31,6 +31,7 @@ from tools.synthetic_side_calendars import all_dates_policy, side_calendar_polic
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Runs action upgrade checks and guards the swap task source migration."""
     action_upgrade_checks(query, migration)
     if migration.name != "0289_lifecycle_swap_task_sources.sql":
         return
@@ -68,6 +69,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def fixture(root: Path):
+    """Returns the preview fixture with fixing frames included."""
     return baseline(root, fixing_frames=True)
 
 
@@ -94,6 +96,7 @@ def checks(
     ]
     | None = None,
 ):
+    """Checks swap lifecycle settings, snapshots, status receipts and reversals."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
@@ -785,6 +788,7 @@ def scheduled_checks(
     policy: dict[str, int | str],
     snapshot: str,
 ):
+    """Checks scheduled swap determination and refusal of incomplete task sources."""
     catalog = manifest["catalogId"]
 
     def lit(value: dict[str, Any] | list):

@@ -32,6 +32,7 @@ def run_checks(
     environment: dict[str, str],
     tracker: FakeIssueTracker,
 ):
+    """Runs the page operation, approval and page guidance checks."""
     passed = 0
 
     def check(name: str, condition: bool):

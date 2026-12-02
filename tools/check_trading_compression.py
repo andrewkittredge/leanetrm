@@ -189,6 +189,7 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
+    """Check encoded trading responses, then that gzip confers no viewer authority."""
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
     data = c.call("workspace")

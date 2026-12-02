@@ -10,6 +10,7 @@ from tools.native_read_transport import select_owned_inputs
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: str):
+    """Checks the upgrade guard refuses each change to the axis helper."""
     guard = migration[
         : migration.index("CREATE OR REPLACE FUNCTION risk.axis_commands")
     ]
@@ -39,6 +40,7 @@ def upgrade_checks(query: Callable[[str], Any], migration: str):
 
 
 def admission_checks(query: Callable[..., Any], manifest: dict[str, Any], job_id):
+    """Checks native admission refuses invalid simulation inputs of a saved job."""
     row = json.loads(
         query(
             f"SELECT jsonb_build_object('request',request,'frame',frame,'context',context_id,'revision',revision_id,'at',valuation_at,'input',jsonb_build_object('id',context_id,'effective_on',input_business_on,'known_at',input_known_at,'system_id',input_system_id,'timeline',input_timeline)) FROM risk.jobs WHERE id='{job_id}';"

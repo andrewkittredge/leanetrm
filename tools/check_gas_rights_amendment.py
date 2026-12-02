@@ -1,7 +1,8 @@
 """Exercise and daily quantity rights carry across a running gas amendment (D500).
 
 Each binding keeps the swing days and exercise groups its coverage holds and records elections only for them. Its value
-is that of a separately booked twin with the same terms over only its days."""
+is that of a separately booked twin with the same terms over only its days.
+"""
 
 from __future__ import annotations
 
@@ -30,16 +31,21 @@ def restate(draft, day: str, price: str | None = None):
 
 
 class Trades:
+    """A trader's gas booking, amendment and valuation calls in one context."""
+
     def __init__(self, client: PreviewClient, context: dict[str, Any]):
+        """Stores the client, its trading context and the shared valuation context."""
         self.c, self.context = client, context
         self.shared = {**context, "convention": "trading_workspace_v1"}
 
     def book(self, body: dict[str, Any]):
+        """Books a gas composition under a new operation id."""
         return self.c.call(
             "gas/composition/book", {**body, "operationId": str(uuid4())}
         )
 
     def ticket(self, trade, binding, revision: int):
+        """The ticket of a trade's binding at a revision."""
         return self.c.call(
             "tickets/trade",
             {
@@ -57,6 +63,7 @@ class Trades:
         price: str | None = None,
         reason: str = "Synthetic terms from a gas day forward",
     ):
+        """The running amendment of revision 1 restating its terms from `effective`."""
         ticket = self.ticket(saved["tradeId"], saved["instrumentId"], 1)
         return {
             "context": self.context,
@@ -71,15 +78,18 @@ class Trades:
         }
 
     def amend(self, request: dict[str, Any], expected: int = 200):
+        """Submits an amendment under a new operation id, expecting a status."""
         return self.c.call(
             "tickets/amend", {**request, "operationId": str(uuid4())}, expected=expected
         )
 
     def refused(self, request: dict[str, int | str], code: str):
+        """Asserts an amendment is refused with `code`."""
         got = self.amend(request, expected=422)
         assert got["code"] == code, (code, got)
 
     def holding(self, trade, binding, revision: int):
+        """A binding's physical gas holding at a revision, as its position reports it."""
         return self.c.call(
             "trading/position",
             {
@@ -92,6 +102,7 @@ class Trades:
         )["holding"]
 
     def value(self, trade, binding, revision: int):
+        """The present value of a binding's physical gas holding at a revision."""
         holding = self.holding(trade, binding, revision)
         assert holding["presentValue"] is not None, holding
         return Fraction(holding["presentValue"])
@@ -404,8 +415,11 @@ def split_checks(
     context,
     run_worker: Callable[[], None],
 ):
-    """D503: a January coupled by per-period totals and a changed-day count is cut at 16 January. The amendment states each
-    binding's own limits for it; each binding then elects and is valued under them, as its twin booked with those limits."""
+    """D503: a January coupled by per-period totals and a changed-day count is cut at 16 January.
+
+    The amendment states each binding's own limits for it; each binding then elects and is valued under them, as its
+    twin booked with those limits.
+    """
 
     def coupled(first: str, last: str, price: str = "3", **limits):
         return coupled_january(base, first, last, price, **limits)
@@ -625,10 +639,12 @@ def shared_checks(
     run_worker: Callable[[], None],
     query,
 ):
-    """D508: a January coupled by per-period totals and a changed-day count is cut at 16 January and kept as one budget
-    across both bindings. The shared right is valued once over every January day, as an uncut twin is, and each binding is
-    attributed the share of that value its gas days bear to January's 31, in base, up and down risk alike. Elections on
-    either binding draw on the one budget."""
+    """D508: a coupled January cut at 16 January is kept as one budget across both bindings.
+
+    The January is coupled by per-period totals and a changed-day count. The shared right is valued once over every
+    January day, as an uncut twin is, and each binding is attributed the share of that value its gas days bear to
+    January's 31, in base, up and down risk alike. Elections on either binding draw on the one budget.
+    """
 
     def refused(request: dict[str, Any], code: str, field: str | None = None):
         got = t.amend(request, expected=422)
@@ -829,8 +845,11 @@ def shared_checks(
 def volatile_checks(
     c: PreviewClient, t: Trades, base, context, run_worker: Callable[[], None]
 ):
-    """D508 with a nonzero January volatility, so the joint lattice prices the optionality of every binding's open days:
-    each binding is worth exactly its days' share of an uncut twin, and the two add up to the twin in base, up and down."""
+    """D508 with a nonzero January volatility, so the joint lattice prices every binding's open days.
+
+    Each binding is worth exactly its days' share of an uncut twin, and the two add up to the twin in base, up and
+    down.
+    """
     writer = PreviewClient(c.url)
     writer.bootstrap()
     writer.call("profile", {"profile": "editor"})
@@ -911,8 +930,11 @@ def blocked_checks(
     ids: Callable[..., Any],
     run_worker: Callable[[], None],
 ):
-    """A shared January is unassessed on every binding once one of its days misses its deadline, as an uncut January is: at
-    the 31 January frame the kept binding, whose own days are all elected, counts no value and reports unassessed days."""
+    """A shared January is unassessed on every binding once one of its days misses its deadline, as an uncut one is.
+
+    At the 31 January frame the kept binding, whose own days are all elected, counts no value and reports unassessed
+    days.
+    """
     from tools.preview_client import initial_frame
 
     late = {
@@ -993,9 +1015,12 @@ def blocked_checks(
 
 
 def shared_review_checks(c: PreviewClient, t: Trades, base, query):
-    """D508 edges: a shared January cut again stays shared across three bindings; a period divided by statements is not
-    shared later; a successor sharing the budget restates the right over the rest of the period; a new booking and a term
-    extension refuse as for a split."""
+    """D508 edges: later cuts, earlier statements, the successor's restatement and refusals shared with a split.
+
+    A shared January cut again stays shared across three bindings; a period divided by statements is not shared
+    later; a successor sharing the budget restates the right over the rest of the period; a new booking and a term
+    extension refuse as for a split.
+    """
 
     def refused(request: dict[str, Any], code: str, field: str | None = None):
         got = t.amend(request, expected=422)
@@ -1169,8 +1194,10 @@ def shared_review_checks(c: PreviewClient, t: Trades, base, query):
 def native_amendment(
     booked: dict[str, Any], saved: dict[str, Any], effective: str = "2021-01-16"
 ):
-    """The terms of a running amendment of a booked coupled January from the effective day, sharing the cut January, as
-    the native gas preview reads them."""
+    """The terms of a running amendment of a booked coupled January, as the native gas preview reads them.
+
+    The amendment runs from the effective day and shares the cut January.
+    """
     return {
         **booked,
         "operationId": str(uuid4()),
@@ -1189,8 +1216,11 @@ def native_amendment(
 
 
 def restatement_input_checks(t: Trades, base, held: dict[str, Any], query):
-    """D508: the restatement check refuses by the field that differs, and leaves a malformed swing quantity to the
-    right's own refusal, which an amendment gets alike with or without a shared budget."""
+    """D508: the restatement check refuses by the field that differs.
+
+    It leaves a malformed swing quantity to the right's own refusal, which an amendment gets alike with or without a
+    shared budget.
+    """
 
     def code(route: str, body: dict[str, Any]):
         got = t.c.call(route, {**body, "operationId": str(uuid4())}, expected=422)
@@ -1370,8 +1400,10 @@ def risk_positions(c: PreviewClient, context, run_worker: Callable[[], None], *t
 
 
 def split_review_checks(c: PreviewClient, t: Trades, base):
-    """D503 edges: re-amendments, the chain of periods in question, a share no completion can meet and statements on a
-    new booking."""
+    """D503 edges: re-amendments and the chain of periods in question.
+
+    The edges also cover a share no completion can meet and statements on a new booking.
+    """
 
     def refused(
         request: dict[str, dict[str, str | None]], code: str, field: str | None = None
@@ -1460,9 +1492,11 @@ def reamendment_checks(
     split: Callable[..., dict[str, dict[str, str | None]]],
     first_share: dict[str, str],
 ):
-    """A second amendment from the same 16 January drops the first successor before it starts. The kept binding keeps its
-    share; the new successor starts inside the cut January and states its own first period. One from 20 January cuts the
-    first successor's January, whose own stated limits it divides."""
+    """A second amendment from the same 16 January drops the first successor before it starts.
+
+    The kept binding keeps its share; the new successor starts inside the cut January and states its own first period.
+    One from 20 January cuts the first successor's January, whose own stated limits it divides.
+    """
 
     def refused(request: dict[str, Any], code: str, field: str | None = None):
         got = t.amend(request, expected=422)
@@ -1555,9 +1589,12 @@ def reamendment_checks(
 
 
 class Chain:
-    """D503 across a chain of amendments: wherever the right already governs days of a coupled January before the effective
-    day, on any binding of the head revision, a successor whose swing source starts inside January states its own first
-    period; only a binding cut now states a share, and no pro rata total is suggested from a share already stated."""
+    """D503 across a chain of amendments.
+
+    Wherever the right already governs days of a coupled January before the effective day, on any binding of the head
+    revision, a successor whose swing source starts inside January states its own first period. Only a binding cut now
+    states a share, and no pro rata total is suggested from a share already stated.
+    """
 
     kept_share: ClassVar[dict] = {
         "totalMinimum": "14000",
@@ -1571,6 +1608,7 @@ class Chain:
     }
 
     def __init__(self, t: Trades, base):
+        """Stores the trade calls and the base terms each check books from."""
         self.t, self.base = t, base
 
     @staticmethod
@@ -1580,12 +1618,14 @@ class Chain:
         first: dict[str, Any] | None = None,
         period: str = "2021-01-01",
     ):
+        """The request with an explicit swing split into kept and successor shares."""
         return {
             **request,
             "swingSplit": {"periodFrom": period, "kept": kept, "successor": first},
         }
 
     def refused(self, request: dict[str, Any], code: str, field: str | None = None):
+        """Asserts an amendment is refused with `code` and, if given, `field`."""
         got = self.t.amend(request, expected=422)
         assert (got["code"], got.get("field") if field else None) == (code, field), (
             code,
@@ -1594,6 +1634,7 @@ class Chain:
         )
 
     def again(self, saved: dict[str, Any], binding, revision: int, day: str):
+        """A later running amendment of a binding's revision from `day` at 3.1."""
         ticket = self.t.ticket(saved["tradeId"], binding, revision)
         return {
             "context": self.t.context,
@@ -1608,6 +1649,7 @@ class Chain:
         }
 
     def periods(self, saved: dict[str, Any], binding, revision: int):
+        """A binding revision's swing periods with their applied limits and counts."""
         return [
             (
                 p["from"],
@@ -1677,8 +1719,10 @@ class Chain:
         self.restated_from_20th(saved, first, "late source")
 
     def before_first_cut(self):
-        """From 10 January the kept share is cut now, measured against the whole January, and divided by statement alone:
-        a stated share has no pro rata base."""
+        """From 10 January the kept share is cut now, measured against the whole January.
+
+        It is divided by statement alone: a stated share has no pro rata base.
+        """
         t = self.t
         saved = t.book(coupled_january(self.base))
         first = t.amend(
@@ -1803,9 +1847,11 @@ class Chain:
         )
 
     def after_named_period(self):
-        """A January term is cut at 10 January; its successor's monthly right is on a source from 10 to 24 January. From 20
-        January that successor's January is cut now and named, but the term runs on to 31 January: a new successor whose
-        source starts on 27 January, after the named period, still states its own first period."""
+        """A January term is cut at 10 January; its successor's monthly right is on a source from 10 to 24 January.
+
+        From 20 January that successor's January is cut now and named, but the term runs on to 31 January: a new
+        successor whose source starts on 27 January, after the named period, still states its own first period.
+        """
         t = self.t
         term = coupled_january(self.base)
         term["swingRights"][0]["limitPeriod"] = "term"
@@ -1871,13 +1917,17 @@ class Chain:
                     side["values"][name] = "2021-02-15"
 
     def term(self):
+        """Books the coupled January with its limits over the whole term."""
         term = coupled_january(self.base)
         term["swingRights"][0]["limitPeriod"] = "term"
         return self.t.book(term)
 
     def other_days(self):
-        """A successor whose swing source holds 16 to 24 January of a January cut at 16 January states its own first
-        period, which is not the rest of January: only the kept share is suggested, and the answer says why."""
+        """A successor whose swing source holds 16 to 24 January states its own first period.
+
+        The January is cut at 16 January, and the successor's first period is not the rest of January. Only the kept
+        share is suggested, and the answer says why.
+        """
         request = self.t.amendment(
             self.t.book(coupled_january(self.base)), "2021-01-16"
         )
@@ -1919,8 +1969,11 @@ class Chain:
         )
 
     def reshaped(self):
-        """A successor restating the right for its whole term states its share in its own term limits and has no first
-        period to fill: only the kept share is suggested, and nothing is said of a successor share."""
+        """A successor restating the right for its whole term has no first period to fill.
+
+        It states its share in its own term limits. Only the kept share is suggested, and nothing is said of a successor
+        share.
+        """
         request = self.t.amendment(
             self.t.book(coupled_january(self.base)), "2021-01-16"
         )
@@ -1941,8 +1994,11 @@ class Chain:
         assert got == ([], None, None, True), (got, described)
 
     def term_cut(self):
-        """A term right cut at 16 January: the successor's term limits state its share, so it has no first period to fill
-        and no successor share is suggested. Extending past the term's last day refuses."""
+        """A term right cut at 16 January.
+
+        The successor's term limits state its share, so it has no first period to fill and no successor share is
+        suggested. Extending past the term's last day refuses.
+        """
         t = self.t
         held = self.term()
         request = t.amendment(held, "2021-01-16")
@@ -1980,8 +2036,11 @@ class Chain:
         ], periods
 
     def extension_after_earlier_cut(self):
-        """A term an earlier amendment already cut at 16 January keeps its share. A second amendment from that day, whose
-        swing source runs past 31 January, refuses in the read and the amendment, naming the term's last day."""
+        """A term an earlier amendment already cut at 16 January keeps its share.
+
+        A second amendment from that day, whose swing source runs past 31 January, refuses in the read and the
+        amendment, naming the term's last day.
+        """
         t = self.t
         saved = self.term()
         request = t.amendment(saved, "2021-01-16")
@@ -2004,9 +2063,12 @@ class Chain:
         ), got
 
     def month_end_in_question(self):
-        """A monthly right whose swing source ends on 24 January is cut at 20 January: its January in question ends on the
-        24th, the binding's last swing day of that month. A successor's monthly right on a new side from 27 January
-        governs days the original never did and holds its own January limits, with no statement."""
+        """A monthly right whose swing source ends on 24 January is cut at 20 January.
+
+        Its January in question ends on the 24th, the binding's last swing day of that month. A successor's monthly
+        right on a new side from 27 January governs days the original never did and holds its own January limits, with
+        no statement.
+        """
         t = self.t
         saved = t.book(
             coupled_january(
@@ -2073,6 +2135,7 @@ class Chain:
         ), refusal
 
     def run(self):
+        """Runs each chain check in turn."""
         for check in (
             self.dropped_right,
             self.late_source,
@@ -2093,6 +2156,7 @@ class Chain:
 
 
 def split_text(expected: dict[str, tuple]):
+    """The expected kept and successor shares of each limit, as prose."""
     return ", ".join(
         f"{key} {kept} kept and {successor} successor"
         for key, (kept, successor) in expected.items()

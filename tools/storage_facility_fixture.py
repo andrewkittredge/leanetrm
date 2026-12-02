@@ -14,11 +14,15 @@ from tools.preview_fixture import catalogue_fixture, trading_fixture
 
 
 def literal(value: dict[str, Any] | str | None):
+    """Encodes a value as a quoted SQL `jsonb` literal."""
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 class StorageFacilityFixture:
+    """Owned synthetic storage facility commands, reads and source."""
+
     def __init__(self, query: Callable[..., Any], manifest: dict[str, Any]):
+        """Seeds trading fixtures and facility grants and selects two gas points."""
         self.query, self.manifest = query, manifest
         self.catalog = manifest["catalogId"]
         self.at = "2021-01-15T16:00:00Z"
@@ -44,6 +48,7 @@ class StorageFacilityFixture:
         self.point = self.points[0]
 
     def capture(self, *, day: str | None = None, cutoff: str | None = None):
+        """Captures an operation context for `day` with an optional cutoff."""
         cut = "NULL" if cutoff is None else "'" + cutoff + "'"
         return runtime_query(
             self.query,
@@ -52,6 +57,7 @@ class StorageFacilityFixture:
         )
 
     def call(self, sql: str, *, context=None, profile: str = "trader"):
+        """Runs `sql` as a runtime profile in captured market and trading contexts."""
         return runtime_query(
             self.query,
             self.manifest,
@@ -69,6 +75,7 @@ class StorageFacilityFixture:
         *,
         context=None,
     ):
+        """Records a storage facility command under a captured context."""
         effective = effective or self.at
         selected = context or self.capture(day=effective[:10])
         return json.loads(
@@ -81,6 +88,7 @@ class StorageFacilityFixture:
         )
 
     def read(self, facility: str, context=None):
+        """Reads a storage facility's facts under a captured context."""
         return json.loads(
             self.call(
                 f"SELECT security.read_storage_facility('{self.catalog}','{facility}')::text;",

@@ -12,10 +12,12 @@ from tools.gas_read_final_authority import checks as read_checks
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Configures the loan quantity fixture and runs the final read checks."""
     read_checks(query, manifest, configure(query, manifest))
 
 
 def upgrade(query: Callable[..., Any], migration):
+    """Runs the loan, owned-fact and read-deadline upgrade checks."""
     loan_upgrade(query, migration)
     fact_upgrade(query, migration)
     read_upgrade(query, migration)

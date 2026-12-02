@@ -12,6 +12,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Configures a point pricing curve and checks bookings retain its selection."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

@@ -8,6 +8,7 @@ from uuid import uuid4
 
 
 def checks(query: Callable[..., Any], call: Callable[..., Any], state, manifest):
+    """Checks a fee-only account after full principal retirement; returns its case."""
     catalog, account = manifest["catalogId"], state["account"]
     at = "2020-12-21T16:00:00Z"
 

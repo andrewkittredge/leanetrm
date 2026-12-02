@@ -21,6 +21,7 @@ REPOSITORY = "sample/pilot"
 
 
 def digest(data: bytes):
+    """Returns the SHA-256 hex digest of `data`."""
     return hashlib.sha256(data).hexdigest()
 
 
@@ -34,6 +35,7 @@ def applied(memory: float | str, cpus: float | str, pids: float | str):
 
 
 def archive(path: Path, entries: list[Any]):
+    """Writes `entries` to a gzip tar at `path`; string values become symlinks."""
     with tarfile.open(path, "w:gz", format=tarfile.USTAR_FORMAT) as output:
         for name, value in entries:
             item = tarfile.TarInfo(name)
@@ -47,6 +49,7 @@ def archive(path: Path, entries: list[Any]):
 
 
 def release_entries(migration_count: int = 1):
+    """Synthetic release bundle entries led by their matching manifest."""
     files = {
         "compose.yaml": b"name: synthetic\n",
         "LICENSE": b"Synthetic fixture\n",
@@ -73,20 +76,26 @@ def release_entries(migration_count: int = 1):
 
 
 class BundleChecks(unittest.TestCase):
+    """Release bundle unpacking, hashing and expansion limits."""
+
     def setUp(self):
+        """Creates a temporary root with artifact and destination paths."""
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
         self.artifact = self.root / "release.tar.gz"
         self.destination = self.root / "unpacked"
 
     def tearDown(self):
+        """Removes the temporary root."""
         self.directory.cleanup()
 
     def unpack(self, entries: list[tuple[str, bytes]]):
+        """Archives `entries` and unpacks them for the expected source and run."""
         archive(self.artifact, entries)
         return bundle.unpack(self.artifact, self.destination, REPOSITORY, COMMIT, 17, 1)
 
     def test_complete_bundle_retains_exact_commit_and_bytes(self):
+        """A complete bundle unpacks with its exact commit and image bytes."""
         manifest = self.unpack(release_entries())
         self.assertEqual(manifest["commit"], COMMIT)
         self.assertEqual(
@@ -94,6 +103,7 @@ class BundleChecks(unittest.TestCase):
         )
 
     def test_bundle_with_current_migration_inventory_is_admitted(self):
+        """A bundle carrying every current migration unpacks byte for byte."""
         migrations = list(
             (Path(__file__).resolve().parents[1] / "db/migrations").glob("*.sql")
         )
@@ -104,6 +114,7 @@ class BundleChecks(unittest.TestCase):
             self.assertEqual((self.destination / name).read_bytes(), value)
 
     def test_512_regular_files_are_admitted(self):
+        """A bundle of exactly 512 regular files unpacks in full."""
         entries = release_entries(migration_count=507)
         self.assertEqual(len(entries), 512)
         self.unpack(entries)
@@ -112,6 +123,7 @@ class BundleChecks(unittest.TestCase):
         )
 
     def test_513th_regular_file_is_refused_before_its_body_is_written(self):
+        """The 513th file is refused before any of its bytes are written."""
         entries = release_entries(migration_count=508)
         self.assertEqual(len(entries), 513)
         with self.assertRaisesRegex(bundle.ReleaseError, "expansion limit"):
@@ -122,6 +134,7 @@ class BundleChecks(unittest.TestCase):
         )
 
     def test_rejects_traversal_links_duplicates_and_unlisted_files(self):
+        """Traversal paths, links, duplicates and unlisted files are refused."""
         for extra in [
             ("../escape", b"x"),
             ("/escape", b"x"),
@@ -139,6 +152,7 @@ class BundleChecks(unittest.TestCase):
                 self.assertFalse((Path(temp) / "escape").exists())
 
     def test_rejects_changed_content(self):
+        """A file whose bytes differ from the manifest hash is refused."""
         entries = [
             (name, b"changed" if name == "image.tar" else value)
             for name, value in release_entries()
@@ -147,6 +161,7 @@ class BundleChecks(unittest.TestCase):
             self.unpack(entries)
 
     def test_rejects_wrong_source_and_run(self):
+        """A manifest naming another repository, commit or run is refused."""
         for field, value in [
             ("repository", "other/pilot"),
             ("commit", "c" * 40),
@@ -166,6 +181,7 @@ class BundleChecks(unittest.TestCase):
                     )
 
     def test_new_or_modified_migration_requires_operator(self):
+        """New or changed migrations or configuration require the operator."""
         manifest = self.unpack(release_entries())
         baseline = [
             {"name": "0001_baseline.sql", "sha256": digest(b"BEGIN; COMMIT;\n")}
@@ -180,6 +196,7 @@ class BundleChecks(unittest.TestCase):
             bundle.require_baseline(manifest, baseline, "0" * 64)
 
     def test_expansion_is_bounded_before_writing_large_entry(self):
+        """An entry over the byte limit is refused before it is written."""
         archive(self.artifact, [("image.tar", b"x" * 4096)])
         with self.assertRaisesRegex(bundle.ReleaseError, "limit"):
             bundle.unpack(
@@ -194,6 +211,7 @@ class BundleChecks(unittest.TestCase):
         self.assertFalse((self.destination / "image.tar").exists())
 
     def test_docker_archive_rejects_foreign_tags_and_privileged_runtime(self):
+        """The image archive is refused with a foreign tag or a root user."""
         config = {
             "architecture": "amd64",
             "os": "linux",
@@ -244,7 +262,10 @@ class BundleChecks(unittest.TestCase):
 
 
 class AdmissionChecks(unittest.TestCase):
+    """Deployment admission rules, failure journaling and schema fingerprints."""
+
     def test_only_successful_push_of_exact_master_is_admitted(self):
+        """Only a successful CI push of the exact master commit is admitted."""
         run = {
             "id": 17,
             "run_attempt": 1,
@@ -275,6 +296,7 @@ class AdmissionChecks(unittest.TestCase):
                 )
 
     def test_failed_candidate_is_quarantined_and_interrupted_switch_blocks(self):
+        """Current and quarantined commits are skipped; interrupted phases block."""
         self.assertEqual(
             deploy.next_action({"activeCommit": COMMIT}, COMMIT), "current"
         )
@@ -290,6 +312,7 @@ class AdmissionChecks(unittest.TestCase):
         self.assertEqual(deploy.next_action({"phase": "idle"}, COMMIT), "discover")
 
     def test_attestation_verification_binds_workflow_ref_source_and_hosted_runner(self):
+        """The attestation check pins workflow, ref, digest and hosted runners."""
         command = deploy.attestation_command(
             "/usr/bin/gh",
             Path("/tmp/owned"),
@@ -314,6 +337,7 @@ class AdmissionChecks(unittest.TestCase):
         self.assertEqual(command[command.index("--source-digest") + 1], COMMIT)
 
     def test_a_failure_journals_only_its_classification(self):
+        """A failure line names only the error class, never its message."""
         # Provider and database output, cookies and private configuration stay out of the journal.
         for error in [
             deploy.InfrastructureError("private detail"),
@@ -329,6 +353,8 @@ class AdmissionChecks(unittest.TestCase):
     def test_schema_fingerprint_ignores_only_the_dump_restrict_key_and_header_versions(
         self,
     ):
+        """The fingerprint ignores only the restrict key and version headers."""
+
         def dump(
             key: bytes, version: bytes, body: bytes = b"CREATE TABLE t(id int);\n"
         ):
@@ -372,6 +398,7 @@ class AdmissionChecks(unittest.TestCase):
                 )
 
     def test_schema_fingerprint_refuses_a_dump_it_does_not_recognize(self):
+        """A dump with unrecognized framing is refused."""
         valid = (
             b"--\n-- PostgreSQL database dump\n--\n\n\\restrict alpha\n\n"
             b"-- Dumped from database version 18.6\n-- Dumped by pg_dump version 18.6\n\n"
@@ -399,13 +426,17 @@ class AdmissionChecks(unittest.TestCase):
 
 
 class ApiResourceChecks(unittest.TestCase):
+    """Rendered and recorded API container resource limits."""
+
     complete: ClassVar[dict] = {"mem_limit": "2684354560", "cpus": 2, "pids_limit": 128}
 
     @staticmethod
     def resources(**api):
+        """Returns the resource limits of a Compose API service with `api` keys."""
         return deploy.api_resources({"services": {"api": api}})
 
     def test_positive_whole_limits_are_the_containers_limits(self):
+        """Positive whole limits become the container's recorded limits."""
         self.assertEqual(self.resources(**self.complete), applied("2684354560", 2, 128))
         self.assertEqual(
             self.resources(mem_limit=2684354560, cpus=1.5, pids_limit=96),
@@ -413,6 +444,7 @@ class ApiResourceChecks(unittest.TestCase):
         )
 
     def test_absent_zero_negative_unit_and_boolean_limits_are_refused(self):
+        """Zero, negative, unit, boolean or Swarm-only limits are refused."""
         for name, value in [
             ("mem_limit", "0"),
             ("mem_limit", -1),
@@ -442,6 +474,7 @@ class ApiResourceChecks(unittest.TestCase):
     def test_processors_match_within_a_thousandth_and_memory_and_processes_exactly(
         self,
     ):
+        """CPUs match within a thousandth; memory and processes match exactly."""
         expected = applied(2684354560, 4.3, 128)
 
         def recorded(**host):
@@ -467,7 +500,7 @@ from unittest.mock import patch
 
 
 class PowerLoss(BaseException):
-    pass
+    """A simulated power loss that interrupts a deployment."""
 
 
 class EgressFenceChecks(unittest.TestCase):
@@ -481,6 +514,7 @@ class EgressFenceChecks(unittest.TestCase):
     ]
 
     def setUp(self):
+        """Writes a persisted fence file and the matching live chain and network."""
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.file = Path(self.temporary.name) / "egress.nft"
@@ -499,6 +533,7 @@ class EgressFenceChecks(unittest.TestCase):
         ]
 
     def command(self, args, **kwargs):
+        """Answers the fence's `nft` and `docker network inspect` calls."""
         if args == ["nft", "list", "chain", "inet", "openetrm_egress", "api_egress"]:
             return "\n".join(self.live).encode()
         if args == ["docker", "network", "inspect", "synthetic-ingress"]:
@@ -506,6 +541,7 @@ class EgressFenceChecks(unittest.TestCase):
         self.fail("unexpected command: " + repr(args))
 
     def guarded(self, **changes):
+        """Runs `egress_fence` with the recorded guard settings and `changes`."""
         settings = {
             "ingressNetwork": "synthetic-ingress",
             "egressGuard": {
@@ -520,9 +556,11 @@ class EgressFenceChecks(unittest.TestCase):
             deploy.egress_fence(settings)
 
     def test_recorded_rules_live_on_the_ingress_networks_bridge_pass(self):
+        """The recorded rules live on the ingress network's bridge are accepted."""
         self.guarded()
 
     def test_a_recreated_network_changed_rules_or_file_are_refused(self):
+        """A recreated network, changed live rules or changed file are refused."""
         self.network = {"Id": "fedcba987654" + "c" * 52, "Options": {}}
         with self.assertRaisesRegex(deploy.ReleaseError, "another bridge"):
             self.guarded()
@@ -536,6 +574,7 @@ class EgressFenceChecks(unittest.TestCase):
             self.guarded(sha256="0" * 64)
 
     def test_a_named_bridge_is_the_networks_configured_name(self):
+        """A bridge named in the network options is matched by that name."""
         self.network = {
             "Id": "fedcba987654" + "c" * 52,
             "Options": {"com.docker.network.bridge.name": "br-0123456789ab"},
@@ -543,6 +582,7 @@ class EgressFenceChecks(unittest.TestCase):
         self.guarded()
 
     def test_a_serving_api_naming_a_provider_check_endpoint_is_refused(self):
+        """A serving API with a provider check endpoint variable is refused."""
         actual = {
             "Image": "sha256:" + "b" * 64,
             "State": {"Running": True},
@@ -558,6 +598,7 @@ class EgressFenceChecks(unittest.TestCase):
             deploy.require_actual(actual, {}, actual["Image"])
 
     def test_a_serving_api_naming_an_issue_tracker_check_endpoint_is_refused(self):
+        """A serving API with an issue tracker check endpoint variable is refused."""
         actual = {
             "Image": "sha256:" + "b" * 64,
             "State": {"Running": True},
@@ -574,7 +615,10 @@ class EgressFenceChecks(unittest.TestCase):
 
 
 class StateMachineChecks(unittest.TestCase):
+    """Deployment orchestration against synthetic API and daemon responses."""
+
     def setUp(self):
+        """Writes synthetic state, environment and release, and patches all I/O."""
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
@@ -675,9 +719,11 @@ class StateMachineChecks(unittest.TestCase):
         )
 
     def state(self):
+        """Returns the persisted deployment state."""
         return json.loads((self.root / "state.json").read_text())
 
     def download(self, url: str, target, maximum):
+        """Copies the synthetic bundle or attestation, or fails transiently."""
         if self.transient_download:
             raise urllib.error.URLError("synthetic temporary outage")
         if str(target).endswith(".sigstore.json"):
@@ -686,6 +732,7 @@ class StateMachineChecks(unittest.TestCase):
             shutil.copyfile(self.artifact, target)
 
     def api(self, repository, suffix: str):
+        """Answers the repository API reads for commits, releases and runs."""
         self.assertEqual(repository, REPOSITORY)
         if suffix.startswith("commits/"):
             self.head_reads += 1
@@ -719,6 +766,7 @@ class StateMachineChecks(unittest.TestCase):
         self.fail("unexpected API read: " + suffix)
 
     def http(self, origin, *, port=None, certificate=None):
+        """Checks readiness calls; candidate checks see the old serving image."""
         self.assertEqual(origin, "https://synthetic.invalid")
         if port is not None:
             self.assertEqual(port, 18081)
@@ -727,6 +775,7 @@ class StateMachineChecks(unittest.TestCase):
                 raise deploy.ReleaseError("synthetic candidate readiness failure")
 
     def command(self, args, **kwargs):
+        """Simulates the `gh` and Docker commands the deployer runs, recording each."""
         self.commands.append(args)
         if args[:2] == ["/synthetic/gh", "attestation"]:
             return json.dumps(
@@ -927,6 +976,7 @@ class StateMachineChecks(unittest.TestCase):
         self.fail("unexpected command: " + repr(args))
 
     def test_success_preflights_before_exact_image_promotion(self):
+        """A release preflights, promotes once and is current on the next run."""
         deploy.Deployment(self.settings).run()
         self.assertEqual(self.promotions, 1)
         self.assertFalse(self.candidate_exists)
@@ -940,6 +990,7 @@ class StateMachineChecks(unittest.TestCase):
     def test_failed_preflight_never_changes_serving_environment_and_is_quarantined(
         self,
     ):
+        """A failed preflight leaves serving unchanged and quarantines the commit."""
         self.fail_candidate = True
         with self.assertRaises(deploy.ReleaseError):
             deploy.Deployment(self.settings).run()
@@ -950,6 +1001,7 @@ class StateMachineChecks(unittest.TestCase):
         self.assertEqual(self.created, 1)
 
     def test_transient_fetch_failure_can_retry_same_commit(self):
+        """A transient download failure retries the same commit after backoff."""
         self.transient_download = True
         with self.assertRaises(urllib.error.URLError):
             deploy.Deployment(self.settings).run()
@@ -963,6 +1015,7 @@ class StateMachineChecks(unittest.TestCase):
         self.assertEqual(self.promotions, 1)
 
     def test_active_collector_defers_then_same_commit_deploys(self):
+        """A running collector defers deployment without quarantining the commit."""
         self.busy_collector = True
         deploy.Deployment(self.settings).run()
         self.assertEqual(self.promotions, 0)
@@ -972,6 +1025,7 @@ class StateMachineChecks(unittest.TestCase):
         self.assertEqual(self.promotions, 1)
 
     def test_new_head_during_preflight_preserves_current_app(self):
+        """A newer head during preflight leaves the serving application unchanged."""
         self.supersede = True
         deploy.Deployment(self.settings).run()
         self.assertEqual(self.promotions, 0)
@@ -979,6 +1033,7 @@ class StateMachineChecks(unittest.TestCase):
         self.assertFalse(self.candidate_exists)
 
     def test_power_loss_after_create_is_cleaned_before_retry(self):
+        """A candidate left by a power loss is removed before the retry deploys."""
         self.power_loss = "created"
         with self.assertRaises(PowerLoss):
             deploy.Deployment(self.settings).run()
@@ -988,6 +1043,7 @@ class StateMachineChecks(unittest.TestCase):
         self.assertFalse(self.candidate_exists)
 
     def test_gateway_environment_drift_is_rejected_before_loading_or_creating(self):
+        """A drifted gateway address is refused before loading or creating."""
         deploy.write_environment(
             self.env, {**self.values, "GATEWAY_ADDRESS": "0.0.0.0"}
         )
@@ -1002,6 +1058,7 @@ class StateMachineChecks(unittest.TestCase):
         self.assertEqual(self.promotions, 0)
 
     def test_candidate_runs_under_the_rendered_api_resource_limits(self):
+        """The candidate is created with the rendered API resource limits."""
         deploy.Deployment(self.settings).run()
         args = self.candidate_args
         self.assertEqual(
@@ -1015,6 +1072,7 @@ class StateMachineChecks(unittest.TestCase):
     def test_api_without_explicit_resource_limits_is_rejected_before_loading_or_creating(
         self,
     ):
+        """A missing API resource limit is refused before loading or creating."""
         complete = self.api_resources
         for name in complete:
             with self.subTest(missing=name):
@@ -1046,6 +1104,7 @@ class StateMachineChecks(unittest.TestCase):
     def test_a_candidate_the_host_records_under_other_limits_backs_off_without_quarantining_the_head(
         self,
     ):
+        """A candidate recorded under other limits backs off without quarantine."""
         # The rendered limits were already validated, so a candidate under others points at the host, not the release.
         self.candidate_drift = {"Memory": 1073741824}
         with self.assertRaises(deploy.HostResourceMismatch) as raised:
@@ -1064,6 +1123,7 @@ class StateMachineChecks(unittest.TestCase):
         self.assertGreater(self.state()["retryAfter"], 0)
 
     def test_a_promoted_api_under_other_limits_blocks_for_operator_recovery(self):
+        """A promoted API recorded under other limits blocks for recovery."""
         self.serving_drift = {"PidsLimit": 128}
         with self.assertRaisesRegex(deploy.ReleaseError, "resource limits"):
             deploy.Deployment(self.settings).run()
@@ -1071,6 +1131,7 @@ class StateMachineChecks(unittest.TestCase):
         self.assertEqual(self.state()["phase"], "blocked")
 
     def test_stale_preflight_is_cleaned_even_when_head_returns_to_active_commit(self):
+        """A stale candidate is removed even when head returns to the active commit."""
         self.power_loss = "created"
         with self.assertRaises(PowerLoss):
             deploy.Deployment(self.settings).run()
@@ -1081,6 +1142,7 @@ class StateMachineChecks(unittest.TestCase):
         self.assertEqual(self.promotions, 0)
 
     def test_recovery_confirms_absence_after_candidate_was_deleted_before_receipt(self):
+        """Recovery clears a recorded candidate that no longer exists."""
         self.power_loss = "before-switch"
         with self.assertRaises(PowerLoss):
             deploy.Deployment(self.settings).run()
@@ -1093,6 +1155,7 @@ class StateMachineChecks(unittest.TestCase):
         self.assertEqual(self.state()["phase"], "idle")
 
     def test_power_loss_around_switch_requires_explicit_recovery(self):
+        """A power loss around the switch blocks runs until explicit recovery."""
         for phase in ["before-switch", "after-switch"]:
             with self.subTest(phase=phase):
                 # Each iteration starts from its own owned state.
@@ -1116,6 +1179,7 @@ class StateMachineChecks(unittest.TestCase):
                 )
 
     def test_recovery_rejects_drifted_serving_boundaries(self):
+        """Recovery refuses drifted ports, networks, mounts, user or limits."""
         original = deploy.inspect_container
         for boundary in ["port", "network", "private_mount", "user", "resources"]:
             with self.subTest(boundary=boundary):
@@ -1163,6 +1227,7 @@ class StateMachineChecks(unittest.TestCase):
                 )
 
     def test_recovery_rejects_drifted_environment(self):
+        """Recovery refuses a drifted environment and leaves state unchanged."""
         state = {
             "phase": "checking",
             "targetCommit": COMMIT,
@@ -1186,7 +1251,10 @@ class StateMachineChecks(unittest.TestCase):
 
 
 class RetentionChecks(unittest.TestCase):
+    """Pruning of recorded deployment images."""
+
     def test_only_recorded_owned_unused_images_are_removed(self):
+        """Only owned images not active, previous or in use are removed."""
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             records = [
@@ -1246,6 +1314,7 @@ class RetentionChecks(unittest.TestCase):
             self.assertEqual(instance.state["ownedImages"], records[1:])
 
     def test_retention_refuses_an_image_with_foreign_ownership(self):
+        """Pruning refuses a recorded image without its ownership labels."""
         with tempfile.TemporaryDirectory() as temporary:
             deploy.atomic_json(
                 Path(temporary) / "state.json",
@@ -1278,6 +1347,7 @@ class OperatorInstallChecks(unittest.TestCase):
     """The deployment host holds the deployer beside release_bundle.py, with no tools package (docs/hosted-pilot.md)."""
 
     def test_installed_deployer_starts_without_the_tools_package(self):
+        """The copied deployer prints its help without the `tools` package."""
         with tempfile.TemporaryDirectory(prefix="openetrm-operations-") as operations:
             for name in ("deploy_release.py", "release_bundle.py"):
                 shutil.copy(Path(deploy.__file__).with_name(name), operations)

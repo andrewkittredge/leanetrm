@@ -12,6 +12,7 @@ from tools.close_session_fixture import sql_session
 def run_checks(
     query: Callable[..., Any], manifest: dict[str, Any], choices: dict[str, Any]
 ):
+    """Checks frozen actual carry and generated close admission and anchoring."""
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
 
     def human_token():

@@ -23,6 +23,7 @@ history_identity = None
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Runs the source upgrade checks and, at 0310, guards the option history read."""
     global history_identity
     source_upgrades(query, migration)
     if migration.name == "0310_cash_option_read_admission.sql":
@@ -68,6 +69,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def fixture(root: Path, *, solved: bool = False):
+    """Returns the source fixture with a synthetic cash-settled option and marks."""
     reference, market, security, manifest = source_fixture(root)
     catalog, definition = manifest["catalogId"], manifest["revisionId"]
     ref_catalog, ref_revision = (
@@ -148,6 +150,7 @@ def read_admission(
     login: str,
     foreign: dict[str, Any],
 ):
+    """Checks the option history read admits only the selected worker scope."""
     selected = json.loads(packet.read_text())
     receipts = json.loads(packet.with_suffix(".economic-worker.json").read_text())
     catalog = manifest["catalogId"]
@@ -214,6 +217,7 @@ def checks(
     margin_v2: bool = False,
     browser: Callable[..., None] | None = None,
 ):
+    """Books a synthetic cash option and checks its funded value via the worker."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

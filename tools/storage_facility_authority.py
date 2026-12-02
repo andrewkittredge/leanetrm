@@ -27,6 +27,7 @@ def checks(
     before_definition,
     rejected: Callable[[Any, str], None],
 ):
+    """Checks storage authority, receipt sealing, deadlines and shared admission."""
     query, manifest, catalog = fixture.query, fixture.manifest, fixture.catalog
     role = query("SELECT id FROM security.roles WHERE code='trader';")
 

@@ -1,7 +1,9 @@
 """A loopback fake of the issue tracker's API for the issue report checks: synthetic issues only, never a real tracker.
+
 It issues one fixed installation token, lists the issues it holds by creation order and page, and answers a create
 request as its current behaviour says, so a check can make the answer arrive, be refused or be lost after the issue
-exists. It does not filter a listing by time."""
+exists. It does not filter a listing by time.
+"""
 
 import json
 import threading
@@ -17,6 +19,7 @@ class FakeIssueTracker:
     """behaviour: create | refuse (422) | unavailable (503, nothing created) | lose (created, connection closed unanswered)."""
 
     def __init__(self, repository: str):
+        """Starts an empty tracker for `repository` on a loopback port."""
         (
             self.repository,
             self.behaviour,
@@ -97,5 +100,6 @@ class FakeIssueTracker:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def close(self):
+        """Stops and closes the loopback server."""
         self.server.shutdown()
         self.server.server_close()

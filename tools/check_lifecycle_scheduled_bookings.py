@@ -22,6 +22,7 @@ OIDS = {}
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Records function OIDs and checks the 0288 upgrade guard refusals."""
     if migration.name != "0288_scheduled_option_booking.sql":
         return
     from tools.assistant_context import check_guard
@@ -70,6 +71,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks scheduled option booking facts, permits and denied bookings."""
     option_checks(query, manifest, terminal_boundary=True)
     for signature, oid in OIDS.items():
         assert query(f"SELECT '{signature}'::regprocedure::oid;") == oid

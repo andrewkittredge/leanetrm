@@ -10,6 +10,7 @@ from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url: str):
+    """Runs the financial swap booking, history and side PV checks."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

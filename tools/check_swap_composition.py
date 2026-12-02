@@ -18,6 +18,7 @@ def run_checks(
     query: Callable[[str], Any] | None = None,
     manifest: dict[str, Any] | None = None,
 ):
+    """Check swap sides, spreads, par entry and composed custom sides."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

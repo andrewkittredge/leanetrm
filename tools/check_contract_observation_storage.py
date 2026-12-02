@@ -1,7 +1,8 @@
 """Contract observation terms stored on custom curve versions, in an owned synthetic preview.
 
 The recipe is saved and published through the API; every database rule is then checked by direct SQL under the
-runtime role, independently of the API's own validation."""
+runtime role, independently of the API's own validation.
+"""
 
 from collections.abc import Callable
 from copy import deepcopy
@@ -75,12 +76,14 @@ DEFINITION = {
 
 
 def stored_terms(version: dict[str, Any]):
+    """Returns the observation terms of the `observed` node in `version`."""
     return next(
         node for node in version["definition"]["nodes"] if node["id"] == "observed"
     )["observationTerms"]
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks storage, database rules and publication of observation terms."""
     catalog, tenant, workspace = (
         manifest[key] for key in ("catalogId", "tenantId", "workspaceId")
     )
@@ -223,8 +226,11 @@ def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
         profile: str = "editor",
         grant: bool = False,
     ):
-        """Run `statement` under the runtime role after `setup`, in a rolled-back transaction; it must fail with `sqlstate`
-        and, when given, the exact exception name or a message containing the table name."""
+        """Run `statement` under the runtime role after `setup`, in a rolled-back transaction.
+
+        It must fail with `sqlstate` and, when given, the exact exception name or a
+        message containing the table name.
+        """
         match = (
             ""
             if message is None

@@ -19,6 +19,7 @@ def run_checks(
     hedge_trade_id,
     context: dict[str, str],
 ):
+    """Checks power contract repricing over HTTP against an independent oracle."""
     frame = context["snapshotId"]
     route = "physical/power-trades/"
     client.call("profile", {"profile": "editor"})

@@ -14,11 +14,15 @@ from tools.ci_dependencies import prepare_packages, select_installation
 
 
 def digest(data: bytes):
+    """Returns the SHA-256 hex digest of `data`."""
     return hashlib.sha256(data).hexdigest()
 
 
 class DependencyCacheTests(unittest.TestCase):
+    """Package cache admission from a mirror bundle or public archives."""
+
     def setUp(self):
+        """Creates a temporary cache, synthetic packages and their lock."""
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cache = self.root / "cache"
         self.payloads = {
@@ -46,6 +50,7 @@ class DependencyCacheTests(unittest.TestCase):
         self.downloads = []
 
     def make_archive(self, members: dict[str, bytes]):
+        """Builds a gzip tarball of `members` and pins it as the lock's bundle."""
         stream = io.BytesIO()
         with tarfile.open(fileobj=stream, mode="w:gz") as archive:
             for name, data in members.items():
@@ -61,6 +66,7 @@ class DependencyCacheTests(unittest.TestCase):
         return data
 
     def download(self, url: str, path: Path):
+        """Records `url` and writes its synthetic bytes to `path`."""
         self.downloads.append(url)
         path.write_bytes(
             self.archive
@@ -69,6 +75,7 @@ class DependencyCacheTests(unittest.TestCase):
         )
 
     def test_mirror_miss_then_offline_hit_returns_identical_verified_packages(self):
+        """Downloads the bundle once, then serves identical packages offline."""
         cold = prepare_packages(
             self.lock,
             self.cache,
@@ -86,6 +93,7 @@ class DependencyCacheTests(unittest.TestCase):
         self.assertEqual(cold, warm)
 
     def test_public_miss_then_offline_hit_uses_only_locked_package_urls(self):
+        """Fetches only the locked package URLs, then reuses them offline."""
         cold = prepare_packages(self.lock, self.cache, None, download=self.download)
         self.assertCountEqual(self.downloads, [p["url"] for p in self.lock["packages"]])
         self.assertEqual({p.name: p.read_bytes() for p in cold}, self.payloads)
@@ -100,6 +108,7 @@ class DependencyCacheTests(unittest.TestCase):
         )
 
     def test_cached_tampering_is_rejected_without_download(self):
+        """Rejects a modified cached package instead of replacing it."""
         paths = prepare_packages(self.lock, self.cache, None, download=self.download)
         paths[0].write_bytes(b"changed")
         with self.assertRaises(ValueError):
@@ -113,6 +122,7 @@ class DependencyCacheTests(unittest.TestCase):
             )
 
     def test_corrupt_download_never_enters_cache(self):
+        """Rejects corrupt downloads and leaves no package in the cache."""
         for mirror in (None, "https://packages.example/bundle.tar.gz"):
             with self.subTest(mirror=mirror), self.assertRaises(ValueError):
                 prepare_packages(
@@ -124,6 +134,8 @@ class DependencyCacheTests(unittest.TestCase):
         self.assertEqual(list(self.cache.glob("*.deb")), [])
 
     def test_mirror_failure_does_not_silently_change_sources(self):
+        """Raises on mirror failure without falling back to public archives."""
+
         def unavailable(url: str, path):
             self.downloads.append(url)
             raise OSError("unavailable")
@@ -138,6 +150,7 @@ class DependencyCacheTests(unittest.TestCase):
         self.assertEqual(self.downloads, ["https://packages.example/bundle.tar.gz"])
 
     def test_missing_one_package_can_be_repaired_without_trusting_other_files(self):
+        """Downloads only the deleted package on the next preparation."""
         paths = prepare_packages(self.lock, self.cache, None, download=self.download)
         paths[0].unlink()
         self.downloads.clear()
@@ -145,6 +158,7 @@ class DependencyCacheTests(unittest.TestCase):
         self.assertEqual(len(self.downloads), 1)
 
     def test_bundle_rejects_unexpected_paths_and_missing_members(self):
+        """Rejects bundles with escaping, extra or missing members."""
         for members in (
             {"../escape.deb": b"escape", **self.payloads},
             {"extra.deb": b"extra", **self.payloads},
@@ -162,6 +176,7 @@ class DependencyCacheTests(unittest.TestCase):
                 self.assertEqual(list(self.cache.glob("*.deb")), [])
 
     def test_lock_rejects_unsafe_names_duplicates_and_untrusted_schemes(self):
+        """Rejects unsafe names, duplicates, file URLs and invalid pins."""
         for change in (
             {"file": "../escape.deb"},
             {"file": "library.deb"},
@@ -176,6 +191,7 @@ class DependencyCacheTests(unittest.TestCase):
         self.assertEqual(self.downloads, [])
 
     def test_matching_archive_hash_does_not_bypass_individual_package_hashes(self):
+        """Rejects a bundle whose package bytes differ from their own pins."""
         self.archive = self.make_archive(
             {**self.payloads, "server.deb": b"changed server!!"}
         )
@@ -189,6 +205,7 @@ class DependencyCacheTests(unittest.TestCase):
         self.assertEqual(list(self.cache.glob("*.deb")), [])
 
     def test_bundle_rejects_symlinks_and_duplicate_members(self):
+        """Rejects bundles containing symlinks or duplicate members."""
         for kind in ("link", "duplicate"):
             stream = io.BytesIO()
             with tarfile.open(fileobj=stream, mode="w:gz") as archive:
@@ -214,6 +231,7 @@ class DependencyCacheTests(unittest.TestCase):
             self.assertEqual(list(self.cache.glob("*.deb")), [])
 
     def test_cache_symlink_is_rejected_even_if_target_has_valid_bytes(self):
+        """Rejects a cached symlink even when its target bytes are valid."""
         self.cache.mkdir()
         outside = self.root / "outside"
         outside.write_bytes(self.payloads["server.deb"])
@@ -224,7 +242,10 @@ class DependencyCacheTests(unittest.TestCase):
 
 
 class WorkflowCacheTests(unittest.TestCase):
+    """CI workflow dependency caching."""
+
     def test_verification_and_publication_both_use_explicit_lockfile_caches(self):
+        """Both CI jobs key their .NET and npm caches on lockfiles."""
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         for section in ("verification", "publish"):
             job = workflow.split(f"  {section}:\n", 1)[1].split("\n  checks:\n", 1)[0]
@@ -242,6 +263,7 @@ class WorkflowCacheTests(unittest.TestCase):
         self.assertNotIn("node_modules\n", workflow)
 
     def test_postgresql_consumers_verify_bytes_on_hits_and_misses(self):
+        """The PostgreSQL step verifies package bytes on cache hits and misses."""
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         step = workflow.split("      - name: Verify and install PostgreSQL 19\n")[
             1
@@ -257,6 +279,7 @@ class WorkflowCacheTests(unittest.TestCase):
         self.assertNotIn("ACCC4CF8.asc", workflow)
 
     def test_producer_uses_checked_in_key_and_signature_verification(self):
+        """The package producer pins its signing key and verifies signatures."""
         key = (ROOT / "tools/ci/pgdg.asc").read_bytes()
         self.assertEqual(
             digest(key),
@@ -268,6 +291,7 @@ class WorkflowCacheTests(unittest.TestCase):
         self.assertNotIn("--allow-unauthenticated", recipe)
 
     def test_producer_sources_offer_the_pinned_major_client_library_component(self):
+        """The producer's archive source offers the pinned major's component."""
         # Keep the selected major's client-library component available alongside main.
         stanzas = (ROOT / "tools/ci/postgresql.sources").read_text().split("\n\n")
         (pgdg,) = (s for s in stanzas if "apt.postgresql.org" in s)
@@ -275,9 +299,12 @@ class WorkflowCacheTests(unittest.TestCase):
 
 
 class InstalledPackageTests(unittest.TestCase):
+    """Selection of PostgreSQL packages to install."""
+
     def test_only_server_and_client_are_requested_without_forcing_library_upgrades(
         self,
     ):
+        """Selects only the server and client, leaving libraries to apt."""
         packages = [
             {"package": name, "version": "2"}
             for name in ("postgresql-19", "postgresql-client-19", "libc6", "libpq5")
@@ -305,6 +332,7 @@ class InstalledPackageTests(unittest.TestCase):
         )
 
     def test_incompatible_newer_server_is_refused_before_installation(self):
+        """Refuses installation when a newer server is already installed."""
         packages = [{"package": "postgresql-19", "version": "19.0-1"}]
 
         def run(command, **kwargs):

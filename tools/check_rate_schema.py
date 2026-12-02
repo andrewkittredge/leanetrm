@@ -14,6 +14,7 @@ REF = f"'{RCAT}','{RREV}'"
 
 
 def run_checks(query: Callable[..., Any], reject: Callable[..., None]):
+    """Applies the rate curve migration and checks its writes, seals and access."""
     query(
         (ROOT / "db/migrations/0006_rate_curves.sql").read_text(),
         label="rate curve migration applies with protected roles",

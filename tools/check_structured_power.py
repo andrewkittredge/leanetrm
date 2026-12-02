@@ -17,6 +17,7 @@ def run_checks(
     *,
     operating_predecessors: dict[str, Any] | None,
 ):
+    """Runs the structured power facility preview, receipt and refusal checks."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

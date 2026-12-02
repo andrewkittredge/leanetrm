@@ -20,6 +20,7 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
+    """Checks exact operator title and debt counterpart corrections; returns cases."""
     catalog = manifest["catalogId"]
     results = []
     for case in packet["counterpartCases"]:

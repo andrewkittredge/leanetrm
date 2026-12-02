@@ -22,6 +22,7 @@ def selected_scope(
     bindings: list | None = None,
     timeout: int = 60,
 ):
+    """Checks a selected trade's risk matches its positions in the whole report."""
     catalog = client.call(
         "portfolio/risk/catalog",
         {key: request[key] for key in ("context", "bookIds", "portfolioIds")}

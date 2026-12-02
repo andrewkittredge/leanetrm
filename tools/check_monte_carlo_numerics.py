@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run_checks(dotnet):
+    """Compares native Monte Carlo shocks and quantiles with high-precision oracles."""
     with localcontext() as context:
         context.prec = 90
         D = Decimal

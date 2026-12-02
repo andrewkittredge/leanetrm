@@ -14,6 +14,7 @@ from tools.check_reference_editing import main
 def calendar_terms(
     reference: str, revision: str, code: str = "test_utc_every_day", publication=None
 ):
+    """Returns the expected retained policy and the requested delivery/payment policy."""
     # Independently specified published fixture, not a database-generated oracle.
     calendar = {
         "contract": "captured_calendar_definition_v1",
@@ -56,6 +57,7 @@ def calendar_terms(
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks Side calendar retention, proofs, bindings and request admission."""
     from tools.check_clock_captures import run_checks as check_clocks
 
     check_clocks(query, manifest)

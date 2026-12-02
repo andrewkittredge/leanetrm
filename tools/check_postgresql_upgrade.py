@@ -25,6 +25,7 @@ NEW = "postgres:19.0-bookworm@sha256:f8b826440669ad283328d2ac8326682539eddd91867
 
 
 def close_fixture(query: Callable[[str], str], manifest: dict[str, Any]):
+    """Creates a synthetic close session; returns a function publishing a close."""
     catalog, revision, reference, reference_revision, tenant, workspace = (
         manifest[key]
         for key in (
@@ -69,6 +70,7 @@ COMMIT;""")
 def queued_risk_fixture(
     query: Callable[[str], str], runtime: Callable[..., str], manifest: dict[str, Any]
 ):
+    """Queues a synthetic risk job over a new book and returns its row."""
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     portfolio, book = str(uuid4()), str(uuid4())
     query(f"""BEGIN;
@@ -181,6 +183,7 @@ END$risk_fixture$;""",
 
 
 def prepare_upgrade_workers(query: Callable[[str], str], manifest: dict[str, Any]):
+    """Provisions the upgrade workers and grants them the upgrade session."""
     provision_worker(query, manifest, "upgrade_risk_worker")
     prepare_pilot_worker(query, manifest)
     catalog = manifest["catalogId"]
@@ -199,6 +202,7 @@ def occurrence_fixture(
     manifest: dict[str, Any],
     valuation_policy,
 ):
+    """Schedules and claims a pilot close occurrence and returns its inputs."""
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     mark = json.loads(
         query(f"""SELECT jsonb_build_object('seriesId',o.series_id,'anchorObservationId',o.id,'moveTicks',0,'value',o.value::text,'contractId',k.id)
@@ -296,6 +300,7 @@ WHERE(m.catalog_id,m.revision_id,m.curve_code)=('{catalog}','{revision}','future
 
 
 def main():
+    """Qualifies the copy upgrade in a newly owned Docker container."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--ssh-host", help="Run Docker on this explicit development host"

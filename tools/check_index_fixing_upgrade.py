@@ -17,6 +17,7 @@ def run_checks(
     environment: dict[str, str],
     root: Path,
 ):
+    """Upgrades a legacy swap in a new database and checks it survives unchanged."""
     name = "openetrm_fixing_upgrade_" + uuid4().hex
     target = list(psql)
     target[target.index("-d") + 1] = name

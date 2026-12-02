@@ -14,6 +14,7 @@ SESSION = "synthetic_accepted_cashout_value"
 
 
 def fixture(root: Path):
+    """Returns the base preview fixture plus a cashout calendar with two closed days."""
     reference, market, security, manifest = base_fixture(root)
     cat, rev = (manifest["referenceCatalogId"], manifest["referenceRevisionId"])
     extra = f"INSERT INTO ref_data.calendars SELECT catalog_id,revision_id,'{CALENDAR}',clock_code,weekend_mask,coverage_from,coverage_to FROM ref_data.calendars WHERE(catalog_id,revision_id,code)=('{cat}','{rev}','test_business');\n INSERT INTO ref_data.calendar_days SELECT catalog_id,revision_id,'{CALENDAR}',business_date,is_business_day,description FROM ref_data.calendar_days WHERE(catalog_id,revision_id,calendar_code)=('{cat}','{rev}','test_business');\n INSERT INTO ref_data.calendar_days VALUES('{cat}','{rev}','{CALENDAR}','2020-12-21',false,'Synthetic accepted cashout closure'),('{cat}','{rev}','{CALENDAR}','2020-12-22',false,'Synthetic accepted cashout closure');"
@@ -33,6 +34,7 @@ def configure(
     *,
     mode: str = "normal",
 ):
+    """Books a cashout operator account with a claim, two settlements and payments."""
     assert mode in ("normal", "zero", "due", "paid")
     zero = mode == "zero"
     cat = manifest["catalogId"]

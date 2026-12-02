@@ -11,6 +11,7 @@ from tools.storage_facility_fixture import StorageFacilityFixture
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Saves a storage desk profile and checks its pricing, ratchets and ports."""
     f = StorageFacilityFixture(query, manifest)
     cat, point = f.catalog, f.point
     facility, inp, outp = [str(uuid4()) for _ in range(3)]

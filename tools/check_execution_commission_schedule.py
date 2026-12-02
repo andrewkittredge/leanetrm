@@ -15,6 +15,7 @@ def run_checks(
     manifest: dict[str, Any],
     client: PreviewClient | None = None,
 ):
+    """Checks schedule authority, idempotent saves, revisions, overlap and refusals."""
     passed = 0
 
     def check(name: str, condition: bool):

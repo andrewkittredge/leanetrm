@@ -6,6 +6,7 @@ from uuid import uuid4
 
 
 def independent_calendar(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Publishes a calendar in its own source catalog; returns it and its key."""
     reference = manifest["referenceCatalogId"]
     source, definition, revision = (str(uuid4()) for _ in range(3))
     query(f"""BEGIN;
@@ -31,6 +32,7 @@ def check_calendar_authority(
     source,
     statements: list[tuple[str, str]],
 ):
+    """Checks each statement is refused once the calendar source is revoked."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

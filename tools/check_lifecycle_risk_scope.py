@@ -18,6 +18,7 @@ original_needs_gas = None
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Runs the upgrade guards for the 0291 and 0298 gas risk migrations."""
     global original_needs_gas
     action_upgrade_checks(query, migration)
     if migration.name == "0291_risk_gas_consumers.sql":
@@ -60,6 +61,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks risk job gas scope over booked physical and option holdings."""
     # Reuse the separately qualified native booking/adoption/final/correction
     # producers. These are real synthetic rows, not invented accepted facts.
     physical_checks(query, manifest)

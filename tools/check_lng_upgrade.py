@@ -13,6 +13,8 @@ from tools.check_booked_side_programs import literal_program
 def run_checks(
     query: Callable[[str], Any], root: Path, manifest: dict[str, Any], retained: list
 ):
+    """Checks the LNG upgrade keeps populated rows and refuses a bad predecessor."""
+
     def body(sql: str):
         return re.sub(r"(?m)^(BEGIN|COMMIT);\s*$", "", sql)
 

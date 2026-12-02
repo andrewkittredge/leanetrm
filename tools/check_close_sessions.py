@@ -9,6 +9,7 @@ from tools.preview_client import PreviewClient
 
 
 def client(url: str, profile: str):
+    """Returns a preview client signed in with `profile`."""
     value = PreviewClient(url)
     value.bootstrap()
     value.call("profile", {"profile": profile})
@@ -16,6 +17,8 @@ def client(url: str, profile: str):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks close session publication, versioning and recording grants."""
+
     def issue():
         return query(
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','viewer','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',120);"

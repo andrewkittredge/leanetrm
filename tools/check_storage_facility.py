@@ -14,6 +14,7 @@ from tools.storage_facility_fixture import StorageFacilityFixture, literal
 
 
 def rejected(work: Callable[[], Any], code: str):
+    """Asserts that `work` raises a `RuntimeError` containing `code`."""
     try:
         work()
     except RuntimeError as error:
@@ -23,6 +24,7 @@ def rejected(work: Callable[[], Any], code: str):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks facility rates, plans, operating rules, breaches and corrections."""
     for page in ("facility_definitions", "facility_activity"):
         assert query(f"SELECT assistant.is_prompt_page('{page}');") == "t", (
             "Facility page identity must use the closed native prompt catalog: " + page

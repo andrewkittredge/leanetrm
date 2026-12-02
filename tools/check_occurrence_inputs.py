@@ -16,6 +16,7 @@ def run_checks(
     definition: dict[str, dict[str, Any]],
     query: Callable[..., Any],
 ):
+    """Checks each pilot close recurrence selects its own newer cutoff, once."""
     body = json.loads(json.dumps(definition))
     body["schedule"].update(
         requestId=str(uuid4()),

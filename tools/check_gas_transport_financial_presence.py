@@ -22,6 +22,7 @@ SIGNATURES = (
 
 
 def before_migration(query: Callable[..., Any], migration):
+    """Before 0357, runs the upgrade guard checks on its presence helpers."""
     if migration.name == "0357_scoped_transport_financial_presence.sql":
         guard_checks(
             query,
@@ -33,6 +34,7 @@ def before_migration(query: Callable[..., Any], migration):
 
 
 def rejected(work: Callable[..., Any], code: str):
+    """Asserts `work` raises a `RuntimeError` that mentions `code`."""
     try:
         work()
     except RuntimeError as error:
@@ -42,6 +44,7 @@ def rejected(work: Callable[..., Any], code: str):
 
 
 def array(values: list[str] | None):
+    """Returns a SQL `uuid[]` literal, or `NULL` for no selector."""
     return (
         "NULL"
         if values is None
@@ -50,6 +53,7 @@ def array(values: list[str] | None):
 
 
 def bind(f, context, at: str):
+    """Returns SQL binding the market and trading contexts at `at`."""
     return (
         f"SELECT security.use_market_context('{f.catalog}','{context}');"
         f"SELECT security.use_trading_context('{f.catalog}','{at}','{at[:10]}');"
@@ -65,6 +69,7 @@ def scope(
     *,
     profile: str = "trader",
 ):
+    """Returns the scoped Transport financial presence result for the selectors."""
     return f.call(
         bind(f, context, at)
         + f"SELECT security.require_gas_transport_financial_scope('{f.catalog}',"
@@ -76,6 +81,7 @@ def scope(
 def absence_commit(
     f, context, at, books: list[str], trades: list[str] | None = None, *, marker=None
 ):
+    """Requires scoped absence, then presence under the original authority bound."""
     captured = (
         ""
         if marker is None
@@ -93,6 +99,7 @@ def absence_commit(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks scoped Transport absence leaves unrelated positions unconstrained."""
     f = TransportCapacityFixture(query, manifest)
     seed = f.capture()
     from datetime import datetime, timedelta
@@ -204,6 +211,7 @@ def checks(query: Callable[..., Any], manifest: dict[str, Any]):
 
 
 def future_birth(f: FinancialTransportFixture):
+    """Checks an opening absence keeps a source-known future agreement fenced."""
     hidden = f.capture()
     original = f.book, f.entitlement, f.capacity_version, f.at, f.valuation_at
     try:
@@ -240,6 +248,7 @@ def future_birth(f: FinancialTransportFixture):
 
 
 def original_authority(f: FinancialTransportFixture, context, at: str, book: str):
+    """Checks a waiting absence read cannot renew its bound from a successor grant."""
     q = f.query
     role = q("SELECT id FROM security.roles WHERE code='trader';")
     actor = q(

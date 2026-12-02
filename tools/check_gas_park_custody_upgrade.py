@@ -16,6 +16,7 @@ from tools.seed_fixture_market import load_fixture
 
 
 def run():
+    """Checks the custody upgrade refuses drift and preserves populated state."""
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 

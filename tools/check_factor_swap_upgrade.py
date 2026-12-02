@@ -16,6 +16,7 @@ def run_checks(
     environment: dict[str, str],
     root: Path,
 ):
+    """Checks scheduled commands survive the factor upgrade in a fresh database."""
     name = "openetrm_factor_upgrade_" + uuid4().hex
     target = list(psql)
     target[target.index("-d") + 1] = name

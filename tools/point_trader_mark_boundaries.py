@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 
 def raw_observation(f: PointTraderMarkFixture, sample, fields: dict[str, Any]):
+    """Inserts a copy of observation `sample` with `fields` replaced, as editor."""
     f.call(
         f"INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,"
         f"to_jsonb(o)||{literal(fields)}||jsonb_build_object('received_at',clock_timestamp()))).* "
@@ -27,6 +28,7 @@ def boundaries(
     first: dict[str, Any],
     rejected: Callable[[Any, str], None],
 ):
+    """Checks mark identity vectors, aliases, fact domains and knowledge cuts."""
     base = [
         "11111111-1111-1111-1111-111111111111",
         "22222222-2222-2222-2222-222222222222",

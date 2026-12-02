@@ -16,6 +16,7 @@ def run_checks(
     psql: list[Path | str],
     psql_environment: dict[str, str],
 ):
+    """Checks exact-pin observation reads never fall back to a broad scan."""
     root = Path(owned_root).resolve()
     assert (root / ".openetrm-preview").is_file()
     catalog, revision, tenant, workspace = (

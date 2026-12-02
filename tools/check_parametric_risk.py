@@ -19,6 +19,7 @@ def run_checks(
     query: Callable[[str], Any],
     run_worker: Callable[[], None],
 ):
+    """Checks parametric VaR/ES oracles, admission, retention and authority."""
     c = PreviewClient(url)
     c.opener.addheaders = [("X-OpenETRM-View", str(uuid4()))]
     c.bootstrap()

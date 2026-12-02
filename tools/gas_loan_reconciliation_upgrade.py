@@ -6,6 +6,7 @@ from typing import Any
 
 
 def checks(query: Callable[..., Any], migration: Path):
+    """Checks migration 0307 refuses changed predecessor loan functions."""
     if migration.name != "0307_gas_loan_quantity_reconciliation.sql":
         return
     from tools.assistant_context import migration_body

@@ -6,6 +6,8 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[..., Any]):
+    """Checks discount defaults match their currency and the upgrade keeps rows."""
+
     def rejects(change: str):
         # Each attempt is rolled back, including an unexpectedly accepted insert.
         query(

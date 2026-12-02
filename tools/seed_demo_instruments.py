@@ -18,6 +18,7 @@ NAMESPACE = UUID("e1000000-0000-0000-0000-000000000003")
 
 
 def owned_client(url: str, run_id: str, owned_root: Path):
+    """Returns a trader session after verifying the owned synthetic preview."""
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()
@@ -41,6 +42,7 @@ def owned_client(url: str, run_id: str, owned_root: Path):
 
 
 def seed_heat_rates(c: PreviewClient):
+    """Books a receive and a pay heat-rate swap on each execution frame."""
     frames = sorted(execution_frames(c.call("workspace")), key=lambda f: f["at"])
     commands = []
     payment = {
@@ -163,6 +165,7 @@ def seed_heat_rates(c: PreviewClient):
 
 
 def seed_ppas(c: PreviewClient, manifest: dict[str, Any]):
+    """Books physical, virtual and generation-volume demo PPAs."""
     frame = min(execution_frames(c.call("workspace")), key=lambda f: f["at"])
     physical = profile_terms(manifest)
     virtual = deepcopy(physical)

@@ -28,6 +28,7 @@ def checks(
     amend: Callable[..., Any],
     packet,
 ):
+    """Reconciles ordinary and zero-correction operator books, then runs workers."""
     catalog = manifest["catalogId"]
     cases = []
     at = "2020-12-23T16:00:00Z"
@@ -86,6 +87,7 @@ def checks(
 
 
 def main():
+    """Builds the native checks unless `--no-build` is given, then runs them."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["pg-bin", "dotnet"]:
         parser.add_argument("--" + name, type=Path, required=True)

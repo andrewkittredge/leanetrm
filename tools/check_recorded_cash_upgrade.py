@@ -12,6 +12,7 @@ from tools.preview_fixture import catalogue_fixture, trade_booking
 
 
 def qualification():
+    """Qualifies migration 0250 over populated native option bookings."""
     retained = {}
 
     def before(query: Callable[..., Any], migration: Path):

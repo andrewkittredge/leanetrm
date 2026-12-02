@@ -19,6 +19,7 @@ def run_checks(
     run_worker: Callable[[], None] | None = None,
     run_assistant: Callable[[Any], Any] | None = None,
 ):
+    """Books certified LNG cargo cash and checks fees, payments, actuals and replay."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

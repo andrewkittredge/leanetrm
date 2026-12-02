@@ -22,6 +22,7 @@ def checkpoint(
     service_components: int,
     name: str,
 ):
+    """Runs the native park-loan PV and scenario checkpoint when DOTNET is set."""
     dotnet = os.environ.get("DOTNET")
     if not dotnet:
         return

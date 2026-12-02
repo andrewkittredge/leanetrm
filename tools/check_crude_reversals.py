@@ -16,6 +16,7 @@ def run_checks(
     manifest: dict[str, Any],
     booked: dict[str, Any],
 ):
+    """Reverses, voids and reissues crude cash records and checks retained balances."""
     assert (
         query(
             "SELECT bool_and(scale(trading.crude_round_cash(x,2))<=2 AND trading.crude_round_cash(x,2)::ref_data.exact_number=y) FROM(VALUES(0.005::numeric,0::numeric),(-0.005,0),(0.015,0.02),(-0.015,-0.02)) AS cases(x,y);"

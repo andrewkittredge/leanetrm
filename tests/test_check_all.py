@@ -129,6 +129,7 @@ POINT_TRADER_MARKS = {
 
 
 def gas_helpers(group: str, helpers: set[str]):
+    """Returns the subset of `helpers` that a gas `group` should run."""
     if group == "all":
         return helpers
     if group == "gas-native":
@@ -139,7 +140,10 @@ def gas_helpers(group: str, helpers: set[str]):
 
 
 class CheckAllTests(unittest.TestCase):
+    """Checks how `run_checks` partitions commands across CI groups."""
+
     def test_retained_risk_artifacts_and_workload_authority_are_required_in_ci(self):
+        """Risk report and pool-workload flags run once each in their owning group."""
         for group in ("all", "managed", "risk", "database"):
             commands = []
             with redirect_stdout(io.StringIO()):
@@ -168,6 +172,7 @@ class CheckAllTests(unittest.TestCase):
                     )
 
     def test_index_name_authorization_and_populated_upgrade_run_in_database_group(self):
+        """Index display checks run once in `database` and never in `reference`."""
         helpers = (
             "tools.check_index_display",
             "tools.check_index_display_upgrade",
@@ -197,6 +202,7 @@ class CheckAllTests(unittest.TestCase):
                 )
 
     def test_charge_preview_rejects_other_fixture_suites_before_startup(self):
+        """`run_preview` exits 2 when gas charges are combined with another fixture."""
         for flag in (
             "--gas-in-term-check",
             "--gas-delivery-quantity-check",
@@ -228,6 +234,7 @@ class CheckAllTests(unittest.TestCase):
                 )
 
     def test_gas_jobs_separate_native_browser_and_preview_workloads(self):
+        """Gas groups split previews, native helpers and browser helpers by count."""
         self.assertTrue({"gas", "gas-native", "gas-browser"}.issubset(GROUPS))
         workloads = {}
         for group in ("gas", "gas-native", "gas-browser"):
@@ -307,6 +314,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(sum("--provider-only" in command for command in browsers), 1)
 
     def test_cashout_browser_workflow_runs_once_outside_the_long_gas_queue(self):
+        """The gas imbalance browser preview runs once, only in `gas-browser`."""
         expected = [
             sys.executable,
             "-m",
@@ -347,6 +355,7 @@ class CheckAllTests(unittest.TestCase):
     def test_point_trader_mark_native_upgrade_and_browser_are_required_once_with_selected_tools(
         self,
     ):
+        """Point trader mark helpers run once per gas partition with selected tools."""
         helpers = POINT_TRADER_MARKS
         api = "tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj"
         for group in ("all", *ALL_GROUPS):
@@ -396,6 +405,7 @@ class CheckAllTests(unittest.TestCase):
             self.assertEqual(len(selected), len(gas_helpers(group, helpers)))
 
     def test_point_trader_mark_managed_contracts_are_required_once_in_managed(self):
+        """Each point trader mark managed flag runs once, only in `managed`."""
         flags = {
             "--point-trader-mark-" + name
             for name in ("identity", "inputs", "commands", "receipts")
@@ -441,6 +451,7 @@ class CheckAllTests(unittest.TestCase):
     def test_delivery_workbench_requires_native_and_actual_application_qualification(
         self,
     ):
+        """Delivery workbench helpers run in `physical` and its flags in `managed`."""
         helpers = {
             "tools.check_delivery_workbench",
             "tools.check_delivery_workbench_http",
@@ -480,6 +491,7 @@ class CheckAllTests(unittest.TestCase):
     def test_financial_transport_requires_native_upgrade_worker_and_actual_browser(
         self,
     ):
+        """Financial transport helpers run once per gas partition on the built API."""
         helpers = {
             f"tools.check_gas_transport_financial{suffix}"
             for suffix in (
@@ -531,6 +543,7 @@ class CheckAllTests(unittest.TestCase):
             self.assertEqual(len(selected), len(gas_helpers(group, helpers)))
 
     def test_financial_transport_managed_contracts_run_once_in_managed(self):
+        """Each financial transport managed flag runs once, only in `managed`."""
         flags = {
             "--gas-transport-financial-" + name
             for name in (
@@ -561,6 +574,7 @@ class CheckAllTests(unittest.TestCase):
     def test_chosen_route_native_upgrade_and_browser_are_required_with_the_selected_tools(
         self,
     ):
+        """Transport route helpers run only in `physical` with the selected tools."""
         for group in ALL_GROUPS:
             commands = []
 
@@ -611,6 +625,7 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_chosen_route_managed_contracts_are_required_once(self):
+        """Each transport route managed flag runs once, only in `managed`."""
         flags = {
             "--gas-transport-route-adapters",
             "--gas-transport-route-source",
@@ -634,6 +649,7 @@ class CheckAllTests(unittest.TestCase):
     def test_transport_capacity_native_upgrade_and_browser_require_physical_partition_and_built_api(
         self,
     ):
+        """Transport capacity helpers run only in `physical` against the built API."""
         api = "tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj"
         for group in ALL_GROUPS:
             commands = []
@@ -682,6 +698,7 @@ class CheckAllTests(unittest.TestCase):
     def test_transport_capacity_managed_source_metadata_and_business_context_run_once(
         self,
     ):
+        """Each transport capacity managed flag runs once, only in `managed`."""
         flags = {
             "--gas-transport-capacity-adapters",
             "--gas-transport-capacity-source",
@@ -703,6 +720,7 @@ class CheckAllTests(unittest.TestCase):
             self.assertEqual(len(selected), len(flags) if group == "managed" else 0)
 
     def test_custody_native_upgrade_worker_and_both_browser_roles_are_required(self):
+        """Park custody helpers run per gas partition, plus one provider-only run."""
         helpers = {
             f"tools.{name}"
             for name in (
@@ -750,6 +768,7 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_custody_managed_boundaries_run_once_in_managed_partition(self):
+        """Each park custody managed flag runs once, only in `managed`."""
         flags = {
             "--gas-park-custody",
             "--gas-park-custody-ticket",
@@ -779,6 +798,7 @@ class CheckAllTests(unittest.TestCase):
             self.assertEqual(len(selected), len(flags) if group == "managed" else 0)
 
     def test_migration_chain_has_unique_contiguous_versions(self):
+        """Numbered migration files form the sequence 1..N with no gaps or repeats."""
         migrations = sorted((ROOT / "db/migrations").glob("*.sql"))
         versions = [int(migration.name.split("_", 1)[0]) for migration in migrations]
         self.assertEqual(
@@ -788,6 +808,7 @@ class CheckAllTests(unittest.TestCase):
         )
 
     def test_structured_power_storage_and_http_run_in_physical_partition(self):
+        """Operating storage helpers and the power preview run only in `physical`."""
         for group in ALL_GROUPS:
             commands = []
             run_checks(
@@ -814,6 +835,7 @@ class CheckAllTests(unittest.TestCase):
                 )
 
     def test_inventory_access_runs_once_in_physical_partition(self):
+        """The inventory access preview runs once, only in `physical`."""
         for group in ALL_GROUPS:
             commands = []
             run_checks(
@@ -829,6 +851,7 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_assistant_prompt_and_demand_checks_are_required(self):
+        """Prompt, workspace and prompt-upgrade checks each run where required."""
         for group in ALL_GROUPS:
             commands = []
             run_checks(
@@ -854,6 +877,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertIn("check_assistant_prompt_upgrade(query,migration)", preview)
 
     def test_lightweight_groups_do_not_require_postgresql_installation(self):
+        """`main` runs lightweight groups without PostgreSQL and rejects the others."""
         with tempfile.TemporaryDirectory(prefix="openetrm-ci-tools-") as temporary:
             root = Path(temporary)
             dotnet, browser = root / "dotnet", root / "browser"
@@ -913,6 +937,7 @@ class CheckAllTests(unittest.TestCase):
                     selected.assert_not_called()
 
     def test_balance_fee_native_upgrade_worker_and_browser_run_once_in_gas_jobs(self):
+        """Balance fee helpers run once per gas partition with the selected tools."""
         expected = {
             f"tools.{name}"
             for name in (
@@ -953,6 +978,7 @@ class CheckAllTests(unittest.TestCase):
             self.assertEqual(len(selected), len(gas_helpers(group, expected)))
 
     def test_park_loan_qualifiers_are_required_once_in_gas_jobs(self):
+        """Park loan helpers run once per gas partition."""
         expected = {
             "tools.check_gas_park_loan",
             "tools.check_gas_park_loan_upgrade",
@@ -975,6 +1001,7 @@ class CheckAllTests(unittest.TestCase):
             self.assertEqual(len(observed), len(gas_helpers(group, expected)))
 
     def test_current_storage_native_managed_and_browser_run_once_in_physical(self):
+        """Storage facility helpers run only in `physical`; the upgrade never runs."""
         expected = STORAGE_FACILITY
         for group in GROUPS:
             selected = []
@@ -1008,6 +1035,7 @@ class CheckAllTests(unittest.TestCase):
             self.assertEqual(len(selected), len(expected) if group == "physical" else 0)
 
     def test_async_workbench_checks_are_required_in_workspace_partition(self):
+        """Async reads run in `managed` and the workbench check in `workspace`."""
         for group in ALL_GROUPS:
             commands = []
             run_checks(
@@ -1030,6 +1058,7 @@ class CheckAllTests(unittest.TestCase):
                 )
 
     def test_large_preview_queues_have_separate_required_partitions(self):
+        """No group exceeds 12 previews and each long preview has a single owner."""
         previews = {}
         for group in GROUPS:
             commands = []
@@ -1083,6 +1112,7 @@ class CheckAllTests(unittest.TestCase):
     def test_calendar_and_payment_contracts_and_populated_upgrade_cannot_be_omitted(
         self,
     ):
+        """Calendar, payment-date and side-calendar checks each run exactly once."""
         commands = []
         run_checks(
             Path("/stock postgres/bin"),
@@ -1116,9 +1146,11 @@ class CheckAllTests(unittest.TestCase):
         )
 
     def setUp(self):
+        """Suppresses `run_checks` progress output during each test."""
         self.enterContext(redirect_stdout(io.StringIO()))
 
     def test_gas_amendment_checks_run_once_with_selected_tools(self):
+        """Gas amendment helpers run once per gas partition with the selected tools."""
         expected = GAS_AMENDMENTS
         for group in GROUPS:
             selected = []
@@ -1151,9 +1183,11 @@ class CheckAllTests(unittest.TestCase):
             self.assertEqual(len(selected), len(gas_helpers(group, expected)))
 
     def test_gas_amendments_have_a_required_separate_partition(self):
+        """The `gas` group exists as its own partition."""
         self.assertIn("gas", GROUPS)
 
     def test_operator_value_workers_use_selected_resources_once_in_portfolio(self):
+        """Operator value workers run once in `portfolio` with the selected SDK."""
         expected = {
             "tools.check_gas_operator_physical_value",
             "tools.check_gas_operator_ordinary_value",
@@ -1187,6 +1221,7 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_frontend_widget_checks_use_the_explicit_browser_on_every_platform(self):
+        """Frontend `npm test` gets the selected browser, overriding `CHROME_BIN`."""
         frontend = []
 
         def run(command, **options):
@@ -1204,6 +1239,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(frontend, ["/selected browser executable"])
 
     def test_physical_gas_workflow_is_qualified_in_gas_partition(self):
+        """The `gas` group runs each physical gas preview once with a browser."""
         commands = []
         run_checks(
             Path("/stock postgres/bin"),
@@ -1237,6 +1273,7 @@ class CheckAllTests(unittest.TestCase):
     def test_publication_and_contract_authoring_are_qualified_in_reference_partition(
         self,
     ):
+        """Price authoring runs in `reference` and publication helpers in `database`."""
         commands = []
         run_checks(
             Path("/stock postgres/bin"),
@@ -1268,6 +1305,7 @@ class CheckAllTests(unittest.TestCase):
     def test_lng_booking_upgrade_recovery_and_worker_checks_run_in_physical_partition(
         self,
     ):
+        """The LNG cargo preview runs once in `physical` with the selected browser."""
         commands = []
         run_checks(
             Path("/stock postgres/bin"),
@@ -1284,6 +1322,7 @@ class CheckAllTests(unittest.TestCase):
         )
 
     def test_manual_gas_operations_and_billing_recovery_run_in_gas_partition(self):
+        """Gas operations and billing previews run once in `gas` with a browser."""
         commands = []
         run_checks(
             Path("/stock postgres/bin"),
@@ -1303,6 +1342,7 @@ class CheckAllTests(unittest.TestCase):
     def test_physical_crude_lifecycle_and_recovery_are_qualified_in_physical_partition(
         self,
     ):
+        """The crude lifecycle preview runs once in `physical` with a browser."""
         commands = []
         run_checks(
             Path("/stock postgres/bin"),
@@ -1317,6 +1357,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertIn("--browser", crude[0])
 
     def test_indexed_crude_upgrade_cash_and_browser_run_in_physical_partition(self):
+        """The indexed crude preview runs once, only in `physical`, with a browser."""
         for group in ("all", *ALL_GROUPS):
             commands = []
             run_checks(
@@ -1337,6 +1378,7 @@ class CheckAllTests(unittest.TestCase):
                 )
 
     def test_hosted_diagnostic_guards_run_once_with_the_selected_browser(self):
+        """Hosted fence and benchmark browser tests run once in `repository`."""
         for group in ("all", *ALL_GROUPS):
             calls = []
             with redirect_stdout(io.StringIO()):
@@ -1359,6 +1401,7 @@ class CheckAllTests(unittest.TestCase):
                 self.assertEqual(options["env"]["CHROME_BIN"], "/selected browser")
 
     def test_exercise_right_checks_run_once_in_managed_and_all(self):
+        """The exercise rights check runs once, only in `managed`."""
         sdk = Path("/selected sdk/dotnet")
         market = "tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj"
         expected = [
@@ -1388,6 +1431,7 @@ class CheckAllTests(unittest.TestCase):
                 )
 
     def test_cashout_upgrade_gates_populated_receipts_with_selected_tools(self):
+        """The cashout upgrade runs once in `gas-native` after the API is built."""
         for group in ("all", *ALL_GROUPS):
             commands = []
             with redirect_stdout(io.StringIO()):
@@ -1436,6 +1480,7 @@ class CheckAllTests(unittest.TestCase):
     def test_execution_commission_checks_gate_business_native_and_upgrade_behaviour(
         self,
     ):
+        """Commission checks run in `managed`, previews and regressions in `trading`."""
         for group in ("all", *ALL_GROUPS):
             commands = []
             with redirect_stdout(io.StringIO()):
@@ -1516,6 +1561,7 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_schedule_pivot_business_and_adapter_checks_run_once_in_managed(self):
+        """Both schedule pivot flags run once, only in `managed`."""
         expected = {
             "--schedule-pivot": "tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj",
             "--schedule-pivots": "tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj",
@@ -1541,6 +1587,7 @@ class CheckAllTests(unittest.TestCase):
                 )
 
     def test_futures_option_checks_run_in_the_gate(self):
+        """The full gate runs each market data check flag once after one restore."""
         commands = []
         run_checks(
             Path("/stock postgres/bin"),
@@ -1589,6 +1636,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(len(restores), 1)
 
     def test_native_margin_consumers_use_selected_sdk_in_lifecycle_partition(self):
+        """Futures margin helpers run only in `lifecycle` with the selected SDK."""
         helpers = {
             f"tools.check_futures_margin_{name}"
             for name in ("sources", "adoption", "projection_sources")
@@ -1623,6 +1671,7 @@ class CheckAllTests(unittest.TestCase):
     def test_native_lifecycle_consumers_run_once_in_lifecycle_with_the_selected_sdk(
         self,
     ):
+        """Native lifecycle helpers run once in `lifecycle` with the selected SDK."""
         for group in ("lifecycle", "trading", "standard"):
             selected = []
 
@@ -1656,6 +1705,7 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_each_option_model_is_qualified_once_in_lifecycle_with_selected_tools(self):
+        """The valuation browser runs physical and cash kinds only in `lifecycle`."""
         helper = "tools.check_lifecycle_valuation_browser"
         for group in GROUPS:
             selected = []
@@ -1693,6 +1743,7 @@ class CheckAllTests(unittest.TestCase):
     def test_normal_agent_settings_and_gas_approval_run_once_in_assistant_with_selected_tools(
         self,
     ):
+        """The agent operating settings check runs once, only in `assistant`."""
         for group in ("assistant", "standard", "trading"):
             commands = []
             run_checks(
@@ -1721,6 +1772,7 @@ class CheckAllTests(unittest.TestCase):
     def test_economic_workers_and_real_browsers_keep_selected_tools_and_partitions(
         self,
     ):
+        """Portfolio workers run only in `portfolio`; browsers keep their partitions."""
         browsers = {
             "tools.check_gas_mixed_quantity_browser": "lifecycle",
             "tools.check_lifecycle_browser": "lifecycle",
@@ -1771,6 +1823,7 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_every_executable_check_project_is_restored_and_run(self):
+        """The full gate restores every check project and runs every required flag."""
         expected = {
             str(project.relative_to(ROOT))
             for project in (ROOT / "tests").glob("*/*.csproj")
@@ -2072,6 +2125,7 @@ class CheckAllTests(unittest.TestCase):
         )
 
     def test_failed_browser_checks_stop_later_work_and_preserve_failure(self):
+        """A failing browser check re-raises its exit code and stops later commands."""
         commands = []
 
         def run(command, **options):
@@ -2087,6 +2141,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertFalse(any("mixed-gas" in command for command in commands))
 
     def test_disabling_assertions_is_rejected_before_checks_start(self):
+        """`PYTHONOPTIMIZE` makes `run_checks` raise before running any command."""
         with (
             patch.dict(os.environ, {"PYTHONOPTIMIZE": "1"}),
             self.assertRaisesRegex(ValueError, "assertions"),
@@ -2099,6 +2154,8 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_ci_groups_cover_the_full_gate_and_prepare_each_fresh_checkout(self):
+        """CI groups partition the full gate and each prepares its own fresh build."""
+
         def commands(group: str):
             result = []
             run_checks(
@@ -2266,6 +2323,7 @@ class CheckAllTests(unittest.TestCase):
             self.assertEqual(group_of(flag), "portfolio", flag)
 
     def test_branch_pushes_rely_on_their_pull_request_run(self):
+        """CI triggers on pushes to `master`, pull requests and manual dispatch only."""
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         triggers = workflow.split("\non:\n", 1)[1].split("\n\n", 1)[0]
         self.assertEqual(
@@ -2274,6 +2332,7 @@ class CheckAllTests(unittest.TestCase):
         )
 
     def test_failed_or_interrupted_group_never_claims_completion(self):
+        """A failed or interrupted group never prints its passed message."""
         for group in GROUPS:
             for failure in (
                 subprocess.CalledProcessError(17, ["required"]),
@@ -2300,6 +2359,7 @@ class CheckAllTests(unittest.TestCase):
                     )
 
     def test_unknown_group_is_rejected_before_running_anything(self):
+        """An unknown group name raises before any command runs."""
         with self.assertRaisesRegex(ValueError, "group"):
             run_checks(
                 Path("/pg"),
@@ -2310,6 +2370,7 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_hosted_gate_requires_every_group_and_rejects_non_success(self):
+        """The `checks` job passes only when impact and verification both succeed."""
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("    needs: impact\n", workflow)
         self.assertIn(

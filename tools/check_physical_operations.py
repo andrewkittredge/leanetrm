@@ -16,6 +16,7 @@ def directory_checks(
     expected_trade,
     manifest: dict[str, Any],
 ):
+    """Checks the physical directory keeps held positions when sources are hidden."""
     request = {
         "context": {**context, "convention": "trading_workspace_v1"},
         "bookIds": [],

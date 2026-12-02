@@ -26,6 +26,7 @@ def run_checks(
     environment: dict[str, str],
     psql: list[Path | str],
 ):
+    """Runs the actual pilot worker and checks its marks, report and idempotency."""
     root = Path(owned_root).resolve()
     repository = Path(__file__).resolve().parents[1]
     if (

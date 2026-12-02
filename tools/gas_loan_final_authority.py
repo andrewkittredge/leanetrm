@@ -12,6 +12,7 @@ def checks(
     command: str,
     manifest: dict[str, Any],
 ):
+    """Delays the final loan seal to prove it rechecks the original gas authority."""
     catalog = manifest["catalogId"]
     signature = "trading.gas_loan_correction_outcome(uuid,uuid)"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")

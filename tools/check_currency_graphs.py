@@ -14,6 +14,7 @@ def run_checks(
     manifest: dict[str, Any],
     regional: dict[str, Any],
 ):
+    """Checks derived curve publication keeps output currencies apart."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

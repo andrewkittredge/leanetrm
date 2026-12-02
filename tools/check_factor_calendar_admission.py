@@ -13,6 +13,7 @@ from tools.synthetic_schedule_stage import copy_stage
 def run_checks(
     query: Callable[..., Any], manifest: dict[str, Any], request: dict[str, Any]
 ):
+    """Checks native factor publication accepts the control and refuses mutations."""
     catalog = manifest["catalogId"]
     source = request["operationId"]
     accepted = []

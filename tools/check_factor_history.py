@@ -11,6 +11,7 @@ from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, manifest, query: Callable[[str], Any]):
+    """Checks aligned factor history scope, admission, knowledge and authority."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "risk"})

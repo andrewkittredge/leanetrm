@@ -9,11 +9,13 @@ from tools.preview_client import PreviewClient
 
 
 def observe_nodes(query: Callable[..., Any]):
+    """Reports one synthetic ready worker node as the fixture worker role."""
     query("""SET SESSION AUTHORIZATION jobs_fixture_worker;
     SELECT automation.observe_nodes('syntheticcluster00000000001','[{"id":"syntheticnode0000000000001","version":7,"name":"Synthetic shared worker","role":"worker","state":"ready","availability":"active","cpuNano":1000000000,"memoryBytes":1073741824,"workloadNode":true}]'::jsonb);""")
 
 
 def prepare(query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Seeds a synthetic worker, collector and two power collection jobs."""
     # This projection is synthetic. No Docker or host connection is configured.
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     worker = str(uuid4())
@@ -47,6 +49,7 @@ def prepare(query: Callable[[str], Any], manifest: dict[str, Any]):
 
 
 def run_checks(url: str, query: Callable[[str], Any] | None = None):
+    """Runs the HTTP job creation, editing, replay and ownership checks."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})
@@ -213,6 +216,7 @@ def run_checks(url: str, query: Callable[[str], Any] | None = None):
 
 
 def check_collection_jobs(url: str, query: Callable[..., Any]):
+    """Runs the collection job metadata, replay, conflict and fencing checks."""
     import json
     import time
     from concurrent.futures import ThreadPoolExecutor

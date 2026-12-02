@@ -17,6 +17,7 @@ from tools.owned_lifecycle_browser import run as run_browser
 
 
 def main():
+    """Runs the fixed loan-fee browser scenario against an owned preview."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["pg-bin", "dotnet", "browser"]:
         parser.add_argument("--" + name, type=Path, required=True)

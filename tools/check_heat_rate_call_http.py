@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 def run_checks(
     client: PreviewClient, query: Callable[..., Any], manifest: dict[str, Any]
 ):
+    """Checks heat-rate call booking, spread marking and valuation over HTTP."""
     client.call("market/current", {})
     client.call("profile", {"profile": "trader"})
     frame = initial_frame(client.call("workspace"), "2020-12-15")["id"]

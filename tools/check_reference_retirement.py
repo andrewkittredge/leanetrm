@@ -14,6 +14,7 @@ RETIRED = [
 
 
 def run_checks(query: Callable[..., Any], reject: Callable[..., None]):
+    """Checks migration 0005 refuses unsafe states and retires empty tables."""
     migration = (ROOT / "db/migrations/0005_retire_unused_definitions.sql").read_text()
     # Failed scripts abort their transaction; no retained content is discarded.
     prefix = """INSERT INTO ref_data.catalogs VALUES ('e0000000-0000-0000-0000-000000000001','retirement_check','Synthetic');

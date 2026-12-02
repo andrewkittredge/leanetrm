@@ -8,7 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MigrationIdentityChecks(unittest.TestCase):
+    """Pins the content hashes of released migrations."""
+
     def test_reviewed_prefix_and_separate_executor_migrations_are_immutable(self):
+        """Migrations are numbered densely and the retained ones match their hashes."""
         paths = sorted((ROOT / "db/migrations").glob("*.sql"))
         self.assertEqual(
             [int(p.name[:4]) for p in paths], list(range(1, len(paths) + 1))

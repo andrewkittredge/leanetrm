@@ -12,6 +12,7 @@ from tools.check_reference_editing import main
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks an old margin run reads its original outcome with no delivery receipt."""
     # Create old cash receipts through the exact, previously qualified 0272
     # public writer. No receipt/history row is deleted or edited. This temporary
     # code window exists only in this disposable upgrade-compatibility fixture.

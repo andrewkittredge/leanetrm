@@ -18,6 +18,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, run_worker):
+    """Books a gas quantity trade, checks its storage and returns its keys."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -249,6 +250,7 @@ def initial_route_checks(
     booked: dict[str, Any],
     preview: dict[str, Any],
 ):
+    """Checks preview, editor, Blotter and risk agree before operational records."""
     from tools.check_portfolio_risk import VIEW
 
     trade = booked["tradeId"]
@@ -312,6 +314,7 @@ def initial_route_checks(
 def legacy_ticket_replay(
     c, query, manifest: dict[str, Any], context, body, booked: dict[str, Any]
 ):
+    """Checks legacy ticket commands replay their first outcomes or refuse."""
     draft = c.call(
         "tickets/trade",
         {
@@ -405,6 +408,7 @@ def legacy_ticket_replay(
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: Path):
+    """Checks the upgrade refuses a drifted composition writer."""
     from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
@@ -444,6 +448,7 @@ def valuation_checks(
     record: Callable[..., Any],
     quantities: Callable[..., Any],
 ):
+    """Checks quantity-driven valuation, adopted allocations and paid balances."""
     from tools.check_portfolio_risk import VIEW, financial
 
     cat = manifest["catalogId"]
@@ -812,6 +817,7 @@ def worker_scope_checks(
     booked: dict[str, Any],
     legacy: dict[str, Any],
 ):
+    """Checks the risk worker's quantity read is scoped to its leased job."""
     cat = manifest["catalogId"]
     trade = booked["tradeId"]
     binding = booked["instrumentId"]
@@ -907,6 +913,7 @@ def worker_scope_checks(
 
 
 def usage_fee_checks(c: PreviewClient, body: dict[str, Any], context: dict[str, str]):
+    """Checks a usage tariff fee follows the selected source quantity."""
     fee = deepcopy(body)
     fee["operationId"] = str(uuid4())
     fee["cashSides"].append(

@@ -22,6 +22,7 @@ def source_check(
     continuation: dict[str, list | str],
     literal: Callable[[dict[str, Any]], str],
 ):
+    """Checks a bundle with a bank fact after its captured source is refused."""
     selected = json.loads(
         query(
             "SELECT jsonb_build_object('positionId',p.position_id,'performanceId',p.id,'expectedRevision',q.revision,"
@@ -93,6 +94,7 @@ def source_check(
 def checks(
     query: Callable[..., Any], call: Callable[..., Any], command: str, catalog: str
 ):
+    """Checks the bundle seal refuses each injected fault in a stored receipt."""
     faults = {
         "missing_ordinary": "NEW.request=NEW.request#-ARRAY['body','ordinary'];",
         "wrong_policy": "NEW.request=jsonb_set(NEW.request,ARRAY['physicalPolicyRevision'],'2'::jsonb);",
@@ -167,6 +169,7 @@ def checks(
 def acknowledgement_checks(
     query: Callable[..., Any], call: Callable[..., Any], command: str, catalog: str
 ):
+    """Checks emptied acknowledgement bodies and outcomes cannot bypass the seal."""
     before = query(
         f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"
     )
@@ -217,6 +220,7 @@ def acknowledgement_checks(
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Checks the 0302 upgrade refuses changed writers and seal functions."""
     from tools.check_gas_quantity_reconciliation import upgrade_checks as prior
 
     prior(query, migration)

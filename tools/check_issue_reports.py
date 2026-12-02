@@ -12,10 +12,12 @@ REPOSITORY = "synthetic-owner/synthetic-tracker"
 
 
 def link(number: int, repository: str = REPOSITORY):
+    """Returns the issue URL for `number` in `repository`."""
     return f"https://github.com/{repository}/issues/{number}"
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks report policy, requests, uncertain delivery and dispatch authority."""
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
 
     def call(profile: str, sql: str, kind: str = "human_interactive"):

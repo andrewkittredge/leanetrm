@@ -24,6 +24,8 @@ def run_checks(
     trader: PreviewClient,
     tracker: FakeIssueTracker,
 ):
+    """Runs the assistant issue report drafting and authorization checks."""
+
     def proposal(title: str = TITLE):
         return {
             "operation": SUBMIT,

@@ -18,6 +18,7 @@ def run_checks(
     booking: dict[str, Any],
     observation_trade,
 ):
+    """Checks that legacy swap sides skip unused observation tables."""
     legacy = deepcopy(booking)
     legacy["operationId"] = str(uuid4())
     legacy["floating"].pop("observationSchedule")

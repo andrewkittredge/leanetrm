@@ -21,6 +21,7 @@ SQL = None
 
 
 def prepare(manifest: dict[str, Any]):
+    """Adds the April frames to `manifest` and builds the unit revision `SQL`."""
     global SQL
     base = next(f for f in manifest["frames"] if f["at"].startswith("2020-12-18"))
     for at in ["2021-04-01T02:00:00Z", "2021-04-01T04:00:00Z", "2021-04-05T08:00:00Z"]:

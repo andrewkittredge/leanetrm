@@ -21,6 +21,7 @@ HISTORICAL = {
 def run_checks(
     c: PreviewClient, check: Callable[..., None], direct_reads: Callable[..., Any]
 ):
+    """Checks page views, navigation catalogs and price source reads stay bounded."""
     c.call("profile", {"profile": PROFILE})
     views = [
         page_view(c, "working"),

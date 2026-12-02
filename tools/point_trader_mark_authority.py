@@ -12,6 +12,7 @@ from tools.point_trader_mark_fixture import literal
 
 
 def authority(f, rejected: Callable[[Any, str], None]):
+    """Checks market admissions keep their original deadlines across genuine waits."""
     q, manifest = f.query, f.manifest
     role = q("SELECT id FROM security.roles WHERE code='market_data_editor';")
     actor = q(

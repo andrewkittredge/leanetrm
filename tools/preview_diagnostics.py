@@ -60,6 +60,7 @@ CODE = re.compile(
 
 
 def failure_identifiers(lines: TextIOWrapper | list[str]):
+    """Returns up to 16 distinct allowlisted failure identifiers, most recent last."""
     latest = {}
     for raw in lines:
         line = raw.strip()
@@ -85,6 +86,7 @@ def failure_identifiers(lines: TextIOWrapper | list[str]):
 
 
 def print_failure_identifiers(path: Path):
+    """Prints the log's failure identifiers, if the log is readable."""
     try:
         with path.open(encoding="utf-8", errors="replace") as source:
             identifiers = failure_identifiers(source)

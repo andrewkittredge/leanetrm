@@ -16,6 +16,7 @@ def future_capacity(
     state: str,
     rejected: Callable[[Any, str], None],
 ):
+    """Checks a next-day capacity version cannot apply early; returns the body."""
     previous_at = f.at
     f.at = "2020-12-20T23:59:59.999999Z"
     try:
@@ -47,6 +48,7 @@ def future_capacity(
 
 
 def accept_future_capacity(f: FinancialTransportFixture, body: dict[str, str]):
+    """Accepts a future capacity adoption and checks its time boundaries."""
     from tools.gas_transport_financial_managed import checkpoint, value
 
     historical = f.capture()

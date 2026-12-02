@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 def run_checks(
     url: str, query: Callable[..., Any], manifest: dict[str, Any], fixture: HttpFixture
 ):
+    """Checks PPA bundle amendments, mixed books and refusals over HTTP."""
     client = fixture.client
     frames = client.call("ppa/frames")
     bundle = manifest["ppaR3"]["bundle"]

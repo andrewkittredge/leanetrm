@@ -16,6 +16,7 @@ from tools.preview_fixture import catalogue_fixture, futures_brokers_sql
 
 
 def fixture(root: Path):
+    """Builds the lifecycle action fixture with a later dated rate profile."""
     # This consumer values after the front future's final. It selects a dated
     # rate profile whose first pillar remains future then, rather than rolling
     # the expired option-premium pillar silently.
@@ -32,6 +33,7 @@ def checks(
     configuration_checks: Callable[..., Any] | None = None,
     carrying: str = "currency_curve_v1",
 ):
+    """Checks exact physical delivery configuration and native physical finals."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

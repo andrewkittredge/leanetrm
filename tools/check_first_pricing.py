@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
 
 def run_checks(c: PreviewClient, check: Callable[..., None]):
+    """Runs the first-pricing checks for combined workspace and sources."""
     c.call("profile", {"profile": "viewer"})
     workspace = c.call("workspace/catalog")
 

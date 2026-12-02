@@ -17,6 +17,7 @@ def checks(
     loan,
     at: str,
 ):
+    """Checks a delayed fee read keeps its original grant after a successor starts."""
     catalog = manifest["catalogId"]
     context = capture()
     before = _state(query, catalog)

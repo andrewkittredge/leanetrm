@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: str):
+    """Checks the upgrade guard refuses changed hybrid predecessor helpers."""
     guard = migration[: migration.index("CREATE OR REPLACE FUNCTION")]
     for name in ("retain_monte_carlo", "summary"):
         signature = f"risk.{name}(risk.jobs)"
@@ -62,6 +63,7 @@ def selected(
     validation: int | str = 64,
     fallback: bool = False,
 ):
+    """Returns `request` with the profile's hybrid, analysis and validation policy."""
     h = profile["hybrid"]
     return {
         **request,
@@ -83,12 +85,14 @@ def selected(
 
 
 def economic(study):
+    """Returns a copy of `study` without its hybrid cost."""
     result = deepcopy(study)
     result["hybrid"].pop("cost")
     return result
 
 
 def admission_checks(query: Callable[[Any], Any], manifest: dict[str, Any], job_id):
+    """Checks SQL submission refuses incomplete or conflicting hybrid policies."""
     row = json.loads(
         query(
             f"SELECT jsonb_build_object('request',request,'frame',frame,'context',context_id,'revision',revision_id,'at',valuation_at,'input',jsonb_build_object('id',context_id,'effective_on',input_business_on,'known_at',input_known_at,'system_id',input_system_id,'timeline',input_timeline)) FROM risk.jobs WHERE id='{job_id}';"
@@ -165,6 +169,7 @@ def run_checks(
     manifest: dict[str, Any],
     run_worker: Callable[..., Any],
 ):
+    """Compares hybrid Monte Carlo results with the full reference and its work."""
     spec = selected(profile, request)
     direct = c.call("portfolio/risk/monte-carlo", spec)
     v = direct["monteCarlo"]

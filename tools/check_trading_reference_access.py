@@ -19,6 +19,7 @@ def run_checks(
     url: str,
     client: PreviewClient | None = None,
 ):
+    """Checks business operations refuse a revoked reference catalog."""
     catalog, ref, revision, tenant, workspace = (
         manifest[k]
         for k in (

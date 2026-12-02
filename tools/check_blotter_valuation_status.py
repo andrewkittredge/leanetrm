@@ -103,6 +103,7 @@ def book_key(item: dict[str, Any]):
 
 
 def key(item: dict[str, Any]):
+    """Identifies a position by its trade and binding."""
     return item["tradeId"], item["bindingId"]
 
 
@@ -126,6 +127,7 @@ def unvalued_rows(rows: list):
 
 
 def excluded(report: dict[str, Any]):
+    """Returns the positions a risk run excluded, in position order."""
     return sorted(report["excludedPositions"], key=key)
 
 
@@ -135,6 +137,7 @@ def values(report: dict[str, Any]):
 
 
 def risk_catalog(c, context: dict[str, Any]):
+    """Reads the portfolio risk catalog for every book at `context`."""
     return c.call(
         "portfolio/risk/catalog",
         {"context": context, "bookIds": [], "portfolioIds": []},
@@ -170,6 +173,7 @@ def risk_request(
 
 
 def run_checks(url: str, session=None):
+    """Runs the valuation status checks against the preview API at `url`."""
     passed = 0
 
     def check(name: str, condition: bool):

@@ -10,6 +10,7 @@ from tools.preview_fixture import CAT, identity
 def run(
     c, context, saved, partial_saved, exact_saved, query, run_worker, settlement=None
 ):
+    """Checks dated-observation exposure, retained risk jobs and correction replay."""
     c.call("profile", {"profile": "risk"})
     frames = c.call("workspace")["frames"]
     trades = {saved["tradeId"], partial_saved["tradeId"], exact_saved["tradeId"]}

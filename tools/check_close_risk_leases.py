@@ -65,6 +65,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Checks close-risk worker leases and durable completion under faults."""
     root = Path(owned_root).resolve()
     repository = Path(__file__).resolve().parents[1]
     assert (root / ".openetrm-preview").is_file() and (

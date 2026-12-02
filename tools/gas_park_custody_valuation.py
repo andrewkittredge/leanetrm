@@ -152,6 +152,7 @@ def checkpoint(
     omit_commodity_marks: bool | None = None,
     portfolio_refusal: str | None = None,
 ):
+    """Values the custody service and its book natively, when `DOTNET` is set."""
     dotnet = os.environ.get("DOTNET")
     if not dotnet:
         return
@@ -431,6 +432,7 @@ def directory_refusal(f: CustodyFixture):
 
 
 def run_packet(f: CustodyFixture, packet: dict[str, Any], name: str):
+    """Runs the native checks on `packet`, asserting nothing was published."""
     dotnet = os.environ["DOTNET"]
     directory = Path(f.query("SHOW unix_socket_directories;")).resolve()
     path = directory / ("custody-valuation-" + name + ".json")

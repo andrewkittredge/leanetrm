@@ -201,6 +201,7 @@ def verify_roundtrip(original: dict[str, Any], loaded: dict[str, Any]):
 
 
 def main():
+    """Run the payment-block experiment against a disposable cluster."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--dotnet", type=Path, required=True)

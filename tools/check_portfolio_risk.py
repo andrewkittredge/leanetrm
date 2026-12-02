@@ -35,6 +35,7 @@ UI_CAPABILITIES = {
 
 
 def financial(report: dict[str, Any]):
+    """Returns the report without UI flags or cache-sensitive work counters."""
     result = deepcopy(
         {key: value for key, value in report.items() if key not in UI_CAPABILITIES}
     )
@@ -69,10 +70,12 @@ def financial(report: dict[str, Any]):
 
 
 def identity(row: dict[str, Any]):
+    """Returns the row's trade and binding identity."""
     return row["tradeId"], row["bindingId"]
 
 
 def partition(row: dict[str, Any]):
+    """Returns the row's measure, book, currency and unit partition key."""
     values = row["values"]
     return (
         row["measure"],
@@ -102,6 +105,7 @@ def reconcile(
     check: Callable[..., None],
     label: str,
 ):
+    """Checks the report retains every holding and reconciles exact factor totals."""
     rows = {identity(row): row for row in holdings["holdings"]}
     check(
         label + " retains every selected binding and the shared financial context",
@@ -184,6 +188,7 @@ def reconcile(
 
 
 def run_checks(Client, check, run_worker, query=None):
+    """Runs the mixed portfolio risk checks over the futures and swaps fixture."""
     risk = Client()
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})
@@ -477,6 +482,7 @@ def run_checks(Client, check, run_worker, query=None):
 def book_supplemental_swap(
     client: PreviewClient, frame: dict[str, Any], book_id: str, manifest: dict[str, Any]
 ):
+    """Books a daily gas swap on a supplemental market; returns its index and trade."""
     from tools.preview_fixture import trade_booking
 
     swap_context = {
@@ -546,7 +552,6 @@ def run_supplemental_scope(
     run_worker: Callable[[], None],
 ):
     """One held supplemental partition must not require an unheld primary graph."""
-
     book_id = str(uuid4())
     catalog_id = manifest["catalogId"]
     query(f"""BEGIN;

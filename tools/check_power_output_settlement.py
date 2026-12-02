@@ -19,6 +19,7 @@ from tools.price_publication_fixture import index_binding
 
 
 def prepare(market, manifest: dict[str, Any]):
+    """Adds near-future and sparse frames and extends the fixture's revision period."""
     frame = deepcopy(manifest["frames"][0])
     frame["at"] = (datetime.now(UTC) + timedelta(minutes=3)).isoformat()
     manifest["powerSettlementAt"] = frame["at"]
@@ -72,6 +73,7 @@ def run_checks(
     published: dict[str, Any],
     binding,
 ):
+    """Checks captured-hour pricing, ended captures and day-ahead corrections."""
     client.call("profile", {"profile": "editor"})
     privileges = query(
         "SELECT bool_or(has_function_privilege(role_name,signature,'EXECUTE')) FROM unnest(ARRAY['openetrm_runtime','openetrm_risk_worker']) role_name CROSS JOIN unnest(ARRAY['power_data.read_prices_pre_portfolio_worker(uuid,timestamptz,timestamptz,timestamptz)','power_data.read_prices_pre_portfolio_worker(uuid,timestamptz,timestamptz,timestamptz,timestamptz)']) signature;"

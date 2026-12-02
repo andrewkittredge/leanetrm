@@ -18,6 +18,7 @@ def run_checks(
     query: Callable[..., Any],
     run_worker: Callable[..., Any],
 ):
+    """Checks demo reference rows price a discounted swap with an independent PV."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

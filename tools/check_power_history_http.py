@@ -9,6 +9,7 @@ from uuid import uuid4
 
 
 def run_checks(client, query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks delivery-source metadata and period reads over HTTP."""
     r, rr = manifest["referenceCatalogId"], manifest["referenceRevisionId"]
     catalog, _ = client.call("/api/power-imports")
     source = next(

@@ -9,7 +9,10 @@ from tools.check_calendar_upgrade import REQUIRED_SIGNATURES, run_checks
 
 
 class CalendarUpgradeTests(unittest.TestCase):
+    """Checks for the pinned native calendar consumer matrix."""
+
     def test_omitting_any_pinned_consumer_fails_before_database_work(self):
+        """Dropping any pinned helper fails before SQL reaches the database."""
         for number in REQUIRED_SIGNATURES:
             path = next((ROOT / "db/migrations").glob(number + "_*.sql"))
             original = path.read_text().split("$calendar_helpers$")

@@ -12,6 +12,7 @@ from tools.gas_quantity_fixture import principal_plan
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Checks migration 0290 refuses drifted reader and producer helpers."""
     if migration.name != "0290_gas_quantity_reconciliation.sql":
         return
     from tools.assistant_context import check_guard
@@ -64,6 +65,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks partial allocations, short reconciliation and acknowledgements."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

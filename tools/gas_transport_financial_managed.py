@@ -67,6 +67,7 @@ def checkpoint(
     effective=None,
     changed: bool = True,
 ):
+    """Runs a managed financial read or command checkpoint on the trade."""
     root, directory = _environment(f)
     when = at or f.valuation_at
     day = when[:10] if business_date is None else business_date
@@ -134,6 +135,7 @@ def value(
     at: str | None = None,
     mark: dict[str, Any] | None = None,
 ):
+    """Checks the managed valuation gives one expected value, reason or refusal."""
     root, directory = _environment(f)
     if sum(selected is not None for selected in (expected, reason, refusal)) != 1:
         raise ValueError(
@@ -190,6 +192,7 @@ def value(
 
 
 def lifecycle_checkpoint(f, trade, state: str, policy: str, *, context, at: str):
+    """Runs a managed lifecycle action and returns its one native outcome."""
     root, directory = _environment(f)
     from uuid import uuid4
 

@@ -19,6 +19,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Checks futures amendments, retained state and concurrent writers."""
     from tools.preview_client import PreviewClient
 
     Client = lambda: PreviewClient(url)

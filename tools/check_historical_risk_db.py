@@ -10,6 +10,7 @@ from tools.native_read_transport import select_owned_inputs
 
 
 def upgrade_checks(query: Callable[[str], Any], migration: str):
+    """Checks the migration refuses an altered `risk.axis_commands` helper."""
     guard = migration[
         : migration.index("CREATE OR REPLACE FUNCTION risk.axis_commands")
     ]
@@ -43,6 +44,7 @@ def upgrade_checks(query: Callable[[str], Any], migration: str):
 
 
 def admission_checks(query: Callable[..., Any], manifest: dict[str, Any], job_id):
+    """Checks malformed historical risk requests refuse without side effects."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

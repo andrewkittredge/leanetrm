@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 
 def run(c, context: dict[str, str], body: dict[str, Any], query: Callable[..., Any]):
+    """Checks dated-observation cash from finality through payment and replay."""
     if not isinstance(c, LifecycleSwapClient):
         c = LifecycleSwapClient(c, **SYNTHETIC_SWAP_REVIEW)
     frames = c.call("workspace")["frames"]

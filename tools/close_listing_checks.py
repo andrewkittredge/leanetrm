@@ -19,6 +19,7 @@ def check_listings(
     pins,
     members: list[dict[str, int | str]],
 ):
+    """Checks retiring a close hides current choices but keeps retained facts."""
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     code = "test_source_inputs"
 

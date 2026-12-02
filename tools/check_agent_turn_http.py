@@ -1,9 +1,12 @@
-"""Turns over HTTP (docs/ai-assistant.md §7.2, §7.4, §7.5, §7.6, §8): an ask in the person's session and the worker
-running it against the loopback fake provider: the request it sends, its text, usage and ending, a repeat, the
-knowledge an ask may name, Stop and the sources that cancel a turn mid-stream, its limits, a worker that loses its
-generation, and the owner's reads; owned synthetic preview only. Its agents have no tools, which the tool checks that
-follow give theirs. Runs after the SQL turn checks, which leave the agent-worker lock free for the API to take again,
-and hands its administrator and trader sessions to the tool and stream checks that follow, so they open none."""
+"""Turns over HTTP (docs/ai-assistant.md §7.2, §7.4, §7.5, §7.6, §8).
+
+An ask in the person's session and the worker running it against the loopback fake provider: the request it sends,
+its text, usage and ending, a repeat, the knowledge an ask may name, Stop and the sources that cancel a turn
+mid-stream, its limits, a worker that loses its generation, and the owner's reads; owned synthetic preview only. Its
+agents have no tools, which the tool checks that follow give theirs. Runs after the SQL turn checks, which leave the
+agent-worker lock free for the API to take again, and hands its administrator and trader sessions to the tool and
+stream checks that follow, so they open none.
+"""
 
 from __future__ import annotations
 
@@ -70,6 +73,7 @@ def opening(model: str, text: str):
 
 
 def delta(text: str):
+    """A content block delta event that streams `text`."""
     return event(
         "content_block_delta",
         {
@@ -106,6 +110,7 @@ def run_checks(
     fake: FakeProvider,
     trap: Trap,
 ):
+    """Runs the HTTP turn checks; returns the administrator and trader sessions."""
     assert not fake.script, "An earlier suite left responses scripted."
     contexts = Contexts(query, manifest)
     passed = 0
@@ -238,8 +243,11 @@ def run_checks(
         return len(fake.received)
 
     def pinging(text: str = "Partial "):
-        """A response that streams `text`, then keeps its connection busy with comments until the client drops it, which
-        `dropped` records; once `more` is set, it sends one more delta first."""
+        """A response that streams `text`, then keeps its connection busy with comments.
+
+        The comments go on until the client drops the connection, which `dropped` records. Once `more` is set, it sends
+        one more delta first.
+        """
         more, dropped = threading.Event(), threading.Event()
 
         def respond(handler):

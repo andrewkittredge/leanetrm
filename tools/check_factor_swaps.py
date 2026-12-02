@@ -19,6 +19,7 @@ def run_checks(
     manifest: dict[str, Any],
     run_worker: Callable[[], None] | None = None,
 ):
+    """Checks typed-factor swap booking, risk, settlement and cash oracles."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

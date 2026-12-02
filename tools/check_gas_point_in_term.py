@@ -17,6 +17,7 @@ def run_checks(
     manifest: dict[str, Any],
     admin_load: Callable[..., Any],
 ):
+    """Checks location-derived daily and monthly in-term cash and retry."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "editor"})

@@ -16,6 +16,7 @@ def checks(
     state,
     manifest,
 ):
+    """Withdraws a whole loan to zero and checks its owners, uses and fee facts."""
     catalog, account, loan, at = (
         manifest["catalogId"],
         state["account"],

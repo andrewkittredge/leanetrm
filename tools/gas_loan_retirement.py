@@ -15,6 +15,7 @@ from tools.gas_loan_withdrawal import checks as withdraw
 
 
 def checks(query: Callable[..., Any], manifest, *, state=None):
+    """Withdraws a gas loan and checks its PV and fee-only cash in managed checks."""
     state = loan_checks(query, manifest) if state is None else state
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

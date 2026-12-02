@@ -22,6 +22,7 @@ def run_checks(
     weighted: dict[str, dict[str, Any] | str],
     booking: dict[str, Any],
 ):
+    """Books a swap with two observed floating sides and checks each side's plan."""
     first = {**weighted, "spread": "0.1"}
     second = {
         **draft["floating"],

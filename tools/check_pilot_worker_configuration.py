@@ -17,6 +17,7 @@ def run_checks(
     owned_root: Path,
     repository: Path,
 ):
+    """Checks a mismatched worker configuration cannot claim financial work."""
     root = Path(owned_root)
     other = str(uuid4())
     query(

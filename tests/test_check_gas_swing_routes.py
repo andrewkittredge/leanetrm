@@ -1,3 +1,5 @@
+"""Unit checks for the gas swing route qualification helpers."""
+
 import unittest
 from copy import deepcopy
 
@@ -9,7 +11,10 @@ from tools.check_gas_swing_routes import (
 
 
 class SwingPortfolioGroups(unittest.TestCase):
+    """Checks `check_portfolio_groups` against swing holdings."""
+
     def test_requires_each_portfolio_and_measure_exactly_once(self):
+        """Rejects absent, missing, duplicate or misassigned groups."""
         holdings = [
             {
                 "tradeId": "first",
@@ -40,6 +45,7 @@ class SwingPortfolioGroups(unittest.TestCase):
     def test_subtotals_include_only_holdings_of_the_selected_portfolio_and_measure(
         self,
     ):
+        """Rejects group trade counts, values or days that mix portfolios."""
         holdings = [
             {
                 "tradeId": "first",
@@ -64,7 +70,10 @@ class SwingPortfolioGroups(unittest.TestCase):
 
 
 class SwingRiskEvidence(unittest.TestCase):
+    """Checks swing risk lane and graph work evidence."""
+
     def test_rejects_reused_shocked_amount_or_election(self):
+        """Rejects a lane whose amount or elected revision differs."""
         amounts = {"base": "390", "up": "391.1", "down": "388.9"}
         right = {"days": [{}, {}, {"revisionId": "first"}]}
         held = {
@@ -86,6 +95,7 @@ class SwingRiskEvidence(unittest.TestCase):
                     check_reserved_lanes(other, amounts, "first")
 
     def test_rejects_boolean_partition_counters(self):
+        """Rejects `False` in place of any integer graph work counter."""
         work = {
             "evaluatedNodes": 3,
             "reusedReads": 0,

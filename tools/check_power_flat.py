@@ -15,6 +15,7 @@ def run_checks(
     *,
     booked_roll: bool = False,
 ):
+    """Runs the flat power product, binding, history and HTTP checks."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

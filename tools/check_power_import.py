@@ -9,6 +9,7 @@ from uuid import uuid4
 
 
 def malformed_report_window(today: date):
+    """Returns the latest past day clear of the DST oracle dates, with its offset."""
     # Keep the live worker's calendar separate from the fixed Eastern DST oracles.
     offset = -1
     while (today + timedelta(days=offset)).isoformat() in ("2026-11-01", "2026-11-02"):
@@ -23,6 +24,7 @@ def run_checks(
     root: Path,
     environment: dict[str, str],
 ):
+    """Runs the service-only power collection and correction checks."""
     assert query("SELECT to_regclass('power_data.sources') IS NOT NULL;") == "t"
     assert (
         query(

@@ -9,6 +9,7 @@ from tools.check_reference_editing import main
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks index renames, retries, denied financial edits and labels."""
     catalog, source, tenant, workspace = [
         manifest[key]
         for key in (

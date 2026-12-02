@@ -17,6 +17,7 @@ from tools.gas_loan_source_authority import checks as authority_checks
 
 
 def withdrawal_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the loan correction form, then source-authority and retirement checks."""
     state = configure(query, manifest)
     root = Path(__file__).resolve().parents[1]
     path = Path(query("SHOW unix_socket_directories;")) / "gas-loan-correction.json"

@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 
 def assert_native_value(f: FinancialTransportFixture, source: dict[str, Any]):
+    """Asserts the native source keeps its 20 mark, 12.5 paid fee and currency."""
     # The historical migration qualifier reads its actual native contract.
     # Current managed valuation is exercised by check_point_trader_marks.
     assert source["unpricedReason"] is None
@@ -48,6 +49,7 @@ def assert_native_value(f: FinancialTransportFixture, source: dict[str, Any]):
 
 
 def run():
+    """Installs the publisher over fixture data and checks its facts survive."""
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 

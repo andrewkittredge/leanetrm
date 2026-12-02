@@ -1,9 +1,12 @@
+"""Tests for the risk worker pool service specification."""
+
 import unittest
 
 from tools.risk_worker_pool import specification
 
 
 def profile():
+    """Returns a valid synthetic risk worker pool profile."""
     return {
         "protocol": "bounded_native_risk_pool_v1",
         "id": "54000000-0000-0000-0000-000000000001",
@@ -21,7 +24,10 @@ def profile():
 
 
 class RiskWorkerPoolChecks(unittest.TestCase):
+    """Tests for `specification` built from a risk worker pool profile."""
+
     def test_two_workers_receive_hard_limits_and_no_controller_authority(self):
+        """Builds two locked-down replicas with resource limits and no ports."""
         spec = specification(profile())
         task = spec["TaskTemplate"]
         container = task["ContainerSpec"]
@@ -49,6 +55,7 @@ class RiskWorkerPoolChecks(unittest.TestCase):
         self.assertFalse(spec["EndpointSpec"].get("Ports"))
 
     def test_engine_secret_references_bind_id_name_and_private_target(self):
+        """Binds each secret's id and name to an owner-only target file."""
         secrets = specification(profile())["TaskTemplate"]["ContainerSpec"]["Secrets"]
         self.assertEqual(
             [(s["SecretID"], s["SecretName"], s["File"]) for s in secrets],
@@ -67,6 +74,7 @@ class RiskWorkerPoolChecks(unittest.TestCase):
         )
 
     def test_swarm_secret_names_match_registered_name_bounds(self):
+        """Rejects missing, malformed, overlong or reused secret names."""
         for accepted in ("a", "a-._" + "7" * 60):
             specification({**profile(), "configSecretName": accepted})
         for refused in ("a" * 65, "a-", "a_", "a.", "a/b", "", "db-v2"):
@@ -78,12 +86,14 @@ class RiskWorkerPoolChecks(unittest.TestCase):
             specification(incomplete)
 
     def test_each_replica_receives_its_swarm_identity(self):
+        """Passes task id, node id and slot templates in the environment."""
         env = specification(profile())["TaskTemplate"]["ContainerSpec"]["Env"]
         self.assertIn("OPENETRM_TASK_ID={{.Task.ID}}", env)
         self.assertIn("OPENETRM_NODE_ID={{.Node.ID}}", env)
         self.assertIn("OPENETRM_TASK_SLOT={{.Task.Slot}}", env)
 
     def test_unknown_or_unbounded_profiles_are_refused(self):
+        """Rejects unpinned images, bad replica counts and unknown fields."""
         for change in (
             {"image": "registry.invalid/synthetic:latest"},
             {"replicas": 3},

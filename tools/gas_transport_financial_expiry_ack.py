@@ -21,6 +21,7 @@ def accepted_expiry(
     closed: dict[str, Any],
     rejected: Callable[[Any, str], None],
 ):
+    """Checks the accepted-expiry lookup returns only the exact original fact."""
     original = json.loads(
         f.query(
             f"SELECT to_jsonb(c) FROM trading.gas_transport_financial_commands c "

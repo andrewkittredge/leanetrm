@@ -16,6 +16,7 @@ def run_checks(
     preview,
     exact,
 ):
+    """Checks saved splice consumers and SQL publication refusals."""
     branches = []
     for name, chosen in [("before", contracts[:3]), ("after", contracts[3:])]:
         branch = deepcopy(parent)

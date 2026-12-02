@@ -54,9 +54,12 @@ def admitted_curve(
     first: str = "2020-01-01",
     last: str = "2022-12-31",
 ):
-    """tenors: [(label, literal 'YYYY-MM-DD' date or calendar-day index)]. series: the tenors' existing series ids, which the
-    caller inserts; without them each tenor gets its admission identity and a series row here. Returns the current-schema
-    definition SQL, to run before the revision is sealed, and the tenors' series ids."""
+    """tenors: [(label, literal 'YYYY-MM-DD' date or calendar-day index)].
+
+    series: the tenors' existing series ids, which the caller inserts; without them each tenor gets its admission
+    identity and a series row here. Returns the current-schema definition SQL, to run before the revision is sealed,
+    and the tenors' series ids.
+    """
     date_list, curve, context = (
         _id(code, "dates"),
         _id(code, "curve"),
@@ -165,10 +168,12 @@ def dated_curve(
     specification: str = "test_zero_rate",
     named: bool = True,
 ):
-    """A curve whose tenors are fixed dated pillars marked as decimal annual simple ACT/365 Fixed zero rates, interpolated
-    log-linearly in discount factor and not extrapolated: the convention dated rate curves were recorded under before D359.
-    Earlier schemas get the same pillars as dated samples under interest_rate, named only where curves have names (0026). The
-    caller inserts the series."""
+    """A curve whose tenors are fixed dated pillars marked as decimal annual simple ACT/365 Fixed zero rates.
+
+    They are interpolated log-linearly in discount factor and not extrapolated: the convention dated rate curves were
+    recorded under before D359. Earlier schemas get the same pillars as dated samples under interest_rate, named only
+    where curves have names (0026). The caller inserts the series.
+    """
     admitted, _ = admitted_curve(
         cat,
         rev,
@@ -240,8 +245,10 @@ def rolling_curve(
     interpolation: str = "log_linear_discount",
     extrapolation: str = "flat_forward",
 ):
-    """tenors: [(label, calendar-day index)]; marks: {close instant: [mark per tenor]}. Returns (definition SQL, observation SQL,
-    {close instant: [observation ids]}); earlier schemas get neither."""
+    """tenors: [(label, calendar-day index)]; marks: {close instant: [mark per tenor]}.
+
+    Returns (definition SQL, observation SQL, {close instant: [observation ids]}); earlier schemas get neither.
+    """
     sql, series = admitted_curve(
         cat,
         rev,

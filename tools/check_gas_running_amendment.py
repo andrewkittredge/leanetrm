@@ -21,6 +21,7 @@ RUNNING = "running_gas_composition_forward_v1"
 def run_checks(
     url: str, query: Callable[[str], Any], manifest: dict[str, Any], dotnet=None
 ):
+    """Checks running gas amendments and their billing, payment and operations."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -1746,8 +1747,11 @@ def carry_checks(
     refused: Callable[..., None],
     running: dict[str, str],
 ):
-    """Delivery operations carry across a running amendment (D481): only operations and current plans dated on or after the
-    effective day refuse it, and a service account continues on the successor binding from the effective day."""
+    """Delivery operations carry across a running amendment (D481).
+
+    Only operations and current plans dated on or after the effective day refuse it, and a service account continues on
+    the successor binding from the effective day.
+    """
     from tools.check_booked_side_programs import capture_context, runtime_query
 
     catalog_id = manifest["catalogId"]
@@ -2879,6 +2883,7 @@ def billing_checks(
 
 
 def billing_claim(context: dict[str, str], trade, day: str):
+    """Returns a final daily fixed-cash billing claim for `trade` on `day`."""
     return {
         "context": context,
         "tradeId": trade,
@@ -3320,9 +3325,11 @@ def gap_checks(
     running: dict[str, str],
     before: dict[str, str],
 ):
-    """The remaining paths of operations across a running amendment (D481): a statement on or after the effective day,
-    facility adoptions and route allocation plans, a route allocation on a kept binding, and a nomination batch for a
-    carried account."""
+    """The remaining paths of operations across a running amendment (D481).
+
+    A statement on or after the effective day, facility adoptions and route allocation plans, a route allocation on a
+    kept binding, and a nomination batch for a carried account.
+    """
     from tools.check_booked_side_programs import runtime_query
 
     catalog_id = manifest["catalogId"]

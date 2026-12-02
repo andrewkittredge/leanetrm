@@ -8,6 +8,7 @@ from tools.preview_fixture import CAT, REV, M, R, identity
 
 
 def add_fixture(reference: str, market, security, manifest: dict[str, Any]):
+    """Adds an indexed gas point with monthly and daily marked index contracts."""
     # Some baseline closes intentionally share their original pin list. New
     # observations belong to their own close, without mutating another frame.
     for frame in manifest["frames"]:

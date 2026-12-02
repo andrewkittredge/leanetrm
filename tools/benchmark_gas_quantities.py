@@ -19,6 +19,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run(url: str, query: Callable[[str], Any], manifest: dict[str, Any], api_pid: int):
+    """Seeds revised gas quantities, times their reads and prints the report."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "trader"})

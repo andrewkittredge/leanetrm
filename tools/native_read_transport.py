@@ -17,14 +17,18 @@ from uuid import uuid4
 
 
 class NativeReadTransport:
+    """Carries captured read coordinates between native client requests."""
+
     marker = "OPENETRM_SYNTHETIC_READ_INPUTS:"
 
     def __init__(self, inputs_file: Path | None = None):
+        """Starts with no captured sources and an optional inputs file."""
         self.sources = {}
         self.lock = RLock()
         self.inputs_file = Path(inputs_file) if inputs_file else None
 
     def prepare(self, sql: str):
+        """Adds captured source registrations and read-input collection to `sql`."""
         bindings = re.compile(
             r"(SELECT|PERFORM)\s+security\.use_context\([^;]+\);", re.IGNORECASE
         )
@@ -72,6 +76,7 @@ class NativeReadTransport:
         return sql[:boundary] + collection + release + sql[boundary:]
 
     def receive(self, output):
+        """Retains read inputs collected in `output` and returns the rest."""
         with self.lock:
             return self._receive(output)
 
@@ -160,6 +165,7 @@ def native_query(raw_query, inputs_file=None):
 
 
 def captured_context(query: Callable[..., Any], identifier: str):
+    """The context coordinates of a captured input."""
     source = captured_input(query, identifier)
     return {
         "contextId": identifier,

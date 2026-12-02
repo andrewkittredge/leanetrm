@@ -10,6 +10,7 @@ from tools.typed_recipe_fixture import author_token, draft_recipe, publish_recip
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks retained custom projection bindings, their policy and worker scope."""
     assert (
         query(
             "SELECT to_regclass('trading.custom_curve_projection_bindings') IS NOT NULL"

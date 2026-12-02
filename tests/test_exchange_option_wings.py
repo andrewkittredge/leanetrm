@@ -12,11 +12,15 @@ from tools import exchange_fixture as exchange
 
 
 class OptionWingChecks(unittest.TestCase):
+    """Checks the synthetic option chain and its added wing strikes."""
+
     @classmethod
     def setUpClass(cls):
+        """Builds the synthetic exchange market script once."""
         _, cls.market, *_ = exchange.fixture(ROOT)
 
     def test_existing_strikes_and_all_564_settlements_are_unchanged(self):
+        """Asserts the original series' 564 settlements keep their exact hash."""
         # The original 141 series, independently enumerated, including its intrinsic specimen.
         codes = set()
         for product, centre, step, interval in [
@@ -49,6 +53,7 @@ class OptionWingChecks(unittest.TestCase):
         )
 
     def test_every_expiry_adds_six_wing_strikes_on_the_existing_grid(self):
+        """Asserts each expiry gains six wing strikes on its product's grid."""
         _, series = exchange.option_reference("'synthetic','synthetic'")
         self.assertEqual(len(series), 261)
         for product, grid in [

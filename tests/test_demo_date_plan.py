@@ -54,6 +54,8 @@ UNMAPPED = {
 
 
 def verify(rows: list[dict[str, str]], *outside_plan):
+    """Runs `verify_instrument_dates` with `rows` as the stored contracts."""
+
     def query(sql: str):
         return json.dumps(rows if "market_data.contracts" in sql else PILLARS)
 
@@ -61,25 +63,33 @@ def verify(rows: list[dict[str, str]], *outside_plan):
 
 
 class VerifyInstrumentDatesTests(unittest.TestCase):
+    """Tests for the contract-date guard against the demo date plan."""
+
     def test_refuses_a_contract_with_no_source_mapping(self):
+        """Rejects a stored contract that no plan mapping covers."""
         with self.assertRaisesRegex(ValueError, "no source mapping: panel-future"):
             verify([MAPPED, UNMAPPED])
 
     def test_declaring_one_contract_outside_the_plan_covers_only_that_contract(self):
+        """Exempts only the declared contract and rejects other unmapped ones."""
         self.assertEqual(verify([MAPPED, UNMAPPED], ["panel-future"]), 1)
         other = {**UNMAPPED, "id": "undeclared-future"}
         with self.assertRaisesRegex(ValueError, "no source mapping: undeclared-future"):
             verify([MAPPED, UNMAPPED, other], ["panel-future"])
 
     def test_refuses_a_revision_with_only_contracts_outside_the_plan(self):
+        """Rejects a revision whose contracts are all declared outside the plan."""
         with self.assertRaisesRegex(ValueError, "no contracts"):
             verify([UNMAPPED], ["panel-future"])
 
 
 class CustomCurveFixtureTests(unittest.TestCase):
+    """Tests for the contracts the custom curve fixture declares."""
+
     MARKET = "INSERT INTO market_data.contracts VALUES('c','plan-future');UPDATE ref_data.revisions SET a=1;UPDATE market_data.revisions SET b=1;COMMIT;"
 
     def test_declares_exactly_the_contracts_it_adds(self):
+        """Declares every added contract outside the plan in both lifecycle modes."""
         for daily_lifecycle in (False, True):
             with self.subTest(daily_lifecycle=daily_lifecycle):
                 _, market, manifest = prepare(
@@ -97,11 +107,14 @@ class CustomCurveFixtureTests(unittest.TestCase):
 
 
 class PpaFixtureTests(unittest.TestCase):
+    """Tests for the contracts the PPA fixture declares."""
+
     MARKET = (
         "UPDATE ref_data.revisions SET a=1;UPDATE market_data.revisions SET b=1;COMMIT;"
     )
 
     def test_declares_exactly_the_contracts_it_adds_beside_those_already_declared(self):
+        """Appends added contracts to prior declarations without mutating the input."""
         manifest = {
             "frames": [{"observationIds": [], "curveContracts": {}}],
             "intervalCurves": {"capacity": "synthetic_capacity"},
@@ -124,9 +137,12 @@ class PpaFixtureTests(unittest.TestCase):
 
 
 class ComposedPpaFixtureTests(unittest.TestCase):
+    """Tests for the preview, interval curve and PPA fixtures composed together."""
+
     def test_every_contract_the_interval_and_ppa_fixtures_add_is_declared_outside_the_plan(
         self,
     ):
+        """Declares every contract the composed fixtures add outside the plan."""
         contracts = lambda sql: re.findall(
             r"INSERT INTO market_data\.contracts VALUES ?\('[^']+','[^']+','([^']+)'",
             sql,

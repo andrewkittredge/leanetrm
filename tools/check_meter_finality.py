@@ -19,6 +19,7 @@ def run_checks(
     dotnet,
     temporary: Path,
 ):
+    """Checks meter finality publication, corrections and concurrent commands."""
     catalog, definition, tenant, workspace = [
         manifest[k] for k in ("catalogId", "revisionId", "tenantId", "workspaceId")
     ]

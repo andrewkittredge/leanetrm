@@ -17,6 +17,7 @@ from tools.gas_quantity_fixture import principal_plan
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks correction discovery and a linked physical correction batch."""
     quantity_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

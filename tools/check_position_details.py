@@ -21,6 +21,7 @@ def run_checks(
     earlier: dict[str, str],
     owned_root: Path,
 ):
+    """Checks exact selected-position pricing, isolation and required authority."""
     root = Path(owned_root)
     assert (root / ".openetrm-preview").is_file() and (
         root / "data/postmaster.pid"

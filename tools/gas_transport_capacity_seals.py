@@ -9,6 +9,7 @@ from tools.gas_transport_capacity_fixture import identity, literal
 
 
 def seals(f, rejected: Callable[[Any, str], None]):
+    """Checks that owner-definer attacks on capacity seals refuse."""
     catalog = f.catalog
 
     def attack(statement: str, code: str):

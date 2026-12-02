@@ -18,7 +18,11 @@ from tools import (
 
 
 class CloseRiskFixtureTests(unittest.TestCase):
+    """Checks the close-risk source period against frozen fixture clocks."""
+
     def inputs(self, clock: datetime):
+        """Builds the composed preview fixture inputs with time frozen at `clock`."""
+
         class FrozenDateTime(datetime):
             @classmethod
             def now(cls, tz=None):
@@ -49,6 +53,7 @@ class CloseRiskFixtureTests(unittest.TestCase):
         return inputs
 
     def periods(self, market):
+        """Returns the owned market's `revision_periods` date ranges."""
         return [
             (date.fromisoformat(first), date.fromisoformat(last))
             for first, last in re.findall(
@@ -62,6 +67,7 @@ class CloseRiskFixtureTests(unittest.TestCase):
     def test_composed_source_covers_close_after_utc_midnight_month_and_year_rollover(
         self,
     ):
+        """Asserts one source period covers a close rolling into a new day or year."""
         for clock in (
             datetime(2026, 11, 16, 23, 55, 30, tzinfo=UTC),
             datetime(2026, 11, 30, 23, 55, 30, tzinfo=UTC),
@@ -89,6 +95,7 @@ class CloseRiskFixtureTests(unittest.TestCase):
                 self.assertGreater(last, date(2020, 12, 18))
 
     def test_longer_and_unrelated_source_periods_are_preserved(self):
+        """Keeps a longer owned period and an unrelated period unchanged."""
         reference, market, security, manifest = self.inputs(
             datetime(2026, 11, 16, 12, tzinfo=UTC)
         )
@@ -104,6 +111,7 @@ class CloseRiskFixtureTests(unittest.TestCase):
         self.assertIn(unrelated, market)
 
     def test_missing_or_ambiguous_owned_source_period_refuses(self):
+        """Refuses a missing or duplicated owned source period."""
         reference, market, security, manifest = self.inputs(
             datetime(2026, 11, 16, 12, tzinfo=UTC)
         )

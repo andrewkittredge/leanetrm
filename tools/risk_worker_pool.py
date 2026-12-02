@@ -13,6 +13,7 @@ ENGINE_API = "1.47"
 
 
 def specification(profile: dict[str, Any]):
+    """Validates the pool `profile` and returns its Swarm service specification."""
     fields = {
         "protocol",
         "id",
@@ -159,6 +160,7 @@ def specification(profile: dict[str, Any]):
 
 
 def main():
+    """Renders the validated worker-pool service specification to `--output`."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)

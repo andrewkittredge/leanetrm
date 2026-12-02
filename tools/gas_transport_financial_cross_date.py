@@ -5,6 +5,7 @@ from uuid import uuid4
 
 
 def cross_date(f):
+    """Checks transport values on a business date after the UTC valuation date."""
     previous = f.book, f.entitlement, f.capacity_version, f.at, f.valuation_at
     try:
         day, at = "2020-12-20", "2020-12-19T23:00:00Z"

@@ -19,6 +19,7 @@ def add_fixture(
     exercise_months: bool = False,
     imbalance_days: bool = False,
 ):
+    """Adds synthetic gas locations, indexes and a pricing administrator."""
     if imbalance_days:
         template = next(
             f for f in manifest["frames"] if f["at"] == "2021-01-01T08:00:00Z"

@@ -5,12 +5,14 @@ from uuid import UUID, uuid4
 
 
 def literal(value):
+    """Returns `value` as a SQL literal, refusing empty or control text."""
     if not isinstance(value, str) or not value or any(ord(c) < 32 for c in value):
         raise ValueError("Supply explicit nonempty text without control characters.")
     return "'" + value.replace("'", "''") + "'"
 
 
 def prepare(collection: dict[str, Any], ids: dict[str, str], login: str):
+    """Returns reference and seed SQL for the collector, its sources and jobs."""
     if login != "openetrm_collection_login":
         raise ValueError("Use the dedicated collection login.")
     t, w, c, r, rr = [

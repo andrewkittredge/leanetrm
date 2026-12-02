@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 
 def seals(f: RouteFixture, refuses: Callable[[Any, str], None], facts: dict[str, Any]):
+    """Checks deferred route seals reject incomplete definer writes."""
     q = f.query
     route = facts["route"]["id"]
     head = next(p for p in facts["plans"] if p["kind"] == "plan")

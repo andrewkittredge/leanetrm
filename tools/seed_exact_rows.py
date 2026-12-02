@@ -13,6 +13,7 @@ from uuid import UUID
 
 
 def literal(value: UUID | list[Any] | str):
+    """A quoted SQL string literal of `value`."""
     return "'" + str(value).replace("'", "''") + "'"
 
 
@@ -79,6 +80,7 @@ DO $seed_commit$ BEGIN {check} END $seed_commit$;COMMIT;""")
 def rows_sql(
     table: str, rows: list[Any], keys: tuple, *, compare: tuple[str, ...] | None = None
 ):
+    """SQL inserting each new row once; an existing key with other values is refused."""
     if not re.fullmatch(r"(ref_data|market_data)\.[a-z][a-z0-9_]*", table):
         raise ValueError("Select an explicit seed source table")
     if not rows:

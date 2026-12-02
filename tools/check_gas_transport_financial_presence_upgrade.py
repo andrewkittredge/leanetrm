@@ -19,6 +19,7 @@ from tools.seed_fixture_market import load_fixture
 
 
 def run():
+    """Checks that the 0357 upgrade preserves populated financial transport facts."""
     retained = {}
 
     def before(query: Callable[..., Any], migration: Path):

@@ -15,6 +15,7 @@ def run_checks(
     request: dict[str, Any],
     receipt: dict[str, Any],
 ):
+    """Checks native power admission accepts the control and refuses each mutation."""
     catalog = manifest["catalogId"]
     trade = receipt["tradeId"]
     reference = manifest["referenceCatalogId"]

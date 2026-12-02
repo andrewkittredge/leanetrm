@@ -16,6 +16,7 @@ from tools.preview_fixture import trade_booking
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks durable PPA storage commands against independently authored terms."""
     catalog, definition, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (

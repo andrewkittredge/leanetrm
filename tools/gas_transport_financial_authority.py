@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 def worker_validation(
     f: FinancialTransportFixture, rejected: Callable[[Any, str], None]
 ):
+    """Asserts the risk worker may only recheck its read-only financial admission."""
     signature = (
         "security.require_gas_transport_financial_commit(uuid,uuid,text,timestamptz)"
     )
@@ -160,6 +161,7 @@ def entry_authority(f):
 
 
 def authority(f, trade, rejected: Callable[[Any, str], None]):
+    """Checks financial Transport reads and writes keep their original authority."""
     q, manifest = f.query, f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")
     actor = q(

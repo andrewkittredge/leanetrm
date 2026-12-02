@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 
 
 def run_checks(Client: type, check: Callable[..., None], query: Callable[[str], Any]):
+    """Checks recorded default shock revisions and the catalog's offered sizes."""
+
     def client(profile: str):
         value = Client()
         value.bootstrap()

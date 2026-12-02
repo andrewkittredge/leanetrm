@@ -101,6 +101,7 @@ RESET SESSION AUTHORIZATION;"""
 
 
 def publish_recipe(catalog: str, curve: UUID | str, generation: int):
+    """Return SQL that publishes custom curve `curve` at `generation`."""
     return f"""SET LOCAL SESSION AUTHORIZATION preview_runtime;
 DO $publish_fixture$ BEGIN PERFORM security.publish_custom_curve({literal(catalog)},{literal(curve)},1,{generation});END $publish_fixture$;
 RESET SESSION AUTHORIZATION;"""

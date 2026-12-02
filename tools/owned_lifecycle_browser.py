@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def api_artifact(path):
+    """Returns the resolved API build directory, requiring its three artifacts."""
     source = Path(path).resolve()
     for name in [
         "OpenEtrm.Api.dll",
@@ -35,6 +36,7 @@ def api_artifact(path):
 
 
 def build_assets(dotnet):
+    """Restores and builds the API checks and worker, then builds the web assets."""
     for project in ["tests/OpenEtrm.Api.Checks", "src/OpenEtrm.Worker"]:
         subprocess.run(
             [str(dotnet), "restore", project, "--locked-mode"],
@@ -76,6 +78,7 @@ def run(
     artifacts: list[str] | tuple = (),
     api_bin=None,
 ):
+    """Starts the owned API and worker and runs the browser `script` against them."""
     api_source = api_artifact(
         ROOT / "src/OpenEtrm.Api/bin/Debug/net10.0" if api_bin is None else api_bin
     )

@@ -83,6 +83,7 @@ def run_checks(
     due: Callable[[dict[str, Any]], None],
     work: Callable[..., Any],
 ):
+    """An enabled PPA discount retains its exact receipt and independent PV."""
     frames = owner.call("workspace")["frames"]
     frame = next(
         f

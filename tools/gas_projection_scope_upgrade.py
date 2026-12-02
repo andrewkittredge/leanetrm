@@ -6,6 +6,7 @@ from typing import Any
 
 
 def checks(query: Callable[..., Any], migration: Path):
+    """Checks the scope admission migration refuses drifted predecessor helpers."""
     if migration.name != "0312_gas_projection_scope_admission.sql":
         return
     body = (

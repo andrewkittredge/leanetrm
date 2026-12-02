@@ -57,14 +57,17 @@ class Streams:
     """Streams and their workspace oracle; every frame read is kept to check the shape of any error frame."""
 
     def __init__(self, c: PreviewClient):
+        """Stores the client and starts with no frames read."""
         self.c, self.frames = c, []
 
     def read(self, body: dict[str, Any]):
+        """Reads one stream to its end, keeping and returning its frames."""
         frames = list(self.c.stream(STREAM, body))
         self.frames.extend(frames)
         return frames
 
     def errors(self):
+        """The error frames read so far."""
         return [f for f in self.frames if f["type"] == "error"]
 
 
@@ -78,6 +81,7 @@ class Reader:
         streams: Streams | None = None,
         timeout: int = 20,
     ):
+        """Starts reading the stream on a daemon thread."""
         self.frames, self.error, self.done = [], None, False
         self.changed = threading.Condition()
         self.thread = threading.Thread(
@@ -118,6 +122,7 @@ class Reader:
                 self.changed.wait(remaining)
 
     def finish(self, timeout: int = 20):
+        """Joins the reader, asserting a clean end, and returns its stamped frames."""
         self.thread.join(timeout)
         assert not self.thread.is_alive(), "the stream did not end in time"
         assert self.error is None, self.error
@@ -163,6 +168,7 @@ def grammar(frames: list):
 
 
 def rows(frames: list):
+    """The rows of every rows frame, in stream order."""
     return [row for f in frames if f["type"] == "rows" for row in f["rows"]]
 
 
@@ -206,8 +212,11 @@ def run_checks(
     environment: dict[str, str],
     log: Path,
 ):
-    """context is current knowledge on working data; original_context the retained context before the later bookings;
-    log is the API's log file."""
+    """Checks the Blotter stream against its workspace oracle.
+
+    `context` is current knowledge on working data; `original_context` the retained context before the later
+    bookings; `log` is the API's log file.
+    """
     s = Streams(c)
 
     def body(
@@ -646,7 +655,8 @@ def run_hosted_checks(
 
     Sign-out revokes under the security epoch, so it waits for the read's transaction; a session reaching its end does
     not. Here it ends while the read waits on a lock before start, so the refusal is the check before start, an ordinary
-    HTTP 403. The same check runs before every rows frame."""
+    HTTP 403. The same check runs before every rows frame.
+    """
     view = {
         "mode": "trades",
         "bookIds": [],

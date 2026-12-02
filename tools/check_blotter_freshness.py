@@ -15,6 +15,7 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
+    """Checks Blotter freshness versions follow context, authority and writes."""
     c.call("profile", {"profile": "trader"})
     c.call("market/current", {})
     frames = c.call("workspace/navigation")["frames"]
@@ -75,6 +76,7 @@ def run_checks(
 def run_update_checks(
     c: PreviewClient, check: Callable[..., None], query: Callable[..., Any]
 ):
+    """Checks update waits release the session gate and wake on changes."""
     import time
     from concurrent.futures import ThreadPoolExecutor
 

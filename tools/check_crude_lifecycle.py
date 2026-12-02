@@ -17,6 +17,7 @@ def run_checks(
     manifest: dict[str, Any],
     booked: dict[str, Any],
 ):
+    """Checks crude receipts, dispatch, invoicing, payments and history."""
     ties = query(
         "SELECT trim_scale(trading.crude_round_cash(value,2)) FROM (VALUES(1,0.005::numeric),(2,0.015),(3,1.005),(4,1.015),(5,-0.005),(6,-0.015),(7,-1.005),(8,-1.015)) AS oracle(ordinal,value) ORDER BY ordinal;"
     )

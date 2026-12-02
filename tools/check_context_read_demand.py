@@ -9,6 +9,7 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks that context and close reads never enumerate all observations."""
     admin = PreviewClient(url)
     admin.bootstrap()
     admin.call("profile", {"profile": "admin"})

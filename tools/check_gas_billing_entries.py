@@ -21,6 +21,7 @@ def entry_checks(
     *,
     dotnet=None,
 ):
+    """Runs the entry billing share, band, shortfall and correction checks."""
     body = deepcopy(terms)
     body["operationId"] = str(uuid4())
     body["physicalSides"][0]["quantityPolicy"] = "delivery_schedule_v1"
@@ -331,6 +332,7 @@ def lifecycle_checks(
     operating: dict[str, str | None],
     dotnet,
 ):
+    """Runs the billing lifecycle refusal, correction and retry checks."""
     body = deepcopy(terms)
     body["operationId"] = str(uuid4())
     saved = c.call("gas/composition/book", body)
@@ -539,6 +541,7 @@ def schedule_checks(
     policy: str,
     dotnet,
 ):
+    """Bills a booked trade's final day through a scheduled `gas.bill_daily` run."""
     import hashlib
     from uuid import UUID
 
@@ -638,6 +641,7 @@ def rights_checks(
     before: dict[str, str],
     after: dict[str, str],
 ):
+    """Billing refuses payments under exercise rights and keeps disjoint ones."""
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 
@@ -788,6 +792,7 @@ def swing_checks(
     before: dict[str, str],
     after: dict[str, str],
 ):
+    """Billing refuses swing-governed payments and keeps disjoint ones."""
     from tools.check_booked_side_programs import runtime_query
     from tools.native_read_transport import select_context_inputs
 

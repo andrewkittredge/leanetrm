@@ -15,6 +15,7 @@ def run_checks(
     run_worker: Callable[[], None],
     method: str = "parametric",
 ):
+    """Checks statistical risk input receipts, worker custody and evidence."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

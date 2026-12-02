@@ -9,6 +9,7 @@ from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query: Callable[[str], Any], migration: Path):
+    """Checks the 0207 upgrade refuses helper drift and unexpected constraints."""
     text = migration.read_text()
     signatures = [
         s

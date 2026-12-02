@@ -7,7 +7,10 @@ from tools.check_power_import import malformed_report_window
 
 
 class PowerImportWindowTests(unittest.TestCase):
+    """Tests for `malformed_report_window` date selection."""
+
     def test_worker_window_stays_in_the_recent_past_outside_oracle_days(self):
+        """Picks a day within the past 31 days that skips the DST oracle dates."""
         for today, expected in (
             (date(2026, 11, 1), date(2026, 10, 31)),
             (date(2026, 11, 2), date(2026, 10, 31)),

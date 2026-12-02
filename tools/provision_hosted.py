@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Prepare a fresh private pilot catalog, one-time owner invitation and page-assistant credential key files, or only the key
-files for an existing installation; never connect to a database."""
+"""Prepare a fresh private pilot catalog, owner invitation and credential key files.
+
+The owner invitation is one-time, and the key files hold the page assistant's credentials. For an existing installation,
+prepare only the key files. Never connect to a database.
+"""
 
 import argparse
 import hashlib
@@ -19,10 +22,12 @@ KEY_FILES = ("credential.key", "credential-retry.key")
 
 
 def credential_keys(directory, uid: int, gid: int):
-    """Writes the page assistant's two 32-byte credential key files into a private directory, owned by the account the API
-    runs as and readable by it alone (docs/ai-assistant.md §5.2, §11). Each appears only once complete: written to a
-    temporary file, flushed to disk and linked into place, which never replaces a file. Neither may exist already, and no
-    key is shown."""
+    """Writes the page assistant's two credential key files into a private directory.
+
+    The directory is owned by the account the API runs as and readable by it alone (docs/ai-assistant.md §5.2, §11).
+    Each file holds a 32-byte key and appears only once complete: written to a temporary file, flushed to disk and
+    linked into place, which never replaces a file. Neither may exist already, and no key is shown.
+    """
     directory = Path(directory)
     paths = [directory / name for name in KEY_FILES]
     for path in paths:
@@ -70,6 +75,7 @@ def prepare(
     *,
     clock_publication: tuple | None = None,
 ):
+    """Writes the catalog seed, manifest, owner invitation and credential keys."""
     parsed = urlparse(origin)
     if (
         parsed.scheme != "https"
@@ -247,6 +253,7 @@ COMMIT;
 
 
 def main():
+    """Parses arguments and prepares an installation or only its key files."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--origin")
     parser.add_argument("--installation-id")

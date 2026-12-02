@@ -1,11 +1,10 @@
+"""Synthetic native-day cash determinations, immutable corrections and recovery."""
+
 from collections.abc import Callable
 from typing import Any
-
-from tools.check_physical_operations import january_delivery_frame
-
-"""Synthetic native-day cash determinations, immutable corrections and recovery."""
 from uuid import uuid4
 
+from tools.check_physical_operations import january_delivery_frame
 from tools.preview_client import PreviewClient, initial_frame
 from tools.preview_fixture import trade_booking
 from tools.synthetic_side_calendars import side_calendar_policy
@@ -20,6 +19,7 @@ def run_checks(
     benchmark: bool = False,
     api_pid=None,
 ):
+    """Runs the gas billing determination, correction and recovery checks."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

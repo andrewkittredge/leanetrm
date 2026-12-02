@@ -22,6 +22,7 @@ KEY = f"'{CAT}', '{REV}'"
 
 
 def main():
+    """Applies the selected migrations in a private cluster and checks them."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--pg-bin",

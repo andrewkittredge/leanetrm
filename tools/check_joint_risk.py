@@ -19,6 +19,7 @@ def run_checks(
     run_worker: Callable[[], None],
     check: Callable[..., Any],
 ):
+    """Checks joint scenario losses, retained jobs and derivatives against oracles."""
     bump = request["bumps"][0]
     up = {
         "factor": bump["factor"],
@@ -212,6 +213,7 @@ def run_partition_checks(
     run_worker: Callable[[], None],
     check: Callable[[Any], None],
 ):
+    """Checks multi-market joint samples keep their market partitions separate."""
     scope = {**request, "bookIds": []}
     catalog = client.call(
         "portfolio/risk/catalog",

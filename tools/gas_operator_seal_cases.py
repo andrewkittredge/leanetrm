@@ -53,6 +53,7 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
+    """Checks operator corrections refuse foreign sources, cash origins and members."""
     catalog = manifest["catalogId"]
     account = packet["accountId"]
     candidate = json.loads(json.dumps(packet["body"]))

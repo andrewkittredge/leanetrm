@@ -8,6 +8,7 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks hosted local-account claim, login, lockout and logout rules."""
     account = str(uuid4())
     issuer = "https://identity.synthetic.invalid/local"
     tenant, workspace = manifest["tenantId"], manifest["workspaceId"]

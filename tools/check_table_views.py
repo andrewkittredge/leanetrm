@@ -9,6 +9,7 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str, query: Callable[[str], Any]):
+    """Runs the per-account Blotter layout save, conflict and isolation checks."""
     passed = 0
 
     def check(name: str, condition: bool = True):

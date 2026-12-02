@@ -14,6 +14,7 @@ from tools.preview_fixture import CAT, RCAT, REV, RREV, WORKSPACE
 def seed_schedule_examples(
     url: str, run_id: str, owned_root: Path, client: PreviewClient | None = None
 ):
+    """Publish the sample schedule or date plan after verifying the owned preview."""
     root = Path(owned_root).resolve()
     if (
         not (root / "data/postmaster.pid").is_file()

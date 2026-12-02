@@ -24,6 +24,7 @@ children = []
 
 
 def run_owned(arguments: list[str], root: Path, environment, timeout: int):
+    """Runs a command in its own process group and stops the group afterwards."""
     process = subprocess.Popen(
         arguments,
         cwd=root,
@@ -42,6 +43,7 @@ def run_owned(arguments: list[str], root: Path, environment, timeout: int):
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Runs the cashout upgrade checks, then checks 0296 refuses helper drift."""
     cashout_upgrade(query, migration)
     if migration.name != "0296_gas_accepted_projection.sql":
         return
@@ -86,6 +88,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def accepted_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture: Path):
+    """Configures accepted-quantity projection profiles, then qualifies the workers."""
     f = json.loads(fixture.read_text())
     catalog = manifest["catalogId"]
 
@@ -436,6 +439,7 @@ def accepted_checks(query: Callable[..., Any], manifest: dict[str, Any], fixture
 
 
 def qualify(query: Callable[..., Any], target: Path):
+    """Runs the native check and frozen risk workers on `target`'s saved jobs."""
     f = json.loads(target.read_text())
     catalog = f["manifest"]["catalogId"]
     root = Path(__file__).resolve().parents[1]
@@ -521,6 +525,7 @@ def qualify(query: Callable[..., Any], target: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the owned holdings checks with the accepted projection checks."""
     owned_checks(query, manifest, economic_worker=accepted_checks)
 
 

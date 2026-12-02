@@ -26,6 +26,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Checks existing-close book risk admission, retries and refusals."""
     root = Path(owned_root).resolve()
     assert (root / ".openetrm-preview").is_file() and (
         root / "data/postmaster.pid"

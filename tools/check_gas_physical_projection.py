@@ -20,6 +20,7 @@ from tools.gas_physical_completion_fixture import complete
 
 
 def fixture(root: Path):
+    """The principal fixture with its source calendar extended to 2027."""
     reference, market, security, manifest = principal_fixture(root)
     calendar = "'source_business_days','test_utc',96,'2026-10-13','2026-10-17'"
     assert market.count(calendar) == 1
@@ -40,6 +41,7 @@ def checks(
     future_origin: bool = False,
     closed: bool = False,
 ):
+    """Runs the managed physical projection checks on captured parents."""
     principal_checks(query, manifest, carrying="nominal_mark_v1")
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

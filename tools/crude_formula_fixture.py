@@ -1,8 +1,10 @@
-"""Synthetic crude futures, a monthly differential and a nine-day business calendar for contract observation curves.
+"""Synthetic crude futures, a monthly differential and a nine-day business calendar.
 
-Every name, date and price is synthetic. Five monthly futures E to J expire at 19:30 UTC and settle daily; every observation
-is sampled at 12:00 UTC. Four closes hold the context marks, and a fifth omits one for a refusal; the other settlements
-are history read at their own day's 12:00. The 2027-01-19 settlement of G is recorded by the check, after its first knowledge view."""
+They are for contract observation curves. Every name, date and price is synthetic. Five monthly futures E to J expire at
+19:30 UTC and settle daily; every observation is sampled at 12:00 UTC. Four closes hold the context marks, and a fifth
+omits one for a refusal; the other settlements are history read at their own day's 12:00. The 2027-01-19 settlement of G
+is recorded by the check, after its first knowledge view.
+"""
 
 from typing import Any
 
@@ -57,6 +59,7 @@ LATE_SETTLEMENT = ("2027-01-19", "G", "69.50")
 
 
 def key(kind: str, n: int):
+    """Returns the synthetic UUID of kind `kind` and ordinal `n`."""
     return f"c7c7{kind}000-0000-0000-0000-{n:012d}"
 
 
@@ -67,8 +70,11 @@ SERIES = {code: key("2", n) for n, code in enumerate([f[0] for f in FUTURES] + [
 def observation(
     oid: str, contract: str, day: str, value: str, role: str = "daily_settlement"
 ):
-    """Receipt time, audit metadata only, is the observed instant: the observations table requires observed_at <= received_at,
-    and these instants need not precede the current time. Knowledge comes from the committing transaction, never from this column."""
+    """Receipt time, audit metadata only, is the observed instant.
+
+    The observations table requires observed_at <= received_at, and these instants need not precede the current time.
+    Knowledge comes from the committing transaction, never from this column.
+    """
     return (
         f"INSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REV}','{SERIES[contract]}',{R},'fixture',"
         f"'synthetic_crude_{contract}_{day}','1','{role}','final','{day}T12:00:00Z','{day}T12:00:00Z',{value},NULL);"
@@ -76,8 +82,10 @@ def observation(
 
 
 def prepare(market, manifest: dict[str, Any]):
-    """Add the synthetic crude definitions to the primary bundle, extend its effective period through these contexts and
-    add one 12:00 close per context date."""
+    """Add the synthetic crude definitions to the primary bundle.
+
+    Also extend its effective period through these contexts and add one 12:00 close per context date.
+    """
     refs = [
         commodity(R, "synthetic_crude", "Synthetic crude oil", "volume", "drop"),
         f"INSERT INTO ref_data.commodity_units VALUES({R},'synthetic_crude','petroleum_barrel','volume');",

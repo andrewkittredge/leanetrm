@@ -12,6 +12,7 @@ from tools.seed_fixture_market import load_fixture
 
 
 def run():
+    """Runs the balance-fee upgrade checks on a database migrated through 0350."""
     prepared = {}
     root = Path(__file__).resolve().parents[1]
 

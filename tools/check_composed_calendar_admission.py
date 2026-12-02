@@ -15,6 +15,7 @@ def run_checks(
     request: dict[str, Any],
     donor: dict[str, Any],
 ):
+    """Checks that unauthored scheduled-power terms on either Side are refused."""
     catalog = manifest["catalogId"]
     source = request["operationId"]
     original = json.loads(

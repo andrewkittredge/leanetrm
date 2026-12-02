@@ -16,6 +16,7 @@ def run_checks(
     query: Callable[..., Any],
     manifest: dict[str, Any],
 ):
+    """Checks an empty trading workspace's context, view validation and authority."""
     _catalog, reference, tenant, workspace = [
         str(UUID(manifest[key]))
         for key in ["catalogId", "referenceCatalogId", "tenantId", "workspaceId"]
@@ -240,6 +241,7 @@ def run_checks(
 def run_nonempty_checks(
     c: PreviewClient, query: Callable[[str], Any], manifest: dict[str, Any]
 ):
+    """Checks that hiding one product's revisions keeps the other's exact valuation."""
     passed = 0
 
     def check(name: str, condition: bool = True):

@@ -60,6 +60,7 @@ INSERT INTO market_data.constituent_mappings SELECT(jsonb_populate_record(NULL::
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks release-aware price schedules, pending rows and refusals."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

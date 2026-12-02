@@ -7,10 +7,12 @@ from typing import Any
 
 
 def encoded(value: dict[str, Any]):
+    """Returns `value` as an escaped SQL `jsonb` literal."""
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
 def run_checks(query: Callable[[str], Any]):
+    """Checks PPA side schedule tables, references and slot mask constraints."""
     assert (
         query("SELECT to_regclass('trading.ppa_side_schedules') IS NOT NULL;") == "t"
     ), "PPA sides must retain their own concrete delivery shape"
@@ -163,6 +165,7 @@ def run_storage_checks(
     catalog: str,
     instrument,
 ):
+    """Checks saved PPA side schedules keep bound masks and reuse exact retries."""
     from uuid import uuid4
 
     from tools.interval_curve_fixture import tou_product

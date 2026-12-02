@@ -17,6 +17,7 @@ PROFILE = "physical_gas_park_loan_balance_time_v1"
 
 
 def terms(rate: str = "0.004", tie: str = "to_even", increment: str = "0.01"):
+    """Balance-time fee terms at a rate, rounding tie rule and increment."""
     return {
         "rateAmount": rate,
         "basis": "accepted_outstanding_principal_v1",
@@ -44,6 +45,7 @@ def booking(
     perspective: str = "customer",
     rate: str = "0.004",
 ):
+    """A park or loan booking request carrying balance-time fee terms."""
     return {
         "operationId": str(uuid4()),
         "profile": PROFILE,
@@ -91,6 +93,7 @@ class BalanceFeeService:
         tie: str = "to_even",
         increment: str = "0.01",
     ):
+        """Opens the accounts, binds their action policies and books the agreement."""
         self.f, self.label, self.quantity = f, label, quantity
         self.direction = (
             1
@@ -153,6 +156,7 @@ class BalanceFeeService:
         self.accepted = None
 
     def read(self, context=None):
+        """The agreement's native state at a context, or at a fresh one."""
         f = self.f
         selected = context or f.capture()
         return json.loads(
@@ -172,6 +176,7 @@ class BalanceFeeService:
         context=None,
         preview: bool = False,
     ):
+        """Records an action on the agreement and returns its outcome."""
         f = self.f
         return json.loads(
             f.call(
@@ -181,6 +186,7 @@ class BalanceFeeService:
         )
 
     def advance(self, checkpoint: Callable[[Any], None] | None = None):
+        """Records the advance evidence and accepts the advance."""
         f = self.f
         f.at, f.day = "2020-12-20T16:00:00Z", "2020-12-20"
         at = self.body["advanceAt"]
@@ -248,6 +254,7 @@ class BalanceFeeService:
         return self.accepted
 
     def returned(self, quantity: str, at: str, key: str):
+        """Records return evidence and accepts a return of `quantity` at `at`."""
         evidence = self.f.evidence(
             self.owned,
             self.label + "_" + key,
@@ -269,6 +276,7 @@ class BalanceFeeService:
         )
 
     def selection(self, through: str, key: str, *, effective=None):
+        """A fee determination through `through` following the latest one."""
         state = self.read()
         rows = state["fee"]["determinations"]
         return {

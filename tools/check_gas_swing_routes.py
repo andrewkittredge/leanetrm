@@ -21,6 +21,7 @@ AT = "2020-12-18T16:00:00Z"
 
 
 def assert_replay(field: str, queued, live):
+    """Raises with a diff when the queued `field` differs from the live result."""
     if queued != live:
 
         def lines(value):
@@ -41,6 +42,8 @@ def pnl_report(
     known_at,
     refusal: str | None = None,
 ):
+    """Returns the trade's P&L report, or asserts the expected `refusal`."""
+
     def endpoint(ctx: dict[str, Any]):
         return {
             "snapshotId": ctx["snapshotId"],
@@ -90,6 +93,7 @@ def pnl_values(
     known_at,
     refusal: str | None = None,
 ):
+    """Returns the trade's P&L total values, or asserts the expected `refusal`."""
     report = pnl_report(risk, policies, trade, opening, closing, known_at, refusal)
     if report is not None:
         return report["totals"][0]["values"]
@@ -164,6 +168,7 @@ def book_coverage_case(c: PreviewClient, context, body: dict[str, Any]):
 def check_coverage_ticket(
     c: PreviewClient, fixture: dict[str, Any], context, *, priced: bool
 ):
+    """Checks the ticket has a withdrawn missed day, a blocked peer and an open day."""
     selection = {k: fixture[k] for k in ("tradeId", "bindingId", "revision")}
     ticket = c.call("tickets/trade", dict(context=context, **selection))
     days = ticket["actions"]["recordSwing"]["days"]
@@ -317,6 +322,7 @@ def paid_coverage_view(
 
 
 def check_graph_work(work: dict[str, Any]):
+    """Requires exactly the five graph work counters as non-negative integers."""
     counters = {
         "evaluatedNodes",
         "reusedReads",
@@ -330,6 +336,7 @@ def check_graph_work(work: dict[str, Any]):
 
 
 def check_swing_display_lanes(position: dict[str, Any], lanes: tuple):
+    """Checks each lane's single swing right has well-typed counts and work."""
     for lane in lanes:
         (right,) = position["swingRights"][lane]
         assert right["counted"] is None or isinstance(right["counted"], str), lane
@@ -343,6 +350,7 @@ def check_swing_display_lanes(position: dict[str, Any], lanes: tuple):
 
 
 def check_reserved_lanes(row: dict[str, Any], amounts: dict[str, Any], revision: str):
+    """Checks each lane's exact value and that its third day carries `revision`."""
     for lane, amount in amounts.items():
         assert Fraction(row["values"][lane]) == Fraction(amount), (
             lane,
@@ -354,6 +362,7 @@ def check_reserved_lanes(row: dict[str, Any], amounts: dict[str, Any], revision:
 
 
 def check_portfolio_groups(trades: list[Any], groups: list[Any]):
+    """Checks portfolio/measure groups match their holdings' counts and subtotals."""
     # This gas book has a single instrument type and currency. Its money pivot partitions by portfolio and measure.
     expected = {}
     for holding in trades:
@@ -389,6 +398,7 @@ def upgraded_book_checks(
     swing: dict[str, Any],
     companion: dict[str, Any],
 ):
+    """Checks the upgraded book refuses the sealed swing and values the companion."""
     shared = {**ctx, "convention": "trading_workspace_v1"}
     view = {
         "mode": "trades",
@@ -488,6 +498,7 @@ def route_checks(
     book: str,
     cashout: dict[str, Any],
 ):
+    """Runs the joint swing value checks through the trading and risk routes."""
     risk = PreviewClient(c.url)
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})
@@ -1525,6 +1536,7 @@ def reported_cash_checks(
     context: dict[str, Any],
     trade,
 ):
+    """Checks a same-source swing correction keeps statement amounts and payments."""
     from tools.check_booked_side_programs import runtime_query
     from tools.check_gas_imbalance import browser_authority
     from tools.preview_fixture import CURRENCY

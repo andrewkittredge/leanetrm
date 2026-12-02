@@ -109,6 +109,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Checks calendar cuts bracket a price correction and agree across viewers."""
     catalog = manifest["catalogId"]
     count = "SELECT (to_regclass('market_data.temporal_contexts') IS NOT NULL)::integer"
     child_counts = "SELECT " + ",".join(

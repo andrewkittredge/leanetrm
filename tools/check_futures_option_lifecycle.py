@@ -1,5 +1,8 @@
-"""Independent behavior oracles for booking listed futures options with premium paid up front in the owned exchange
-example. Option facts are the public ON/LO specifications (multiplier, premium tick); amounts are computed here."""
+"""Independent behavior oracles for booking listed futures options.
+
+The options are booked with premium paid up front in the owned exchange example. Option facts are the public ON/LO
+specifications (multiplier, premium tick); amounts are computed here.
+"""
 
 from __future__ import annotations
 
@@ -35,6 +38,7 @@ def side_lots(lots: str):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest):
+    """Checks the listed option catalog, up-front premium booking and refusals."""
     base = PreviewClient(url)
     base.bootstrap()
     c = PreviewClient(url, "exchange")
@@ -392,10 +396,14 @@ TOOL_RESULT_BYTES, MARGIN = 64 * 1024, Decimal("0.75")
 def check_agent_catalog(
     url: str, query: Callable[[str], Any], manifest, fake: FakeProvider
 ):
-    """The page assistant's futures option catalog in the exchange example: one turn that finds each option product's listed
-    expiry dates in the futures_option_series reference table, then reads each product and expiry, each equal to that
-    product's series of that expiry in the options/catalog route at the turn's frame and within the tool-result bound with a
-    stated margin, and refuses a missing input, an unknown product and an expiry date the product does not list."""
+    """The page assistant's futures option catalog in the exchange example.
+
+    One turn finds each option product's listed expiry dates in the futures_option_series reference
+    table, then reads each product and expiry, each equal to that product's series of that expiry in
+    the options/catalog route at the turn's frame and within the tool-result bound with a stated
+    margin, and refuses a missing input, an unknown product and an expiry date the product does not
+    list.
+    """
     from tools.assistant_fixture import Fixture
     from tools.fake_model_provider import recording, stream, tool_use
 

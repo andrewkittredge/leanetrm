@@ -16,6 +16,7 @@ def checks(
     lender: dict[str, Any],
     policy: str,
 ):
+    """Checks a future-effective loan creates no opening stock or debt early."""
     at = "2020-12-21T16:00:00Z"
     when = "2020-12-21T10:00:00Z"
 

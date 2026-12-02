@@ -11,6 +11,8 @@ from tools.futures_delivery_fixture import configure
 
 
 class LifecycleOptionClient:
+    """A client that routes option actions through explicit lifecycle enrolment."""
+
     def __init__(
         self,
         client,
@@ -26,6 +28,7 @@ class LifecycleOptionClient:
         mark_curve,
         carrying,
     ):
+        """Stores the wrapped client and the explicit fixture context and window."""
         self.client, self.query, self.manifest = client, query, manifest
         selected_at = datetime.fromisoformat(as_of)
         if selected_at.tzinfo is None:
@@ -47,13 +50,16 @@ class LifecycleOptionClient:
         self.retired = set()
 
     def __getattr__(self, name: str):
+        """Delegates other attributes to the wrapped client."""
         return getattr(self.client, name)
 
     @staticmethod
     def lit(value: dict[str, Any]):
+        """`value` as a quoted SQL `jsonb` literal."""
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
     def native(self, sql: str, profile: str = "trader"):
+        """Runs `sql` natively under `profile` with the observed inputs."""
         m = self.manifest
         from tools.native_read_transport import select_context_inputs
 
@@ -71,11 +77,13 @@ class LifecycleOptionClient:
         )
 
     def capture(self):
+        """Resolves an operation context for the fixture business date."""
         return self.native(
             f"SELECT security.resolve_operation_context('{self.manifest['catalogId']}','{self.business_date}',NULL);"
         )
 
     def enroll(self, trade):
+        """Configures margin and lifecycle action policies for option `trade`."""
         m = self.manifest
         catalog = m["catalogId"]
         source = json.loads(
@@ -205,6 +213,7 @@ class LifecycleOptionClient:
             )
 
     def request(self, path, body):
+        """The lifecycle request for option action `path` with `body`."""
         action = {
             "exercise": "option.exercise",
             "assignment": "option.assignment",
@@ -248,11 +257,13 @@ class LifecycleOptionClient:
         }
 
     def acknowledge(self, original: str, operation: str):
+        """Executes the retained request of `original` again as `operation`."""
         retained = deepcopy(self.receipts[original][1])
         retained["operationId"] = operation
         return self.client.call("lifecycle/execute", retained)
 
     def call(self, path, body=None, expected=200, **options):
+        """Books options with enrolment; routes option actions through lifecycle."""
         if path == "options/book":
             result = self.client.call(path, body, expected=expected, **options)
             if expected == 200:

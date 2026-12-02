@@ -106,6 +106,7 @@ def checks(
     amend: Callable[..., Any],
     packet,
 ):
+    """Values corrected operator stock/debt via real workers without changing facts."""
     selected = configure(query, manifest, call, capture, read, record)
     catalog = manifest["catalogId"]
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
@@ -131,6 +132,7 @@ def checks(
 
 
 def main():
+    """Builds the API checks and runs the operator value checks in owned PostgreSQL."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--dotnet", type=Path, required=True)

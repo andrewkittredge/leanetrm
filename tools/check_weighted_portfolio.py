@@ -17,6 +17,7 @@ def run_checks(
     query: Callable[..., Any],
     run_worker: Callable[[], None],
 ):
+    """Checks weighted multi-source curves through booking and worker PV."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

@@ -161,6 +161,7 @@ def run_foundation(
     before_at,
     currency,
 ):
+    """Checks settlement continuity and the closing-context amendment bridge."""
     terms = deepcopy(body)
     terms["operationId"] = str(uuid4())
     booked = c.call("swaps/book", terms)
@@ -343,6 +344,7 @@ def run_lifecycle(
     trade,
     currency,
 ):
+    """Checks a complete swap lifecycle from final fixing to reconciled P&L."""
     frames = {f["at"][:19]: f for f in workspace["frames"]}
 
     def at(day: str):
@@ -574,6 +576,7 @@ def run_late_cash(
     currency,
     opening_at,
 ):
+    """Checks late-recorded cash stays separate from period cash in the bridge."""
     body = {**monthly_body, "operationId": str(uuid4())}
     booked = c.call("swaps/book", body)
     preview = {
@@ -726,6 +729,7 @@ def run_future_boundary(
 def run_cross_market_bridge(
     c: LifecycleSwapClient, legacy: dict[str, Any], context: dict[str, str]
 ):
+    """Checks an amendment resolves prior and revised markets independently."""
     catalog = c.call("swaps/catalog", context)
     source = next(i for i in catalog["indices"] if i["curve"] == "daily_gas")
     terms = deepcopy(legacy)
@@ -790,6 +794,7 @@ def run_cross_market_bridge(
 def run_newtrade_basis_refusal(
     c: LifecycleSwapClient, body: dict[str, Any], context: dict[str, str]
 ):
+    """Checks an amended new trade refuses an intervening basis transformation."""
     opening = c.call("swaps/catalog", context)
     terms = deepcopy(body)
     terms["operationId"] = str(uuid4())

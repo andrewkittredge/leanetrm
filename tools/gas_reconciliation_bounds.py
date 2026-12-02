@@ -5,6 +5,7 @@ from typing import Any
 
 
 def check(query: Callable[..., Any], catalog: str, stock, read: Callable[[], Any]):
+    """Checks the correction reader refuses an oversized related-resource scope."""
     signature = (
         "security.read_gas_owned_reconciliation(uuid,uuid,jsonb,uuid,timestamptz)"
     )

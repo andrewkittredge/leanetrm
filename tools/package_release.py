@@ -14,6 +14,7 @@ from tools.release_bundle import COMMIT, REPOSITORY, inspect_image, require, sha
 
 
 def prepare_context(root: Path, api: Path, worker: Path, web: Path, context: Path):
+    """Copy the outputs, provider license and Dockerfile into a build context."""
     # Validate both executable outputs before any Docker build or publication.
     for source, assembly in [(api, "OpenEtrm.Api"), (worker, "OpenEtrm.Worker")]:
         require(
@@ -51,6 +52,7 @@ def prepare_context(root: Path, api: Path, worker: Path, web: Path, context: Pat
 
 
 def main():
+    """Build the image and write it with migrations and a manifest to an archive."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--api", type=Path, required=True)
     parser.add_argument("--worker", type=Path, required=True)

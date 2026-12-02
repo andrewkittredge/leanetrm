@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 def qualify_setup_authority(
     f: CustodyFixture, binaries: Path, dotnet: str, customer, provider
 ):
+    """Checks setup reads refuse lost original authority after a source wait."""
     query = f.query
     directory = Path(query("SHOW unix_socket_directories;")).resolve()
     actor = query(

@@ -11,6 +11,7 @@ from tools.close_session_fixture import record
 def run_checks(
     Client: type, check: Callable[..., None], run_worker: Callable[[], None]
 ):
+    """Checks risk job admission, workers, cancellation and run parts."""
     risk = Client()
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})

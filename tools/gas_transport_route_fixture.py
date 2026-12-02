@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 
 def fixture(root: Path):
+    """Returns the capacity fixture with six synthetic route points added."""
     reference, market, access, manifest = capacity_fixture(root)
     pins = f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'"
     rows = []
@@ -46,14 +47,18 @@ def fixture(root: Path):
 
 
 class RouteFixture(TransportCapacityFixture):
+    """Capacity fixture extended with a synthetic six-node route."""
+
     @staticmethod
     def instant(value: datetime):
+        """Formats a datetime or ISO string as a UTC microsecond instant."""
         if isinstance(value, str):
             value = datetime.fromisoformat(value)
         return value.isoformat(timespec="microseconds").replace("+00:00", "Z")
 
     @staticmethod
     def ratio(value: Fraction):
+        """Encodes a `Fraction` as a numerator/denominator pair."""
         value = Fraction(value)
         return {"n": str(value.numerator), "d": str(value.denominator)}
 
@@ -131,10 +136,12 @@ class RouteFixture(TransportCapacityFixture):
 
     @staticmethod
     def micros(start, end):
+        """Returns the whole microseconds between two ISO instants."""
         delta = datetime.fromisoformat(end) - datetime.fromisoformat(start)
         return (delta.days * 86400 + delta.seconds) * 1000000 + delta.microseconds
 
     def source_plans(self):
+        """Records and caches the complete physical route plan on each capacity."""
         if hasattr(self, "_source_plans"):
             return self._source_plans
         # Literal independent physical route:100 receipts,2 fuel,98 through the
@@ -195,6 +202,7 @@ class RouteFixture(TransportCapacityFixture):
         effective=None,
         context=None,
     ):
+        """Re-records the head capacity plan's claims; returns body and outcome."""
         operation = str(uuid4())
         head = facts["plans"][0]
         claims = [
@@ -235,6 +243,7 @@ class RouteFixture(TransportCapacityFixture):
         return body, outcome
 
     def add_capacity_stream(self, facts: dict[str, Any], key: str):
+        """Records a second capacity plan that copies the head plan's claims."""
         operation = str(uuid4())
         head = facts["plans"][0]
         existing = [
@@ -282,6 +291,7 @@ class RouteFixture(TransportCapacityFixture):
         *,
         source_key: str | None = None,
     ):
+        """Returns a route plan command adopting the selected sources' claims."""
         stream = identity("gas_transport_route_plan_v1:" + key, facts["route"]["id"])
         sources = []
         source_plans = []
@@ -353,6 +363,7 @@ class RouteFixture(TransportCapacityFixture):
     def route_witness(
         self, facts: dict[str, Any], command: dict[str, Any], operation: str
     ):
+        """Returns the independent route witness for a route plan command."""
         capacities = []
         segments = []
         nodes = []
@@ -514,6 +525,7 @@ class RouteFixture(TransportCapacityFixture):
         }
 
     def capacities(self):
+        """Defines and caches the four capacity entitlements along the route."""
         if hasattr(self, "_capacities"):
             return self._capacities
         groups = [
@@ -575,6 +587,7 @@ class RouteFixture(TransportCapacityFixture):
         return result
 
     def route_definition(self, key: str = "synthetic_retained_route"):
+        """Returns the define command for the six-node synthetic route."""
         capacities = self.capacities()
         route = identity("gas_transport_route_v1:" + key, self.book)
         nodes = []
@@ -659,6 +672,7 @@ class RouteFixture(TransportCapacityFixture):
         context=None,
         effective=None,
     ):
+        """Records a route command and its witness under a captured context."""
         return json.loads(
             self.call(
                 f"SELECT security.record_gas_transport_route('{self.catalog}','{operation or uuid4()}',{literal(body)},"
@@ -669,6 +683,7 @@ class RouteFixture(TransportCapacityFixture):
     def route_read(
         self, route, *, context: RouteFixture | StorageFacilityFixture | None = None
     ):
+        """Reads a route's facts under a captured context."""
         return json.loads(
             self.call(
                 f"SELECT security.use_market_context('{self.catalog}','{context or self.capture()}');"

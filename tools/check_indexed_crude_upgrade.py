@@ -16,6 +16,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def check_lifecycle_guard(query: Callable[..., Any], migration: Path):
+    """Checks the migration guard refuses a changed crude lifecycle helper."""
     signature = "security.require_crude_lifecycle(uuid,uuid,boolean)"
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure)")
     guard = (
@@ -52,6 +53,7 @@ def run_checks(
     manifest: dict[str, Any],
     migrations: list[Path],
 ):
+    """Populates the indexed crude predecessor, upgrades it and checks preservation."""
     assert (
         migrations
         and query("SELECT to_regclass('trading.crude_assessment_sides') IS NULL") == "t"

@@ -16,7 +16,7 @@ class Collector:
         manifest: dict[str, Any],
         sources: dict[str, Any],
     ):
-        """sources maps a key to {'provider', 'sourceId', 'clock'}."""
+        """`sources` maps a key to {'provider', 'sourceId', 'clock'}."""
         self.query, self.sources = query, sources
         c, self.reference, self.revision, tenant, scope = [
             manifest[k]
@@ -55,8 +55,11 @@ class Collector:
         prices: list[Any],
         revision: int | None,
     ):
-        """Publish and certify one day's collection; returns the batch id and knowledge time of the
-        intervals it changed, or None when every price was already recorded (D238)."""
+        """Publish and certify one day's collection.
+
+        Returns the batch id and knowledge time of the intervals it changed, or None when every price was already
+        recorded (D238).
+        """
         source = self.sources[key]
         end = start + timedelta(minutes=count * minutes)
         self.query(f"""INSERT INTO power_data.operating_days VALUES('{self.reference}','{self.revision}','{source["clock"]}',

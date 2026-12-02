@@ -16,6 +16,7 @@ from tools.gas_owned_reconciliation_seal import upgrade_checks
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks a financial correction keeps title, context and one publication."""
     selected = source_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

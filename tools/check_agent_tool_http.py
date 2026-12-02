@@ -1,11 +1,13 @@
 """Tools over HTTP (docs/ai-assistant.md §7.1–§7.3, §7.5, §8): the worker's tool loop against the loopback fake provider.
+
 A version offers its switched-on tools; each tool request is answered by a step, in order, read in a request context
 issued to the agent under the turn's grant at the turn's pin, and the next call replays the reply with the results.
 Reads return their page's values with the page's displays and the navigation targets they issue, Navigate opens a page
 or an issued target, refusals continue the turn, and the step limit, a revocation and Stop end it; while a read is in
 flight, so do Stop, the deadline, the read's bound, the session's end and a lost generation. It runs after the turn
 checks, in the administrator and trader sessions they hand over, opening none of its own; owned synthetic preview
-only."""
+only.
+"""
 
 from __future__ import annotations
 
@@ -133,10 +135,12 @@ def displayed(value: dict[str, Any], path: tuple = ()):
 
 
 def without(row: dict[str, Any], *names):
+    """The row without the named keys."""
     return {k: v for k, v in row.items() if k not in names}
 
 
 def at(text: str):
+    """An ISO 8601 timestamp as a `datetime`."""
     return datetime.fromisoformat(text)
 
 
@@ -155,8 +159,11 @@ def untargeted(rows):
 
 
 def numbered(results: list):
-    """Whether results, in the order their requests came, name their own target and then each curve or trade they list
-    by handles numbered on across the turn."""
+    """Whether results name their target and listed curves or trades by numbered handles.
+
+    Taken in the order their requests came, each result names its own target and then each curve or trade it lists, by
+    handles numbered on across the turn.
+    """
     number = 1
     for content in results:
         rows = content["result"].get(
@@ -197,6 +204,7 @@ def run_checks(
     trader: PreviewClient,
     api_pid: int,
 ):
+    """Runs the HTTP tool checks in the handed-over sessions; returns how many passed."""
     assert not fake.script, "An earlier suite left responses scripted."
     contexts = Contexts(query, manifest)
     catalog, references = (
@@ -389,8 +397,11 @@ def run_checks(
         return stream(recorded[:cut], release, recorded[cut:])
 
     def paired(result, start: Callable[..., Any]):
-        """Each amount a result displays, its display and the one the page's amounts/display gives it from the tick and the
-        deal format `start` names for its path, as the page's own requests carry them."""
+        """Each amount a result displays, its display and the page's amounts/display of it.
+
+        The page's display comes from the tick and the deal format `start` names for the amount's path, as the page's
+        own requests carry them.
+        """
         amounts, requests = list(displayed(result)), []
         for path, amount in amounts:
             assert path[-1] in KINDS, (
@@ -1234,8 +1245,11 @@ def run_checks(
     # accesses. The scope is locked only once the call is open, and released before the turn's ending is read, since the
     # step's publication recheck reads it too.
     def checking(stop: Callable[..., Any], agent_state=main):
-        """The turn of an ask whose one request navigates to Curves & prices, once `stop` has acted on its check, held at the
-        reference catalog's scope, with its steps and the calls it made."""
+        """The turn of an ask whose one request navigates to Curves & prices.
+
+        It is taken once `stop` has acted on the request's check, held at the reference catalog's scope, with its steps
+        and the calls it made.
+        """
         release = threading.Event()
         stalled.append(release)
         fake.respond(
@@ -1638,8 +1652,11 @@ def run_checks(
         response: Callable[[Any], Any] | None = None,
         starting: Callable[..., None] = lambda asked: None,
     ):
-        """The turn of an ask whose one read is held at the counterparties while `stop` acts on it, once it has ended, with its
-        steps and the calls it made; `starting` acts on the turn before its read is waited for."""
+        """The turn of an ask whose one read is held at the counterparties.
+
+        `stop` acts on the read while it is held, and the turn is taken once it has ended, with its steps and the calls
+        it made. `starting` acts on the turn before its read is waited for.
+        """
         fake.respond(response or stream(tool_use(model_name, [parties_read])))
         since = len(fake.received)
 
@@ -1813,8 +1830,10 @@ def run_checks(
     successors = []
 
     def lose(asked):
-        """The preview's worker loses its connection, and so its generation, which stops the read at once; it then writes
-        nothing for a second, and another session starts the next generation."""
+        """The preview's worker loses its connection, and so its generation, which stops the read at once.
+
+        It then writes nothing for a second, and another session starts the next generation.
+        """
         query(f"SELECT pg_terminate_backend(pid) FROM({HOLDERS})h;")
         released(query)
         reading(0, within=promptly.total_seconds())
@@ -2249,8 +2268,11 @@ def check_curve_drafts(
     definition: dict[str, Any],
     formula,
 ):
-    """Save curve draft through the worker (D260): a market data editor asks from Curve builder; the agent prepares, saves a draft
-    whose successful step commits with it, and requests its draft target, which the editor opens by its turn and step."""
+    """Save curve draft through the worker (D260): a market data editor asks from Curve builder.
+
+    The agent prepares, saves a draft whose successful step commits with it, and requests its draft target, which the
+    editor opens by its turn and step.
+    """
     drafter = agent(
         "curve drafting",
         tools=(
@@ -2355,9 +2377,12 @@ def check_job_reads(
     answers: Callable[[dict[str, Any]], dict],
     model_name: str,
 ):
-    """Jobs & Infrastructure (docs/devops-assistant.md §2–§3, D239, D241): the agent reads only the jobs its delegator owns, their
-    runs, audit actions and command receipts, current-only, under ReadJobs alone; another person's job, a job manager's included,
-    reads like an unknown one, and nothing in a result names service, worker, fence or lease internals."""
+    """Jobs & Infrastructure: the agent reads only its delegator's jobs, under ReadJobs alone.
+
+    Beyond those jobs it reads only their runs, audit actions and command receipts, all current-only
+    (docs/devops-assistant.md §2–§3, D239, D241). Another person's job, a job manager's included, reads like an unknown
+    one, and nothing in a result names service, worker, fence or lease internals.
+    """
     now = datetime.now(UTC)
 
     def job(session: PreviewClient, name: str):
@@ -2629,9 +2654,12 @@ def check_option_catalog_reads(
     frame,
     trades: list[dict[str, str | None]],
 ):
-    """Futures option catalog (R27, R16, R17): the tool reads one required option product and expiry under the Blotter's accesses and
-    records nothing; no agent tool books an option. The baseline example lists no option product, so a product code is
-    refused here as an unknown one; the exchange example's option check covers each listed product's series over HTTP."""
+    """Futures option catalog (R27, R16, R17): the tool reads one option product and expiry.
+
+    Both are required; it reads under the Blotter's accesses and records nothing. No agent tool books an option. The
+    baseline example lists no option product, so a product code is refused here as an unknown one; the exchange
+    example's option check covers each listed product's series over HTTP.
+    """
     catalog_agent = agent("options", tools=("futures_option_catalog",))
     grant(trader, catalog_agent)
     fake.respond(
@@ -2696,9 +2724,11 @@ def check_ppa_reads(
     book,
     trades: list[dict[str, str | None]],
 ):
-    """PPA bookings (D250): Read current page reads the listed book's PPA trades, or the inspected PPA, through Read trades at the
-    turn's pin and under the Blotter's accesses, capturing no context; the page and the targets its reads issue are no page
-    Navigate opens."""
+    """PPA bookings (D250): Read current page reads PPA trades through Read trades.
+
+    It reads the listed book's PPA trades, or the inspected PPA, at the turn's pin and under the Blotter's accesses,
+    capturing no context. The page and the targets its reads issue are no page Navigate opens.
+    """
     ppa_agent = agent("ppa", tools=("read_current_page", "read_trades", "navigate"))
     grant(trader, ppa_agent)
     fake.respond(

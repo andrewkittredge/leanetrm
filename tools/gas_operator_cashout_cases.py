@@ -23,6 +23,7 @@ def checks(
     amend: Callable[..., Any],
     packet: dict[str, Any],
 ):
+    """Checks signed cashout fixings, prefix rounding and the immutable bank."""
     catalog = manifest["catalogId"]
     account = packet["accountId"]
     terms = packet["cashoutTerms"]
@@ -412,6 +413,7 @@ def reverse_order(
     terms: dict[str, Any],
     packet,
 ):
+    """Checks a reverse-order proposal keeps its reviewed order and prefix law."""
     tag = "synthetic_operator_native_prefix_order"
     point = str(uuid4())
     query(

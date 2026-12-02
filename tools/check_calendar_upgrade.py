@@ -172,6 +172,7 @@ REQUIRED_SIGNATURES = {
 
 
 def run_checks(query: Callable[[Any], Any], migration):
+    """Checks a calendar migration's pinned helpers and its guards against drift."""
     # Every calendar migration through LNG consumes an installed native helper.
     # A removed guard fails this suite before any new writer can be enabled.
     parts = migration.read_text().split("$calendar_helpers$")
@@ -243,6 +244,7 @@ if __name__ == "__main__":
     from tools.check_reference_editing import main
 
     def before(query: Callable[..., Any], migration):
+        """Runs the drift checks before each calendar migration with pinned helpers."""
         if migration.name[:4] in REQUIRED_SIGNATURES:
             run_checks(query, migration)
 

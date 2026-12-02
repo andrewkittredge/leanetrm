@@ -31,6 +31,7 @@ def run(
     worker: Callable[[dict[str, Any]], dict[str, float]],
     barrier: Callable[[], ReadBarrier],
 ):
+    """Runs two concurrent simulations on two pool workers and checks disclosure."""
     paths = 1024
     tasks = [
         {"id": TASK, "node": NODE, "slot": 1, "state": "running"},

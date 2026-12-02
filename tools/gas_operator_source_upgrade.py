@@ -35,6 +35,7 @@ def _identities(query: Callable[..., Any]):
 
 
 def checks(query: Callable[..., Any], migration: Path):
+    """Checks migration 0309 refusals and retains the function identities."""
     global retained
     if migration.name != "0309_gas_operator_quantity_reconciliation.sql":
         return
@@ -160,6 +161,7 @@ def checks(query: Callable[..., Any], migration: Path):
 
 
 def verify(query: Callable[..., Any]):
+    """Checks the upgrade kept each function's identity but changed its source."""
     assert retained is not None
     current = _identities(query)
     assert set(current) == set(retained)

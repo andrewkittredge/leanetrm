@@ -12,6 +12,7 @@ from tools.synthetic_schedule_stage import copy_stage
 
 
 def run_checks(query: Callable[..., Any], request: dict[str, Any]):
+    """Checks native sampled swap saves refuse altered canonical sources."""
     source = request["operationId"]
     manifest = {"tenantId": TENANT, "workspaceId": WORKSPACE}
     retained = json.loads(

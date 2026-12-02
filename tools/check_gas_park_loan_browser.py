@@ -17,6 +17,7 @@ from tools.owned_lifecycle_browser import run as run_browser
 
 
 def main():
+    """Seeds four Park and Loan cases, drives the browser and checks the trades."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["pg-bin", "dotnet", "browser"]:
         parser.add_argument("--" + name, type=Path, required=True)

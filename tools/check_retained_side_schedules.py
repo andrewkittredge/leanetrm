@@ -7,6 +7,7 @@ from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(query: Callable[[str], Any]):
+    """Asserts schedule readers, foreign keys, row security and runtime grants."""
     for part in ("grids", "rows", "edges", "bindings", "roots", "ports"):
         assert (
             query(

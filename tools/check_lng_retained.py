@@ -18,6 +18,7 @@ def run_checks(
     manifest: dict[str, Any],
     receipt: dict[str, Any],
 ):
+    """Checks retained LNG execution uses stored programmes and exact pins."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

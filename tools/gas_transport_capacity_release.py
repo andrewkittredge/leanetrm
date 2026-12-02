@@ -7,6 +7,7 @@ from tools.gas_park_loan_fixture import rejected
 
 
 def release(f):
+    """Checks an empty release during a breach removes only its own plan."""
     definition = f.definition("synthetic_breach_cleanup")
     definition["agreement"][0]["maximumPerHour"] = "120"
     definition["deliveries"][0]["limits"][0]["maximumPerHour"] = "120"

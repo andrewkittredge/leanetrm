@@ -29,6 +29,7 @@ def trading(catalog: str):
 
 
 def prepare(reference: str, market, security, manifest: dict[str, Any]):
+    """Adds the long PPA calendars, definitions and contracts to the fixture."""
     manifest = deepcopy(manifest)
     now = datetime.now(UTC).isoformat()
     refs = [

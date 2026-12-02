@@ -18,6 +18,7 @@ GAS = identity("5", 8)
 
 
 def gas_day(day: int):
+    """Returns the synthetic February 2021 gas-day row for `day`."""
     return {
         "gasDay": f"2021-02-0{day}",
         "startsAt": f"2021-02-0{day}T00:00:00.000000Z",
@@ -29,6 +30,7 @@ def gas_day(day: int):
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks gas storage booking, plan revisions and position reads."""
     catalog = manifest["catalogId"]
 
     def runtime(sql: str, actor: str = "trader"):

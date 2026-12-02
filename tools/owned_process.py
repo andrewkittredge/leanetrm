@@ -9,6 +9,7 @@ from typing import Any
 
 
 def live_group_members(group: int):
+    """Returns the live, non-zombie process IDs in process group `group`."""
     listing = subprocess.run(
         ["ps", "-axo", "pid=,pgid=,stat="],
         text=True,
@@ -26,6 +27,7 @@ def live_group_members(group: int):
 
 
 def stop_owned_group(process: Popen[bytes] | Popen[str], grace_seconds: float = 3):
+    """Terminates, then kills, the owned process group led by `process`."""
     # The caller creates a new session whose group ID is this exact child PID.
     # Refuse the caller's process group; never accept an arbitrary PID from a user.
     group = process.pid
@@ -51,6 +53,7 @@ def stop_owned_group(process: Popen[bytes] | Popen[str], grace_seconds: float = 
 
 
 def stop_owned_groups(processes: list[Any], grace_seconds: float = 3):
+    """Stops each owned process group in reverse order, raising all failures."""
     failures = []
     for process in reversed(processes[:]):
         try:

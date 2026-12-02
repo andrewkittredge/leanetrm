@@ -25,6 +25,8 @@ def run_checks(
     fake: FakeProvider,
     booking: dict[str, Any],
 ):
+    """Checks the assistant reads LNG certificates at the question's cutoff."""
+
     def client(profile: str):
         c = PreviewClient(url)
         c.bootstrap()

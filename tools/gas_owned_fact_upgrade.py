@@ -6,6 +6,7 @@ from typing import Any
 
 
 def checks(query: Callable[..., Any], migration: Path):
+    """Checks migration 0314 refuses drifted fact acknowledgement helpers."""
     if migration.name != "0314_gas_owned_financial_fact_acknowledgements.sql":
         return
     from tools.assistant_context import migration_body

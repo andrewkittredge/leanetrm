@@ -60,8 +60,10 @@ def record_close(
     owner=None,
     retained: list[tuple] | tuple = (),
 ):
-    """Record a frame as the next close of a session version on its UTC business day; return the close id. A later close of the
-    same session and day replaces it."""
+    """Record a frame as the next close of a session version on its UTC business day; return the close id.
+
+    A later close of the same session and day replaces it.
+    """
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     reference = (
         f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'"
@@ -118,8 +120,11 @@ def seed(
     working: tuple = (),
     input_markets: list | tuple = (),
 ):
-    """Insert the sessions and closes; return the manifest frames, each seeded one naming its close. Frames at the instant
-    prefixes in `working` stay working snapshots, for a check that needs one where a close would otherwise be."""
+    """Insert the sessions and closes; return the manifest frames, each seeded one naming its close.
+
+    Frames at the instant prefixes in `working` stay working snapshots, for a check that needs one where a close would
+    otherwise be.
+    """
     owner = owner_of(query, manifest)
     # One session per cutoff time; consecutive days carrying the same curves share a version, and a change of curves starts the
     # next version, so every seeded close carries exactly its version's curves. Two frames of one day at one cutoff with

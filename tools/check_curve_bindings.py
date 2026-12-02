@@ -29,6 +29,7 @@ def run_checks(
     preview: Callable[..., Any],
     exact: Callable[[Any], Fraction],
 ):
+    """Books and values a physical ticket on a direct mixed daily/monthly curve."""
     alternate = deepcopy(daily_graph)
     alternate.update(
         code="gas_alternate_source", name="Synthetic alternate gas forecast"

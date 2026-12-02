@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 
 def run_checks(client: PreviewClient, frames):
+    """Checks forecast-cutoff histories and frozen-holdings HPL against linear cash."""
     instant = lambda value: datetime.fromisoformat(value)
     scope_context = lambda frame: {
         "snapshotId": frame["id"],

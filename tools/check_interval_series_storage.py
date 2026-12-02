@@ -31,6 +31,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Runs the audited interval series storage checks."""
     catalog, reference, ref_revision, tenant, workspace = [
         str(UUID(manifest[k]))
         for k in (

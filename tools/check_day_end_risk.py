@@ -17,6 +17,7 @@ def run_checks(
     statistical: dict[str, Any],
     run_worker: Callable[..., Any],
 ):
+    """Checks EOD price history fallback, DST windows and worker parity."""
     factor = original_history["manifest"]["columns"][0]["mapping"]["factor"]
     series, refs = factor["input"]["series"], factor["source"]["revision"]
     for date, at, value in [

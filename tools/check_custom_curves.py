@@ -20,8 +20,10 @@ def check_generation_savers(
     token: Callable[..., Any],
 ):
     """Each draft generation names who saved it (D260): a person, or the assistant with the turn and step that saved it.
+
     `curve` has a published version 1 and a draft version 2 at `generation`, each generation saved by the editor through the
-    API; `token(profile)` issues a request context."""
+    API; `token(profile)` issues a request context.
+    """
 
     def refused(sql: str, errcode: str, profile: str | None = None):
         bind = (
@@ -119,6 +121,7 @@ def run_checks(
     *,
     check_budget: bool = False,
 ):
+    """Runs the custom-curve preview, history, publication and replay checks."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "viewer"})

@@ -22,6 +22,7 @@ def run_checks(
     request: dict[str, Any],
     ppa_trade,
 ):
+    """Checks PPA risk workers' input custody, revocation and descendant refusal."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )

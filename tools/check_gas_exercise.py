@@ -17,6 +17,7 @@ from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, run_worker, browse=None):
+    """Books exercise terms and checks admission, fixing times, replay and valuation."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})
@@ -276,6 +277,7 @@ def publish_editor_volatility(
     expected_revision: int,
     value: str,
 ):
+    """Records one January volatility mark on `curve` through the curve-mark editor."""
     day = "2020-12-18"
     source = {
         "definitionRevisionId": manifest["revisionId"],
@@ -332,6 +334,7 @@ def publish_editor_volatility(
 
 
 def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, browse):
+    """Records curve marks and checks authority, replay, history and the held call."""
     point = "synthetic_exercise_location"
     other = "synthetic_entry_daily"
     definition = fixed["definitionRevisionId"]
@@ -755,6 +758,7 @@ def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, bro
 def check_unpriced_ticket(
     c: PreviewClient, context: dict[str, Any], call: dict[str, Any]
 ):
+    """Books and amends an exercise ticket while its exact mark is unavailable."""
     unpriced = deepcopy(call)
     unpriced.update(operationId=str(uuid4()))
     path = next(
@@ -898,6 +902,7 @@ def election_checks(
     plain,
     run_worker: Callable[..., Any],
 ):
+    """Records gas elections and checks revisions, withdrawals, cutoffs and replay."""
     from tools.check_booked_side_programs import runtime_query
 
     cat = manifest["catalogId"]
@@ -1420,6 +1425,7 @@ def check_contract_delivery_conflict(
     second_day: str,
     present: Fraction,
 ):
+    """Checks contractual delivery facts that conflict with an abandoned exercise."""
     saved = c.call("gas/composition/book", {**call, "operationId": str(uuid4())})
     c.call(
         "gas/exercise/record",
@@ -1555,6 +1561,7 @@ def ticket_authority_expiry(
     saved: dict[str, Any],
     pending_head,
 ):
+    """Checks a booked ticket hides future election heads once authority expires."""
     request = {
         "context": context,
         "tradeId": saved["tradeId"],
@@ -1735,6 +1742,7 @@ def stage_gas_composition(
 
 
 def publish_daily_point(c: PreviewClient, context: dict[str, Any], source: str):
+    """Publishes a daily custom curve over three January contracts of `source`."""
     c.call("profile", {"profile": "editor"})
     inputs = next(s for s in c.call("custom-curves")["sources"] if s["code"] == source)
     contracts = [
@@ -1828,6 +1836,7 @@ def worked_routes(
     run_worker: Callable[..., Any],
     browse,
 ):
+    """Books the worked exercise example and checks groups, scenarios and risk."""
     from tools.check_booked_side_programs import runtime_query
     from tools.preview_client import initial_frame
 
@@ -2292,6 +2301,7 @@ def check_worked_schedule(
     held: dict[str, Any],
     value: dict[str, Any],
 ):
+    """Checks that side schedules show each exercise group's period status."""
     groups = value["groups"]
     days = {r["key"]: r for r in value["schedule"]["rows"] if r["level"] == "day"}
     for g in groups:
@@ -2337,6 +2347,7 @@ def check_worked_schedule(
 
 
 def check_volatility_scenarios(risk, query, cat, req, value):
+    """Checks joint volatility scenarios and limits; returns the job and samples."""
     groups = value["groups"]
     [vol] = cat["volatilityInputs"]
     convention = cat["joint"]["volatilityShiftConvention"]

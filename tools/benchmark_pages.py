@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def summary(values: list[float]):
+    """Sample latencies with their median, 95th percentile and maximum."""
     ordered = sorted(values)
     return {
         "samplesMs": values,
@@ -39,6 +40,7 @@ def summary(values: list[float]):
 
 
 def artifact_hash(directory: Path):
+    """SHA-256 over the relative paths and contents of files in `directory`."""
     digest = hashlib.sha256()
     for path in sorted(directory.rglob("*")):
         if path.is_file():
@@ -52,8 +54,11 @@ def seed_dashboard(
     query: Callable[[str], Any],
     run_worker: Callable[[], CompletedProcess[bytes]],
 ):
-    """The risk persona's saved dashboard: one Latest levels widget of up to twelve curves, one Price chart and one Positions widget whose
-    definition shocks every held contract, with one completed run at the newest close."""
+    """The risk persona's saved dashboard.
+
+    One Latest levels widget of up to twelve curves, one Price chart and one Positions widget whose definition shocks
+    every held contract, with one completed run at the newest close.
+    """
     risk = PreviewClient(url)
     risk.bootstrap()
     risk.call("profile", {"profile": "risk"})
@@ -162,6 +167,7 @@ def seed_dashboard(
 
 
 def main():
+    """Seeds an owned preview, times page readiness and writes the report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--dotnet", type=Path, required=True)

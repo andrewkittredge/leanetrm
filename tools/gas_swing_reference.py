@@ -26,6 +26,7 @@ def distribution(durations: list[int], spacing: int):
 
 
 def reference(case: dict[str, Any], spacing):
+    """Exact swing value of `case` by backward induction on the block lattice."""
     days = case["Days"]
     ends = [d["Seconds"] for d in days]
     ticks = sorted({0, *ends, *range(ends[0] % spacing, ends[-1] + 1, spacing)})
@@ -72,6 +73,7 @@ def reference(case: dict[str, Any], spacing):
 
 
 def day(amount: int | str, fixed: int, vol: str, seconds: int):
+    """One fixture day: uncertain and certain amounts, volatility and stop time."""
     return {
         "Uncertain": str(amount),
         "Certain": str(fixed),
@@ -88,6 +90,7 @@ def fixture(
     maximum: int = 1,
     committed: int = 0,
 ):
+    """A swing fixture case with its daily rows and quantity bounds."""
     return {
         "Days": days,
         "Low": low,
@@ -99,6 +102,7 @@ def fixture(
 
 
 def analytic(forward: float, strike: float):
+    """Undiscounted 30-day Black call value on 10,000 units at 50% volatility."""
     vol_time = 0.5 * math.sqrt(30 / 365)
     d1 = math.log(forward / strike) / vol_time + vol_time / 2
 
@@ -226,6 +230,7 @@ def marked_period(
 def long_period(
     first: int, length: int, election, price, volatility, clock_offset: int
 ):
+    """Cached `marked_period` value of one month of a long reference."""
     return marked_period(
         first,
         length,
@@ -239,6 +244,7 @@ def long_period(
 def long_reference(
     length: int, *, price=None, volatility=None, election=None, missed: bool = False
 ):
+    """Exact long-term swing reference as a total and its monthly parts."""
     from calendar import monthrange
     from decimal import localcontext
 
@@ -270,6 +276,7 @@ def long_reference(
 
 
 def check_long_value(length: int, actual: str, **changes):
+    """Asserts `actual` matches the long reference within its error bound."""
     from decimal import localcontext
 
     with localcontext() as ctx:

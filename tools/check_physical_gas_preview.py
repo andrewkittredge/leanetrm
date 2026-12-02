@@ -368,6 +368,7 @@ if __name__ == "__main__":
 
 
 def check_completion_admission(query: Callable[..., Any], manifest, receipt):
+    """Checks native admission refuses a forged gas completion or delivery clock."""
     catalog = manifest["catalogId"]
     instrument = receipt["instrumentId"]
     cases = [

@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 def main():
+    """Renders the Compose file and validates its service boundaries."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--compose",

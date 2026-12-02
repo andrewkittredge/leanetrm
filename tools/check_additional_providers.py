@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 
 def recording(vendor: str, model: str, served: str | None = None):
+    """Returns a synthetic `vendor` response stream with fixed token usage."""
     served = served or model
     if vendor == "google":
         return event(
@@ -98,6 +99,7 @@ def run_checks(
     trap: Trap,
     admin: PreviewClient,
 ):
+    """Checks HTTP Test routing, credentials and exact cost for each new vendor."""
     from tools.assistant_prompt_fixture import configure_probe
 
     configure_probe(admin)

@@ -42,6 +42,7 @@ def checkpoint(
     capacities: int = 4,
     context=None,
 ):
+    """Runs the managed route checkpoint in `mode` and returns its result; publishes nothing."""
     if not os.environ.get("DOTNET"):
         raise RuntimeError(
             "DOTNET must select the installed SDK for the required managed route consumer qualification."

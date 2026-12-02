@@ -32,6 +32,7 @@ GUARDED = (
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Checks the 0440 migration's function guards and shape refusal."""
     if migration.name != "0440_lifecycle_close_sweeps.sql":
         return
     from tools.assistant_context import check_guard, migration_body
@@ -65,10 +66,12 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def as_scheduler(query: Callable[..., Any], sql: str):
+    """Runs `sql` as the pilot fixture scheduler."""
     return query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;{sql}")
 
 
 def due_now(query: Callable[..., Any], job):
+    """Makes `job` due now."""
     query(f"UPDATE automation.jobs SET next_due_at=clock_timestamp() WHERE id='{job}';")
 
 
@@ -89,7 +92,9 @@ def page(
     after_admission: Callable[[], Any] | None = None,
 ):
     """Run one page of this due sweep as the worker does: admitted inputs, then source, page and result in one transaction.
-    `forge`, a child request, is first submitted directly under the same run and must be refused."""
+
+    `forge`, a child request, is first submitted directly under the same run and must be refused.
+    """
     assert next_lifecycle_job(query, manifest) == job, (
         "A due child would be claimed before the sweep"
     )
@@ -155,6 +160,7 @@ def page(
 
 
 def literal(value: dict[str, Any]):
+    """`value` as a quoted SQL `jsonb` literal."""
     return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
 
@@ -193,6 +199,7 @@ def enrollment(source: dict[str, Any], **schedule):
 
 
 def save(call: Callable[..., Any], catalog: str, body: dict[str, Any]):
+    """The outcome of saving the enrollment `body` natively."""
     return json.loads(
         call(
             f"SELECT automation.save_close_sweep_enrollment('{catalog}',{literal(body)})::text;"
@@ -211,8 +218,11 @@ def swap_checks(
     policy_id: str,
     record_close: Callable[[Any], Any],
 ):
-    """A swap-only sweep of its own book: a January period is not due at a mid-January close; at the first close on or
-    after its end it is dispatched and determined; a later close does not list it again."""
+    """A swap-only sweep of its own book.
+
+    A January period is not due at a mid-January close; at the first close on or after its end it is dispatched and
+    determined; a later close does not list it again.
+    """
     catalog = manifest["catalogId"]
     book = str(uuid4())
     query(
@@ -269,6 +279,7 @@ def swap_checks(
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks close sweep enrollment, pages, retries, replacement and margin."""
     prepared = prepare(query, manifest)
     call, lit, catalog, close, booked, policy, margin = (
         prepared[k]

@@ -1,6 +1,9 @@
-"""Stored volatility surfaces in the owned exchange example: immutable revisions recorded once per request and per
-valuation instant and pinned input set (D238) at one close or working snapshot (D356), published through the trading
-knowledge protocol and read at a certified cutoff."""
+"""Stored volatility surfaces in the owned exchange example.
+
+Immutable revisions are recorded once per request and per valuation instant and pinned input set
+(D238) at one close or working snapshot (D356), published through the trading knowledge protocol
+and read at a certified cutoff.
+"""
 
 import hashlib
 import json
@@ -17,6 +20,7 @@ RECORD = "trading.record_vol_surface_revision(uuid,uuid,uuid,jsonb,date,text,tex
 
 
 def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks surface revisions record once, stay immutable and read at a cutoff."""
     catalog = manifest["catalogId"]
     frame_at = manifest["frames"][0]["at"]
     day = frame_at[:10]
@@ -65,8 +69,11 @@ def run_checks(query: Callable[[str], Any], manifest: dict[str, Any]):
         policy: str = POLICY,
         key: str | None = None,
     ):
-        """The internal recording a risk worker's finish path makes, run here as the owning connection, at a working
-        snapshot unless a close is named; `null` names one argument passed as SQL NULL."""
+        """The internal recording a risk worker's finish path makes.
+
+        It runs here as the owning connection, at a working snapshot unless a close is named;
+        `null` names one argument passed as SQL NULL.
+        """
         arguments = {
             "catalog": f"'{catalog}'",
             "actor": f"'{actor}'",

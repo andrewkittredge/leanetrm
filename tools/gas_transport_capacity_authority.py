@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 
 def authority(f: TransportCapacityFixture, rejected: Callable[[Any, str], None]):
+    """Checks capacity admissions need current gas and reference authority only."""
     q, manifest = f.query, f.manifest
     role = q("SELECT id FROM security.roles WHERE code='trader';")
     actor = q(
@@ -406,6 +407,7 @@ def scope_entry_waits(f, rejected: Callable[..., None]):
 
 
 def directory_scope(f: TransportCapacityFixture, rejected: Callable[[Any, str], None]):
+    """Checks inaccessible reference scopes do not consume the directory bound."""
     context = f.capture()
     # The producer's ordinary protocol creates every scope; no trigger/role
     # bypass is used just to populate the authorized-directory bound.

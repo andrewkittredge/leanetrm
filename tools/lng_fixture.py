@@ -11,6 +11,7 @@ SERIES = "90000000-0000-0000-0000-000000000176"
 
 
 def prepare(reference: str, market, manifest: dict[str, Any]):
+    """Adds synthetic LNG references, a forward curve and one mark per frame."""
     refs = f"""
 {commodity(R, "synthetic_lng", "Synthetic LNG", "energy", "tanker")}
 INSERT INTO ref_data.commodity_units VALUES({R},'synthetic_lng','mmbtu_it','energy'),({R},'synthetic_lng','metric_tonne','mass');

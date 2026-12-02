@@ -14,11 +14,13 @@ from urllib.parse import unquote
 
 
 def digest(path: Path):
+    """Returns the hex SHA-256 digest of a file."""
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def main(version: str):
+    """Downloads the exact PostgreSQL 19 packages and writes the bundles and lock."""
     if not re.fullmatch(r"19\.[0-9]+-[A-Za-z0-9.+~]+", version):
         raise ValueError("Select an exact PostgreSQL 19 Debian package version")
     apt = [

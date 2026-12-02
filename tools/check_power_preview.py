@@ -5,6 +5,7 @@ from decimal import Decimal
 
 
 def run_checks(Client: type, check: Callable[..., None]):
+    """Checks TOU catalog choices, preview energy, calendars and refusals."""
     c = Client()
     c.bootstrap()
     c.call(

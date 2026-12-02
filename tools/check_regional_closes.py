@@ -14,6 +14,7 @@ from tools.preview_client import PreviewClient
 
 
 def instant(value: str):
+    """Returns the ISO instant `value` in canonical form."""
     return datetime.fromisoformat(value).isoformat()
 
 
@@ -24,6 +25,7 @@ def snapshot(who: PreviewClient, at: str):
 
 
 def client(url: str, profile: str):
+    """A bootstrapped preview session switched to `profile`."""
     value = PreviewClient(url)
     value.bootstrap()
     value.call("profile", {"profile": profile})
@@ -31,6 +33,7 @@ def client(url: str, profile: str):
 
 
 def run_checks(url: str, query: Callable[[str], Any], manifest: dict[str, Any]):
+    """Checks regional close recording, the close in force and history over HTTP."""
     catalog, revision = manifest["catalogId"], manifest["revisionId"]
     viewer, editor, approver, admin = (
         client(url, p) for p in ("viewer", "editor", "approver", "admin")

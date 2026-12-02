@@ -7,6 +7,7 @@ from uuid import UUID
 def copy_stage(
     catalog: str, source_request: dict[str, Any] | int | str | None, request: str
 ):
+    """Returns SQL copying a schedule request and its items under `request`."""
     catalog, source_request, request = (
         str(UUID(str(value))) for value in (catalog, source_request, request)
     )

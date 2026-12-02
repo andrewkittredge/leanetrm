@@ -7,6 +7,7 @@ from uuid import uuid4
 
 
 def run_checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the certified-cutoff checks against the bounded PPA readers."""
     catalog, definition, reference, ref_revision, tenant, workspace = [
         manifest[k]
         for k in (

@@ -46,8 +46,11 @@ def history_frames(query: Callable[[str], Any], manifest: dict[str, Any]):
 
 
 def book(client: PreviewClient, body: dict[str, Any]):
-    """Book a demo trade. Where another seed has recorded a second agreement with the counterparty, the booking names the
-    demo's framework agreement, as a trader would choose it, rather than leave the choice to the desk."""
+    """Book a demo trade.
+
+    Where another seed has recorded a second agreement with the counterparty, the booking names the demo's framework
+    agreement, as a trader would choose it, rather than leave the choice to the desk.
+    """
     try:
         return client.call("gas/composition/book", body)
     except AssertionError as error:
@@ -73,6 +76,7 @@ def book(client: PreviewClient, body: dict[str, Any]):
 
 
 def seed(url: str, run_id: str, owned_root: Path):
+    """Book the demo gas trades, quantities and allocation, and save a summary."""
     client = owned_client(url, run_id, owned_root)
     workspace = client.call("workspace")
     before = {

@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 def booking_context(
     f: FinancialTransportFixture, sample_trade, rejected: Callable[..., None]
 ):
+    """Checks the booking seal rejects a request whose context mismatches its source."""
     # A future owner-definer can omit an application check. The private typed
     # counterpart must still tie every duplicate request source pin together.
     f.query("""CREATE OR REPLACE FUNCTION trading.synthetic_financial_bad_book_context(catalog uuid,body jsonb,source uuid,at timestamptz,sample uuid) RETURNS void

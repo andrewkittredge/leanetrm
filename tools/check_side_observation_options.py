@@ -14,6 +14,7 @@ def run_checks(
     catalog: dict[str, Any],
     manifest: dict[str, Any],
 ):
+    """Checks observation options' capabilities, calendars and authority."""
     endpoint = "swaps/observation-options"
     before = client.call(
         "trading/blotter",

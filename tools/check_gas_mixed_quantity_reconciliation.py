@@ -22,6 +22,7 @@ def checks(
     *,
     run_correction: Callable[..., Any] | None = None,
 ):
+    """Runs the mixed ordinary and physical quantity correction checks."""
     quantity_checks(query, manifest)
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

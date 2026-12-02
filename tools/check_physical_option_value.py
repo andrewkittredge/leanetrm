@@ -21,6 +21,7 @@ from tools.rate_curve_fixture import discount_default
 
 
 def fixture(root: Path, *, child_original: bool = False):
+    """Builds the physical sources, optionally with a sealed child revision."""
     source = unique_reference(physical_sources(root))
     if not child_original:
         return source
@@ -61,6 +62,7 @@ def fixture(root: Path, *, child_original: bool = False):
 
 
 def unique_reference(source: tuple):
+    """Drops the alternate curves so one native underlying curve remains."""
     reference, market, security, manifest = source
     # The vanilla reference calibration contract requires a unique native
     # underlying curve. This bounded consumer does not infer a preferred curve
@@ -92,6 +94,7 @@ def option_value(
     native_child=False,
     browser: Callable[..., Any] | None = None,
 ):
+    """Books a physical futures option and checks its native value and worker."""
     catalog = manifest["catalogId"]
     primary = manifest["revisionId"]
     secondary = manifest["physicalSecondaryRevision"]
@@ -366,6 +369,7 @@ def checks(
     native_child: bool = False,
     browser: Callable[..., None] | None = None,
 ):
+    """Runs the physical futures setup with the option value checks."""
     physical_setup(
         query,
         manifest,

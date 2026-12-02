@@ -48,6 +48,7 @@ def run_checks(
     psql=None,
     psql_environment=None,
 ):
+    """Runs the hosted API behind a local TLS proxy and checks its sign-in flows."""
     directory = root / "hosted-check"
     directory.mkdir(mode=0o700)
     state, definitions = directory / "state", directory / "manifest"

@@ -23,6 +23,7 @@ def in_term_booking(
     frame: dict[str, Any],
     product,
 ):
+    """Checks fixed and shaped in-term power admission, refusals and retries."""
     client.call("profile", {"profile": "trader"})
     draft = request(
         manifest,
@@ -188,6 +189,7 @@ def in_term_booking(
 def booked_forward(
     client: PreviewClient, manifest: dict[str, Any], frame: dict[str, Any], product
 ):
+    """Checks a booked peak power forward retains its schedule and output."""
     client.call("profile", {"profile": "trader"})
     known = client.call("interval-series")["knownAt"]
     draft = request(
@@ -247,6 +249,7 @@ def booked_forward(
 def shaped_forward(
     client: PreviewClient, manifest: dict[str, Any], frame: dict[str, Any], product
 ):
+    """Checks a booked MW-shaped forward matches its draft across DST."""
     client.call("profile", {"profile": "trader"})
     draft = request(
         manifest,

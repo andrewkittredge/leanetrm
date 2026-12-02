@@ -9,6 +9,7 @@ from tools.preview_fixture import futures_brokers, trade_booking
 
 
 def run_checks(url, client: PreviewClient | None = None):
+    """Checks trader and memo fields amend, keep history and grant no authority."""
     c = client or PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

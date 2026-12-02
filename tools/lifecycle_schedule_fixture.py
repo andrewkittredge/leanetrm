@@ -157,9 +157,11 @@ def process(
     dotnet=None,
     scheduler=None,
 ):
-    """Run the next due job, which must be this one. A run refused by name records no result; it is finished with that
-    code and its job cancelled, as a worker leaves a refused occurrence. `scheduler`, a (login, run once) pair, runs the
-    real worker process instead of a fixture claim."""
+    """Run the next due job, which must be this one.
+
+    A run refused by name records no result; it is finished with that code and its job cancelled, as a worker leaves a
+    refused occurrence. `scheduler`, a (login, run once) pair, runs the real worker process instead of a fixture claim.
+    """
     if scheduler is not None:
         assert refusal is None, (
             "A refused occurrence is qualified through the fixture claim"
@@ -234,6 +236,7 @@ def execute(
     scheduler=None,
     **definition,
 ):
+    """Admit and process one scheduled job, optionally probing rollback first."""
     if expected_admission_error is not None:
         return admit(
             query,

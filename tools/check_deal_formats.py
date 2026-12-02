@@ -4,6 +4,7 @@ from tools.preview_client import PreviewClient
 
 
 def run_checks(url: str):
+    """Runs the deal and Side precision format checks against a preview."""
     c = PreviewClient(url)
     c.bootstrap()
     c.call("profile", {"profile": "trader"})

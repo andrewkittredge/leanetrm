@@ -18,6 +18,7 @@ def run_checks(
     query: Callable[[str], Any],
     manifest: dict[str, Any],
 ):
+    """Runs the gas basis demo pricing, facility and adoption checks."""
     demo = seed(url, run_id, root)
     repeated = seed(url, run_id, root)
     assert all(

@@ -15,6 +15,8 @@ from typing import Any
 
 
 class CommitAckProxy:
+    """A Unix-socket proxy that drops one confirmed runtime COMMIT acknowledgement."""
+
     def __init__(
         self,
         upstream_socket: Path,
@@ -23,6 +25,7 @@ class CommitAckProxy:
         runtime_user: str = "pilot_fixture_runtime",
         port: int = 55439,
     ):
+        """Stores the upstream socket, proxy path, commit probe and runtime user."""
         self.upstream = str(upstream_socket)
         self.directory = Path(directory)
         self.path = self.directory / f".s.PGSQL.{port}"
@@ -39,6 +42,7 @@ class CommitAckProxy:
 
     @staticmethod
     def read_exact(connection, length: int):
+        """Reads exactly `length` bytes, raising `EOFError` if the peer closes."""
         chunks = bytearray()
         while len(chunks) < length:
             chunk = connection.recv(length - len(chunks))
@@ -48,6 +52,7 @@ class CommitAckProxy:
         return bytes(chunks)
 
     def __enter__(self):
+        """Creates the proxy socket and starts accepting connections."""
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=False)
         self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.listener.bind(str(self.path))
@@ -58,6 +63,7 @@ class CommitAckProxy:
         return self
 
     def accept(self):
+        """Accepts clients until stopped, serving each on its own thread."""
         while not self.stopping.is_set():
             try:
                 client, _ = self.listener.accept()
@@ -71,6 +77,7 @@ class CommitAckProxy:
             thread.start()
 
     def connection(self, client):
+        """Relays one session, dropping the first confirmed runtime COMMIT reply."""
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         with self.lock:
             self.connections.update((client, server))
@@ -140,6 +147,7 @@ class CommitAckProxy:
 
     @staticmethod
     def forward_client(client, server):
+        """Copies client bytes to the server until the client closes."""
         try:
             while True:
                 payload = client.recv(65536)
@@ -155,6 +163,7 @@ class CommitAckProxy:
                 pass
 
     def __exit__(self, *_):
+        """Stops the proxy, closes open connections and removes its socket."""
         self.stopping.set()
         self.listener.close()
         with self.lock:

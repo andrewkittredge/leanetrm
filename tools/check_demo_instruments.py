@@ -23,6 +23,7 @@ def run_checks(
     psql: list[Path | str],
     environment: dict[str, str],
 ):
+    """Checks mixed PPA and heat-rate bindings in blotter, risk and worker."""
     seed_ppa(url, manifest)
     c = PreviewClient(url)
     c.bootstrap()

@@ -13,7 +13,10 @@ from tools.check_all import run_checks
 
 
 class PreviewInterruptTests(unittest.TestCase):
+    """Checks interrupt handling in the preview verification gate."""
+
     def test_required_stage_interrupt_stops_qualification_and_cleans_up(self):
+        """Propagates an initdb interrupt, cleans up and reports no success."""
         output = io.StringIO()
         commands = []
 

@@ -5,6 +5,7 @@ from typing import Any
 
 
 def check_schema(query: Callable[[str], Any]):
+    """Checks no saved context relations, lookup APIs or dependencies remain."""
     retired = (
         "market_data.temporal_contexts",
         "market_data.market_contexts",
@@ -76,6 +77,7 @@ def check_schema(query: Callable[[str], Any]):
 
 
 def check_native_reads(query, manifest: dict[str, Any]):
+    """Checks runtime reads refuse unbound authority and release on commit."""
     catalog = manifest["catalogId"]
     for role, code in [
         ("openetrm_runtime", "read_source_denied"),
@@ -173,6 +175,7 @@ def run_checks(
     browser: Callable[..., Any] | None = None,
     run_worker: Callable[..., Any] | None = None,
 ):
+    """Checks current reads, historical replay and worker input reconstruction."""
     import json
     from uuid import uuid4
 

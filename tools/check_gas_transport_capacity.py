@@ -13,6 +13,7 @@ from tools.gas_transport_capacity_fixture import TransportCapacityFixture, liter
 
 
 def rejected(work: Callable[[], Any], code: str):
+    """Asserts `work` raises a `RuntimeError` mentioning `code`."""
     try:
         work()
     except RuntimeError as error:
@@ -22,6 +23,7 @@ def rejected(work: Callable[[], Any], code: str):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Runs the native transport capacity plan admission and recovery checks."""
     f = TransportCapacityFixture(query, manifest)
     independent_tables = [
         "trades",

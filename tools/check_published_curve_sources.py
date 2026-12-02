@@ -12,6 +12,7 @@ from tools.synthetic_side_calendars import all_dates_policy
 
 
 def exact(point: dict[str, Any]):
+    """Returns the point's price as an exact `Fraction`."""
     return Fraction(point["price"]["numerator"]) / Fraction(
         point["price"]["denominator"]
     )
@@ -20,6 +21,7 @@ def exact(point: dict[str, Any]):
 def run_checks(
     url, manifest, query: Callable[[str], Any], run_worker: Callable[..., Any]
 ):
+    """Checks published-source averaging, storage, portfolio risk and versions."""
     client = PreviewClient(url)
     client.bootstrap()
     client.call("profile", {"profile": "editor"})

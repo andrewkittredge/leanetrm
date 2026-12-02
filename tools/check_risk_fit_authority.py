@@ -17,6 +17,7 @@ before = {}
 
 
 def upgrade_checks(query: Callable[..., Any], migration: Path):
+    """Records the 0295 helper identities and checks the upgrade refuses drift."""
     if migration.name != "0295_risk_fit_read_admission.sql":
         return
     signatures = (
@@ -54,6 +55,7 @@ def upgrade_checks(query: Callable[..., Any], migration: Path):
 
 
 def checks(query: Callable[..., Any], manifest: dict[str, Any]):
+    """Checks fit-purpose worker binds need publication and risk-read authority."""
     for signature, oid in before.items():
         assert (
             query(f"SELECT oid FROM pg_proc WHERE oid='{signature}'::regprocedure;")

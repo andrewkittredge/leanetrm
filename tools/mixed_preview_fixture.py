@@ -28,6 +28,7 @@ CURVE_NAMES = {
 
 
 def fixture(export_path: Path):
+    """Build the preview SQL and manifest from the exported managed case."""
     data = json.loads(export_path.read_text())
     cat, rev, rcat, rrev = (
         data[k]

@@ -13,6 +13,7 @@ def run_checks(
     psql: list[Path | str] | None = None,
     environment: dict[str, str] | None = None,
 ):
+    """Checks native operating-right admission and returns the pass count."""
     catalog = manifest["catalogId"]
     from tools.preview_fixture import trade_booking, trading_fixture
 
@@ -536,6 +537,7 @@ def run_checks(
 
 
 def before_migration(query: Callable[..., Any], migration):
+    """Plants a manual read grant and guards the 0356 composition upgrade."""
     if migration.name == "0389_operating_role_grants.sql":
         # An installation may already have granted the read capability by hand; the migration keeps that grant.
         query(

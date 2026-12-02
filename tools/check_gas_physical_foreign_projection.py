@@ -22,6 +22,7 @@ from tools.preview_fixture import futures_brokers_sql
 
 
 def fixture(root: Path):
+    """Returns the principal inventory fixture with a zero-rate B source."""
     reference, market, security, manifest = inventory_fixture(principal_fixture(root))
     original = "x.value+CASE WHEN x.role='parameter' THEN 0.04 ELSE 1.2 END"
     assert market.count(original) == 1
@@ -36,6 +37,7 @@ def fixture(root: Path):
 def configured(
     query: Callable[..., Any], manifest: dict[str, Any], state: dict[str, Any]
 ):
+    """Records title and dispatch, then runs the managed projection checks."""
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
