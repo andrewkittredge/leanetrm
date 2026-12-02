@@ -1,8 +1,12 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  withBrowserPage,
+  browserTestTimeout,
+} from "./browser-page.mjs";
 
-const fixture=`
+const fixture = `
 const {setupParkLoanTicket,readParkLoanView}=await import('/park-loan-trade-view.js');
 window.calls=[];window.bookings=[];window.saved=[];window.inspections=[];window.historical=false;window.wrongReadContext=false;window.actor='synthetic-actor';
 const product='physical_gas_park_loan';
@@ -29,106 +33,258 @@ window.editor=setupParkLoanTicket({api,source:()=>({snapshotId:'synthetic-snapsh
 window.setTerm=(id,value)=>{const control=document.querySelector('[data-field="'+id+'"] .ticket-control');control.value=value;control.dispatchEvent(new Event('change'));};
 window.holding={instrumentType:product,tradeId:'synthetic-trade',bindingId:'synthetic-binding',revision:'1',tradeReference:'Synthetic service',instrumentReference:'Synthetic agreement',book:'Synthetic book',executedAt:'2040-12-01T12:00:00Z',trader:'Synthetic trader',booking:{tradeDate:'2040-12-01'}};
 `;
-const page='<div id="park-loan-page"></div><div id="terms"></div>';
+const page = '<div id="park-loan-page"></div><div id="terms"></div>';
 
-test('Park and loan entry keeps financial choices empty and recovers its original shared booking request',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  await evaluate(`(async()=>{${fixture}await editor.begin();await until(()=>document.querySelector('[data-field=profile] select')?.options.length===2);})()`);
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.ticket-control')].map(control=>control.value)"),['','','','','']);
-  assert.equal(await evaluate("calls.find(c=>c.path==='tickets/description').body.product"),'physical_gas_park_loan');
-  assert.equal(await evaluate("calls[0].body.context.convention"),'physical_gas_fixed_quantity_v4');
-  await evaluate(`(async()=>{
+test(
+  "Park and loan entry keeps financial choices empty and recovers its original shared booking request",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      await evaluate(
+        `(async()=>{${fixture}await editor.begin();await until(()=>document.querySelector('[data-field=profile] select')?.options.length===2);})()`,
+      );
+      assert.deepEqual(
+        await evaluate(
+          "[...document.querySelectorAll('.ticket-control')].map(control=>control.value)",
+        ),
+        ["", "", "", "", ""],
+      );
+      assert.equal(
+        await evaluate(
+          "calls.find(c=>c.path==='tickets/description').body.product",
+        ),
+        "physical_gas_park_loan",
+      );
+      assert.equal(
+        await evaluate("calls[0].body.context.convention"),
+        "physical_gas_fixed_quantity_v4",
+      );
+      await evaluate(`(async()=>{
    for(const[id,value]of Object.entries({profile:'physical_gas_park_loan_v1',perspective:'provider',return_policy:'equal_quantity_same_point_basis_v1',fee_direction:'receive',fixed_fee_amount:'23.456789012345678901'}))setTerm(id,value);
    await until(()=>document.querySelector('.ticket-status')?.dataset.kind==='current');document.querySelector('.ticket-book').click();await until(()=>bookings.length===1&&editor.pending());
    editor.reset();await editor.begin();await until(()=>document.querySelectorAll('.ticket-booking button').length===2);
   })()`);
-  assert.equal(await evaluate('editor.pending()'),true);
-  assert.equal(await evaluate('bookings[0].draft.trade.fixed_fee_amount'),'23.456789012345678901');
-  assert.equal(await evaluate('bookings[0].draft.trade.fee_direction'),'receive');
-  await evaluate("(async()=>{[...document.querySelectorAll('.ticket-booking button')].find(button=>button.textContent==='Check booking status').click();await until(()=>saved.length===1);})()");
-  assert.deepEqual(await evaluate('saved'),['synthetic-trade']);
-  assert.equal(await evaluate('bookings.length'),1);
-  assert.equal(await evaluate("calls.find(c=>c.path==='tickets/status').body.product"),'physical_gas_park_loan');
-  assert.equal(await evaluate('editor.pending()'),false);
- });
-});
+      assert.equal(await evaluate("editor.pending()"), true);
+      assert.equal(
+        await evaluate("bookings[0].draft.trade.fixed_fee_amount"),
+        "23.456789012345678901",
+      );
+      assert.equal(
+        await evaluate("bookings[0].draft.trade.fee_direction"),
+        "receive",
+      );
+      await evaluate(
+        "(async()=>{[...document.querySelectorAll('.ticket-booking button')].find(button=>button.textContent==='Check booking status').click();await until(()=>saved.length===1);})()",
+      );
+      assert.deepEqual(await evaluate("saved"), ["synthetic-trade"]);
+      assert.equal(await evaluate("bookings.length"), 1);
+      assert.equal(
+        await evaluate("calls.find(c=>c.path==='tickets/status').body.product"),
+        "physical_gas_park_loan",
+      );
+      assert.equal(await evaluate("editor.pending()"), false);
+    });
+  },
+);
 
-test('historical entry refuses before reading or sending contract terms',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  const message=await evaluate(`(async()=>{${fixture}historical=true;return editor.begin().then(()=>'',error=>error.message);})()`);
-  assert.match(message,/Return to working data/);
-  assert.deepEqual(await evaluate('calls'),[]);
- });
-});
+test(
+  "historical entry refuses before reading or sending contract terms",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      const message = await evaluate(
+        `(async()=>{${fixture}historical=true;return editor.begin().then(()=>'',error=>error.message);})()`,
+      );
+      assert.match(message, /Return to working data/);
+      assert.deepEqual(await evaluate("calls"), []);
+    });
+  },
+);
 
-test('reopened Park and loan terms keep their certified context and link to the native lifecycle workspace',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  await evaluate(`(async()=>{${fixture}
+test(
+  "reopened Park and loan terms keep their certified context and link to the native lifecycle workspace",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      await evaluate(`(async()=>{${fixture}
    window.lifecycleOpened=0;window.detail=await readParkLoanView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor,lifecycle:()=>lifecycleOpened++});
    document.querySelector('#terms').innerHTML='<p id="position-summary">Position summary</p>';
    const view=detail.view('UTC');view.termsContent(document.querySelector('#terms'));view.actions[0].run();
    await until(()=>document.querySelector('#terms [data-field=perspective] .ticket-value')?.textContent==='Provider');
   })()`);
-  assert.equal(await evaluate('lifecycleOpened'),1);
-  assert.equal(await evaluate("document.querySelector('#position-summary')?.textContent"),'Position summary');
-  assert.equal(await evaluate("document.querySelector('#terms .side-term[data-field=\"Outstanding return\"] dd')?.textContent"),'450 MMBtu');
-  assert.equal(await evaluate("document.querySelector('#terms .side-term[data-field=\"Unpaid fee\"] dd')?.textContent"),'23.456789012345678901 USD');
-  assert.equal(await evaluate("document.querySelector('#terms [data-field=fixed_fee_amount] .ticket-value').textContent"),'23.456789012345678901');
-  assert.deepEqual(await evaluate("calls.filter(c=>c.path==='tickets/trade').map(c=>[c.body.product,c.body.tradeId,c.body.bindingId,c.body.revision,c.body.context.contextId])"),[
-   ['physical_gas_park_loan','synthetic-trade','synthetic-binding',1,'synthetic-cutoff'],['physical_gas_park_loan','synthetic-trade','synthetic-binding',1,'synthetic-cutoff']]);
-  assert.equal(await evaluate("document.querySelectorAll('#terms input,#terms select,#terms button').length"),0);
- });
-});
+      assert.equal(await evaluate("lifecycleOpened"), 1);
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#position-summary')?.textContent",
+        ),
+        "Position summary",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#terms .side-term[data-field=\"Outstanding return\"] dd')?.textContent",
+        ),
+        "450 MMBtu",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#terms .side-term[data-field=\"Unpaid fee\"] dd')?.textContent",
+        ),
+        "23.456789012345678901 USD",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#terms [data-field=fixed_fee_amount] .ticket-value').textContent",
+        ),
+        "23.456789012345678901",
+      );
+      assert.deepEqual(
+        await evaluate(
+          "calls.filter(c=>c.path==='tickets/trade').map(c=>[c.body.product,c.body.tradeId,c.body.bindingId,c.body.revision,c.body.context.contextId])",
+        ),
+        [
+          [
+            "physical_gas_park_loan",
+            "synthetic-trade",
+            "synthetic-binding",
+            1,
+            "synthetic-cutoff",
+          ],
+          [
+            "physical_gas_park_loan",
+            "synthetic-trade",
+            "synthetic-binding",
+            1,
+            "synthetic-cutoff",
+          ],
+        ],
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelectorAll('#terms input,#terms select,#terms button').length",
+        ),
+        0,
+      );
+    });
+  },
+);
 
-test('a reopened terms response cannot replace the selected knowledge context',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  await evaluate(`(async()=>{${fixture}
+test(
+  "a reopened terms response cannot replace the selected knowledge context",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      await evaluate(`(async()=>{${fixture}
    const detail=await readParkLoanView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor});
    wrongReadContext=true;detail.view('UTC').termsContent(document.querySelector('#terms'));await until(()=>!!document.querySelector('#terms [role=alert]'));
   })()`);
-  assert.match(await evaluate("document.querySelector('#terms [role=alert]').textContent"),/certified snapshot and context/);
-  assert.equal(await evaluate("document.querySelector('#terms [data-field=perspective]')===null"),true);
- });
-});
+      assert.match(
+        await evaluate(
+          "document.querySelector('#terms [role=alert]').textContent",
+        ),
+        /certified snapshot and context/,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#terms [data-field=perspective]')===null",
+        ),
+        true,
+      );
+    });
+  },
+);
 
-test('an explicitly selected Not applicable fee date survives an earlier local-time response',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  await evaluate(`(async()=>{${fixture}
+test(
+  "an explicitly selected Not applicable fee date survives an earlier local-time response",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      await evaluate(`(async()=>{${fixture}
    description.tradeFields.push({...field('fee_due_at'),label:'Fixed fee due',type:'datetime',choices:null,allowNotApplicable:true});
    await editor.begin();await until(()=>!!document.querySelector('[data-field=fee_due_at]'));
   })()`);
-  assert.equal(await evaluate("document.querySelector('[data-field=fee_due_at] [data-role=not-applicable]')?.checked"),false);
-  assert.equal(await evaluate("document.querySelector('[data-field=fee_due_at] .ticket-control').value"),'');
-  await evaluate(`(async()=>{
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=fee_due_at] [data-role=not-applicable]')?.checked",
+        ),
+        false,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=fee_due_at] .ticket-control').value",
+        ),
+        "",
+      );
+      await evaluate(`(async()=>{
    const input=document.querySelector('[data-field=fee_due_at] .ticket-control');input.value='2041-02-10T12:00';input.dispatchEvent(new Event('change'));await until(()=>inspections.length===1);
    document.querySelector('[data-field=fee_due_at] [data-role=not-applicable]').click();
    inspections[0].resolve({candidates:[{instant:'2041-02-10T12:00:00Z'}]});
    await until(()=>calls.filter(c=>c.path==='tickets/preview').at(-1)?.body.draft.trade.fee_due_at==='none');
   })()`);
-  assert.equal(await evaluate("document.querySelector('[data-field=fee_due_at] .ticket-control').disabled"),true);
-  assert.equal(await evaluate("calls.filter(c=>c.path==='time/inspect').length"),1);
-  assert.equal(await evaluate("calls.filter(c=>c.path==='tickets/preview').at(-1).body.draft.trade.fee_due_at"),'none');
-  await evaluate("document.querySelector('[data-field=fee_due_at] [data-role=not-applicable]').click()");
-  assert.equal(await evaluate("document.querySelector('[data-field=fee_due_at] .ticket-control').disabled"),false);
-  assert.equal(await evaluate("document.querySelector('[data-field=fee_due_at] .ticket-control').value"),'');
- });
-});
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=fee_due_at] .ticket-control').disabled",
+        ),
+        true,
+      );
+      assert.equal(
+        await evaluate("calls.filter(c=>c.path==='time/inspect').length"),
+        1,
+      );
+      assert.equal(
+        await evaluate(
+          "calls.filter(c=>c.path==='tickets/preview').at(-1).body.draft.trade.fee_due_at",
+        ),
+        "none",
+      );
+      await evaluate(
+        "document.querySelector('[data-field=fee_due_at] [data-role=not-applicable]').click()",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=fee_due_at] .ticket-control').disabled",
+        ),
+        false,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=fee_due_at] .ticket-control').value",
+        ),
+        "",
+      );
+    });
+  },
+);
 
-test('retained Not applicable dates use the explicit label without invoking a date formatter',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  await evaluate(`(async()=>{${fixture}
+test(
+  "retained Not applicable dates use the explicit label without invoking a date formatter",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      await evaluate(`(async()=>{${fixture}
    description.tradeFields.push({...field('fee_due_at'),label:'Fixed fee due',type:'datetime',choices:null,allowNotApplicable:true});draft.trade.fee_due_at='none';
    const detail=await readParkLoanView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor});detail.view('UTC').termsContent(document.querySelector('#terms'));
    await until(()=>!!document.querySelector('#terms [data-field=fee_due_at]'));
   })()`);
-  assert.equal(await evaluate("document.querySelector('#terms [data-field=fee_due_at] .ticket-value').textContent"),'Not applicable');
-  assert.equal(await evaluate("calls.some(c=>c.path==='time/inspect')"),false);
- });
-});
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#terms [data-field=fee_due_at] .ticket-value').textContent",
+        ),
+        "Not applicable",
+      );
+      assert.equal(
+        await evaluate("calls.some(c=>c.path==='time/inspect')"),
+        false,
+      );
+    });
+  },
+);
 
-test('a zone change during time resolution requires visible explicit re-entry without canceling another field',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<div id="host"></div>',async evaluate=>{
-  await evaluate(`(async()=>{
+test(
+  "a zone change during time resolution requires visible explicit re-entry without canceling another field",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage('<div id="host"></div>', async (evaluate) => {
+      await evaluate(`(async()=>{
    const {setupTicket}=await import('/ticket-controller.js');
    const field=id=>({id,label:id,meaning:'Explicit synthetic agreement time.',type:'datetime',unit:null,state:'editable',required:true,band:null,choices:null,dependsOn:[],lookup:null,soon:null,rule:null});
    const description={product:'physical_gas_park_loan',version:1,rowShape:'flow',tradeFields:[field('advance_at'),field('return_at')],sideLimits:[],levels:['term'],modes:['new'],tabs:[],tradeColumns:[],sides:[]};
@@ -147,23 +303,55 @@ test('a zone change during time resolution requires visible explicit re-entry wi
    inspections[1].resolve({candidates:[{instant:'2041-02-15T12:00:00Z'}]});inspections[0].resolve({candidates:[{instant:'2041-02-10T12:00:00Z'}]});
    await until(()=>document.querySelector('.ticket-book')?.disabled===false);
   })()`);
-  assert.deepEqual(await evaluate('previews.at(-1).draft.trade'),{advance_at:'2041-02-10T12:00:00Z',return_at:'2041-02-15T12:00:00Z'},'independent fields retain both answers when they resolve in reverse order');
-  await evaluate(`(async()=>{
+      assert.deepEqual(
+        await evaluate("previews.at(-1).draft.trade"),
+        {
+          advance_at: "2041-02-10T12:00:00Z",
+          return_at: "2041-02-15T12:00:00Z",
+        },
+        "independent fields retain both answers when they resolve in reverse order",
+      );
+      await evaluate(`(async()=>{
    enterTime('advance_at','2041-02-11T12:00');await until(()=>inspections.length===3);
    reviewZone='America/Chicago';inspections[2].resolve({candidates:[{instant:'2041-02-11T12:00:00Z'}]});await new Promise(resolve=>setTimeout(resolve,400));
   })()`);
-  assert.equal(await evaluate("document.querySelector('.ticket-book').disabled"),true);
-  const message=await evaluate("document.querySelector('[data-field=advance_at] [role=alert]')?.textContent??''");
-  assert.match(message,/zone.*changed/i,'a dropped old-zone answer must explain why explicit re-entry is required');
-  assert.match(message,/re-enter|enter.*again/i);
-  assert.equal(await evaluate('previews.at(-1).draft.trade.advance_at'),'2041-02-10T12:00:00Z','the older accepted instant is not silently replaced');
-  await evaluate(`(async()=>{
+      assert.equal(
+        await evaluate("document.querySelector('.ticket-book').disabled"),
+        true,
+      );
+      const message = await evaluate(
+        "document.querySelector('[data-field=advance_at] [role=alert]')?.textContent??''",
+      );
+      assert.match(
+        message,
+        /zone.*changed/i,
+        "a dropped old-zone answer must explain why explicit re-entry is required",
+      );
+      assert.match(message, /re-enter|enter.*again/i);
+      assert.equal(
+        await evaluate("previews.at(-1).draft.trade.advance_at"),
+        "2041-02-10T12:00:00Z",
+        "the older accepted instant is not silently replaced",
+      );
+      await evaluate(`(async()=>{
    enterTime('advance_at','2041-02-12T13:00');await until(()=>inspections.length===4);
    inspections[3].resolve({candidates:[{instant:'2041-02-12T19:00:00Z'}]});await until(()=>document.querySelector('.ticket-book')?.disabled===false);
   })()`);
-  assert.equal(await evaluate('inspections[3].body.timeZone'),'America/Chicago');
-  assert.deepEqual(await evaluate('previews.at(-1).draft.trade'),{advance_at:'2041-02-12T19:00:00Z',return_at:'2041-02-15T12:00:00Z'});
-  assert.equal(await evaluate("document.querySelector('[data-field=advance_at] [role=alert]')===null"),true);
-  await evaluate('ticket.destroy()');
- });
-});
+      assert.equal(
+        await evaluate("inspections[3].body.timeZone"),
+        "America/Chicago",
+      );
+      assert.deepEqual(await evaluate("previews.at(-1).draft.trade"), {
+        advance_at: "2041-02-12T19:00:00Z",
+        return_at: "2041-02-15T12:00:00Z",
+      });
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=advance_at] [role=alert]')===null",
+        ),
+        true,
+      );
+      await evaluate("ticket.destroy()");
+    });
+  },
+);

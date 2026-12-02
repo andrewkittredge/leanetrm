@@ -1,10 +1,19 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  browserTestTimeout,
+  withBrowserPage,
+} from "./browser-page.mjs";
 
-test('index names replace technical codes throughout the publication editor without merging equal names',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<link rel="stylesheet" href="/vendor/tabulator.css"><link rel="stylesheet" href="/app.css"><main id="host"></main>',async evaluate=>{
-  await evaluate(`(async()=>{
+test(
+  "index names replace technical codes throughout the publication editor without merging equal names",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(
+      '<link rel="stylesheet" href="/vendor/tabulator.css"><link rel="stylesheet" href="/app.css"><main id="host"></main>',
+      async (evaluate) => {
+        await evaluate(`(async()=>{
    const {setupPricePublications}=await import('/price-publications-view.js');
    const revision={catalogId:'reference-catalog',revisionId:'reference-version'},ref=code=>({revision,code});
    window.requests=[];window.errors=[];window.running=Promise.resolve();
@@ -21,14 +30,30 @@ test('index names replace technical codes throughout the publication editor with
     act:work=>window.running=Promise.resolve().then(work).catch(error=>errors.push(error.message)),confirm:async()=>true};
    window.editor=setupPricePublications(document.querySelector('#host'),options);await editor.load();
   })()`);
-  assert.deepEqual(await evaluate('errors'),[]);
-  const text=await evaluate("document.querySelector('#host').innerText");
-  assert.doesNotMatch(text,/synthetic_index_|synthetic_gas|synthetic_hub|synthetic_quote/);
-  assert.match(text,/Regional assessment 1/);
-  assert.match(text,/Regional hub/);
-  assert.equal(await evaluate("document.querySelectorAll('[data-index=synthetic_index_25], [data-index=synthetic_index_26]').length"),2);
-  assert.equal(await evaluate("document.querySelectorAll('a[href*=synthetic_index_26]').length"),2,'links keep their exact identifier');
-  await evaluate(`(()=>{
+        assert.deepEqual(await evaluate("errors"), []);
+        const text = await evaluate(
+          "document.querySelector('#host').innerText",
+        );
+        assert.doesNotMatch(
+          text,
+          /synthetic_index_|synthetic_gas|synthetic_hub|synthetic_quote/,
+        );
+        assert.match(text, /Regional assessment 1/);
+        assert.match(text, /Regional hub/);
+        assert.equal(
+          await evaluate(
+            "document.querySelectorAll('[data-index=synthetic_index_25], [data-index=synthetic_index_26]').length",
+          ),
+          2,
+        );
+        assert.equal(
+          await evaluate(
+            "document.querySelectorAll('a[href*=synthetic_index_26]').length",
+          ),
+          2,
+          "links keep their exact identifier",
+        );
+        await evaluate(`(()=>{
    const set=(id,value)=>{const field=document.getElementById(id);field.value=value;field.dispatchEvent(new Event('change',{bubbles:true}));};
    set('price-publications-name','Synthetic regional report');set('price-publications-publisher','publisher:1');
    set('price-publications-implementation','gas_daily_explicit_v1');set('price-publications-calendar','synthetic_calendar');set('price-publications-clock','synthetic_clock');
@@ -38,15 +63,26 @@ test('index names replace technical codes throughout the publication editor with
    row.querySelector('input[aria-label$="vendor symbol"]').value='SYN';row.querySelector('input[aria-label$="statistic"]').value='Daily assessment';
    document.querySelector('#price-publications-form').requestSubmit();return running;
   })()`);
-  assert.deepEqual(await evaluate('errors'),[]);
-  assert.equal(await evaluate("requests.find(r=>r.path==='price-publications/save').body.definition.indices[0].key.code"),'synthetic_index_26');
- });
-});
+        assert.deepEqual(await evaluate("errors"), []);
+        assert.equal(
+          await evaluate(
+            "requests.find(r=>r.path==='price-publications/save').body.definition.indices[0].key.code",
+          ),
+          "synthetic_index_26",
+        );
+      },
+    );
+  },
+);
 
-
-test('captured power and unavailable settlement choices use readable labels while retaining exact values',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<div id="capture"></div><div id="settlement"></div>',async evaluate=>{
-  const result=await evaluate(`(async()=>{
+test(
+  "captured power and unavailable settlement choices use readable labels while retaining exact values",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(
+      '<div id="capture"></div><div id="settlement"></div>',
+      async (evaluate) => {
+        const result = await evaluate(`(async()=>{
    const {setupPowerPublicationPreview}=await import('/power-publication-preview.js');
    const {mountPriceSettlement}=await import('/price-settlement.js');
    const key={revision:{catalogId:'synthetic_refs',revisionId:'synthetic_version'},code:'synthetic_power_index'};
@@ -58,7 +94,17 @@ test('captured power and unavailable settlement choices use readable labels whil
    const index=document.querySelector('#power-publication-index'),retained=document.querySelector('#sample-settlement-index');
    return{power:[...index.options].filter(o=>o.value).map(o=>[o.value,o.textContent]),retained:[...retained.options].filter(o=>o.value).map(o=>[o.value,o.textContent,o.disabled])};
   })()`);
-  assert.deepEqual(result.power,[['synthetic_power_index','Regional hourly price']]);
-  assert.deepEqual(result.retained,[['synthetic_saved_index','Synthetic Saved Index · unavailable here',true]]);
- });
-});
+        assert.deepEqual(result.power, [
+          ["synthetic_power_index", "Regional hourly price"],
+        ]);
+        assert.deepEqual(result.retained, [
+          [
+            "synthetic_saved_index",
+            "Synthetic Saved Index · unavailable here",
+            true,
+          ],
+        ]);
+      },
+    );
+  },
+);

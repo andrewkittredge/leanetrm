@@ -1979,6 +1979,31 @@ requests during startup. The existing chart and table vendor modules retain
 their separate files and license notices; the deployed application needs no
 Node runtime or bundler.
 
+`npm run lint --prefix web` runs the pinned, development-only ESLint 10.16.0 with
+its recommended rules (`web/eslint.config.mjs`) over the web project: the
+TypeScript under `web/src` with the recommended `typescript-eslint` 8.74.0 rules,
+and the JavaScript build scripts and modules under `web/tests`. `npm test --prefix
+web` runs it first, so the complete verification command and CI include it. The
+rules are syntactic; none reads type information.
+
+TypeScript 7.0 has no programmatic API for the linter's parser, so two compilers
+are installed side by side under npm aliases, as the TypeScript 7.0 release
+describes. `@typescript/native` is TypeScript 7.0.2 and provides the `tsc` that
+typechecks and emits the build. The name `typescript` resolves to
+`@typescript/typescript6` 6.0.2, whose API only the parser imports; its `tsc6`
+binary is not part of any build or check. Remove the second compiler when a
+released parser supports the TypeScript 7 API.
+
+The same command then runs `prettier --check` with the pinned, development-only
+Prettier 3.10.1. The web project's TypeScript, JavaScript and JSON use Prettier's
+default style; `web/.prettierrc.json` sets only `endOfLine: auto`, so a checkout
+with either line ending passes. `npm run format --prefix web` rewrites files to
+that style. `web/.prettierignore` leaves out the build output, the retained test
+data under `web/tests/fixtures`, and the pages and stylesheets under `web/src`,
+whose text the build and several checks match. Checks that extract a function or
+statement from a source file match the formatted text, so a change to the
+formatter's version or options can require updating their patterns.
+
 Startup explicitly requests compact bootstrap metadata and an access projection.
 For a selected, verified identity, the server reads its current permissions in
 the same response; the browser validates the identity and consumes that projection

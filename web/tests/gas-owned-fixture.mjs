@@ -1,4 +1,4 @@
-export const fixture=`
+export const fixture = `
 const {mountGasOwnedAction}=await import('/gas-owned-lifecycle.js');
 window.sent=[];window.gasCurrent=true;window.gasZone='America/Chicago';
 const setup={context:{contextId:'source-1',asOf:'2026-11-06T22:00:00Z',businessDate:'2026-11-06',snapshotId:'snapshot-1'},
@@ -22,7 +22,12 @@ window.fillGas=()=>{for(const [key,value] of Object.entries({policyId:'policy-1:
  titleAt:'2026-11-06T12:00:00',availableAt:'2026-11-06T12:00:00',originPolicy:'opening_owned_stock_v1',carrying:'nominal_mark_v1'})){
  const control=document.querySelector('[name="'+key+'"]');control.value=value;control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));}};
 `;
-export const batchFixture=fixture.replace("const api=async(path,body)=>{", "const api=async(path,body)=>{if(path==='lifecycle/gas/setup'){batchReads.push(body);return await batchRead(body);}")+`
+export const batchFixture =
+  fixture.replace(
+    "const api=async(path,body)=>{",
+    "const api=async(path,body)=>{if(path==='lifecycle/gas/setup'){batchReads.push(body);return await batchRead(body);}",
+  ) +
+  `
 window.batchReads=[];offer.action='gas.futures.reconcile_quantity';offer.target={handler:'gas_futures_reconciliation_batch',scopeId:'account-1',bindingId:'account-1'};
 setup.policies[0].action=offer.action;
 const target=id=>({handler:'gas_futures_reconciliation',scopeId:'delivery-'+id,bindingId:id});

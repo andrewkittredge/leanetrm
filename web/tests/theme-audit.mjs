@@ -2,7 +2,7 @@
 // backgrounds lighter than `ceiling` (relative luminance) on elements at least 32px each way, which a mark such as a badge is not, and
 // `text` is what is written under 4.5:1 on the ground it is drawn on, a form control's value included. Dimmed and disabled content,
 // text over a background image and generated content are not judged.
-export const themeAudit=`((root,ceiling=.2)=>{
+export const themeAudit = `((root,ceiling=.2)=>{
  // A computed colour as red, green, blue (0 to 255) and alpha: rgb(), rgba(), or the color(srgb …) a mixed colour computes to.
  const parse=value=>{
   const m=/^rgba?\\(([\\d.]+), ([\\d.]+), ([\\d.]+)(?:, ([\\d.]+))?\\)$/.exec(value),mixed=/^color\\(srgb ([\\d.e-]+) ([\\d.e-]+) ([\\d.e-]+)(?: \\/ ([\\d.e-]+))?\\)$/.exec(value);

@@ -1,10 +1,17 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  withBrowserPage,
+  browserTestTimeout,
+} from "./browser-page.mjs";
 
-test('assessment entry explains missing published clocks and recovers only with an explicit selection',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<main id="host"></main>',async evaluate=>{
-  const result=await evaluate(`(async()=>{
+test(
+  "assessment entry explains missing published clocks and recovers only with an explicit selection",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage('<main id="host"></main>', async (evaluate) => {
+      const result = await evaluate(`(async()=>{
    const {crudeAssessmentFields}=await import('/crude-assessment-fields.js');let calls=0;
    const ui=crudeAssessmentFields({api:async()=>{calls++;},act:async f=>f(),changed:()=>{},context:()=>({}),assignment:()=>undefined,calendar:()=>({})});
    document.querySelector('#host').append(ui.element);ui.setCatalog({sources:[],clocks:[]});ui.sync(true,false);
@@ -15,16 +22,34 @@ test('assessment entry explains missing published clocks and recovers only with 
    const available={disabled:button.disabled,selected:clock.value,message:state.textContent};ui.sync(true,true);const locked=button.disabled;
    ui.setCatalog({sources:[],clocks:[]});ui.sync(true,false);return{empty,afterEdit,available,locked,disabledAgain:button.disabled};
   })()`);
-  assert.equal(result.empty.disabled,true);assert.equal(result.empty.calls,0);
-  assert.match(result.empty.message,/published clock rules/);assert.match(result.empty.message,/reference revision/);
-  assert.equal(result.afterEdit,result.empty.message);assert.equal(result.available.disabled,false);assert.equal(result.available.selected,'');
-  assert.doesNotMatch(result.available.message,/unavailable/);assert.equal(result.locked,true);assert.equal(result.disabledAgain,true);
- });
-});
+      assert.equal(result.empty.disabled, true);
+      assert.equal(result.empty.calls, 0);
+      assert.match(result.empty.message, /published clock rules/);
+      assert.match(result.empty.message, /reference revision/);
+      assert.equal(result.afterEdit, result.empty.message);
+      assert.equal(result.available.disabled, false);
+      assert.equal(result.available.selected, "");
+      assert.doesNotMatch(result.available.message, /unavailable/);
+      assert.equal(result.locked, true);
+      assert.equal(result.disabledAgain, true);
+    });
+  },
+);
 
-for(const staleCode of ['crude_indexed_preview_changed','crude_indexed_context'])test('stale first-final '+staleCode+' compares rejected source identities and allocated cash stays one command',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<div id="editor-shelf"></div><main id="host"></main>',async evaluate=>{
-  const result=await evaluate(`(async()=>{
+for (const staleCode of [
+  "crude_indexed_preview_changed",
+  "crude_indexed_context",
+])
+  test(
+    "stale first-final " +
+      staleCode +
+      " compares rejected source identities and allocated cash stays one command",
+    { skip: !browserAvailable, timeout: browserTestTimeout },
+    async () => {
+      await withBrowserPage(
+        '<div id="editor-shelf"></div><main id="host"></main>',
+        async (evaluate) => {
+          const result = await evaluate(`(async()=>{
    const {setupCrudeIndexedOperations}=await import('/crude-indexed-operations.js');
    let source='reviewed-source',actor='trader',failure;const jobs=[],calls=[],queued=[];
    const data={context:{},historical:false,state:{version:6,canWrite:true,head:{revision:1},assessment:{provisional_due_at:'2027-02-02T00:00:00Z',final_due_at:'2027-02-05T00:00:00Z'},receipts:[{id:'receipt',quantity:'1000',business_key:'Cargo',effective_at:'2027-01-15T12:00:00Z'}],determinations:[],documents:[],invoices:[],cashPayments:[],creditApplications:[]},display:{quantityUnit:'bbl',currency:'USD'},physical:{accepted:'1000',remaining:'0',owned:'1000'},cash:{payable:'-16000',receivable:'0',paid:'-60000',unissuedPayable:'0',unissuedReceivable:'0',balances:[{determinationId:'original',documentId:'invoice',amount:'-75000',paid:'-60000',applied:'0',open:'-15000',dueAt:'2027-02-02T00:00:00Z'},{determinationId:'adjustment',documentId:'note',amount:'-1000',paid:'0',applied:'0',open:'-1000',dueAt:'2027-02-05T00:00:00Z'}]},fee:null};
@@ -38,17 +63,32 @@ for(const staleCode of ['crude_indexed_preview_changed','crude_indexed_context']
    await review();document.querySelector('[data-record]').click();await Promise.all(jobs.splice(0));actor='different';ui.sync();
    return{failure,rejectedDisabled,comparison,editedComparison,queued,hidden:document.querySelector('[data-command]').hidden};
   })()`);
-  assert.equal(result.failure,staleCode);assert.equal(result.rejectedDisabled,true);
-  assert.match(result.comparison,/reviewed-source/);assert.match(result.comparison,/replacement-source/);assert.match(result.comparison,/previously reviewed/);
-  assert.doesNotMatch(result.editedComparison,/previously reviewed/);assert.equal(result.hidden,true);
-  assert.equal(result.queued.length,1);assert.equal(result.queued[0].body.amount,'-16000');
-  assert.deepEqual(result.queued[0].body.allocations,[{determinationId:'original',amount:'-15000'},{determinationId:'adjustment',amount:'-1000'}]);
- });
-});
+          assert.equal(result.failure, staleCode);
+          assert.equal(result.rejectedDisabled, true);
+          assert.match(result.comparison, /reviewed-source/);
+          assert.match(result.comparison, /replacement-source/);
+          assert.match(result.comparison, /previously reviewed/);
+          assert.doesNotMatch(result.editedComparison, /previously reviewed/);
+          assert.equal(result.hidden, true);
+          assert.equal(result.queued.length, 1);
+          assert.equal(result.queued[0].body.amount, "-16000");
+          assert.deepEqual(result.queued[0].body.allocations, [
+            { determinationId: "original", amount: "-15000" },
+            { determinationId: "adjustment", amount: "-1000" },
+          ]);
+        },
+      );
+    },
+  );
 
-test('indexed operations preserve booked due coordinates, fee direction and review scope',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<div id="editor-shelf"></div><main id="host"></main>',async evaluate=>{
-  const result=await evaluate(`(async()=>{
+test(
+  "indexed operations preserve booked due coordinates, fee direction and review scope",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(
+      '<div id="editor-shelf"></div><main id="host"></main>',
+      async (evaluate) => {
+        const result = await evaluate(`(async()=>{
    const {setupCrudeIndexedOperations}=await import('/crude-indexed-operations.js');
    window.jobs=[];window.calls=[];window.queued=[];window.actor='synthetic';window.zone='UTC';window.header={knowledgeMode:'current'};
    const data={context:{},at:'2027-02-01T23:59:59Z',historical:false,state:{version:4,canWrite:true,head:{revision:1,quantity_unit:'bbl'},assessment:{provisional_due_at:'2027-02-02T15:30:00.123456Z',final_due_at:'2027-02-05T18:00:00Z'},
@@ -72,14 +112,25 @@ test('indexed operations preserve booked due coordinates, fee direction and revi
    edit('effectiveAt','2027-02-01T09:00');await review();actor='another';ui.sync();
    return{provisional,final,feeReview,zoneInvalidated,actorInvalidated:document.querySelector('[data-record]').disabled,commandHidden:document.querySelector('[data-command]').hidden};
   })()`);
-  assert.equal(result.provisional,'2027-02-02T15:30:00.123456Z');assert.equal(result.final,'2027-02-05T18:00:00Z');
-  assert.match(result.feeReview,/Pay/);assert.equal(result.zoneInvalidated,true);assert.equal(result.actorInvalidated,true);assert.equal(result.commandHidden,true);
- });
-});
+        assert.equal(result.provisional, "2027-02-02T15:30:00.123456Z");
+        assert.equal(result.final, "2027-02-05T18:00:00Z");
+        assert.match(result.feeReview, /Pay/);
+        assert.equal(result.zoneInvalidated, true);
+        assert.equal(result.actorInvalidated, true);
+        assert.equal(result.commandHidden, true);
+      },
+    );
+  },
+);
 
-test('indexed cash uses an explicit operating date, reviewed exact sources and entered correction due date',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<div id="editor-shelf"></div><main id="host"></main>',async evaluate=>{
-  const result=await evaluate(`(async()=>{
+test(
+  "indexed cash uses an explicit operating date, reviewed exact sources and entered correction due date",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(
+      '<div id="editor-shelf"></div><main id="host"></main>',
+      async (evaluate) => {
+        const result = await evaluate(`(async()=>{
    const {setupCrudeIndexedOperations}=await import('/crude-indexed-operations.js');
    window.jobs=[];window.calls=[];window.queued=[];
    const data={context:{},at:'2027-02-01T23:59:59Z',historical:false,state:{version:4,canWrite:true,head:{revision:1,quantity_unit:'bbl'},assessment:{provisional_due_at:'2027-02-02T00:00:00Z',final_due_at:'2027-02-05T00:00:00Z'},
@@ -97,18 +148,29 @@ test('indexed cash uses an explicit operating date, reviewed exact sources and e
    const review=document.querySelector('[data-preview]').textContent;document.querySelector('[data-record]').click();await Promise.all(jobs.splice(0));
    return{automaticReads,calls,queued,review,dates:document.querySelector('[data-ledger]').textContent};
   })()`);
-  assert.equal(result.automaticReads,0);
-  assert.equal(result.calls[0].body.context.effectiveOn,'2027-02-01');
-  assert.match(result.review,/Feb 10, 2027/);assert.match(result.review,/2000/);assert.match(result.dates,/Feb 5, 2027/);
-  assert.equal(result.queued.length,1);const command=result.queued[0];
-  assert.equal(command.path,'crude/indexed/determination');assert.equal(command.body.receiptId,'receipt');assert.equal(command.body.expectedVersion,4);
-  assert.equal(command.body.dueAt,'2027-02-10T00:00:00Z');assert.equal(command.body.previewHash,'a'.repeat(64));
- });
-});
+        assert.equal(result.automaticReads, 0);
+        assert.equal(result.calls[0].body.context.effectiveOn, "2027-02-01");
+        assert.match(result.review, /Feb 10, 2027/);
+        assert.match(result.review, /2000/);
+        assert.match(result.dates, /Feb 5, 2027/);
+        assert.equal(result.queued.length, 1);
+        const command = result.queued[0];
+        assert.equal(command.path, "crude/indexed/determination");
+        assert.equal(command.body.receiptId, "receipt");
+        assert.equal(command.body.expectedVersion, 4);
+        assert.equal(command.body.dueAt, "2027-02-10T00:00:00Z");
+        assert.equal(command.body.previewHash, "a".repeat(64));
+      },
+    );
+  },
+);
 
-test('assessment ticket retains backend publication dates and explicit per-date forecast identities',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<main id="host"></main>',async evaluate=>{
-  const result=await evaluate(`(async()=>{
+test(
+  "assessment ticket retains backend publication dates and explicit per-date forecast identities",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage('<main id="host"></main>', async (evaluate) => {
+      const result = await evaluate(`(async()=>{
    const {crudeAssessmentFields}=await import('/crude-assessment-fields.js');window.jobs=[];
    const ref={revision:{catalogId:'exact-catalog',revisionId:'exact-revision'},code:'published-clock'};
    const sources=[{curve:'actual',contractId:'a',seriesId:'s1',name:'Synthetic actual',deliveryFrom:'2027-01-01',deliveryTo:'2027-02-01',source:'fixture',role:'trader_mark'},
@@ -122,8 +184,22 @@ test('assessment ticket retains backend publication dates and explicit per-date 
    field('publicationTime').value='13:00';field('publicationTime').dispatchEvent(new Event('change',{bubbles:true}));let stale=false;try{await ui.read();}catch{stale=true;}
    return{missing,stale,retained};
   })()`);
-  assert.equal(result.missing,true);assert.equal(result.stale,true);
-  assert.deepEqual(result.retained.forecasts,[{day:'2027-01-02',source:{curve:'forecast',contractId:'f',seriesId:'s2'}},{day:'2027-01-05',source:{curve:'forecast',contractId:'f',seriesId:'s2'}}]);
-  assert.equal(result.retained.publicationClock.revision.revisionId,'exact-revision');
- });
-});
+      assert.equal(result.missing, true);
+      assert.equal(result.stale, true);
+      assert.deepEqual(result.retained.forecasts, [
+        {
+          day: "2027-01-02",
+          source: { curve: "forecast", contractId: "f", seriesId: "s2" },
+        },
+        {
+          day: "2027-01-05",
+          source: { curve: "forecast", contractId: "f", seriesId: "s2" },
+        },
+      ]);
+      assert.equal(
+        result.retained.publicationClock.revision.revisionId,
+        "exact-revision",
+      );
+    });
+  },
+);

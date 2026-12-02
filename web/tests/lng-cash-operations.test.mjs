@@ -1,15 +1,68 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  browserTestTimeout,
+  withBrowserPage,
+} from "./browser-page.mjs";
 
-const energy={code:'synthetic_energy',commodity_name:'Synthetic_LNG',basis_code:'gross_energy',unit_code:'mmbtu',symbol:'E_A',conversion_code:null};
-const factor=code=>({code:'synthetic_mass',commodity_name:'Synthetic_LNG',basis_code:'discharge_mass',unit_code:'metric_tonne',symbol:'t',conversion_code:code,energy_per_mass:'50'});
-for(const example of [
- {name:'direct energy',stage:'load',choices:[energy],code:'synthetic_energy',unit:'mmbtu',conversion:null,label:'Synthetic LNG · Gross Energy · E_A'},
- {name:'equal conversion names',stage:'discharge',choices:[factor('factor_a'),factor('factor_b')],code:'synthetic_mass',unit:'metric_tonne',conversion:'factor_b',label:'Choice 2 · Synthetic LNG · Discharge Mass · t · Gross energy factor: 50 MMBtu/t'},
- {name:'reordered equal conversion names',stage:'discharge',choices:[factor('factor_b'),factor('factor_a')],code:'synthetic_mass',unit:'metric_tonne',conversion:'factor_b',label:'Choice 2 · Synthetic LNG · Discharge Mass · t · Gross energy factor: 50 MMBtu/t'},
-])test('a complete LNG certificate keeps its exact references and readable choice: '+example.name,{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div><div id="editor-shelf"></div>',async evaluate=>{
- const result=await evaluate(`(async()=>{
+const energy = {
+  code: "synthetic_energy",
+  commodity_name: "Synthetic_LNG",
+  basis_code: "gross_energy",
+  unit_code: "mmbtu",
+  symbol: "E_A",
+  conversion_code: null,
+};
+const factor = (code) => ({
+  code: "synthetic_mass",
+  commodity_name: "Synthetic_LNG",
+  basis_code: "discharge_mass",
+  unit_code: "metric_tonne",
+  symbol: "t",
+  conversion_code: code,
+  energy_per_mass: "50",
+});
+for (const example of [
+  {
+    name: "direct energy",
+    stage: "load",
+    choices: [energy],
+    code: "synthetic_energy",
+    unit: "mmbtu",
+    conversion: null,
+    label: "Synthetic LNG · Gross Energy · E_A",
+  },
+  {
+    name: "equal conversion names",
+    stage: "discharge",
+    choices: [factor("factor_a"), factor("factor_b")],
+    code: "synthetic_mass",
+    unit: "metric_tonne",
+    conversion: "factor_b",
+    label:
+      "Choice 2 · Synthetic LNG · Discharge Mass · t · Gross energy factor: 50 MMBtu/t",
+  },
+  {
+    name: "reordered equal conversion names",
+    stage: "discharge",
+    choices: [factor("factor_b"), factor("factor_a")],
+    code: "synthetic_mass",
+    unit: "metric_tonne",
+    conversion: "factor_b",
+    label:
+      "Choice 2 · Synthetic LNG · Discharge Mass · t · Gross energy factor: 50 MMBtu/t",
+  },
+])
+  test(
+    "a complete LNG certificate keeps its exact references and readable choice: " +
+      example.name,
+    { skip: !browserAvailable, timeout: browserTestTimeout },
+    () =>
+      withBrowserPage(
+        '<div id="host"></div><div id="editor-shelf"></div>',
+        async (evaluate) => {
+          const result = await evaluate(`(async()=>{
   const {setupLngCashOperations}=await import('/lng-cash-operations.js');const calls=[],example=${JSON.stringify(example)};
   const detail={context:{effectiveOn:'2021-01-16'},historical:false,display:{quantityUnit:'MMBtu',currency:'USD'},
    state:{version:0,canWrite:true,head:{revision:1},contract:{billable_stage:'load',title_clause:'load',risk_clause:'load'},components:[],certificates:[],determinations:[],documents:[],cashPayments:[],creditApplications:[]},
@@ -24,6 +77,14 @@ for(const example of [
   const invalid=[...form.querySelectorAll(':invalid')].map(input=>input.name||input.getAttribute('aria-label'));
   form.requestSubmit();await work;return{quantityLabel:form.querySelector('[name=quantitySpec]').selectedOptions[0].textContent,invalid,preview:calls.find(c=>c.path==='lng/cash/certificate/preview')?.body??null,enabled:!form.querySelector('[data-record]').disabled};
  })()`);
- assert.equal(result.quantityLabel,example.label);assert.equal(result.preview.quantityCode,example.code);assert.equal(result.preview.quantityUnit,example.unit);
- assert.deepEqual(result.invalid,[]);assert.equal(result.enabled,true);assert.equal(result.preview.quantity,'50000');assert.equal(result.preview.conversionCode,example.conversion);assert.equal(result.preview.previousCertificateId,null);
-}));
+          assert.equal(result.quantityLabel, example.label);
+          assert.equal(result.preview.quantityCode, example.code);
+          assert.equal(result.preview.quantityUnit, example.unit);
+          assert.deepEqual(result.invalid, []);
+          assert.equal(result.enabled, true);
+          assert.equal(result.preview.quantity, "50000");
+          assert.equal(result.preview.conversionCode, example.conversion);
+          assert.equal(result.preview.previousCertificateId, null);
+        },
+      ),
+  );

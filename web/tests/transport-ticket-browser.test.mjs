@@ -1,8 +1,12 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  withBrowserPage,
+  browserTestTimeout,
+} from "./browser-page.mjs";
 
-const fixture=`
+const fixture = `
 const {setupTransportTicket,readTransportView}=await import('/transport-trade-view.js');
 window.calls=[];window.bookings=[];window.saved=[];window.historical=false;window.actor='synthetic-actor';
 const product='physical_gas_transport';
@@ -29,116 +33,332 @@ window.until=async test=>{for(let i=0;i<300&&!test();i++)await new Promise(resol
 window.editor=setupTransportTicket({api,source:()=>({snapshotId:'synthetic-snapshot'}),historical:()=>historical,actor:()=>actor,instant:at=>at,zone:()=>'UTC',onBooked:async id=>saved.push(id)});
 window.setTerm=(id,value)=>{const control=document.querySelector('[data-field="'+id+'"] .ticket-control');control.value=value;control.dispatchEvent(new Event('change'));};
 `;
-const page='<div id="transport-page"></div><div id="terms"></div>';
+const page = '<div id="transport-page"></div><div id="terms"></div>';
 
-test('the Transport entry keeps its declared agreement, rights and independent fee readable at both panel widths',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<link rel="stylesheet" href="/app.css">'+page,async(evaluate,command)=>{
- await command('Emulation.setDeviceMetricsOverride',{width:1440,height:980,deviceScaleFactor:1,mobile:false});
- await evaluate(`(async()=>{${fixture}
+test(
+  "the Transport entry keeps its declared agreement, rights and independent fee readable at both panel widths",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  () =>
+    withBrowserPage(
+      '<link rel="stylesheet" href="/app.css">' + page,
+      async (evaluate, command) => {
+        await command("Emulation.setDeviceMetricsOverride", {
+          width: 1440,
+          height: 980,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await evaluate(`(async()=>{${fixture}
   description.fieldGroups=[{id:'agreement',label:'Agreement and parties',kind:'agreement',fields:['profile']},{id:'rights',label:'Rights Side terms',kind:'side_terms',fields:['package_quantity']},{id:'fee',label:'Independent fee terms',kind:'independent_instrument_terms',fields:['fee_direction','fixed_fee_amount']}];
   await editor.begin();await until(()=>document.querySelector('[data-ticket-field-group=fee]'));
  })()`);
- const layout=()=>evaluate(`[...document.querySelectorAll('[data-ticket-field-group]')].map(f=>{const r=f.getBoundingClientRect();return [f.querySelector('legend').textContent,r.x,Math.round(r.y)];})`);
- const wide=await layout();assert.deepEqual(wide.map(row=>row[0]),['Agreement and parties','Rights Side terms','Independent fee terms']);
- assert.ok(wide[0][1]<wide[1][1]&&wide[1][1]<wide[2][1]);assert.equal(wide[0][2],wide[2][2]);
- await evaluate("document.getElementById('transport-page').style.width='330px'");
- const narrow=await layout();assert.ok(narrow[0][2]<narrow[1][2]&&narrow[1][2]<narrow[2][2]);assert.equal(narrow[0][1],narrow[2][1]);
-}));
+        const layout = () =>
+          evaluate(
+            `[...document.querySelectorAll('[data-ticket-field-group]')].map(f=>{const r=f.getBoundingClientRect();return [f.querySelector('legend').textContent,r.x,Math.round(r.y)];})`,
+          );
+        const wide = await layout();
+        assert.deepEqual(
+          wide.map((row) => row[0]),
+          [
+            "Agreement and parties",
+            "Rights Side terms",
+            "Independent fee terms",
+          ],
+        );
+        assert.ok(wide[0][1] < wide[1][1] && wide[1][1] < wide[2][1]);
+        assert.equal(wide[0][2], wide[2][2]);
+        await evaluate(
+          "document.getElementById('transport-page').style.width='330px'",
+        );
+        const narrow = await layout();
+        assert.ok(narrow[0][2] < narrow[1][2] && narrow[1][2] < narrow[2][2]);
+        assert.equal(narrow[0][1], narrow[2][1]);
+      },
+    ),
+);
 
-test('Transport entry requires explicit package and fee choices and recovers the original product request',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  await evaluate(`(async()=>{${fixture}await editor.begin();await until(()=>document.querySelector('[data-field=profile] select')?.options.length===2);})()`);
-  assert.deepEqual(await evaluate('[...document.querySelectorAll(".ticket-control")].map(control=>control.value)'),['','','','']);
-  assert.equal(await evaluate("document.querySelector('[data-field=package_quantity] select')!==null"),true);
-  assert.equal(await evaluate("calls.find(c=>c.path==='tickets/description').body.product"),'physical_gas_transport');
-  await evaluate(`(async()=>{for(const[id,value]of Object.entries({profile:'physical_gas_transport_direct_rights_v1',package_quantity:'whole_transport_package',fee_direction:'pay',fixed_fee_amount:'12.50'}))setTerm(id,value);
+test(
+  "Transport entry requires explicit package and fee choices and recovers the original product request",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      await evaluate(
+        `(async()=>{${fixture}await editor.begin();await until(()=>document.querySelector('[data-field=profile] select')?.options.length===2);})()`,
+      );
+      assert.deepEqual(
+        await evaluate(
+          '[...document.querySelectorAll(".ticket-control")].map(control=>control.value)',
+        ),
+        ["", "", "", ""],
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=package_quantity] select')!==null",
+        ),
+        true,
+      );
+      assert.equal(
+        await evaluate(
+          "calls.find(c=>c.path==='tickets/description').body.product",
+        ),
+        "physical_gas_transport",
+      );
+      await evaluate(`(async()=>{for(const[id,value]of Object.entries({profile:'physical_gas_transport_direct_rights_v1',package_quantity:'whole_transport_package',fee_direction:'pay',fixed_fee_amount:'12.50'}))setTerm(id,value);
    await until(()=>document.querySelector('.ticket-status')?.dataset.kind==='current');document.querySelector('.ticket-book').click();await until(()=>bookings.length===1&&editor.pending());
    editor.reset();await editor.begin();await until(()=>document.querySelectorAll('.ticket-booking button').length===2);
    [...document.querySelectorAll('.ticket-booking button')].find(button=>button.textContent==='Check booking status').click();await until(()=>saved.length===1);
   })()`);
-  assert.deepEqual(await evaluate('saved'),['synthetic-trade']);
-  assert.equal(await evaluate('bookings.length'),1);
-  assert.equal(await evaluate('bookings[0].draft.trade.package_quantity'),'whole_transport_package');
-  assert.equal(await evaluate("calls.find(c=>c.path==='tickets/status').body.product"),'physical_gas_transport');
-  assert.equal(await evaluate("calls.find(c=>c.path==='tickets/status').body.profile"),'physical_gas_transport_direct_rights_v1');
-  assert.equal(await evaluate('editor.pending()'),false);
- });
-});
+      assert.deepEqual(await evaluate("saved"), ["synthetic-trade"]);
+      assert.equal(await evaluate("bookings.length"), 1);
+      assert.equal(
+        await evaluate("bookings[0].draft.trade.package_quantity"),
+        "whole_transport_package",
+      );
+      assert.equal(
+        await evaluate("calls.find(c=>c.path==='tickets/status').body.product"),
+        "physical_gas_transport",
+      );
+      assert.equal(
+        await evaluate("calls.find(c=>c.path==='tickets/status').body.profile"),
+        "physical_gas_transport_direct_rights_v1",
+      );
+      assert.equal(await evaluate("editor.pending()"), false);
+    });
+  },
+);
 
-test('Transport entry refuses historical input before any reads',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  assert.match(await evaluate(`(async()=>{${fixture}historical=true;return editor.begin().then(()=>'',error=>error.message);})()`),/Return to working data/);
-  assert.deepEqual(await evaluate('calls'),[]);
- });
-});
+test(
+  "Transport entry refuses historical input before any reads",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      assert.match(
+        await evaluate(
+          `(async()=>{${fixture}historical=true;return editor.begin().then(()=>'',error=>error.message);})()`,
+        ),
+        /Return to working data/,
+      );
+      assert.deepEqual(await evaluate("calls"), []);
+    });
+  },
+);
 
-test('an unpriced Transport reopens exact retained terms and local-time evidence without a price or quantity fallback',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  await evaluate(`(async()=>{${fixture}window.opened=0;window.detail=await readTransportView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor,lifecycle:()=>opened++});
+test(
+  "an unpriced Transport reopens exact retained terms and local-time evidence without a price or quantity fallback",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      await evaluate(`(async()=>{${fixture}window.opened=0;window.detail=await readTransportView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor,lifecycle:()=>opened++});
    const view=detail.view('America/Chicago');window.rows=view.terms[0].rows;view.termsContent(document.querySelector('#terms'));view.actions[0].run();await until(()=>document.querySelector('[data-field=package_quantity] .ticket-value'));
   })()`);
-  assert.equal(await evaluate('opened'),1);
-  assert.equal(await evaluate("rows.find(([label])=>label==='Value unavailable')[1]"),'No current whole-rights mark has been adopted');
-  assert.equal(await evaluate("document.querySelector('[data-field=package_quantity] .ticket-value').textContent"),'One retained whole Transport package');
-  assert.match(await evaluate("document.querySelector('[data-field=\"Fee due\"] dd').textContent"),/6:00 AM CST/);
-  assert.deepEqual(await evaluate("calls.filter(c=>c.path==='tickets/trade').map(c=>[c.body.product,c.body.tradeId,c.body.bindingId,c.body.context.contextId])"),[
-   ['physical_gas_transport','synthetic-trade','synthetic-binding','synthetic-cutoff'],['physical_gas_transport','synthetic-trade','synthetic-binding','synthetic-cutoff']]);
-  assert.equal(await evaluate("document.querySelectorAll('#terms input,#terms select,#terms button').length"),0);
-  assert.equal(await evaluate("calls.filter(c=>c.path==='tickets/choices').length"),0,'retained financial terms must not perform operating source discovery');
- });
-});
+      assert.equal(await evaluate("opened"), 1);
+      assert.equal(
+        await evaluate("rows.find(([label])=>label==='Value unavailable')[1]"),
+        "No current whole-rights mark has been adopted",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=package_quantity] .ticket-value').textContent",
+        ),
+        "One retained whole Transport package",
+      );
+      assert.match(
+        await evaluate(
+          "document.querySelector('[data-field=\"Fee due\"] dd').textContent",
+        ),
+        /6:00 AM CST/,
+      );
+      assert.deepEqual(
+        await evaluate(
+          "calls.filter(c=>c.path==='tickets/trade').map(c=>[c.body.product,c.body.tradeId,c.body.bindingId,c.body.context.contextId])",
+        ),
+        [
+          [
+            "physical_gas_transport",
+            "synthetic-trade",
+            "synthetic-binding",
+            "synthetic-cutoff",
+          ],
+          [
+            "physical_gas_transport",
+            "synthetic-trade",
+            "synthetic-binding",
+            "synthetic-cutoff",
+          ],
+        ],
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelectorAll('#terms input,#terms select,#terms button').length",
+        ),
+        0,
+      );
+      assert.equal(
+        await evaluate("calls.filter(c=>c.path==='tickets/choices').length"),
+        0,
+        "retained financial terms must not perform operating source discovery",
+      );
+    });
+  },
+);
 
-for(const [label,change]of [['missing',"delete trade.retainedChoices"],['wrong value',"trade.retainedChoices.package_quantity[0].value='gas_quantity'"],['extra field',"trade.retainedChoices.owned_account=[{value:'unexpected',label:'Unrequested account'}]"]])
-test('retained financial choice labels refuse '+label+' metadata without discovery fallback',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  await evaluate(`(async()=>{${fixture}${change};const detail=await readTransportView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor});
+for (const [label, change] of [
+  ["missing", "delete trade.retainedChoices"],
+  [
+    "wrong value",
+    "trade.retainedChoices.package_quantity[0].value='gas_quantity'",
+  ],
+  [
+    "extra field",
+    "trade.retainedChoices.owned_account=[{value:'unexpected',label:'Unrequested account'}]",
+  ],
+])
+  test(
+    "retained financial choice labels refuse " +
+      label +
+      " metadata without discovery fallback",
+    { skip: !browserAvailable, timeout: browserTestTimeout },
+    async () => {
+      await withBrowserPage(page, async (evaluate) => {
+        await evaluate(`(async()=>{${fixture}${change};const detail=await readTransportView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor});
    detail.view('UTC').termsContent(document.querySelector('#terms'));await until(()=>document.querySelector('#terms [role=alert]'));
   })()`);
-  assert.match(await evaluate("document.querySelector('#terms [role=alert]').textContent"),/retained choice labels/i);
-  assert.equal(await evaluate("calls.filter(c=>c.path==='tickets/choices').length"),0);
-  assert.equal(await evaluate("document.querySelector('#terms [data-field=package_quantity]')===null"),true);
- });
-});
+        assert.match(
+          await evaluate(
+            "document.querySelector('#terms [role=alert]').textContent",
+          ),
+          /retained choice labels/i,
+        );
+        assert.equal(
+          await evaluate("calls.filter(c=>c.path==='tickets/choices').length"),
+          0,
+        );
+        assert.equal(
+          await evaluate(
+            "document.querySelector('#terms [data-field=package_quantity]')===null",
+          ),
+          true,
+        );
+      });
+    },
+  );
 
-test('a future financial head leaves availability and evidence visible without reconstructing an obsolete ticket',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  await evaluate(`(async()=>{${fixture}trade.draft=null;trade.unavailableReason='financial_state_future';trade.sideGroups=null;trade.sideGroupsReason=null;trade.sideGroupsUnavailableReason='financial_state_future';
+test(
+  "a future financial head leaves availability and evidence visible without reconstructing an obsolete ticket",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      await evaluate(`(async()=>{${fixture}trade.draft=null;trade.unavailableReason='financial_state_future';trade.sideGroups=null;trade.sideGroupsReason=null;trade.sideGroupsUnavailableReason='financial_state_future';
    window.detail=await readTransportView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor});
    const view=detail.view('UTC');window.rows=view.terms[0].rows;view.termsContent(document.querySelector('#terms'));
   })()`);
-  assert.equal(await evaluate("rows.find(([label])=>label==='Value unavailable')[1]"),'Latest financial state is not yet effective in this view');
-  assert.equal(await evaluate("rows.find(([label])=>label==='Side composition unavailable')?.[1]"),'Latest financial state is not yet effective in this view');
-  assert.equal(await evaluate("document.querySelector('#terms .ticket')===null"),true);
-  assert.equal(await evaluate("calls.filter(c=>c.path==='tickets/trade').length"),1);
-  assert.equal(await evaluate("document.querySelector('[data-field=\"Capacity version\"] dd').textContent"),'Retained operating definition');
-  assert.equal(await evaluate("document.querySelectorAll('[data-instrument-side-group]').length"),0);
-  assert.doesNotMatch(await evaluate("document.querySelector('#terms').textContent"),/no financial instrument/i);
- });
-});
+      assert.equal(
+        await evaluate("rows.find(([label])=>label==='Value unavailable')[1]"),
+        "Latest financial state is not yet effective in this view",
+      );
+      assert.equal(
+        await evaluate(
+          "rows.find(([label])=>label==='Side composition unavailable')?.[1]",
+        ),
+        "Latest financial state is not yet effective in this view",
+      );
+      assert.equal(
+        await evaluate("document.querySelector('#terms .ticket')===null"),
+        true,
+      );
+      assert.equal(
+        await evaluate("calls.filter(c=>c.path==='tickets/trade').length"),
+        1,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-field=\"Capacity version\"] dd').textContent",
+        ),
+        "Retained operating definition",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelectorAll('[data-instrument-side-group]').length",
+        ),
+        0,
+      );
+      assert.doesNotMatch(
+        await evaluate("document.querySelector('#terms').textContent"),
+        /no financial instrument/i,
+      );
+    });
+  },
+);
 
-test('future-state composition cannot silently become financial absence or retain a foreign current Side',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  for(const change of ["delete trade.sideGroupsUnavailableReason","trade.sideGroups=[];trade.sideGroupsReason='No financial instrument.'","trade.sideGroups=[{instrumentId:'old-state'}]"]){
-   assert.match(await evaluate(`(async()=>{${fixture}trade.draft=null;trade.unavailableReason='financial_state_future';trade.sideGroups=null;trade.sideGroupsReason=null;trade.sideGroupsUnavailableReason='financial_state_future';${change};return readTransportView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor}).then(()=>'',error=>error.message);})()`),/composition.*unavailable|unavailable.*composition/i);
-  }
- });
-});
+test(
+  "future-state composition cannot silently become financial absence or retain a foreign current Side",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      for (const change of [
+        "delete trade.sideGroupsUnavailableReason",
+        "trade.sideGroups=[];trade.sideGroupsReason='No financial instrument.'",
+        "trade.sideGroups=[{instrumentId:'old-state'}]",
+      ]) {
+        assert.match(
+          await evaluate(
+            `(async()=>{${fixture}trade.draft=null;trade.unavailableReason='financial_state_future';trade.sideGroups=null;trade.sideGroupsReason=null;trade.sideGroupsUnavailableReason='financial_state_future';${change};return readTransportView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor}).then(()=>'',error=>error.message);})()`,
+          ),
+          /composition.*unavailable|unavailable.*composition/i,
+        );
+      }
+    });
+  },
+);
 
-test('a Transport detail reply from another agreement is withheld before terms mount',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  assert.match(await evaluate(`(async()=>{${fixture}trade.lifecycleTarget.scopeId='another-trade';return readTransportView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor}).then(()=>'',error=>error.message);})()`),/selected agreement/);
-  assert.equal(await evaluate("document.querySelector('#terms').children.length"),0);
- });
-});
+test(
+  "a Transport detail reply from another agreement is withheld before terms mount",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      assert.match(
+        await evaluate(
+          `(async()=>{${fixture}trade.lifecycleTarget.scopeId='another-trade';return readTransportView(api,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor}).then(()=>'',error=>error.message);})()`,
+        ),
+        /selected agreement/,
+      );
+      assert.equal(
+        await evaluate("document.querySelector('#terms').children.length"),
+        0,
+      );
+    });
+  },
+);
 
-test('the second retained ticket read cannot replace its exact target under the same context',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage(page,async evaluate=>{
-  await evaluate(`(async()=>{${fixture}let reads=0;const misrouted=async(path,body,signal)=>{const reply=await api(path,body,signal);return path==='tickets/trade'&&++reads===2?{...reply,lifecycleTarget:{...reply.lifecycleTarget,scopeId:'another-agreement'}}:reply;};
+test(
+  "the second retained ticket read cannot replace its exact target under the same context",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(page, async (evaluate) => {
+      await evaluate(`(async()=>{${fixture}let reads=0;const misrouted=async(path,body,signal)=>{const reply=await api(path,body,signal);return path==='tickets/trade'&&++reads===2?{...reply,lifecycleTarget:{...reply.lifecycleTarget,scopeId:'another-agreement'}}:reply;};
    const detail=await readTransportView(misrouted,{snapshotId:'synthetic-snapshot',knowledgeMode:'retained',contextId:'synthetic-cutoff'},holding,{actor:()=>actor});detail.view('UTC').termsContent(document.querySelector('#terms'));
    await until(()=>document.querySelector('#terms [role=alert]')||document.querySelector('#terms [data-field=package_quantity]'));
   })()`);
-  assert.equal(await evaluate("document.querySelector('#terms [role=alert]')!==null"),true);
-  assert.match(await evaluate("document.querySelector('#terms [role=alert]').textContent"),/exact retained target/i);
-  assert.equal(await evaluate("document.querySelector('#terms [data-field=package_quantity]')===null"),true);
-  assert.equal(await evaluate("calls.filter(c=>c.path==='tickets/choices').length"),0);
- });
-});
+      assert.equal(
+        await evaluate("document.querySelector('#terms [role=alert]')!==null"),
+        true,
+      );
+      assert.match(
+        await evaluate(
+          "document.querySelector('#terms [role=alert]').textContent",
+        ),
+        /exact retained target/i,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#terms [data-field=package_quantity]')===null",
+        ),
+        true,
+      );
+      assert.equal(
+        await evaluate("calls.filter(c=>c.path==='tickets/choices').length"),
+        0,
+      );
+    });
+  },
+);

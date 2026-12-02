@@ -168,6 +168,10 @@ choices. Update the decision record when a decision changes.
 - Use isolated disposable resources and synthetic data. Do not operate on
   existing applications or production when testing.
 - Run relevant correctness and integration checks before publishing changes.
+- After changing anything under `web/`, run `npm run format --prefix web` and then
+  `npm run lint --prefix web`, and fix every finding before committing. Do not
+  disable a lint rule or add to `web/.prettierignore` to make a finding pass
+  without a stated reason beside the exception.
 - Obtain independent adversarial review for changes involving authorization,
   temporal behavior, async execution, numerical correctness, scenario reuse or
   release/deployment boundaries. Resolve findings before publication.

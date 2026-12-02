@@ -1,10 +1,19 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  withBrowserPage,
+  browserTestTimeout,
+} from "./browser-page.mjs";
 
-test('swap settlement inspection displays contractual dates and observed cash instants',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await withBrowserPage('<div id="editor-shelf"></div><main id="host"></main>',async evaluate=>{
-  await evaluate(`(async()=>{
+test(
+  "swap settlement inspection displays contractual dates and observed cash instants",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await withBrowserPage(
+      '<div id="editor-shelf"></div><main id="host"></main>',
+      async (evaluate) => {
+        await evaluate(`(async()=>{
    const {setupSwapSettlement}=await import('/swap-settlement.js');
    window.zone='America/Chicago';window.jobs=[];
    const paymentAt='2027-02-05T00:00:00Z';
@@ -18,15 +27,20 @@ test('swap settlement inspection displays contractual dates and observed cash in
     throw Error(path);
    },act:async work=>{const job=work();jobs.push(job);await job;},busy:()=>false,zone:()=>zone,context:()=>({snapshotId:'synthetic',knowledgeMode:'current'}),queue:async()=>{throw Error('Unexpected write');},pending:()=>undefined,host:()=>document.querySelector('#host'),unsavedChanged:()=>{},ask:async()=>true});
   })()`);
-  for(const zone of ['America/Chicago','Asia/Kathmandu']){
-   const result=await evaluate(`(async()=>{
+        for (const zone of ["America/Chicago", "Asia/Kathmandu"]) {
+          const result = await evaluate(`(async()=>{
     window.zone=${JSON.stringify(zone)};await ui.open('trade');
     return {text:document.querySelector('#swap-settlement').textContent,source:calculation.paymentAt,cash:document.querySelector('#swap-settlement-cash').textContent};
    })()`);
-   assert.equal(result.source,'2027-02-05T00:00:00Z');
-   assert.ok(result.text.includes('payment Feb 5, 2027'));
-   assert.match(result.cash,zone==='America/Chicago'?/6:00/:/5:45/);
-   assert.ok(!result.text.includes('2027-02-05T00:00:00Z'));
-  }
- });
-});
+          assert.equal(result.source, "2027-02-05T00:00:00Z");
+          assert.ok(result.text.includes("payment Feb 5, 2027"));
+          assert.match(
+            result.cash,
+            zone === "America/Chicago" ? /6:00/ : /5:45/,
+          );
+          assert.ok(!result.text.includes("2027-02-05T00:00:00Z"));
+        }
+      },
+    );
+  },
+);

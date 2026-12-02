@@ -1,12 +1,18 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  browserAvailable,
+  withBrowserPage,
+  browserTestTimeout,
+} from "./browser-page.mjs";
 
 // Exercise the real PPA controls against a deterministic API double. Financial
 // results are returned by the double; the browser only selects and displays them.
-async function fixture(work){
- await withBrowserPage('<div id="host"><section id="ppa-page"></section></div>',async evaluate=>{
-  await evaluate(`(async()=>{
+async function fixture(work) {
+  await withBrowserPage(
+    '<div id="host"><section id="ppa-page"></section></div>',
+    async (evaluate) => {
+      await evaluate(`(async()=>{
    const {setupPpa}=await import('/ppa-editor.js');
    const amount=n=>({numerator:String(n),denominator:'1'}),measures={completePv:amount(12),valueExcludingOverdue:amount(12),overdueKnownBalance:amount(0),overdueEstimated:amount(0)};
    const reference={catalogId:'reference',revisionId:'reference-v1'};
@@ -42,82 +48,196 @@ async function fixture(work){
    set('ppa-book-filter','book-a');set('ppa-pending-actuals','require_actuals_v1');
    window.inspectTrade=async()=>{await click('ppa-list');document.querySelector('[data-trade=trade-a]').click();await window.action;};
   })()`);
-  await work(evaluate);
- });
+      await work(evaluate);
+    },
+  );
 }
 
-test('the PPA cards are separate: none is nested inside the market inputs card',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async evaluate=>{
-  assert.deepEqual(await evaluate("['ppa-pending','ppa-book-directory'].map(id=>document.getElementById(id).parentElement.id)"),['ppa-page','ppa-page']);
- });
-});
+test(
+  "the PPA cards are separate: none is nested inside the market inputs card",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async (evaluate) => {
+      assert.deepEqual(
+        await evaluate(
+          "['ppa-pending','ppa-book-directory'].map(id=>document.getElementById(id).parentElement.id)",
+        ),
+        ["ppa-page", "ppa-page"],
+      );
+    });
+  },
+);
 
-test('a PPA refusal names each affected trade, by its exact identifier when no reference was sent',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async evaluate=>{
-  await evaluate("window.refusal={code:'ppa_definition_revision',message:'No valuation',affectedBindings:[{tradeId:'6abf2a03-43a5-416c-aa17-098fa45830a2',reason:'ppa_definition_revision'},{tradeId:'4045f650-79fe-4970-b8f8-1c705d02d1c0',tradeReference:'TR-000007',reason:'ppa_terms'}]};click('ppa-book-value')");
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('#ppa-error tbody tr')].map(tr=>tr.cells[0].textContent)"),['6abf2a03-43a5-416c-aa17-098fa45830a2','TR-000007']);
- });
-});
+test(
+  "a PPA refusal names each affected trade, by its exact identifier when no reference was sent",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async (evaluate) => {
+      await evaluate(
+        "window.refusal={code:'ppa_definition_revision',message:'No valuation',affectedBindings:[{tradeId:'6abf2a03-43a5-416c-aa17-098fa45830a2',reason:'ppa_definition_revision'},{tradeId:'4045f650-79fe-4970-b8f8-1c705d02d1c0',tradeReference:'TR-000007',reason:'ppa_terms'}]};click('ppa-book-value')",
+      );
+      assert.deepEqual(
+        await evaluate(
+          "[...document.querySelectorAll('#ppa-error tbody tr')].map(tr=>tr.cells[0].textContent)",
+        ),
+        ["6abf2a03-43a5-416c-aa17-098fa45830a2", "TR-000007"],
+      );
+    });
+  },
+);
 
-test('PPA book valuation cannot repaint after its pending-actuals selection changes',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async evaluate=>{
-  await evaluate("hold='ppa/preview';document.querySelector('#ppa-book-value').click();new Promise(resolve=>{const poll=()=>window.release?resolve():setTimeout(poll,5);poll();})");
-  await evaluate("set('ppa-pending-actuals','estimate_until_actual_v1');release();action");
-  assert.equal(await evaluate("document.querySelector('#ppa-result').hidden"),true);
-  assert.deepEqual(await evaluate('errors'),[]);
- });
-});
+test(
+  "PPA book valuation cannot repaint after its pending-actuals selection changes",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async (evaluate) => {
+      await evaluate(
+        "hold='ppa/preview';document.querySelector('#ppa-book-value').click();new Promise(resolve=>{const poll=()=>window.release?resolve():setTimeout(poll,5);poll();})",
+      );
+      await evaluate(
+        "set('ppa-pending-actuals','estimate_until_actual_v1');release();action",
+      );
+      assert.equal(
+        await evaluate("document.querySelector('#ppa-result').hidden"),
+        true,
+      );
+      assert.deepEqual(await evaluate("errors"), []);
+    });
+  },
+);
 
-test('PPA automatic schedule reads discard late replies after the actuals policy changes',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async evaluate=>{
-  await evaluate("(async()=>{await inspectTrade();hold='ppa/inspect';await click('ppa-value-trade');await new Promise(resolve=>{const poll=()=>window.release?resolve():setTimeout(poll,5);poll();});})()");
-  await evaluate("set('ppa-pending-actuals','estimate_until_actual_v1');release();new Promise(r=>setTimeout(r,40))");
-  assert.equal(await evaluate("document.querySelector('#ppa-preview-rows').children.length"),0);
-  assert.equal(await evaluate("document.querySelector('#ppa-result').hidden"),true);
-  assert.equal(await evaluate("calls.filter(c=>c.path==='ppa/inspect').length"),1);
- });
-});
+test(
+  "PPA automatic schedule reads discard late replies after the actuals policy changes",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async (evaluate) => {
+      await evaluate(
+        "(async()=>{await inspectTrade();hold='ppa/inspect';await click('ppa-value-trade');await new Promise(resolve=>{const poll=()=>window.release?resolve():setTimeout(poll,5);poll();});})()",
+      );
+      await evaluate(
+        "set('ppa-pending-actuals','estimate_until_actual_v1');release();new Promise(r=>setTimeout(r,40))",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#ppa-preview-rows').children.length",
+        ),
+        0,
+      );
+      assert.equal(
+        await evaluate("document.querySelector('#ppa-result').hidden"),
+        true,
+      );
+      assert.equal(
+        await evaluate("calls.filter(c=>c.path==='ppa/inspect').length"),
+        1,
+      );
+    });
+  },
+);
 
-test('PPA changing the selected book resets both directory page controls',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async evaluate=>{
-  await evaluate("(async()=>{await click('ppa-list');await click('ppa-list-next');set('ppa-book-filter','book-b');})()");
-  assert.deepEqual(await evaluate("['ppa-list-prev','ppa-list-next'].map(id=>document.getElementById(id).disabled)"),[true,true]);
- });
-});
+test(
+  "PPA changing the selected book resets both directory page controls",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async (evaluate) => {
+      await evaluate(
+        "(async()=>{await click('ppa-list');await click('ppa-list-next');set('ppa-book-filter','book-b');})()",
+      );
+      assert.deepEqual(
+        await evaluate(
+          "['ppa-list-prev','ppa-list-next'].map(id=>document.getElementById(id).disabled)",
+        ),
+        [true, true],
+      );
+    });
+  },
+);
 
-test('PPA termination offset choices invalidate an already reviewed boundary',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async evaluate=>{
-  await evaluate("(async()=>{await inspectTrade();await click('ppa-terminate-open');set('ppa-termination-at','2031-11-02T01:00','input');set('ppa-termination-reason','Synthetic correction','input');await click('ppa-terminate-review');const offset=document.querySelector('#ppa-termination-at + select');offset.value='2031-11-02T05:00:00Z';offset.dispatchEvent(new Event('change',{bubbles:true}));await click('ppa-terminate-review');document.querySelector('#ppa-termination-confirm').checked=true;document.querySelector('#ppa-termination-confirm').dispatchEvent(new Event('change'));offset.value='2031-11-02T06:00:00Z';offset.dispatchEvent(new Event('change',{bubbles:true}));})()");
-  assert.equal(await evaluate("document.querySelector('#ppa-terminate').disabled"),true);
-  assert.equal(await evaluate("document.querySelector('#ppa-termination-review').textContent"),'');
- });
-});
+test(
+  "PPA termination offset choices invalidate an already reviewed boundary",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async (evaluate) => {
+      await evaluate(
+        "(async()=>{await inspectTrade();await click('ppa-terminate-open');set('ppa-termination-at','2031-11-02T01:00','input');set('ppa-termination-reason','Synthetic correction','input');await click('ppa-terminate-review');const offset=document.querySelector('#ppa-termination-at + select');offset.value='2031-11-02T05:00:00Z';offset.dispatchEvent(new Event('change',{bubbles:true}));await click('ppa-terminate-review');document.querySelector('#ppa-termination-confirm').checked=true;document.querySelector('#ppa-termination-confirm').dispatchEvent(new Event('change'));offset.value='2031-11-02T06:00:00Z';offset.dispatchEvent(new Event('change',{bubbles:true}));})()",
+      );
+      assert.equal(
+        await evaluate("document.querySelector('#ppa-terminate').disabled"),
+        true,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#ppa-termination-review').textContent",
+        ),
+        "",
+      );
+    });
+  },
+);
 
+test(
+  "PPA inspection and evidence keep contractual payment dates across display zones",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async (evaluate) => {
+      for (const zone of ["America/New_York", "Asia/Kathmandu"]) {
+        await evaluate(
+          `(async()=>{window.zone=${JSON.stringify(zone)};ppa.refresh();await inspectTrade();await click('ppa-value-trade');await new Promise(resolve=>{const poll=()=>document.querySelector('#ppa-preview-rows .tabulator-row')&&document.querySelector('#ppa-preview-rows [role=status]').textContent.includes('Complete')?resolve():setTimeout(poll,5);poll();});document.querySelector('#ppa-preview-rows .tabulator-row').click();})()`,
+        );
+        const result = await evaluate(
+          `({errors,receiptText:document.querySelector('#ppa-receipt').textContent,row:document.querySelector('#ppa-preview-rows .tabulator-row')?.textContent,evidenceText:document.querySelector('.ppa-schedule-evidence').textContent})`,
+        );
+        assert.deepEqual(result.errors, []);
+        assert.equal(
+          await evaluate(
+            "document.querySelector('#ppa-detail-month')===null&&document.querySelector('#ppa-preview-month')===null",
+          ),
+          true,
+        );
+        assert.match(
+          await evaluate(
+            "document.querySelector('#ppa-preview-rows [role=status]').textContent",
+          ),
+          /2 of 2.*Complete/,
+        );
+        for (const text of [result.receiptText, result.evidenceText]) {
+          assert.match(text, /Payment Date: "?Dec 10, 2031/);
+          assert.doesNotMatch(text, /paymentAt|valueAt|Value At:/);
+        }
+        assert.ok(
+          result.receiptText.includes(
+            "Published At: " +
+              (zone === "America/New_York"
+                ? "Dec 9, 2031, 7:00 AM EST"
+                : "Dec 9, 2031, 5:45 PM GMT+5:45"),
+          ),
+        );
+        assert.match(result.row, /Dec 10, 2031$/);
+      }
+    });
+  },
+);
 
-test('PPA inspection and evidence keep contractual payment dates across display zones',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async evaluate=>{
-  for(const zone of ['America/New_York','Asia/Kathmandu']){
-   await evaluate(`(async()=>{window.zone=${JSON.stringify(zone)};ppa.refresh();await inspectTrade();await click('ppa-value-trade');await new Promise(resolve=>{const poll=()=>document.querySelector('#ppa-preview-rows .tabulator-row')&&document.querySelector('#ppa-preview-rows [role=status]').textContent.includes('Complete')?resolve():setTimeout(poll,5);poll();});document.querySelector('#ppa-preview-rows .tabulator-row').click();})()`);
-   const result=await evaluate(`({errors,receiptText:document.querySelector('#ppa-receipt').textContent,row:document.querySelector('#ppa-preview-rows .tabulator-row')?.textContent,evidenceText:document.querySelector('.ppa-schedule-evidence').textContent})`);
-   assert.deepEqual(result.errors,[]);
-   assert.equal(await evaluate("document.querySelector('#ppa-detail-month')===null&&document.querySelector('#ppa-preview-month')===null"),true);
-   assert.match(await evaluate("document.querySelector('#ppa-preview-rows [role=status]').textContent"),/2 of 2.*Complete/);
-   for(const text of [result.receiptText,result.evidenceText]){
-    assert.match(text,/Payment Date: "?Dec 10, 2031/);
-    assert.doesNotMatch(text,/paymentAt|valueAt|Value At:/);
-   }
-   assert.ok(result.receiptText.includes('Published At: '+(zone==='America/New_York'?'Dec 9, 2031, 7:00 AM EST':'Dec 9, 2031, 5:45 PM GMT+5:45')));
-   assert.match(result.row,/Dec 10, 2031$/);
-  }
- });
-});
-
-test('late valuation denials cannot clear the replacement policy view',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async evaluate=>{
-  await evaluate("(async()=>{await inspectTrade();hold='ppa/preview';document.querySelector('#ppa-value-trade').click();await new Promise(resolve=>{const poll=()=>window.release?resolve():setTimeout(poll,5);poll();});})()");
-  await evaluate("set('ppa-pending-actuals','estimate_until_actual_v1');reject(Object.assign(Error('Old denial'),{code:'access_denied'}));action");
-  assert.equal(await evaluate("document.querySelector('#ppa-pending-actuals').value"),'estimate_until_actual_v1');
-  assert.equal(await evaluate("document.querySelector('#ppa-inspection').hidden"),false);
-  assert.deepEqual(await evaluate('errors'),[]);
- });
-});
+test(
+  "late valuation denials cannot clear the replacement policy view",
+  { skip: !browserAvailable, timeout: browserTestTimeout },
+  async () => {
+    await fixture(async (evaluate) => {
+      await evaluate(
+        "(async()=>{await inspectTrade();hold='ppa/preview';document.querySelector('#ppa-value-trade').click();await new Promise(resolve=>{const poll=()=>window.release?resolve():setTimeout(poll,5);poll();});})()",
+      );
+      await evaluate(
+        "set('ppa-pending-actuals','estimate_until_actual_v1');reject(Object.assign(Error('Old denial'),{code:'access_denied'}));action",
+      );
+      assert.equal(
+        await evaluate("document.querySelector('#ppa-pending-actuals').value"),
+        "estimate_until_actual_v1",
+      );
+      assert.equal(
+        await evaluate("document.querySelector('#ppa-inspection').hidden"),
+        false,
+      );
+      assert.deepEqual(await evaluate("errors"), []);
+    });
+  },
+);
