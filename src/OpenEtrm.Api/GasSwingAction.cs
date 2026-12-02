@@ -33,7 +33,8 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
     public ImmutableArray<TicketChoice> Parties=>[new(Holder,Holder=="us"?"Us":"Counterparty")];
 
     // A binding acts on the swing days it governs and their periods (D500), under its stated share of a period an amendment cut
-    // (D503); one that governs none of them has no action.
+    // (D503) or the one budget of a period it shares, with every binding's days and elections in it (D508); one that governs
+    // none of them has no action.
     internal static async Task<GasSwingAction?> Read(NpgsqlConnection c,PreviewDatabase database,GasCompositionExecution execution,
         InputFrame frame,int revision,string? reason,WriteAuthority? authority,CancellationToken ct)
     {
@@ -48,11 +49,20 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
         var term=execution.Terms.SwingRights!.Value.Single();
         var facts=await GasSwingStore.Read(c,database,execution.TradeId,execution.InstrumentId,ct);
         var held=GasSwingStore.Facts(execution,facts);
-        var right=execution.SwingRights.Single().Governed(coverage,held.Periods)!;
+        var right=execution.SwingRights.Single().Governed(coverage,held.Periods,held.Shared)!;
         var unit=execution.SwingQuantityUnit(right.Ordinal);
         var reference=execution.Terms.PhysicalSides.Single(s=>s.Code==term.Side).Quantity!;
-        var budget=SwingFeasibility.Resolve(right,ExactQuantity.FromQuantity(new(ExactDecimal.Parse(reference),unit)),
-            [..held.Elections.Where(e=>coverage?.Contains(e.Day)!=false)],frame.At);
+        var size=ExactQuantity.FromQuantity(new(ExactDecimal.Parse(reference),unit));
+        ImmutableArray<SwingElection> governed=[..held.Elections.Where(e=>coverage?.Contains(e.Day)!=false)];
+        var own=SwingFeasibility.Independent(right,held.Shared);
+        var budget=own.Days.IsEmpty?[]:SwingFeasibility.Resolve(own,size,[..governed.Where(e=>!held.Shared.Any(s=>s.Holds(e.Day)))],frame.At);
+        if(!held.Shared.IsEmpty)
+        {
+            var peers=await SharedDays(c,database,execution,held.Shared,ct);
+            budget=[..budget,..held.Shared.Where(s=>right.Days.Any(d=>s.Holds(d.Day))).Select(s=>SwingFeasibility.Joint(right,s,
+                right.Days.Where(d=>s.Holds(d.Day)).Concat(peers.Days.Where(d=>s.Holds(d.Day))),
+                governed.Where(e=>s.Holds(e.Day)).Concat(peers.Elections.Where(e=>s.Holds(e.Day))),size,frame.At).Budget)];
+        }
         var states=budget.SelectMany(period=>period.AssessedDays()).ToDictionary(d=>d.Decision.Day.Day,d=>d.State);
         var elections=facts.GetProperty("elections").EnumerateArray().ToDictionary(e=>DateWorkspace.Date(e.Text("day")));
         var heads=facts.GetProperty("heads").EnumerateArray().ToArray();
@@ -66,6 +76,24 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
             term.Holder,term.PlanningStep,term.DailyMinimum,term.DailyMaximum,reference,[..budget.Select(p=>SwingPeriodReport.FromBudget(p))],days)
             {Admission=reason is null?authority:null,PeriodLabels=SwingPeriodLabels.From(term),
              Heads=[..heads.Select(h=>new GasSwingExpectedHead(h.Text("day"),h.GetProperty("revisionId").Deserialize<Guid?>()))]};
+    }
+
+    // The other bindings' days and elections of the periods a binding shares (D508), read as its own are, in its unit, which a
+    // shared budget requires them to restate.
+    static async Task<(ImmutableArray<SwingDay> Days,ImmutableArray<SwingElection> Elections)> SharedDays(NpgsqlConnection c,
+        PreviewDatabase database,GasCompositionExecution execution,ImmutableArray<SharedSwingPeriod> shared,CancellationToken ct)
+    {
+        var days=ImmutableArray.CreateBuilder<SwingDay>();var elections=ImmutableArray.CreateBuilder<SwingElection>();
+        foreach(var peer in (await GasPositions.Read(c,database.Manifest,[],[],ct,trade:execution.TradeId))
+            .Where(p=>p.Binding!=execution.InstrumentId&&shared.Any(s=>s.Bindings.Contains(p.Binding))))
+        {
+            var facts=await GasSwingStore.Read(c,database,execution.TradeId,peer.Binding,ct);
+            bool Held(DateOnly day)=>peer.Coverage?.Contains(day)!=false&&shared.Any(s=>s.Bindings.Contains(peer.Binding)&&s.Holds(day));
+            days.AddRange(facts.GetProperty("heads").EnumerateArray().Select(h=>new SwingDay(DateWorkspace.Date(h.Text("day")),h.Instant("exerciseAt")))
+                .Where(d=>Held(d.Day)));
+            elections.AddRange(GasSwingStore.Facts(execution,facts).Elections.Where(e=>Held(e.Day)));
+        }
+        return (days.ToImmutable(),elections.ToImmutable());
     }
 
     internal sealed record WriteAuthority(Guid Catalog,DateTimeOffset Until):ICommitAdmission

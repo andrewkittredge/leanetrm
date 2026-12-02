@@ -218,4 +218,27 @@ internal static partial class GasSwingChecks
         Refuse("swing_split", () => SwingPeriodSplit.ProRata(R(1000), 3, 3));
         Refuse("swing_split", () => SwingPeriodSplit.ProRata(R(-1), 1, 3));
     }
+
+    // D508: a period kept as one budget across bindings resolves over every day they govern under the right's own limits, with
+    // no statement; a successor's first period held in it has no limits of its own and never resolves alone.
+    private static void SharedPeriodBudgets()
+    {
+        var monthly = Terms(3, new(2041,1,30)) with { Period = SwingQuantityRight.Month, Lower = null, Upper = R(21,10),
+            TotalBasis = SwingQuantityRight.PerPeriod, ChangeCount = 1, CountRule = SwingQuantityRight.DiffersFromBase };
+        var january = new SharedSwingPeriod(new(2041,1,30), new(2041,1,31), 2, [Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            Guid.Parse("00000000-0000-0000-0000-000000000002")]);
+        var kept = monthly.Governed(new(new(2041,1,30), new(2041,1,31)), default, [january])!;
+        Require(kept.Days.Length == 1 && SwingFeasibility.Independent(kept, [january]).Days.IsEmpty,
+            "A kept binding's January in a shared budget needs no stated share and leaves it no period of its own.");
+        var successor = monthly with { Days = [..monthly.Days.Skip(1)], FirstShared = true };
+        Refuse("physical_lifecycle_coverage", () => SwingFeasibility.Resolve(successor, Units(1000), [], Before));
+        var own = SwingFeasibility.Independent(successor, [january]);
+        Require(!own.FirstShared && own.Days.Single().Day == new DateOnly(2041,2,1) &&
+            SwingFeasibility.Resolve(own, Units(1000), [], Before).Single().AppliedUpper == R(21,10),
+            "Without its shared first period the successor's February keeps the right's own total.");
+        var (joint, budget) = SwingFeasibility.Joint(kept, january, [..kept.Days, successor.Days[0]], [], Units(1000), Before);
+        Require(!joint.FirstShared && budget.Days.Length == 2 && budget.AppliedUpper == R(21,10) && budget.ChangeLimit == 1,
+            "The shared January is one budget of the right's own total and count over both bindings' days.");
+        Refuse("physical_lifecycle_coverage", () => SwingFeasibility.Joint(kept, january, kept.Days, [], Units(1000), Before));
+    }
 }

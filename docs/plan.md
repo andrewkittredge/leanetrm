@@ -1,5 +1,15 @@
 # Delivery plan and acceptance criteria
 
+D508, pending merge, lets a running amendment keep a cut swing period as one
+budget of the right's own limits shared by the bindings, chosen explicitly
+instead of statements. Elections on any binding draw on it,
+and each binding values the period once over all its days and is attributed
+exactly its share by gas days, in base, up and down risk. Its refusals are the
+owner's selected policy of 2026-12-02. Remaining: turning a shared budget into
+stated shares at a later amendment, refused for now and open to revisiting; a
+share of a term whose successor runs past its end; and dividing an exercise
+group.
+
 D507 asks for one bitemporal view of determined obligations and recorded cash
 across every product, by exact currency, with payer and payee. P47 proposes it
 as one read in the Settlements group that P46 designs, sharing that design's
@@ -11,8 +21,7 @@ D503 divides a swing period coupled by a per-period total or a changed-day count
 that the effective day cuts: the amendment states each binding's own limits for
 its days of the period, which its elections and valuation use, and the backend
 suggests the totals pro rata by gas days for review. A per-day total needs no
-statement. Remaining: a budget shared across bindings, a share of a term whose successor
-runs past its end, and dividing an exercise group.
+statement.
 
 D501 adds the [cross-trade swap netting implementation](cross-trade-swap-netting.md)
 with a Lifecycle workspace using shared filterable tables, row details,
@@ -35,10 +44,10 @@ Native lifecycle integration into the general report remains incomplete.
 The [FX reporting design](fx-reporting-design.md) selects FX curves and reporting
 P&L first, using explicitly synthetic zero-basis covered interest parity with
 currency-specific discount curves. Bookable hedges and observed-forward/basis
-calibration follow separately. D508 records that selected scope; D509 records
-the separate native endpoint-cutoff requirement. D510 selects value-basis
+calibration follow separately. D509 records that selected scope; D510 records
+the separate native endpoint-cutoff requirement. D511 selects value-basis
 handling, a dated cash consumer, fixing bundles, carry, calendars, failure scope
-and numerical boundaries. [Implementation](decisions.md#d510--fx-first-delivery-contracts)
+and numerical boundaries. [Implementation](decisions.md#d511--fx-first-delivery-contracts)
 is in progress. Managed FX bundles, settlement calendars, scheduled fixing
 selection, reporting P&L and recorded dated-cash conversion have executable
 component baselines. FX persistence, authorized public report ingress, the
@@ -266,8 +275,9 @@ days before it and every quantity recorded against them; each binding is a
 position valued over its own days. D491 carries a charge cut between its
 rows, D489 shows a payment across a binding's edge, D497 carries an
 imbalance cash-out, D500 carries rights whose periods the effective day does
-not cut and D503 divides a cut swing period by the limits each binding states.
-Remaining: dividing an exercise group at the effective day.
+not cut, D503 divides a cut swing period by the limits each binding states and
+D508 may keep it as one budget the bindings share. Remaining: dividing an
+exercise group at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require

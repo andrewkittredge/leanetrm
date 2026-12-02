@@ -1,13 +1,13 @@
 # FX curves and reporting-currency P&L
 
 Status: selected design, 2026-11-30; implementation in progress, not deployed.
-[D508](decisions.md#d508--initial-fx-development-scope) records the selected scope:
+[D509](decisions.md#d509--initial-fx-development-scope) records the selected scope:
 FX curves and reporting P&L first, explicit synthetic zero basis, gross P&L with
 commissions separate, and bookable hedges/basis calibration later. The contracts
 below are selected in
-[D510](decisions.md#d510--fx-first-delivery-contracts).
+[D511](decisions.md#d511--fx-first-delivery-contracts).
 Independent endpoint cutoffs are native P&L work under
-[D509](decisions.md#d509--original-and-restated-native-pnl-contexts).
+[D510](decisions.md#d510--original-and-restated-native-pnl-contexts).
 
 Implemented on the local branch: managed same-anchor FX curves, scheduled
 fixing selection, exact-date settlement, explicit direct/inverse/two-leg paths,

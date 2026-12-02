@@ -15,7 +15,7 @@ calculation consumers. Native lifecycle integration into the public report,
 FX persistence/ingress, fee balance bridges and population replay remain open.
 These changes have not been merged or deployed.
 
-## Original and restated endpoint contexts (D509)
+## Original and restated endpoint contexts (D510)
 
 The selected native P&L requirement supports two explicit views: original
 endpoints with independently retained, nondecreasing knowledge cutoffs, and
