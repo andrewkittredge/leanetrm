@@ -1,6 +1,6 @@
 # Delivery plan and acceptance criteria
 
-D508 asks for one bitemporal view of determined obligations and recorded cash
+D507 asks for one bitemporal view of determined obligations and recorded cash
 across every product, by exact currency, with payer and payee. P47 proposes it
 as one read in the Settlements group that P46 designs, sharing that design's
 product adapters, roles and received documents. The owner's legal and control
@@ -47,7 +47,7 @@ explicit. Planned delivery areas include:
 - [Margin method integration](cross-trade-netting-margin-plan.md): qualified SPAN,
   SPAN 2, ICE or bilateral method consumers, with independent calls, collateral,
   account statement reconciliation and cross-margin eligibility.
-- [Settlements view](#settlements-view-d507) (D508, P47): one cross-product read
+- [Settlements view](#settlements-view-d507) (D507, P47): one cross-product read
   of determined obligations and recorded cash in P46's Settlements group, then
   agent-proposed extraction from received documents and futures broker statements.
 - [Financial accounting](accounting-policy-boundary.md) and
