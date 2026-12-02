@@ -16,9 +16,9 @@ import {readTransportView} from './transport-trade-view.js';
 import {readHeatRateCallView} from './heat-rate-call-view.js';
 import {readGasStorageView} from './gas-storage-view.js';
 import type {ProductTickets,TicketProduct} from './product-tickets.js';
-import {readPpaView} from './ppa-trade-view.js';
+import {readBookedPpaView,readPpaView} from './ppa-trade-view.js';
 import {openPositionWindow,type PositionWindowSelection} from './position-window-selection.js';
-import {readPositionFacts,readPositionFactsPage,appendPositionFacts,requirePricedFacts,type PositionFacts} from './position-facts.js';
+import {readPositionFacts,readPositionFactsPage,appendPositionFacts,requirePricedFacts,type PositionFact,type PositionFacts} from './position-facts.js';
 import {amountText,prepareAmountDisplay} from './amount-display.js';
 import {type PartyCatalog,type Trader} from './trade-annotations.js';
 import {setupSwapEditor,readSwapView} from './swap-editor.js';
@@ -64,7 +64,7 @@ import {valuationReason,valuationNote,excludedPositions,valuationMeasure} from '
 import {commissionCell,commissionStripItems,type CommissionTotals} from './execution-commissions.js';
 import {commodityColors,deskGroups,rowKey,deskSummaryViews,holdingFormats,positionChartPanels,positionRows,positionsTile,priceUnit,projectsFromSeveralCurves,pvChartPanels,severalCurvesShape,signOf,signedText,staleStripItems,summaryStripItems,waitingStripItems,summaryTiles,valueFields,type CurveShape,type DeskRow,type Holding,type StripItem,type StripRisk,type Summary} from './desk-model.js';
 import {askInPanel,liveRefreshPlan,modeLabel,riskRefreshPlan,sameMode,type PanelMode,type RiskRefresh} from './side-panel.js';
-import {amendRefusal,setupPositionPanel,type PositionInput,type PositionRisk} from './position-panel.js';
+import {amendRefusal,setupPositionPanel,type PendingValue,type PositionInput,type PositionRisk} from './position-panel.js';
 import {setupDetailsPane} from './details-pane.js';
 import {bookedPosition,followedPosition,positionIndex,requireTradeRows,revisionNote,setupDeskPanel,tradeIndex} from './desk-panel.js';
 import {clearDeskCharts,deskCells,deskColumns,groupHeader,renderBookBars,renderDeskCharts,renderPositionMix,renderRunBar,renderSummaryStrip,riskColumns,riskGroupHeader,type LensRowView} from './desk-view.js';
@@ -170,33 +170,51 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   const factPageSize=64;
   // Rows and totals wait for the complete valuation. Streamed batches update progress only; a failed read has Retry:
   // the valuation, or the count of the positions read beside it.
-  type Loading={state:'reading'}|{state:'valuing';total:number;completed?:number}|{state:'failed';read:'count'|'valuation';reason:string};
+  // A booking's read whose values are ready waits, its rows pending, while the person edits or a request is unconfirmed (D509).
+  type Loading={state:'reading'}|{state:'valuing';total:number;completed?:number}|{state:'waiting';reason:string}|{state:'failed';read:'count'|'valuation';reason:string;code:string|null};
   let loading:Loading|undefined;
+  // The durable receipt of a booking the read under way follows (D509): its booked facts are drawn, its row among them, before their
+  // values, even over a grid already on screen, and the totals kept from the previous read say which knowledge cutoff they are for.
+  type BookedReceipt={tradeId:string;revision:number};
+  let booked:BookedReceipt|undefined,bookedFacts:Promise<PositionFacts|undefined>|undefined;
   const factsPreview=document.createElement('div');factsPreview.id='blotter-facts-preview';factsPreview.hidden=true;
   get('desk-positions').before(get('blotter-progress'),get('blotter-load-status'),factsPreview);
   function clearFactsPreview(){factsPreview.replaceChildren();factsPreview.hidden=true;delete factsPreview.dataset.context;get('desk-positions').hidden=false;}
+  // What a value of a booking's pending rows says (D509): never blank or zero, and never a final reason a valued position states.
+  function pendingValue():PendingValue{
+    if(loading?.state==='failed')return {state:'failed',code:loading.code??loading.reason};
+    return loading?.state==='waiting'?{state:'waiting',reason:loading.reason}:{state:'valuing'};
+  }
+  const pendingText=(value:PendingValue)=>value.state==='failed'?`Valuation failed · ${value.code}`:value.state==='waiting'?'Values waiting':'Valuing…';
   function drawFactsPreview(){
-    if(!facts||holdings||kept||view.mode!=='trades'){clearFactsPreview();return;}
+    // A first read draws its booked facts until its values arrive; a read that follows a booking draws them over the grid kept on screen.
+    if(!facts||holdings||kept&&!booked||view.mode!=='trades'){clearFactsPreview();return;}
     const node=<K extends keyof HTMLElementTagNameMap>(tag:K,value?:string)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=publicText(value);return n;};
-    const preview=node('table'),caption=node('caption',`Showing ${facts.positions.length} of ${facts.total} booked positions · ${loading?.state==='failed'?'Valuation failed · values unavailable':'Values pending'}`);
+    const value=booked?pendingText(pendingValue()):undefined;
+    const preview=node('table'),caption=node('caption',`Showing ${facts.positions.length} of ${facts.total} booked positions · ${value??(loading?.state==='failed'?'Valuation failed · values unavailable':'Values pending')}`);
     caption.setAttribute('role','status');preview.append(caption);
     const head=node('thead'),heading=node('tr');
-    for(const title of ['Trade','Book','Instrument','Market','Delivery','Booked quantity']){const cell=node('th',title);cell.scope='col';heading.append(cell);}
+    for(const title of ['Trade','Book','Instrument','Market','Delivery','Booked quantity',...(value?['Mark','Value']:[])]){const cell=node('th',title);cell.scope='col';heading.append(cell);}
     head.append(heading);preview.append(head);const body=node('tbody');
     for(const fact of facts.positions){
       const row=node('tr');row.dataset.position=JSON.stringify([fact.tradeId,fact.bindingId]);
       for(const value of [fact.tradeReference,fact.book,friendly(fact.instrumentType),fact.marketLabel??'—',
         fact.deliveryFrom&&fact.deliveryTo?deliveryLabel(fact.deliveryFrom,fact.deliveryTo,options.zone()):'—',
         [fact.bookedQuantity,fact.bookedUnit].filter(value=>value!==null).join(' ')||'—'])row.append(node('td',value));
+      if(value){
+        // The booked trade says it is saved, apart from what its values are doing.
+        if(fact.tradeId===booked!.tradeId){row.dataset.booked='';row.cells[0].append(' ',node('span',`Saved · revision ${fact.revision}`));row.cells[0].lastElementChild!.className='desk-chip';}
+        for(let i=0;i<2;i++){const cell=node('td',value);cell.dataset.pending=pendingValue().state;row.append(cell);}
+      }
       body.append(row);
     }
     preview.append(body);factsPreview.replaceChildren(preview);factsPreview.dataset.context=facts.context.contextId;
     factsPreview.hidden=false;get('desk-positions').hidden=true;text('blotter-table-title','Booked positions');
   }
   function showLoad(next:Loading|undefined){
-    loading=next;get('blotter-progress').hidden=!next||next.state==='failed';get('blotter-load-status').hidden=!next;get('blotter-retry').hidden=next?.state!=='failed';
+    loading=next;get('blotter-progress').hidden=!next||next.state==='failed'||next.state==='waiting';get('blotter-load-status').hidden=!next;get('blotter-retry').hidden=next?.state!=='failed';
     // Count completed valuation work, without displaying an incomplete portfolio.
-    text('blotter-load-text',!next?'':next.state==='reading'?'Valuing positions':next.state==='failed'?`${next.read==='count'?'Counting positions failed':'Valuation failed'} · ${next.reason}`:next.completed===undefined?`Valuing ${next.total} positions`:`Valuing positions · ${next.completed} of ${next.total} complete`);
+    text('blotter-load-text',!next?'':next.state==='reading'?'Valuing positions':next.state==='waiting'?`Values waiting · ${next.reason}`:next.state==='failed'?`${next.read==='count'?'Counting positions failed':'Valuation failed'}${next.code?` (${next.code})`:''} · ${next.reason}`:next.completed===undefined?`Valuing ${next.total} positions`:`Valuing positions · ${next.completed} of ${next.total} complete`);
   }
   // The valued rows of the read under way, in the backend's order, as they have arrived.
   let arrived:Holding[]=[];
@@ -448,7 +466,15 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   const panelHoldings=()=>holdings?.holdings;
   // The header names the position the details show by its trade and market.
   const titled=(at:PositionInput)=>detailsPane.title(`${at.holding.tradeReference} · ${at.row.market}`);
-  const deskPanel=setupDeskPanel({shell:panel,position:{show:(at,tab)=>{position.show(at,tab);titled(at);},update:at=>{position.update(at);titled(at);},clear:position.clear},
+  // A booked position's terms are read at its facts' cutoff, by the product's own reader where it has one for booked facts (D509).
+  function bookedRead(fact:PositionFact,read:PositionFacts){
+    if(fact.instrumentType!=='ppa')return Promise.reject(Error('This position’s terms open once the Blotter has valued it.'));
+    return readBookedPpaView(api,readContext(),fact,read.context.knownAt,()=>void manage('ppa',fact.tradeId));
+  }
+  const deskPanel=setupDeskPanel({shell:panel,position:{show:(at,tab)=>{position.show(at,tab);titled(at);},update:at=>{position.update(at);titled(at);},clear:position.clear,
+    showBooked:fact=>{const read=facts!;position.showBooked({fact,value:pendingValue(),context:read.context.contextId+':'+read.context.knownAt,read:()=>bookedRead(fact,read)});detailsPane.title(`${fact.tradeReference} · ${fact.marketLabel??friendly(fact.instrumentType)}`);}},
+    // Only a read that follows a booking draws a position from its booked facts; a first read's facts open nothing until valued.
+    booked:mode=>booked&&!holdings?facts?.positions.find(p=>p.tradeId===mode.tradeId&&p.bindingId===mode.bindingId&&p.revision===mode.revision):undefined,
     holdings:panelHoldings,input:positionInput,grid:()=>{
     const grid=holdings?table:undefined;if(!grid)return;
     return {selectRow:index=>grid.selectRow(index),focusRow:index=>grid.focusRow(index),revealRow:index=>grid.revealRow(index)};
@@ -457,6 +483,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   let followingTrade:string|undefined;
   // Operational facts have their own authorized read; priced rows do not own that form's lifetime.
   function syncPositionDetails(){const mode=panel.current();deskPanel.sync(followingTrade!==undefined&&mode?.kind==='position'&&mode.tradeId===followingTrade);}
+  const syncBooked=()=>deskPanel.syncBooked();
   // Focus after details that showed no position collapse: the grid's selected row, or else its first row on screen.
   function focusSelected(){
     if(!table||!holdings)return;
@@ -970,7 +997,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   function drawStrip(){
     const host=get('blotter-strip');
     if(holdings&&summaries){strip=summaryStripItems(summaries,{count:holdings.holdings.length,unvalued:holdings.unvaluedPositions},stripRisk(),money,commissionStripItems(holdings.commissions,money));renderSummaryStrip(host,strip);return;}
-    if(kept?.strip){renderSummaryStrip(host,staleStripItems(kept.strip,loading?.state==='failed'?failedStale[loading.read]:staleReason));return;}
+    if(kept?.strip){renderSummaryStrip(host,staleStripItems(kept.strip,keptReason()));return;}
     if(!facts){host.replaceChildren();return;}
     renderSummaryStrip(host,waitingStripItems(loading?.state==='failed'?{state:'unavailable',reason:loading.read==='count'?'Retry to read again':'Retry to value again'}:{state:'pending',reason:'Complete selected scope is being valued'},facts.total,money));
   }
@@ -1136,7 +1163,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     if(!busy())workspace.busy(false);
     const awaitingValues=!holdings&&loading!==undefined;get('blotter-workspace').querySelectorAll<HTMLElement>('.table-menu').forEach(menu=>{menu.inert=busy()||awaitingValues&&menu.id!=='blotter-scope';});field('blotter-saved').disabled=busy()||awaitingValues;get<HTMLButtonElement>('blotter-retry').disabled=busy();
     // Rows on screen while no valued read is, kept stale from the previous one, are not offered: opening them only says why.
-    const grid=get('desk-positions').querySelector('[role=grid]');if(holdings)grid?.removeAttribute('aria-disabled');else grid?.setAttribute('aria-disabled','true');syncLens();booking.sync();risk.sync();editor.sync();swapEditor.sync();options.tickets.sync();syncProductPending();position.sync();entry.sync();panel.place();syncRiskReport();if(busy())workspace.busy(true);syncNewTrade();retained.hidden=!pending.command;if(pending.command)text('futures-pending-text',retainedText(pending.command));get<HTMLButtonElement>('blotter-export').disabled=busy()||!holdings||!table?.ready();get<HTMLButtonElement>('futures-retry').disabled=busy()||!pending.command||!retryAllowed(pending.command.path,catalog);get<HTMLButtonElement>('futures-reconcile').disabled=busy();const retiredSettlement=!!pending.command&&isRetiredSwapRequest(pending.command.path);get('futures-retry').hidden=retiredSettlement;get('futures-reconcile').hidden=retiredSettlement;earlierSwap?.sync();if(view.mode==='pivot')get('blotter-column-choices').querySelectorAll<HTMLInputElement>('input').forEach(n=>{if(['instrumentType','unit','currency','priceUnit'].includes(n.value))n.disabled=true;});}
+    const grid=get('desk-positions').querySelector('[role=grid]');if(holdings)grid?.removeAttribute('aria-disabled');else grid?.setAttribute('aria-disabled','true');syncLens();booking.sync();risk.sync();editor.sync();swapEditor.sync();options.tickets.sync();syncProductPending();position.sync();entry.sync();panel.place();syncRiskReport();if(busy())workspace.busy(true);syncNewTrade();retained.hidden=!pending.command;if(pending.command)text('futures-pending-text',retainedText(pending.command));get<HTMLButtonElement>('blotter-export').disabled=busy()||!holdings||!table?.ready();get('blotter-export').title=!holdings&&booked?'Export is offered once the positions are valued.':'';get<HTMLButtonElement>('futures-retry').disabled=busy()||!pending.command||!retryAllowed(pending.command.path,catalog);get<HTMLButtonElement>('futures-reconcile').disabled=busy();const retiredSettlement=!!pending.command&&isRetiredSwapRequest(pending.command.path);get('futures-retry').hidden=retiredSettlement;get('futures-reconcile').hidden=retiredSettlement;earlierSwap?.sync();if(view.mode==='pivot')get('blotter-column-choices').querySelectorAll<HTMLInputElement>('input').forEach(n=>{if(['instrumentType','unit','currency','priceUnit'].includes(n.value))n.disabled=true;});}
   function clearDesk(){get('desk').hidden=true;get('desk-charts').hidden=true;get('blotter-strip').replaceChildren();clearDeskCharts(get('desk-chart-pv'));clearDeskCharts(get('desk-chart-position'));for(const id of ['desk-chart-books','desk-chart-mix'])get(id).replaceChildren(get(id).querySelector('h3')!);}
   function cancelRead(){stopUpdates();stopUpdates=()=>{};stopShapeReads();requestShape=undefined;shapesRead=Promise.resolve();generation++;pricingController?.abort();pricingController=undefined;}
   function clear(){clearRead(false);}
@@ -1147,12 +1174,23 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // Each pane that keeps values on screen says why itself, so the reason shows whichever panes are open.
   const staleNote=(id:string,host:HTMLElement)=>{const note=document.createElement('p');note.id=id;note.className='table-stale-note';note.setAttribute('role','status');note.hidden=true;host.prepend(note);return note;};
   const staleNotes=[staleNote('desk-stale-note',get('desk')),staleNote('charts-stale-note',get('blotter-pane-charts')),staleNote('details-stale-note',get('blotter-pane-details'))];
-  // The grid's own mark is cleared by the grid once its new rows are in (`rows:false`); a pivot's chart's once it is read (`chart:false`).
-  function markStale(reason:string|null,rows=true,chart=true){
-    if(rows)workspace.stale(reason);
-    for(const id of ['desk','desk-charts',...(chart?['blotter-chart-card']:[]),'futures-summary','position-details'])get(id).classList.toggle('stale',reason!==null);
-    for(const note of staleNotes)if(chart||note.id!=='charts-stale-note'){note.textContent=reason??'';note.hidden=reason===null;}
+  // Why what the previous read drew is kept on screen. While a booking's positions are valued, its totals, summaries, pivots and charts
+  // say the knowledge cutoff they are for, so that none is read as current beside the new row (D509).
+  function keptReason(){
+    const failed=loading?.state==='failed'?loading.read:undefined;
+    if(!booked||!kept?.context)return failed?failedStale[failed]:staleReason;
+    const why=failed==='count'?'the positions could not be counted':failed?'the positions could not be valued':loading?.state==='waiting'?'the new values wait':'the positions are being valued';
+    return `Totals at the previous knowledge cutoff, ${displayInstant(kept.context.knownAt,options.zone())} · ${why}.`;
   }
+  // The grid's own mark is cleared by the grid once its new rows are in (`rows:false`); a pivot's chart's once it is read (`chart:false`).
+  // The details keep their mark off while they show the position a booking made, which is read at the new cutoff (`details:false`).
+  function markStale(reason:string|null,rows=true,chart=true,details=true){
+    if(rows)workspace.stale(reason);
+    for(const id of ['desk','desk-charts',...(chart?['blotter-chart-card']:[]),'futures-summary',...(details?['position-details']:[])])get(id).classList.toggle('stale',reason!==null);
+    for(const note of staleNotes)if((chart||note.id!=='charts-stale-note')&&(details||note.id!=='details-stale-note')){note.textContent=reason??'';note.hidden=reason===null;}
+  }
+  // The previous read's marks while a booking's read is under way, said again as it moves on.
+  function markKept(){if(booked&&kept){markStale(keptReason(),true,true,false);get('position-details').classList.remove('stale');get('details-stale-note').hidden=true;}}
   // Forgets the read on screen. A new read for the same account keeps what the page draws, its rows marked stale, so the read arriving
   // changes the grid in place and the person keeps their place in it; the panel closes as it does for any new read.
   function clearRead(keepGrid:boolean){
@@ -1165,7 +1203,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     // closes; anything else the details hold closes now.
     const keepDetails=keepGrid&&panel.current()?.kind==='position';
     if(keepGrid){if(!keepDetails)table?.selectRow(null);markStale(staleReason);}else markStale(null);
-    pivotFocus=null;cancelRead();facts=undefined;factsRequest=undefined;arrived=[];showLoad(undefined);get('futures-page').dataset.pricingState='empty';delete get('futures-page').dataset.pricingContext;readInputs=undefined;readPlace=undefined;chartState=undefined;drawn=undefined;lens='values';ladderTable=undefined;ladderShown=undefined;inline=undefined;preparing=undefined;lensFor=undefined;booking.reset();editor.reset();swapEditor.reset();risk.reset();catalog=undefined;holdings=undefined;summaries=undefined;shapes=undefined;drafts.reset();table=undefined;if(!keepDetails)deskPanel.reset();lastReadRequest=undefined;text('header-calculation-time','');
+    pivotFocus=null;cancelRead();facts=undefined;factsRequest=undefined;booked=undefined;bookedFacts=undefined;arrived=[];showLoad(undefined);get('futures-page').dataset.pricingState='empty';delete get('futures-page').dataset.pricingContext;readInputs=undefined;readPlace=undefined;chartState=undefined;drawn=undefined;lens='values';ladderTable=undefined;ladderShown=undefined;inline=undefined;preparing=undefined;lensFor=undefined;booking.reset();editor.reset();swapEditor.reset();risk.reset();catalog=undefined;holdings=undefined;summaries=undefined;shapes=undefined;drafts.reset();table=undefined;if(!keepDetails)deskPanel.reset();lastReadRequest=undefined;text('header-calculation-time','');
     // The summary strip kept is drawn stale now: a read for the priced contracts reads no position count, which would draw it.
     if(keepGrid)drawStrip();
     if(!keepGrid){clearDeskCharts(get('blotter-chart'));get('blotter-chart-card').hidden=true;get('blotter-books').replaceChildren();get('blotter-portfolios').replaceChildren();workspace.clear();clearDesk();text('futures-summary','Choose a market date to inspect holdings.');}
@@ -1424,11 +1462,13 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
 
   function readFailed(error:unknown,read:'count'|'valuation'){
     get('futures-page').dataset.pricingState='failed';
-    showLoad({state:'failed',read,reason:error instanceof Error&&error.message?error.message:read==='count'?'The positions could not be counted.':'The positions could not be valued.'});
-    if(kept)markStale(failedStale[read]);
-    drawStrip();drawFactsPreview();sync();
+    const code=(error as {code?:unknown}).code;
+    showLoad({state:'failed',read,code:typeof code==='string'&&code?code:null,reason:error instanceof Error&&error.message?error.message:read==='count'?'The positions could not be counted.':'The positions could not be valued.'});
+    if(booked)markKept();else if(kept)markStale(failedStale[read]);
+    drawStrip();drawFactsPreview();syncBooked();sync();
   }
-  async function load(bookingCatalog:BookingCatalog='directory',live=false,background=false,reuse=false,serverVersion?:string){
+  async function load(bookingCatalog:BookingCatalog='directory',live=false,background=false,reuse=false,serverVersion?:string,follow?:BookedReceipt){
+    bookedFacts=undefined;
     // A Blotter in a window of its own is read there; one that keeps only its retained request reads nothing.
     if(tie?.out()||retainedOnly)return;
     // A read awaiting its values has only its book scope to change; its other controls belong to the view.
@@ -1466,7 +1506,8 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     if(live)cancelRead();else replaceRead(inputs===readInputs?'read':'inputs',keep);
     const started=generation,scope=JSON.stringify([options.profile(),source]);
     if(!serverVersion)get('futures-page').dataset.pricingState='pending';if(!live)showLoad({state:'reading'});
-    let factsRead:Promise<void>=Promise.resolve(),countFailed:unknown;
+    if(follow&&!live){booked={...follow};markKept();}
+    let factsRead:Promise<PositionFacts|undefined>=Promise.resolve(undefined),countFailed:unknown;
     try{
       if(!live&&bookingCatalog==='directory'){
         const directory=await api<Catalog>('trading/directory',{...request,convention:'trading_workspace_v1'});
@@ -1479,12 +1520,19 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
           const query={context:{...request,convention:'trading_workspace_v1',...retainedKnowledge(directory.context)},bookIds:selectedView.bookIds,portfolioIds:selectedView.portfolioIds};
           const page=await api<unknown>('trading/positions',{...query,offset:0,limit:factPageSize});
           requireCurrentRead(started,scope);
-          const read=readPositionFacts(page,factPageSize);
+          let read=readPositionFacts(page,factPageSize);
           if(read.context.contextId!==directory.context.contextId||read.context.effectiveOn!==directory.context.effectiveOn||read.context.knownAt!==directory.context.knownAt||read.asOf!==directory.asOf)throw Error('The position facts returned a different directory context. Refresh the Blotter.');
-          facts=read;factsRequest=query;if(get('futures-page').hidden||holdings)return;
+          // A booked trade can sort past the first page: its facts are read on until they hold it or the selection ends (D509).
+          while(follow&&read.nextOffset!==null&&!read.positions.some(p=>p.tradeId===follow.tradeId)){
+            read=appendPositionFacts(read,await api<unknown>('trading/positions',{...query,offset:read.nextOffset,limit:factPageSize}),factPageSize);requireCurrentRead(started,scope);
+          }
+          facts=read;factsRequest=query;if(get('futures-page').hidden||holdings)return read;
           if(loading?.state==='reading')showLoad({state:'valuing',total:read.total});
-          get('desk').hidden=false;drawStrip();drawFactsPreview();if(!keep)options.onReadContext(read.asOf,read.context.knownAt);sync();
+          // The booked facts drawn over a kept grid are labelled with their own cutoff, as the grid and its label are swapped together.
+          get('desk').hidden=false;drawStrip();drawFactsPreview();if(!keep||booked&&view.mode==='trades')options.onReadContext(read.asOf,read.context.knownAt);sync();
+          return read;
         })().catch(error=>{countFailed=error;throw error;});
+        if(follow)bookedFacts=factsRead;
         // The valuation awaits it, and fails with it; the failure is then said as the count's own.
         factsRead.catch(()=>undefined);
       }
@@ -1536,13 +1584,19 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
         await factsRead;requireCurrentRead(started,scope);if(get('futures-page').hidden)return;
         if(facts)requirePricedFacts(facts,combined.blotter,!!source.context);
         if(serverVersion&&valuesHeld())throw new ValueUpdateDeferred();
+        // A booking's values wait, its rows pending and saying why, until nothing holds them; a newer read makes them moot (D509).
+        if(follow&&valuesHeld()){
+          showLoad({state:'waiting',reason:'they are shown once the open edit, dialog or unconfirmed request is finished.'});markKept();drawFactsPreview();syncBooked();
+          await released(()=>started===generation&&whereAmI()===scope&&!get('futures-page').hidden);
+          requireCurrentRead(started,scope);if(get('futures-page').hidden)return;
+        }
         if(serverVersion)position.block(true);
         const previous={catalog,holdings,summaries,shapes,lastReadRequest,readPlace};
         catalog=combined.catalog;holdings=combined.blotter;summaries=combined.summaries;shapes=live?previous.shapes:undefined;drafts.reset();
         const reportRequest={context:{...request,convention:'trading_workspace_v1',...retainedKnowledge(selected)},view:selectedView};lastReadRequest=reportRequest;
         readPlace=carryReadReferences({contextId:selected.contextId,asOf:combined.blotter.asOf,snapshotId:request.snapshotId,bookIds:[...selectedView.bookIds],portfolioIds:[...selectedView.portfolioIds]},selected);
         try{viewControls();acceptValuedRows(holdings.holdings.slice(arrived.length));if(serverVersion)await (table??ladderTable)?.updated();}catch(error){({catalog,holdings,summaries,shapes,lastReadRequest,readPlace}=previous);throw error;}
-        facts=undefined;factsRequest=undefined;readInputs=inputs;showLoad(undefined);
+        facts=undefined;factsRequest=undefined;booked=undefined;readInputs=inputs;showLoad(undefined);
         if(view.mode==='trades')loadShapes(started,scope,source,live);
         await loadChart(reportRequest,started,scope);requireCurrentRead(started,scope);if(get('futures-page').hidden)return;
         get('futures-page').dataset.pricingContext=selected.contextId;get('futures-page').dataset.pricingState='complete';
@@ -1571,6 +1625,8 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
       void pricingRead.catch(error=>{if(started===generation&&whereAmI()===scope&&!get('futures-page').hidden)options.failed(error);});
     }else await pricingRead;
   }
+  // Resolves once nothing holds a read's values back, or the read is no longer current.
+  const released=(current:()=>boolean)=>new Promise<void>(resolve=>{const look=()=>{if(!current()||!busy()&&!valuesHeld())resolve();else setTimeout(look,250);};look();});
   function valuesHeld(){return options.updatesBlocked()||!!document.querySelector('dialog[open]')||(editing()&&panel.current()?.kind!=='risk')||!!pending.command||options.tickets.pending().length>0||position.updatesBlocked()||risk.unconfirmed();}
   function startUpdates(expected=cachedRead?.version){
     stopUpdates();stopUpdates=()=>{};
@@ -1788,7 +1844,9 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     if(ladder)about.splice(about.length-1,0,['Exact ladder columns',JSON.stringify(ladder.columnReferences)]);
     const csv=guardedCsv(about)+guardedCsv([shown.headers,...shown.rows],shown.numeric);void act(async()=>{try{await api('trading/blotter',lastReadRequest);}catch(error){if((error as {code?:string}).code==='access_denied')clear();throw error;}downloadCsv(ladder?'leanetrm-delta-ladder.csv':'leanetrm-blotter.csv',csv);});
   };
-  get('futures-refresh').onclick=get('blotter-retry').onclick=()=>asked(()=>load('directory',false,true));
+  get('futures-refresh').onclick=()=>asked(()=>load('directory',false,true));
+  // Retry reads a booking's positions again as the read it retries did, following the same booking.
+  get('blotter-retry').onclick=()=>{const follow=booked;asked(()=>load('directory',false,true,false,undefined,follow));};
   // A Blotter view a navigation target names, applied as Apply applies the view's controls.
   async function show(selection:BlotterSelection){
     restore();if(!viewsLoaded)await loadViews();
@@ -1897,6 +1955,9 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // while its form is open, which can be an earlier one.
   function shownTrade():TradeShown|null{
     const h=deskPanel.shown();
+    // A booked position the panel shows before its value is reported as the revision its booked facts hold (D509).
+    const fact=h?undefined:deskPanel.shownBooked();
+    if(fact)return {tradeId:fact.tradeId,instrumentType:fact.instrumentType as TradeShown['instrumentType'],revision:fact.revision,reference:fact.tradeReference};
     if(!h)return null;
     const form=editor.displayedRevision()??swapEditor.displayedRevision();
     return {tradeId:h.tradeId,instrumentType:h.instrumentType as TradeShown['instrumentType'],revision:form??Number(h.revision),reference:h.tradeReference};
@@ -2012,6 +2073,27 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
       if(product===null){if(!await panel.show(newTrade,signal))throw Error('New trade was not opened.');signal?.throwIfAborted();panel.reveal();return;}
       if(!await chooseProduct(product,false,true,signal))throw Error('The requested trade ticket was not opened.');
       signal?.throwIfAborted();if(product==='futures')booking.presentationBlank();
+    },
+    /**
+     * A booking a product ticket made, by its durable receipt (D509). The page is given back once the Blotter has drawn the booked facts
+     * that hold the trade and opened its terms from them; its values are read in the background, and the valued read takes the place of
+     * the facts, grid and context label together.
+     */
+    async bookedReleased(receipt:BookedReceipt){
+      present('desk');
+      try{await load('directory',false,true,false,undefined,receipt);}
+      catch(error){options.notice('The trade was saved. Refresh the Blotter to inspect its position.');options.failed(error);return;}
+      // A failed facts read is said by the read itself, beside its Retry; a read the page has since replaced opens nothing.
+      const started=generation,read=await bookedFacts?.catch(()=>undefined);
+      if(started!==generation)return;
+      if(!read){options.notice('The trade was saved. Refresh the Blotter to inspect its position.');return;}
+      const rows=read.positions.filter(p=>p.tradeId===receipt.tradeId),shown=panel.current();
+      // Details of an earlier revision of the trade, or of its ticket, show what the booking has replaced.
+      if(rows.length!==1&&shown?.kind==='position'&&shown.tradeId===receipt.tradeId)deskPanel.reset();
+      if(!rows.length){options.notice('The new trade is booked, but this Blotter read does not show it. The books or portfolios selected may leave out its book.');return;}
+      if(view.mode!=='trades'||rows.length>1){options.notice('Trade saved. Select its position binding in the Blotter to inspect it.');return;}
+      const note=revisionNote(rows[0].tradeReference,receipt.revision,rows[0].revision);
+      if(await deskPanel.openBooked(rows[0],'terms')&&note)options.notice(note);
     },
     async bookedExternal(tradeId:string){
       try{

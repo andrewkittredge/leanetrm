@@ -4,6 +4,7 @@ import {workspaceProbeScript} from './workspace-probe.mjs';
 import {sideSession} from './side-session.mjs';
 import {openPpaBookings} from './new-trade.mjs';
 import {recalculations,within} from './recalculations.mjs';
+import {checkBookedTerms,checkReleased,checkSwapped,columnsKept,headerCutoff,releaseProbeScript,watchColumnsScript} from './booking-release.mjs';
 export async function run({command,evaluate,listen,wait,click,set,persona,check,shot,idle,fitsWidth,errors,url,fixture}){
  const nativeReady=async()=>{await wait("document.querySelector('#ppa-preview-rows [role=status]')?.textContent.includes('Complete')&&!!document.querySelector('#ppa-preview-rows .tabulator-row')");await click('#ppa-preview-rows .tabulator-row');};
  const text=id=>`document.querySelector('#${id}').textContent`;
@@ -67,8 +68,15 @@ export async function run({command,evaluate,listen,wait,click,set,persona,check,
  await click('#ppa-price-draft');await check('fresh repricing after context change remains read-only',"!document.querySelector('#ppa-pricing').hidden&&window.ppaPricingWrites.length===0&&document.querySelector('#error').hidden",text('error'));
  await evaluate('window.fetch=window.ppaPricingFetch');await click('#ppa-preview');
  await evaluate("document.querySelector('#ppa-ticket').scrollIntoView()");await shot('ppa-guided-review');await set('#ppa-reason','Synthetic browser physical booking');await click('#ppa-confirm');
- // An identical double activation is serialized and never starts a second operation.
- await evaluate("document.querySelector('#ppa-submit').click();document.querySelector('#ppa-submit').click()");await wait(idle,60000);await manageSaved();
+ // An identical double activation is serialized and never starts a second operation. The first booking since the page loaded gives
+ // the page back before its values, whose read is held here until the pending state it leaves has been checked (D509).
+ await evaluate(releaseProbeScript);await evaluate(watchColumnsScript);const priorCutoff=await evaluate(headerCutoff);
+ await evaluate("window.__holdWorkspace=true;document.querySelector('#ppa-submit').click();document.querySelector('#ppa-submit').click()");
+ await wait("typeof window.__releaseWorkspace==='function'&&document.body.getAttribute('aria-busy')==='false'",60000);
+ await checkReleased({check,wait,evaluate},{prior:priorCutoff});await checkBookedTerms({check,wait});
+ await evaluate('window.__releaseWorkspace()');await wait(idle,60000);await checkSwapped({check});
+ await check('the first booking after the page loaded moves no grid column and holds the page in no long task of a second',`${columnsKept}&&window.__longTasks.every(duration=>duration<1000)`,"({moves:window.__columnMoves,tasks:window.__longTasks})");
+ await manageSaved();
  await check('physical booking opens one retained trade and its original binding',"!document.querySelector('#ppa-inspection').hidden&&document.querySelectorAll('#ppa-bindings tbody tr').length===1&&document.querySelector('#error').hidden",text('error'));
  const physical=await evaluate("document.querySelector('#ppa-trade-title').dataset.tradeId");
  await check('double submission creates only revision one',`${text('ppa-trade-title')}.includes('revision 1')&&document.querySelectorAll('#ppa-history tbody tr').length===1`);
@@ -92,7 +100,13 @@ export async function run({command,evaluate,listen,wait,click,set,persona,check,
  await check('ambiguous amendment time requires an explicit offset',`${text('error')}.includes('occurs twice')&&!document.querySelector('#ppa-coverage-from + select').hidden`,text('error'));
  await set('#ppa-coverage-from + select',await evaluate(`[...document.querySelector('#ppa-coverage-from + select').options].find(o=>o.value&&new Date(o.value).toISOString()==='2031-11-02T06:00:00.000Z').value`));await click('#ppa-preview');
  await check('amendment preview is explicitly replacement coverage, not a whole trade total',`${text('ppa-result-scope')}.includes('Replacement coverage')&&document.querySelector('#error').hidden`,text('error'));
- await set('#ppa-reason','Synthetic forward amendment');await click('#ppa-confirm');await click('#ppa-submit',60000);await manageSaved();
+ // A booking whose valuation fails stays saved, its rows not valued with the reason's code, and Retry values them (D509).
+ await evaluate(releaseProbeScript);await evaluate('window.__failWorkspace=true');
+ await set('#ppa-reason','Synthetic forward amendment');await click('#ppa-confirm');await click('#ppa-submit',60000);await wait(idle,60000);
+ await check('a failed valuation keeps the saved rows apart from their unvalued cells, with the reason code and Retry',
+  "(()=>{const rows=[...document.querySelectorAll('#blotter-facts-preview tr[data-booked]')],cells=rows.flatMap(r=>[...r.querySelectorAll('td[data-pending]')]);return rows.length>0&&rows.every(r=>r.cells[0].textContent.includes('Saved · revision 2'))&&cells.length===rows.length*2&&cells.every(c=>c.dataset.pending==='failed'&&c.textContent==='Valuation failed · synthetic_valuation_unavailable')&&!document.querySelector('#blotter-retry').hidden&&document.querySelector('#blotter-load-text').textContent.includes('(synthetic_valuation_unavailable)')&&document.querySelector('#desk-stale-note').textContent.startsWith('Totals at the previous knowledge cutoff')&&document.querySelector('#desk-stale-note').textContent.endsWith('the positions could not be valued.');})()",
+  "({preview:document.querySelector('#blotter-facts-preview').textContent,status:document.querySelector('#blotter-load-text').textContent,note:document.querySelector('#desk-stale-note').textContent})");
+ await click('#blotter-retry');await wait(idle,60000);await checkSwapped({check});await manageSaved();
  await check('amendment preserves prefix and replacement bindings with historical revision',"document.querySelectorAll('#ppa-bindings tbody tr').length===2&&document.querySelectorAll('#ppa-history tbody tr').length===3&&document.querySelector('#error').hidden",text('error'));
  await click('#ppa-terminate-open');await set('#ppa-termination-at','2031-11-02T03:00');await set('#ppa-termination-reason','Synthetic termination');await click('#ppa-terminate-review');await click('#ppa-termination-confirm');await click('#ppa-terminate',60000);await manageSaved();
  await check('termination retains original payments and prior revision bindings',`${text('ppa-trade-title')}.includes('revision 3')&&document.querySelectorAll('#ppa-history tbody tr').length===5&&${text('ppa-retained-terms')}.includes('day_of_following_month')&&document.querySelector('#error').hidden`,text('error'));
@@ -116,7 +130,17 @@ export async function run({command,evaluate,listen,wait,click,set,persona,check,
  await chooseCalendars({evaluate,set,wait},'#ppa-components [data-role=fixed_charge]','synthetic_eastern_holidays');await click('#ppa-preview');
  await check('three-side PPA preview deducts the independent 500 charge from 2500',"[...document.querySelectorAll('#ppa-measures tbody tr')].slice(0,2).every(r=>r.lastElementChild.textContent==='2,000.000')&&document.querySelector('#error').hidden",text('error'));
  await evaluate("document.querySelector('#ppa-components').scrollIntoView({block:'start'})");await shot('ppa-three-side-entry');
- await set('#ppa-reason','Synthetic three-side PPA booking');await click('#ppa-confirm');await click('#ppa-submit',60000);await manageSaved();
+ // Values that arrive while a dialog is open wait, the booked row pending and saying why, until it closes (D509).
+ await evaluate(releaseProbeScript);const threeSidePrior=await evaluate(headerCutoff);
+ await set('#ppa-reason','Synthetic three-side PPA booking');await click('#ppa-confirm');
+ await evaluate("window.__holdWorkspace=true;document.querySelector('#ppa-submit').click()");
+ await wait("typeof window.__releaseWorkspace==='function'&&document.body.getAttribute('aria-busy')==='false'",60000);
+ await checkReleased({check,wait,evaluate},{prior:threeSidePrior});
+ await evaluate("document.querySelector('#profile-open').click()");await wait("document.querySelector('#profile-dialog').open&&document.body.getAttribute('aria-busy')==='false'");
+ await evaluate('window.__releaseWorkspace()');await wait("document.querySelector('#blotter-load-text').textContent.startsWith('Values waiting')");
+ await check('values that wait leave the booked row pending and say why',
+  "document.querySelector('#futures-page').dataset.pricingState==='pending'&&[...document.querySelectorAll('#blotter-facts-preview tr[data-booked] td[data-pending]')].every(c=>c.dataset.pending==='waiting'&&c.textContent==='Values waiting')&&document.querySelector('#blotter-load-text').textContent.includes('dialog')&&document.querySelector('#desk-stale-note').textContent.endsWith('the new values wait.')");
+ await evaluate("document.querySelector('#profile-dialog').close()");await wait(idle,60000);await checkSwapped({check});await manageSaved();
  await check('booked optional PPA side retains its exact role, direction and delivery quantity link',"(()=>{const m=window.ppaEditor.instruments[0].terms.memberships,s=m.find(s=>s.role==='fixed_charge');return document.querySelector('#ppa-retained-terms').textContent.includes('Memberships:')&&document.querySelector('#ppa-retained-terms').textContent.includes('Fixed Charge')&&m.length===3&&s.ordinal===0&&s.coefficient==='-1'&&s.side.quantity.kind==='slots'&&JSON.stringify(s.side.quantity.slots)==='[{\"role\":\"energy_delivery\",\"ordinal\":0}]';})()",text('ppa-retained-terms'));
  await click('#ppa-draft');await check('unbooked PPA pricing mode has no booking control',"document.querySelector('#ppa-submit').hidden&&document.querySelector('#ppa-submit').disabled&&document.querySelector('#ppa-confirm').closest('label').hidden");
  await set('#ppa-book-filter','d1000000-0000-0000-0000-000000000002');await click('#ppa-list');

@@ -271,6 +271,14 @@ positions and native booking operations remain in the common Blotter.
   and booked quantity. It has no prices, totals, filters, grouping or row actions,
   and does not automatically fetch more pages. The same facts cross-check the
   final valuation scope. Opening a position waits for the complete report.
+- D509: a PPA write from the Blotter's panel gives the page back once its
+  durable receipt names the trade and revision. The booked facts that hold the
+  trade replace the rows on screen at once, with `Valuing…` Mark and Value cells
+  and `Saved · revision N` on the trade, and the details open its terms from
+  them. The kept totals, pivots and charts say the previous knowledge cutoff they
+  are for. The valued read replaces rows, totals and header label together. A
+  failed valuation keeps the rows saved with `Valuation failed · <code>` and
+  Retry; values that arrive while an edit or dialog is open wait, saying why.
 - The first load of a trade view consumes `trading/workspace/stream`. Its
   completed-position count updates progress while valued rows remain private
   until the terminal complete frame and its context are validated. The grid,
@@ -427,7 +435,8 @@ D272 (grid and details pane), D273 (saved layout), D274 (pop-out), D275
 - Close-out drafts are produced by the backend; the browser never derives
   trade terms.
 - First load shows booked facts and completion progress; financial rows wait
-  until the full result is ready (D479).
+  until the full result is ready (D479). A PPA booking shows its booked rows,
+  pending, at once, over a grid already on screen (D509).
 
 ## Verification
 

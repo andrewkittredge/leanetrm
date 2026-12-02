@@ -1,10 +1,12 @@
 // The Blotter desk's use of its Details pane: which position the pane shows, found again in each read the desk draws, and what
 // the desk does when the person opens a row or collapses the details.
 import type {Holding} from './desk-model.js';
+import type {PositionFact} from './position-facts.js';
 import type {PositionInput,PositionTab} from './position-panel.js';
 import {sameMode,type PanelMode,type SidePanel} from './side-panel.js';
 
-type PositionKey=Pick<Holding,'tradeId'|'bindingId'|'revision'>;
+// A valued row states its revision as text, a booked fact as a number.
+type PositionKey=Pick<Holding,'tradeId'|'bindingId'>&{revision:string|number};
 export type PositionMode=Extract<PanelMode,{kind:'position'}>;
 
 /** A position as the panel names it: a trade's binding at a revision. A trade can hold several bindings, each its own position. */
@@ -76,20 +78,22 @@ export function bookedPosition(holdings:readonly TradeKey[],receipt:{tradeId?:st
 /**
  * The panel's position follows the read the desk has drawn. `shell` and `position` are the panel and the view it draws a position
  * with; `holdings` are the positions of the read on screen in the order of the desk's rows, and `input` what the desk drew for
- * one, or nothing when it draws no positions. `grid` marks the open row, brings a row opened from elsewhere than the grid into view,
- * and takes focus back to the row when the person collapses the details.
+ * one, or nothing when it draws no positions. `booked` is the booked position a read following a booking holds while its values are
+ * read (D509), which the panel draws from its booked facts until the valued read holds it. `grid` marks the open row, brings a row
+ * opened from elsewhere than the grid into view, and takes focus back to the row when the person collapses the details.
  */
 export function setupDeskPanel(o:{
   shell:Pick<SidePanel,'show'|'reset'|'current'>;
-  position:{show(at:PositionInput,tab?:PositionTab):void;update(at:PositionInput):void;clear():void};
+  position:{show(at:PositionInput,tab?:PositionTab):void;update(at:PositionInput):void;showBooked(fact:PositionFact):void;clear():void};
   holdings:()=>readonly Holding[]|undefined;
+  booked?:(mode:PositionMode)=>PositionFact|undefined;
   input:(index:number)=>PositionInput|undefined;
   grid:()=>{selectRow(index:number|null):void;focusRow(index:number):void;revealRow(index:number):void}|undefined;
   notice:(message:string)=>void;
 }){
-  // The row the panel was opened from, which focus returns to when the person closes the panel.
-  let openedAt:number|undefined;
-  function drop(){o.position.clear();openedAt=undefined;o.grid()?.selectRow(null);}
+  // The row the panel was opened from, which focus returns to when the person closes the panel; and whether it draws a booked position.
+  let openedAt:number|undefined,bookedShown=false;
+  function drop(){o.position.clear();openedAt=undefined;bookedShown=false;o.grid()?.selectRow(null);}
   // Closes the panel without asking. A shell that rests on a mode of its own (the instrument chooser, on New trade's page) is left as
   // that mode drew it: a position it moved from was dropped as it moved (`left`).
   function close(){o.shell.reset();if(o.shell.current()===null)drop();}
@@ -98,14 +102,18 @@ export function setupDeskPanel(o:{
     const mode=o.shell.current();
     if(mode?.kind!=='position')return;
     const index=positionIndex(o.holdings()??[],mode),at=index<0?undefined:o.input(index);
+    const fact=at?undefined:o.booked?.(mode);
+    if(fact){openedAt=undefined;bookedShown=true;o.position.showBooked(fact);return;}
     if(!at){close();if(!silent)o.notice('The position the panel showed is not in this read, so the panel was closed.');return;}
     openedAt=index;
-    if(opening)o.position.show(at,tab);else o.position.update(at);
+    // The valued read takes the place of the booked facts the panel drew, as the grid takes the place of their rows.
+    const replacing=bookedShown;bookedShown=false;
+    if(opening||replacing)o.position.show(at,tab);else o.position.update(at);
     o.grid()?.selectRow(index);
     // Booking and assistant targets can be offscreen. A row press already
     // names the visible row; scrolling its expanded height would move that
     // row's ordinary cells away from the pointer before a second click.
-    if(opening&&reveal)o.grid()?.revealRow(index);
+    if((opening||replacing)&&reveal)o.grid()?.revealRow(index);
   }
   return {
     /**
@@ -123,6 +131,17 @@ export function setupDeskPanel(o:{
       if(!shown)draw(true,tab,reveal);
       return true;
     },
+    /** Opens the booked position a read following a booking holds, before its values (D509); false when the person kept edits. */
+    async openBooked(fact:PositionFact,tab?:PositionTab):Promise<boolean>{
+      const mode=positionMode(fact),shown=sameMode(o.shell.current(),mode);
+      if(!await o.shell.show(mode))return false;
+      if(!shown)draw(true,tab,false);
+      return true;
+    },
+    /** The booked position the panel draws from its booked facts, or nothing. */
+    shownBooked(){const mode=o.shell.current();return bookedShown&&mode?.kind==="position"?o.booked?.(mode):undefined;},
+    /** The state of the booked position's values changed. */
+    syncBooked(){if(bookedShown)draw(false,undefined,false,true);},
     /** The workspace row of the position the panel shows now in the read on screen, or nothing. */
     shown(){
       const mode=o.shell.current(),held=o.holdings();
