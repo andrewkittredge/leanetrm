@@ -1252,6 +1252,13 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     }else renderDeskCharts(get('desk-chart-position'),plan.positionPanels,'No positions in the selected books');
     drawn={rows,colors};
   }
+  // The whole column order of the trade rows. A saved view never keeps the transient columns (transientKeys), so each layout the grid is
+  // given, its first included, places them beside the columns they belong to: the Risk lens's after the position's size, the curve after
+  // the value. The grid is then never reordered by a read that changes nothing of the view.
+  function tradeOrder(saved:readonly string[]){
+    const standing=[...saved,...tableColumns.filter(key=>!saved.includes(key))].filter(key=>tableColumns.includes(key)&&!transientKeys.has(key));
+    return standing.flatMap(key=>key==='quantity'?[key,...riskOnly]:key==='presentValue'?[key,'curve']:[key]);
+  }
   // The trade rows of these positions, under the groups given or none, with the Risk lens's results when it shows them.
   function drawTrades(scope:string,held:Holding[],colors:ReadonlyMap<string,string>,{rows,fields,groups,formats}:{rows:DeskRow[];fields:Record<string,string|null>[];groups:ReturnType<typeof deskGroups>;formats:ReturnType<typeof holdingFormats>[]},shown?:Extract<Inline,{state:'shown'}>){
     ladderTable=undefined;ladderShown=undefined;
@@ -1276,8 +1283,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     table=workspace.update('desk-positions',scope+':trades',columns.map(c=>c[1]),values,numeric,busy,{
       keys:tableColumns,rowKeys:held.map(rowKey),onMultiSelection:()=>{pivotFocus=null;options.reported();},cells,patchValues,searchText:rows.map((row,i)=>shown?`${row.words} ${lensWords(i)}`:row.words),visual:[curveColumn],rowHeight:46,stretch:true,
       visible:columns.map(([key],i)=>riskOnly.has(key)?!!shown:valuesOnly.has(key)?!shown:i<head.length||view.columns.includes(key)),
-      // The Risk lens's columns follow the position's size; a saved view never keeps them (transientKeys).
-      layout:{...view.grid,order:view.grid.order.flatMap(key=>key==='quantity'?[key,...riskOnly]:[key])},
+      layout:{...view.grid,order:tradeOrder(view.grid.order)},
       onLayout:layout=>{view.grid=withoutColumns(layout,transientKeys);},onReady:sync,
       group:groups?{keys:groups.keys,order:groups.headers.map(h=>h.key),header:(key,count)=>shown?riskGroupHeader(headers.get(key)!,count,leftOut(key)):groupHeader(headers.get(key)!,count,money)}:undefined,
       initial:{query:view.query,columns:tableColumns.map(key=>view.columnFilters[key]??null)},retainMissingFilters:true,
