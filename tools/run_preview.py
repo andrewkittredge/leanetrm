@@ -207,7 +207,7 @@ def main():
     parser.add_argument('--with-custom-curves',action='store_true',help='Load synthetic monthly and daily NG panels for the custom curve editor')
     parser.add_argument('--exchange-check',action='store_true',help='Qualify the independent exchange futures dataset')
     parser.add_argument('--cash-pnl-check',action='store_true',help='Qualify currency cash and two-close P&L in an owned exchange fixture')
-    parser.add_argument('--vol-surface-valuation-check',action='store_true',help='Qualify D507 Increment 2 product bindings, vol_surface_bound_v1 parity and worker pinning over HTTP')
+    parser.add_argument('--vol-surface-valuation-check',action='store_true',help='Qualify D508 Increment 2 product bindings, vol_surface_bound_v1 parity and worker pinning over HTTP')
     parser.add_argument('--with-exchange',action='store_true',help='Publish the independent exchange futures dataset in this newly owned database')
     parser.add_argument('--party-check', action='store_true', help='Run party-editor integration checks in an owned fixture')
     parser.add_argument('--execution-commissions-check', action='store_true', help='Qualify D494 brokers, commission schedule rows and determinations')

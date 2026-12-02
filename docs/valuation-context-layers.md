@@ -404,14 +404,14 @@ units and any explicitly selected per-point display conversion.
 Under the default pricing policy (`option_implied_volatility_held_v1`), the stored
 analytical surface is not an option-pricing source. On local branch
 `vol-surface-valuation`
-([D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+([D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
 stacked on pending PR #441 `vol-surface-definitions` /
-[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
 explicit opt-in `vol_surface_bound_v1` supplies listed option anchor volatilities
 through the same `PricingInputs.Volatility` boundary from a certified bound surface
 revision; parent-multiplicative relative volatility shifts, surface-owned portfolio
 shocks and smooth-model sticky-moneyness transport remain planned increments in
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)
+[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
 Recalibration from shocked market quotes is another explicit
 dependency path with its own cost and failure policy; it must not silently replace

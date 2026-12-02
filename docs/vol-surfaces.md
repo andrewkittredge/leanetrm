@@ -7,7 +7,7 @@ quadratic log-moneyness smile per expiry, with residual diagnostics, term/3D vie
 background fit jobs and stored per-series Greeks. Default booked-option PV
 continues to use each series' own calibration (`option_implied_volatility_held_v1`);
 on local branch `vol-surface-valuation`
-([D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
+([D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
 portfolio Risk also offers explicit opt-in surface-backed valuation
 (`vol_surface_bound_v1` / `surface-bound-v1`) through certified per-product
 surface bindings, matching `option_implied_volatility_held_v1` bit-for-bit on
@@ -22,19 +22,19 @@ dynamics and skew attribution remain open. See [scenario policy](futures-options
 and [P&L explain](trading-pnl.md#current-explain-and-volatility-policy).
 
 Status: local implementation, verified as recorded in
-[D509 verification](verification.md#certified-product-surface-bindings-and-opt-in-surface-backed-option-valuation-d509-local),
-[D508 verification](verification.md#volatility-surface-definitions-and-dated-absolute-default-shocks-d508-local)
+[D510 verification](verification.md#certified-product-surface-bindings-and-opt-in-surface-backed-option-valuation-d510-local),
+[D509 verification](verification.md#volatility-surface-definitions-and-dated-absolute-default-shocks-d509-local)
 and [D304 verification](verification.md#volatility-surfaces-d304). This is not a
 production activation record. The base decision is [D304](decisions.md); D356 keys
 each surface to its close and adds the surface library;
-[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
 (pending PR #441 `vol-surface-definitions`, Increment 1 of
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)) adds
+[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)) adds
 versioned surface definitions, dated absolute default volatility shocks and D408
 default-shock consumption;
-[D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
 (local branch `vol-surface-valuation`, stacked on pending PR #441, Increment 2 of
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)) adds
+[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)) adds
 certified per-product surface bindings, opt-in `vol_surface_bound_v1` option
 valuation and immutable worker-fenced surface pinning on retained risk jobs.
 
@@ -48,7 +48,7 @@ under `option_implied_volatility_held_v1`, as described in
 series' anchor volatility or intrinsic-fallback status from the product's bound
 fitted surface revision instead.
 
-## Surface definitions, dated default shocks and product bindings (D508 pending PR #441; D509 local branch)
+## Surface definitions, dated default shocks and product bindings (D509 pending PR #441; D510 local branch)
 
 **Surface definitions** live under **Reference Data → Curves → Surface definitions**
 (`market_data.vol_surface_definitions`, `vol_surface_definition_versions`,
@@ -74,7 +74,7 @@ of trade visibility:
   18 fractional digits, canonicalized). Subsequent shock changes append dated
   revisions (`effectiveAt`, `reason`, D238 request-id idempotency, D375 knowledge
   cutoffs) without minting a new definition version.
-- **Certified per-product valuation bindings (D509).** Each listed option product
+- **Certified per-product valuation bindings (D510).** Each listed option product
   can be bound to one published `(definition_id, definition_version)` of the same
   product through dated immutable revisions (`effectiveAt`, `reason`, D238
   request-id replay/conflict and head-based same-fact idempotency, D375 knowledge
@@ -355,7 +355,7 @@ or the code of why there is none. `priceBump` is the nominal futures bump used.
   factor bump (`ticks`, `priceSteps`, `absoluteTolerance`,
   `deltaRelativeTolerance`, `gammaRelativeTolerance`); `volatilityBump` matching
   the selected published surface definition's active `absolute` default shock
-  revision at the frame's valuation instant and captured context (D508, replacing
+  revision at the frame's valuation instant and captured context (D509, replacing
   the prior hardcoded `0.01`); and `clock`, null at a recorded close and one of
   the offered clock rules at a working snapshot. When an explicit published
   surface definition is selected, the read returns `sensitivities.offered`,
@@ -654,19 +654,19 @@ observations, not a performance qualification; see
 ## Remaining work
 
 The approved roadmap for promoting surfaces to priced market objects is recorded
-in [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects),
+in [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects),
 its [design specification](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md),
 the [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md)
 and the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md).
 **Increment 1** (governed surface definitions, dated absolute default shocks and
 D408 default consumption) is pending in PR #441 (`vol-surface-definitions`) under
-[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
 (not yet merged or deployed). **Increment 2** (certified per-product surface
 bindings, opt-in `vol_surface_bound_v1` valuation with exact
 `option_implied_volatility_held_v1` parity, solver-policy parity, staleness
 refusal and pinned worker replay) is implemented locally on branch
 `vol-surface-valuation` (stacked on pending PR #441) under
-[D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
 (not yet pushed, merged or deployed). Default Risk, close automation and lifecycle
 projections continue to use `option_implied_volatility_held_v1`; Increments 3–8
 and scheduled close-triggered fitting remain planned work:

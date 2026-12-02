@@ -251,7 +251,7 @@ public static class FuturesOptionPricing
         return new(id, option, underlying, settlement, observationRole, calibration, futures, optionPrice, discount, policy, snapshot.Id){Discounting=discounting};
     }
 
-    // Prepares one option from its product's bound stored volatility surface revision (D507 Increment 2).
+    // Prepares one option from its product's bound stored volatility surface revision (D508 Increment 2).
     // Validates solver-policy parity, input freshness (inputsRevised, valuation instant, pinned settlements and
     // discount pillar observations, exact futures/settlement values) and reads anchor volatilities without re-solving.
     public static FuturesOptionMarketBinding PrepareFromSurface(FuturesOptionInstrument option, CurveBuild basis, MarketSnapshot snapshot,

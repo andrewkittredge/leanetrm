@@ -1,4 +1,4 @@
-"""End-to-end HTTP + risk-worker checks for D507 Increment 2 (D509):
+"""End-to-end HTTP + risk-worker checks for D508 Increment 2 (D510):
 - Product volatility surface bindings (/api/vol-surface-bindings/*) governed without ReadTrades,
 - Explicit opt-in vol_surface_bound_v1 keeping option_implied_volatility_held_v1 as default,
 - Exact refusals: vol_surface_binding_missing, vol_surface_missing, vol_surface_solver_policy, vol_surface_stale, option_policy,

@@ -416,15 +416,15 @@ statement reconciliation and financial-accounting work for each.
   smile per expiry, with fit residuals, term structure, rich/cheap heat maps and
   linked 3D views. Background fit jobs retain inputs, revisions and per-series
   delta/gamma/vega/theta. In pending PR #441 (`vol-surface-definitions`,
-  [D508](docs/decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+  [D509](docs/decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
   Increment 1 of
-  [D507](docs/decisions.md#d507--volatility-surfaces-as-priced-market-objects)),
+  [D508](docs/decisions.md#d508--volatility-surfaces-as-priced-market-objects)),
   **Reference Data → Curves → Surface definitions** governs versioned surface
   definitions and dated `absolute` default volatility shocks in `market_data`
   without requiring `ReadTrades`, and D408 option analytics consume each
   definition's pinned active default shock. On local branch
   `vol-surface-valuation`
-  ([D509](docs/decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+  ([D510](docs/decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
   Increment 2, stacked on pending PR #441), **Product bindings** govern
   certified per-product surface bindings (`SealMarketDefinitions` /
   `ReadMarketData`, zero `ReadTrades`) and portfolio Risk offers explicit opt-in
@@ -605,15 +605,15 @@ quanto/compo products are not. A CAD-linked index payable in USD needs explicit
 FX terms; a currency label alone selects no payoff. Governed volatility surface
 definitions and dated absolute default shocks driving D408 option analytics are
 pending in PR #441 (`vol-surface-definitions`,
-[D508](docs/decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+[D509](docs/decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
 and certified per-product surface bindings with explicit opt-in surface-backed
 option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) are implemented
 locally on branch `vol-surface-valuation`
-([D509](docs/decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch));
+([D510](docs/decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch));
 surface-owned portfolio volatility shocks, scheduled close-triggered fitting,
 skew/smile dynamics and separate volatility, correlation and rate effects in P&L
 explain remain planned increments in
-[D507](docs/decisions.md#d507--volatility-surfaces-as-priced-market-objects).
+[D508](docs/decisions.md#d508--volatility-surfaces-as-priced-market-objects).
 See [currency scope](docs/currency-and-price-units.md),
 [volatility surfaces](docs/vol-surfaces.md) and
 [P&L scope](docs/trading-pnl.md#current-explain-and-volatility-policy).

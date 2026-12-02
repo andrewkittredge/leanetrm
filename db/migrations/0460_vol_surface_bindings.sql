@@ -1,4 +1,4 @@
--- D507 (Increment 2 / D509): certified revisioned per-product volatility surface bindings in market_data,
+-- D508 (Increment 2 / D510): certified revisioned per-product volatility surface bindings in market_data,
 -- bound surface freshness reader, immutable retained risk-job surface pinning (risk.job_vol_surfaces),
 -- and attempt-fenced worker surface reads. Adds zero xid8 columns (reuses trading.publications /
 -- trading.knowledge_receipts) and fabricates zero synthetic bindings.

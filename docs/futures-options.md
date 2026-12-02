@@ -172,7 +172,7 @@ the shared base/up/down revaluations rather than from recalibration. The volatil
 is recomputed from the pinned base inputs on every run, never stored as an
 observation; a retained risk job recomputes it and refuses a different result with
 `risk_option_calibration`. On local branch `vol-surface-valuation`
-([D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
+([D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
 portfolio Risk also offers explicit opt-in `vol_surface_bound_v1`
 (`surface-bound-v1`), which supplies each listed series' anchor volatility or
 intrinsic-fallback status from the product's certified bound surface revision with
@@ -542,25 +542,25 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   value, delta, gamma, vega and theta for the Options page (D408). Governed
   surface definitions and dated absolute default volatility shocks driving D408
   option analytics are pending in PR #441 (`vol-surface-definitions`,
-  [D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+  [D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
   Increment 1 of
-  [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)).
+  [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)).
   Certified per-product surface bindings and explicit opt-in surface-backed
   option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) with bit-for-bit
   `option_implied_volatility_held_v1` parity, solver-policy parity, staleness
   refusal and pinned worker replay are implemented locally on branch
   `vol-surface-valuation`
-  ([D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
-  Increment 2 of D507; not yet pushed, merged or deployed).
+  ([D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+  Increment 2 of D508; not yet pushed, merged or deployed).
   Surface-owned portfolio volatility shocks, sticky-moneyness dynamics,
   interpolated values for unsettled series and scheduled close-triggered fitting
   remain planned increments in
-  [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)
+  [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
   ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
   Strategies on one expiry and their
   payoff are analysed and drawn (D409); strategies across expiries, futures
   legs, saved strategies and booking a strategy in one action remain. The shared valuation layer
-  supports held calibrated-series IV, opt-in bound surface anchor IV (D509) and
+  supports held calibrated-series IV, opt-in bound surface anchor IV (D510) and
   weighted-node shocks with explicit annualized-volatility units. See
   [valuation layers](valuation-context-layers.md).
 - **Tick-sized risk bumps.** Parametric VaR and the PCA hybrid bump futures by

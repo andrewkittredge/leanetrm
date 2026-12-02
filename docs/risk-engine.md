@@ -94,14 +94,14 @@ or supplied from the product's bound fitted surface under explicit opt-in
 an analytical smile. Correlation shocks and general surface-driven portfolio risk
 remain unsupported; the approved roadmap for surface-owned volatility shocks,
 defaults and sticky-moneyness dynamics is recorded in
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)
+[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
 Increment 1 surface definitions and dated absolute default shocks for D408 option
 analytics are pending in PR #441 `vol-surface-definitions` under
-[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
 Increment 2 certified per-product bindings and opt-in `vol_surface_bound_v1`
 valuation are implemented locally on branch `vol-surface-valuation` under
-[D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
 and portfolio surface shocks / Increments 3–8 remain planned).
 A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be
@@ -306,11 +306,11 @@ Saved run definitions keep their saved sizes, and the trading P&L report keeps
 its request-level bumps. In pending PR #441 (`vol-surface-definitions`), option
 surface sensitivities consume each published surface definition's dated
 `absolute` default volatility shock
-([D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+([D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
 Increment 1 of
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)). On local
+[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)). On local
 branch `vol-surface-valuation`
-([D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+([D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
 Increment 2), portfolio Risk adds explicit opt-in pricing policy
 `surface-bound-v1` (`vol_surface_bound_v1`) reading certified bound surfaces and
 pinning exact revisions on retained risk jobs (`risk.job_vol_surfaces`), while

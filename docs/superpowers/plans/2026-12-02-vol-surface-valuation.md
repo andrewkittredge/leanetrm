@@ -1,16 +1,16 @@
-# Volatility Surface Valuation (D507 Increment 2) Implementation Plan
+# Volatility Surface Valuation (D508 Increment 2) Implementation Plan
 
 > **For agentic workers:** Follow TDD (write failing behavior checks first, implement the smallest correct change, refactor with checks green), keep TypeScript presentation-only, keep `FuturesOptionInstrument` surface-unaware (`PricingInputs.Volatility` boundary), never invent synthetic defaults or bindings in migrations, and keep commits local and signed off (`git commit -s`) until publication is approved.
 
-**Goal:** Implement Increment 2 of D507 ("Valuation reads the surface"): governed revisioned per-product surface bindings in `market_data`, explicit opt-in surface-backed option valuation policy (`vol_surface_bound_v1`), exact revision pinning on retained risk jobs with an attempt-fenced worker reader, strict solver-policy parity and freshness enforcement, lifecycle refusal, and bit-for-bit PV and sticky-strike Greeks parity with `option_implied_volatility_held_v1`.
+**Goal:** Implement Increment 2 of D508 ("Valuation reads the surface"): governed revisioned per-product surface bindings in `market_data`, explicit opt-in surface-backed option valuation policy (`vol_surface_bound_v1`), exact revision pinning on retained risk jobs with an attempt-fenced worker reader, strict solver-policy parity and freshness enforcement, lifecycle refusal, and bit-for-bit PV and sticky-strike Greeks parity with `option_implied_volatility_held_v1`.
 
 **Architecture:** Certified per-product bindings live in `market_data.vol_surface_bindings` (read under `ReadMarketData`, written under `SealMarketDefinitions`, zero `ReadTrades`), referencing exact published `market_data.vol_surface_definition_versions` of the same option product on `trading.publications` / `trading.knowledge_receipts` (no extra `xid8` column). Opting into `vol_surface_bound_v1` resolves each held option product's active binding at `(context, valuationAt)`, loads its stored surface revision, enforces solver parity (`vol_surface_solver_policy`) and input freshness (`vol_surface_stale`), and constructs `FuturesOptionMarketBinding` from `SurfaceAnchorVolatility` (0 calibration tree prices) or `IntrinsicFallback` without modifying `FuturesOptionInstrument`'s valuation boundary. Retained `risk.jobs` pin exact `(binding_id, definition_id, definition_version, surface_revision_id)` rows in `risk.job_vol_surfaces` via an `AFTER INSERT` trigger, and `openetrm_risk_worker` reads only those exact revisions through `risk.read_job_vol_surfaces(job_id, token)`.
 
 **Tech Stack:** C# / .NET 10 (`OpenEtrm.MarketData`, `OpenEtrm.Api`), stock PostgreSQL 19 (`db/migrations/0460_vol_surface_bindings.sql`), TypeScript (`web/`), Python verification harnesses (`tools/`), headless Chromium (`tests/browser/`).
 
-**Status:** **Implemented and verified locally on branch `vol-surface-valuation`** (stacked on pending PR #441 `vol-surface-definitions` at `e13ad92`, not yet merged or deployed); migration `0460_vol_surface_bindings.sql` and decision `D509`.
+**Status:** **Implemented and verified locally on branch `vol-surface-valuation`** (stacked on pending PR #441 `vol-surface-definitions` at `e13ad92`, not yet merged or deployed); migration `0460_vol_surface_bindings.sql` and decision `D510`.
 
-**Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md#increment-2-valuation-reads-the-surface) (D507)
+**Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md#increment-2-valuation-reads-the-surface) (D508)
 
 ---
 
@@ -113,5 +113,5 @@
 - [x] Invoke independent adversarial review (`research` subagent) across all Increment 2 diffs (13 findings: 1 Critical, 4 High, 4 Medium, 4 Low).
 - [x] Fix every finding (`C1`, `H1`–`H4`, `M1`–`M4`, `L1`–`L4`) with regression checks.
 - [x] Run complete post-fix verification suite across Release .NET builds & checks, web build & unit/Chrome DOM tests, PostgreSQL 19 SQL binding/definition/schema suites, live Release HTTP + `--risk-worker once` valuation parity suite, and live Chrome `tests/browser/vol-surfaces.mjs`.
-- [x] Reconcile documentation (`README.md`, `docs/decisions.md` D507/D509, `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/trading-pnl.md`, `docs/valuation-context-layers.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/verification.md`, spec status) with strictly technical scope and accurate pending PR #441 / local branch status.
+- [x] Reconcile documentation (`README.md`, `docs/decisions.md` D508/D510, `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/trading-pnl.md`, `docs/valuation-context-layers.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/verification.md`, spec status) with strictly technical scope and accurate pending PR #441 / local branch status.
 - [x] Inspect full diff and commit locally with `git commit -s`. **Do NOT push** until user explicitly approves.

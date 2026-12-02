@@ -17,7 +17,7 @@ public sealed record VolSurfaceBindingReadRequest(ScheduleContext Context, DateT
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VolSurfaceBindingHistoryRequest(ScheduleContext Context, DateTimeOffset AsOf, VolSurfaceProductRef Product, int Offset, int Limit);
 
-/// <summary>A dated revision of a product's certified volatility surface binding (D507 Increment 2 / D509).</summary>
+/// <summary>A dated revision of a product's certified volatility surface binding (D508 Increment 2 / D510).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VolSurfaceBindingCommand(Guid RequestId, VolSurfaceProductRef Product, int ExpectedRevision,
     VolSurfaceDefinitionSelection Definition, DateTimeOffset? EffectiveAt, string Reason);
@@ -85,7 +85,7 @@ internal sealed record VolSurfaceBindingAdmission(Guid Catalog, Guid Context, Da
     }
 }
 
-/// <summary>D507 Increment 2 (D509): reads and records certified per-product volatility surface bindings in market_data without ReadTrades,
+/// <summary>D508 Increment 2 (D510): reads and records certified per-product volatility surface bindings in market_data without ReadTrades,
 /// and resolves bound stored surfaces for vol_surface_bound_v1 valuation and worker replay.</summary>
 internal sealed class VolSurfaceBindingStore(PreviewDatabase database)
 {

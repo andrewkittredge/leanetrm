@@ -1,11 +1,11 @@
 # Local verification and continuous integration
 
-## Certified product surface bindings and opt-in surface-backed option valuation (D509, local)
+## Certified product surface bindings and opt-in surface-backed option valuation (D510, local)
 
 Verified on 2 December 2026 on local branch `vol-surface-valuation` (stacked on
 pending PR #441 `vol-surface-definitions` at `e13ad92`, with migration
 `0460_vol_surface_bindings.sql` and decision
-[D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
+[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Google Chrome. All database and browser
 scenarios ran against isolated disposable PostgreSQL clusters and synthetic
@@ -62,11 +62,11 @@ Not run locally on this 2-vCPU VM after the final edits: single-command
 worker and live Chrome suites above), `tests/browser/options.mjs`, and unrelated
 CI browser groups.
 
-## Volatility surface definitions and dated absolute default shocks (D508, local)
+## Volatility surface definitions and dated absolute default shocks (D509, local)
 
 Verified on 2 December 2026 on PR #441 branch `vol-surface-definitions` (branched
 from `cfd2a0f`, with migration `0459_vol_surface_definitions.sql` and decision
-[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Google Chrome. All database and browser
 scenarios ran against isolated disposable PostgreSQL clusters and synthetic

@@ -33,7 +33,7 @@ public sealed record FuturesOptionValuationPolicy(string ObservationRole,string 
         FuturesOptionPricing.ScenarioPolicy,ImpliedVolatility.FallbackMode);
     // The policy the Blotter's trading_workspace_v1 convention, the portfolio risk catalog and the trading P&L state.
     public static FuturesOptionValuationPolicy Release2=>Release1 with{European=new(OptionNumericalPolicies.Black76,ImpliedVolatility.DiscountedFallbackMode)};
-    // Explicit opt-in surface-backed option valuation (D507 Increment 2 / D509). Never selected automatically.
+    // Explicit opt-in surface-backed option valuation (D508 Increment 2 / D510). Never selected automatically.
     public static FuturesOptionValuationPolicy SurfaceBound=>Release2 with{ScenarioPolicy=FuturesOptionPricing.SurfaceBoundScenarioPolicy};
     // The American members' numerical policy.
     internal OptionNumericalPolicy Validate()

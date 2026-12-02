@@ -47,7 +47,7 @@ internal sealed record VolSurfaceShockDefaultAdmission(Guid Catalog, Guid Contex
     }
 }
 
-/// <summary>D507: reads and records dated default volatility shocks owned by published surface definitions without ReadTrades.</summary>
+/// <summary>D508: reads and records dated default volatility shocks owned by published surface definitions without ReadTrades.</summary>
 internal sealed class VolSurfaceShockDefaultStore(PreviewDatabase database)
 {
     internal static readonly JsonSerializerOptions Json = CurveMarkEditorEndpoints.Json;

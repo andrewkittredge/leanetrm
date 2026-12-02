@@ -8,9 +8,9 @@
 
 **Tech Stack:** C# / .NET 10 (`OpenEtrm.MarketData`, `OpenEtrm.Api`), stock PostgreSQL 19, TypeScript (`web/`), Python preview/HTTP checks, Chromium browser checks.
 
-**Status:** **Implemented locally on branch `vol-surface-definitions` (2026-12-02)** as migration `0459_vol_surface_definitions.sql` and decision [D508](../../decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch); not yet merged or deployed.
+**Status:** **Implemented locally on branch `vol-surface-definitions` (2026-12-02)** as migration `0459_vol_surface_definitions.sql` and decision [D509](../../decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch); not yet merged or deployed.
 
-**Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md) (D507)
+**Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md) (D508)
 
 ## Global Constraints
 
@@ -145,9 +145,9 @@
 ### Task 5: Independent review, full verification and documentation reconciliation
 
 **Files:**
-- Update `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/decisions.md` (new Increment 1 decision number, referencing D507), `docs/verification.md` (actual recorded checks only), `README.md`, and update status line of `docs/superpowers/specs/2026-12-01-vol-surface-market-objects-design.md`.
+- Update `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/decisions.md` (new Increment 1 decision number, referencing D508), `docs/verification.md` (actual recorded checks only), `README.md`, and update status line of `docs/superpowers/specs/2026-12-01-vol-surface-market-objects-design.md`.
 
 **Steps:**
 - [x] Run full relevant verification suites (`tools/check_standalone.py`, `OpenEtrm.MarketData.Checks`, `OpenEtrm.Api.Checks`, `npm test --prefix web`, disposable PostgreSQL 19 native/HTTP/worker/populated-upgrade/browser checks).
 - [x] Obtain independent adversarial review covering authorization (approver without `ReadTrades`, editor denied publish), worker lease/actor fencing, temporal/knowledge-cutoff resolution, D238 replay/conflict, non-`0.01` D408 numerical verification, and populated-upgrade integrity. Resolve all findings with red/green checks.
-- [x] Update documentation and decision/verification records (D508, migration `0459_vol_surface_definitions.sql`) with actual measured results; inspect complete staged diff (`git diff --cached`), confirm no credentials/logs/temp files, and commit with `git commit -s`.
+- [x] Update documentation and decision/verification records (D509, migration `0459_vol_surface_definitions.sql`) with actual measured results; inspect complete staged diff (`git diff --cached`), confirm no credentials/logs/temp files, and commit with `git commit -s`.

@@ -72,13 +72,13 @@ instead of a number of trading ticks. A job with a factor that has no single
 default is refused, naming each such factor; nothing falls back to ticks.
 Generated pilot closes keep ticks until they pin sizes across their phases. See [close sizing](risk-engine.md#curve-shock-defaults-d502).
 
-D507 records the approved design contract for
+D508 records the approved design contract for
 [volatility surfaces as priced market objects](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md):
 versioned surface definitions and dated default shocks in `market_data`, certified
 per-product bindings, attempt-fenced worker verification, parent-multiplicative
 relative shifts, smooth-model sticky-moneyness transport and same-underlying
 calendar/time bounds. Increment 1 is pending in PR #441 (`vol-surface-definitions`)
-under [D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+under [D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
 (migration `0459_vol_surface_definitions.sql`): governed surface definitions and
 dated absolute default volatility shocks in `market_data` (`ReadMarketData` /
 `WriteMarketDefinitions` / `SealMarketDefinitions` without `ReadTrades`), D408
@@ -87,7 +87,7 @@ verification, D238 fit retry across shock revisions, and explicit
 `vol_surface_definition_ambiguous` / `definitionRequired` refusal when multiple
 definitions share a close. Increment 2 is implemented locally on branch
 `vol-surface-valuation` (stacked on pending PR #441) under
-[D509](decisions.md#d509--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
 (migration `0460_vol_surface_bindings.sql`; not yet pushed, merged or deployed):
 certified per-product surface bindings in `market_data` (`ReadMarketData` /
 `SealMarketDefinitions`, zero `ReadTrades`, zero fabricated bindings), explicit
@@ -99,7 +99,7 @@ worker reads (`risk.read_job_vol_surfaces`), strict solver-policy parity and
 staleness refusal, and lifecycle/pilot-close refusal (`option_policy`). Default
 booked-option valuation remains `option_implied_volatility_held_v1`; Increments
 3–8 and scheduled close-triggered fitting remain planned work. See
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects) and
+[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects) and
 [volatility surfaces](vol-surfaces.md).
 
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)

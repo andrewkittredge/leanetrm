@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native PostgreSQL 19 qualification for D507 Increment 1: versioned volatility surface definitions,
+"""Native PostgreSQL 19 qualification for D508 Increment 1: versioned volatility surface definitions,
 dated absolute default shocks, populated-upgrade legacy preservation, and worker attempt fencing."""
 import argparse
 from datetime import datetime, timedelta

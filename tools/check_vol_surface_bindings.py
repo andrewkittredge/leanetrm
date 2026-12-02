@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native PostgreSQL 19 qualification for D507 Increment 2 (D509): certified per-product volatility surface bindings,
+"""Native PostgreSQL 19 qualification for D508 Increment 2 (D510): certified per-product volatility surface bindings,
 bound surface freshness checks, retained portfolio risk job surface pinning, and attempt-fenced worker reads."""
 import argparse
 from datetime import datetime, timedelta
