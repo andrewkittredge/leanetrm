@@ -1268,6 +1268,14 @@ def main():
                 scheduler_processes.append(start_scheduler(dotnet,temporary/'worker'/worker_dll.name,scheduler_env,scheduler_log))
                 watch_scheduler(scheduler_processes[-1],scheduler_log,example,schedulers_stopping)
                 print(f'Started the {example} lifecycle scheduler with demo policies: '+', '.join(f'{a} {m}' for a,m in DEMO_POLICIES[example])+'.',flush=True)
+        if args.example=='standard' and not args.check and not args.regional_seed_startup_check:
+            # D506: an explicit synthetic demo policy, as the scheduler's are: each held seeded curve gets a one-tick default from its start.
+            from curve_shock_backfill import backfill
+            from preview_client import PreviewClient
+            reader=PreviewClient(url);reader.bootstrap();reader.call('profile',{'profile':'risk'})
+            latest=max(reader.call('workspace')['frames'],key=lambda frame:frame['at'])
+            seeded=backfill(url,latest['id'],1,'Synthetic demo default: one trading tick',True)
+            print(f"Recorded one-trading-tick default price shocks for {len(seeded['recorded'])} held demo curves (synthetic demo policy).",flush=True)
         print(f'PREVIEW_URL={url}',flush=True)
         print('Private synthetic database. Ctrl+C stops the app and removes its owned database.',flush=True)
         if args.regional_seed_startup_check:

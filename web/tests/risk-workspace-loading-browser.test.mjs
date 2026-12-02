@@ -23,7 +23,7 @@ test('Risk scope and retained history read independently and reset cancels both'
   sessionStorage.setItem(retainedKey,retained);
   window.risk=(await import('/risk-workspace.js')).setupRiskWorkspace({
    api:(path,body,signal)=>new Promise((resolve,reject)=>pending.push({path,body,signal,resolve,reject})),
-   act:async work=>{try{await work();}catch(error){failures.push(error.message);}},busy:()=>false,zone:()=> 'UTC',identity:()=> 'synthetic-reader',canRun:()=>true,
+   act:async work=>{try{await work();}catch(error){failures.push(error.message);}},busy:()=>false,zone:()=> 'UTC',identity:()=> 'synthetic-reader',canRun:()=>true,canRecordShockDefaults:()=>false,
    instant:value=>value,source:()=>({snapshotId:'synthetic-snapshot'}),convention:()=>null,frames:()=>[],changed(){},view(){}});
   window.loading=risk.load().catch(error=>failures.push(error.message));await new Promise(resolve=>setTimeout(resolve,25));
  })()`);
@@ -48,7 +48,7 @@ test('reload recovery opens an already-completed original job as a report',{skip
   sessionStorage.setItem('openetrm.risk.workspace.submission.synthetic-reader',recovery);
   window.views=[];document.querySelector('#risk-page').hidden=false;
   window.risk=(await import('/risk-workspace.js')).setupRiskWorkspace({api:async path=>path==='portfolio/risk/jobs'?(window.holdJobs?new Promise(resolve=>{window.holdJobs=false;window.releaseJobs=()=>resolve([job]);}):[job]):path.includes('/archive?')?{items:[],next:null}:path==='portfolio/risk/jobs/'+id?job:[],
-   act:async work=>work(),busy:()=>false,zone:()=> 'UTC',identity:()=> 'synthetic-reader',canRun:()=>true,instant:value=>value,source:()=>{throw Error('No current close selected');},convention:()=>null,frames:()=>[],changed(){},view:next=>views.push(next)});
+   act:async work=>work(),busy:()=>false,zone:()=> 'UTC',identity:()=> 'synthetic-reader',canRun:()=>true,canRecordShockDefaults:()=>false,instant:value=>value,source:()=>{throw Error('No current close selected');},convention:()=>null,frames:()=>[],changed(){},view:next=>views.push(next)});
   await risk.load();
  })()`);
  assert.match(await evaluate("document.querySelector('#workspace-risk-job-status').textContent"),/Completed/);

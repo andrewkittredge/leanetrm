@@ -31,7 +31,7 @@ const setup=`(async()=>{
  window.until=async test=>{for(let i=0;i<300&&!test();i++)await new Promise(resolve=>setTimeout(resolve,10));if(!test())throw Error('Risk choice did not settle');};
  document.querySelector('#risk-page').hidden=false;
  window.risk=(await import('/risk-workspace.js')).setupRiskWorkspace({api,
-  act:async work=>{try{await work();}catch(error){failures.push(error.message);}},busy:()=>false,zone:()=> 'UTC',identity:()=> 'synthetic-reader',canRun:()=>true,
+  act:async work=>{try{await work();}catch(error){failures.push(error.message);}},busy:()=>false,zone:()=> 'UTC',identity:()=> 'synthetic-reader',canRun:()=>true,canRecordShockDefaults:()=>false,
   instant:value=>value,source:()=>({snapshotId:'synthetic-snapshot'}),convention:()=>null,frames:()=>[],changed(){},view(){}});
  await risk.load();risk.showView('risk-scenarios');await until(()=>catalogs.length===1);risk.sync();
 })()`;

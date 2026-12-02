@@ -13,7 +13,7 @@ import {pricerCallText,requirePricerCalls,riskWorkDetails,type ExcludedPosition,
 import {PendingCommand} from './pending-command.js';
 import {publicText,timeLabels,friendly} from './market-view.js';
 import {scenarioShift,knownRiskRejection,type ScenarioTarget,type ScenarioShift} from './risk-scenarios.js';
-import {presetGaps,presetRequest,presetSizing,presetTargets,runParts,sizesByUnit,splitBumps,riskLimits,type RiskLimits,type Preset} from './risk-presets.js';
+import {ownersWithoutDefault,presetGaps,presetRequest,presetSizing,presetTargets,runParts,sizesByUnit,splitBumps,riskLimits,type RiskLimits,type Preset} from './risk-presets.js';
 import {emptyGridLayout,renderDataGrid} from './data-grid.js';
 import {shockDefaultPanel} from './shock-default-panel.js';
 import type {ShockOwner} from './shock-defaults.js';
@@ -115,7 +115,8 @@ function setupText(setup:RunSetup|undefined):string{
  * start or stop holding the person's edits, which the panel asks about before they are left; `onChange` hears whatever the report
  * shows change, however it changed: an action, a part that finished on the report's own timer, or a reset.
  */
-export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;canRun:()=>boolean;profile:()=>string;
+export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;canRun:()=>boolean;
+  /** Whether this session may record curve default shocks; the server decides each request (D506). */canRecordShockDefaults:()=>boolean;profile:()=>string;
   scope:()=>Scope;/** What the scope asked for covers when it is narrower than the books on screen, said in place of the report's own line. */scopeNote?:()=>string|null;onDenied:()=>void;onChange:()=>void;failed?:(error:unknown)=>void;failureCleared?:()=>void;ranNow?:()=>void;edited?:()=>void;prefix?:string}){
   const prefix=options.prefix??'';
   const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(prefix+id) as T;
@@ -250,7 +251,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     get('risk-preset-summary').textContent='error' in shown?shown.error:'error' in sized?sized.error:!targets.length?text.none
       :`${plural(targets.length,text.noun)}, ${text.each}: ${how}.${parts>1?` The run is made in ${parts} parts of at most ${catalog!.limits.maxHoldingsBumps} shocks, at one market context.`:''}`;
     get('risk-preset-gaps').hidden=!gaps.length;get('risk-preset-gaps').textContent=gaps.length?publicText(`${text.gaps} ${gaps.join('; ')}.`):'';
-    drawDefaults(targets);
+    drawDefaults(targets);drawBackfill(targets);
     get('risk-sizes').replaceChildren(...sizesByUnit(entered).map((unit,index)=>{
       const entry=sizes.get(unit)??{value:'',prefilled:false};sizes.set(unit,entry);
       const field=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input'),note=document.createElement('span');
@@ -274,6 +275,50 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     if(targets.length)renderDataGrid(table,'risk-defaults','preset',['Target','Price unit','Curve default','Basis'],rows,[],()=>false,
       {keys:['target','unit','default','basis'],rowKeys:targets.map(t=>t.id),layout:emptyGridLayout(),onLayout(){},pageSize:25,
         onRowOpen:index=>{void options.act(()=>openDefaults(targets[index]));return true;}});
+  }
+  /**
+   * The curves these targets are priced from that have never stated a default, and a command that records one for each: the number
+   * of trading ticks and the reason the person enters, from each curve's start (D502). Custom curves need an amount and are only named.
+   */
+  function drawBackfill(targets:ScenarioTarget[]){
+    const host=get('risk-defaults-backfill');let missing:ReturnType<typeof ownersWithoutDefault>;
+    try{missing=ownersWithoutDefault(targets);}catch{host.hidden=true;return;}
+    host.hidden=!missing.ticked.length&&!missing.custom.length;backfill=undefined;
+    // Recording needs market-data publishing authority, which running risk does not grant; the server decides each request.
+    const record=options.canRecordShockDefaults();
+    const custom=missing.custom.length?`${plural(missing.custom.length,'custom curve')}${missing.ticked.length?' also':''} need${missing.custom.length===1?'s':''} an absolute amount${record
+      ?`: open ${missing.custom.length===1?'its':'their'} row to state it`:''}.`:'';
+    get('risk-defaults-missing').textContent=[...missing.ticked.length?[`${plural(missing.ticked.length,'curve')} these targets are priced from state${missing.ticked.length===1?'s':''} no default shock. ${record
+      ?'Review a first default for each, in trading ticks, from each curve\'s start.':'A market-data approver records their first defaults.'}`]:[],...custom?[custom]:[]].join(' ');
+    get('risk-defaults-entry').hidden=!missing.ticked.length||!record;get('risk-defaults-preview').hidden=true;get('risk-defaults-backfill-status').textContent='';
+    get('risk-defaults-review').onclick=()=>void options.act(()=>reviewMissing(missing.ticked));
+    // A review states the ticks and reason it was made with; changing either asks for a new review before anything is recorded.
+    for(const id of ['risk-defaults-ticks','risk-defaults-reason'])get(id).oninput=()=>{backfill=undefined;get('risk-defaults-preview').hidden=true;};
+    get('risk-defaults-record').onclick=()=>void options.act(recordMissing);
+  }
+  /** The server says exactly which curves the command records; the same request identity then records them, or returns its first outcome. */
+  let backfill:{body:Record<string,unknown>}|undefined;
+  type FirstDefaults={recorded:{label:string}[];wouldRecord:{label:string}[];keptWithRevisions:{label:string}[];customNeedingAmount:{label:string}[]};
+  async function reviewMissing(owners:ShockOwner[]){
+    const snapshot=(scope?.context as {snapshotId?:string}|undefined)?.snapshotId;
+    if(!snapshot||!owners.length)throw Error('Read the risk catalog for the selected scope first.');
+    const body={requestId:crypto.randomUUID(),snapshotId:snapshot,owners,ticks:Number(get<HTMLInputElement>('risk-defaults-ticks').value),
+      reason:get<HTMLInputElement>('risk-defaults-reason').value};
+    const preview=await options.api<FirstDefaults>('curve-shock-defaults/record-first',{...body,record:false});
+    backfill={body};
+    const rows=[...preview.wouldRecord.map(o=>[o.label,`Records ${plural(body.ticks,'trading tick')} from its start`]),...preview.keptWithRevisions.map(o=>[o.label,'Keeps its own revisions']),
+      ...preview.customNeedingAmount.map(o=>[o.label,'Needs an absolute amount'])];
+    const table=get('risk-defaults-preview-table');table.replaceChildren();
+    renderDataGrid(table,'risk-defaults-preview','preview',['Curve','Outcome'],rows.map(r=>r.map(publicText)),[],()=>false,
+      {keys:['curve','outcome'],layout:emptyGridLayout(),onLayout(){},pageSize:25});
+    get('risk-defaults-preview').hidden=false;get<HTMLButtonElement>('risk-defaults-record').disabled=!preview.wouldRecord.length;
+    get('risk-defaults-record').textContent=`Record ${plural(preview.wouldRecord.length,'default')}`;
+  }
+  async function recordMissing(){
+    if(!backfill)throw Error('Review these defaults first.');
+    const result=await options.api<FirstDefaults>('curve-shock-defaults/record-first',{...backfill.body,record:true});
+    get('risk-defaults-preview').hidden=true;backfill=undefined;
+    get('risk-defaults-backfill-status').textContent=`Recorded ${plural(result.recorded.length,'first default')}. This setup was read before them: read the books again to run with them.`;
   }
   /** The default of each curve that publishes a target, and, with publishing authority, its next revision. A run reads it at a later close. */
   async function openDefaults(target:ScenarioTarget){
