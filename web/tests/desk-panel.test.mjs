@@ -75,6 +75,14 @@ test('a read that no longer holds the position closes the panel, and says so',as
  assert.deepEqual(state.log,[],'a closed panel has nothing to follow');
 });
 
+test('an expected amendment reload closes the stale revision without emitting a false panel-closed notice',async()=>{
+ const state=desk();
+ await state.controller.open(2);state.log.length=0;
+ state.reads([first,second,{...other,revision:'2'}]);state.controller.sync(true);
+ assert.deepEqual(state.log,[['shell.reset'],['position.clear'],['grid.select',null]]);
+ assert.deepEqual(state.notices,[]);
+});
+
 test('a newer drawing of the same read redraws the position at the place it has in it', async()=>{
  const state=desk();
  await state.controller.open(0);state.log.length=0;

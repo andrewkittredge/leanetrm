@@ -112,8 +112,14 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
     for(const id of RATE_FIELDS){const control=fields.get(id)!;control.closest('div')!.hidden=!rate;control.required=rate;if(!rate)control.value='';}
     for(const section of form.querySelectorAll<HTMLFieldSetElement>('.curve-definition-section'))
       section.hidden=[...section.querySelectorAll(':scope>div')].every(div=>(div as HTMLElement).hidden);
-    options('mapping',mappings.filter(m=>!!m.definition.dates===rate).map(m=>({value:m.id+'|'+m.version,
+    const available=mappings.filter(m=>!!m.definition.dates===rate);
+    options('mapping',available.map(m=>({value:m.id+'|'+m.version,
       label:`${referenceName(m.definition.name,m.definition.code)} · Version ${m.version} · ${friendly(m.state)} · ${(m.definition.dates??m.definition.contracts??[]).length} ${rate?'dates':'contracts'}`})));
+    const mappingField=fields.get('mapping')!,mappingHelp=mappingField.closest('div')?.querySelector<HTMLElement>('.field-help');
+    mappingField.disabled=available.length===0;
+    if(mappingHelp)mappingHelp.textContent=available.length===0
+      ?(rate?'No date lists are saved yet. Create and publish one in Reference Data › Calendars › Date rules first.':'No contract date mappings are saved yet. Create and publish one in Reference Data › Calendars › Date rules first.')
+      :'Each row resolves against the close selected above, so the curve rolls with it.';
     showRows(selectedMapping());
   }
   // The mapping's rows, editable in place; edited rows are saved as that mapping's draft with the curve.

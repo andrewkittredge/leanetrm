@@ -1,10 +1,11 @@
 # Delivery plan and acceptance criteria
 
-D507 proposes a Settlements sidebar group: one bitemporal read of determined
-obligations and recorded cash from every product's native ledger, by exact
-currency, with payer and payee, and later received documents and broker
-statements. It is a proposed design; the owner's legal and control selection is
-outstanding under interim controls, and nothing is implemented. See [the delivery sequence](#settlements-view-d507).
+D507 asks for one bitemporal view of determined obligations and recorded cash
+across every product, by exact currency, with payer and payee. P47 proposes it
+as one read in the Settlements group that P46 designs, sharing that design's
+product adapters, roles and received documents. The owner's legal and control
+selection is outstanding under interim controls, and nothing is implemented.
+See [the delivery sequence](#settlements-view-d507).
 
 D503 divides a swing period coupled by a per-period total or a changed-day count
 that the effective day cuts: the amendment states each binding's own limits for
@@ -36,15 +37,19 @@ explicit. Planned delivery areas include:
 - [Parcel/cargo accounting](parcel-cargo-accounting.md): shared physical identity
   and allocations, custody/title, inventory cost, landed-cost true-ups and realised
   margin; commodity-specific LNG balance and NGL processing consumers.
+- [Counterparty statements and invoices](superpowers/specs/2026-12-02-counterparty-statements-design.md)
+  (P46): effective-dated settlement terms per agreement, monthly statements over
+  existing native documents, numbered invoices/net statements, statement of account,
+  cash application and received-invoice matching. Gas is the proposed first consumer.
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
 - [Margin method integration](cross-trade-netting-margin-plan.md): qualified SPAN,
   SPAN 2, ICE or bilateral method consumers, with independent calls, collateral,
   account statement reconciliation and cross-margin eligibility.
-- [Settlements view](#settlements-view-d507) (D507, proposed): one read
-  of determined obligations and recorded cash across products, then received
-  documents, agent-proposed extraction and futures broker statements.
+- [Settlements view](#settlements-view-d507) (D507, P47): one cross-product read
+  of determined obligations and recorded cash in P46's Settlements group, then
+  agent-proposed extraction from received documents and futures broker statements.
 - [Financial accounting](accounting-policy-boundary.md) and
   [currency workflows](currency-and-price-units.md#front-to-back-currency-workflows):
   selected recognition/cost policies, journals, periods, FX, AP/AR and GL reconciliation.
@@ -3372,16 +3377,24 @@ retained-context API. Migrate each with its existing save and replay consumers.
 
 Status: requirements agreed under
 [D507](decisions.md#d507--settlements-shows-determined-obligations-and-recorded-cash-from-their-native-ledgers-requirements-agreed-design-proposed);
-the design below is proposal P46. Nothing is implemented. Phase S0 must close
+the design below is proposal P47. Nothing is implemented. Phase S0 must close
 before any code is written.
 
-Settlements is a read of facts that native operations already retain. It needs
-no new table, but it is not a thin layer: each source needs its own authorized
-read operation, and the main risk is a wrong or partial total. The sequence
-proves the contract on two unlike sources, including the hardest counting case,
-before it widens.
+This read belongs to the Settlements workspace of the
+[counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md)
+(P46). That design is per counterparty and agreement, and documents gas first.
+This one is across counterparties and products. They share one set of typed
+product adapters: P46 Phase C presents them as one counterparty's open items
+with aging, and this read presents them as cash in and out. Neither builds a
+second adapter for a product, and this read adds no table, so P46's rule against
+a generic source column or a duplicate obligation registry holds.
 
-#### Proposed contract (P46)
+The read is not a thin layer: each source needs its own authorized read
+operation, and the main risk is a wrong or partial total. The sequence proves
+the contract on two unlike sources, including the hardest counting case, before
+it widens.
+
+#### Proposed contract (P47)
 
 Lines. Every source maps its facts into three kinds of line:
 
@@ -3396,8 +3409,10 @@ Lines. Every source maps its facts into three kinds of line:
 
 Each line carries its source family and native identity, a typed owner (trade
 binding, native holding or account, or netting agreement), the exact currency
-identity, the exact amount, its parties, its times and its lineage. One sign
-convention applies: positive is received by the booking legal entity and
+identity, the exact amount, its parties, its times and its lineage. A line also
+carries its agreement code where its trade revision has an admission, so it can
+be traced to its P46 statement. One sign convention applies, the one P46 and the
+native ledgers use: positive is received by the booking legal entity and
 negative is paid. Each adapter states its mapping and proves it with an
 independent example.
 
@@ -3448,8 +3463,8 @@ rule and none is inferred:
 
 Cash takes the parties of the obligations it is applied to. If neither rule
 resolves a party, the line shows unknown; it never falls back to the trade's
-latest revision. Payer and payee follow from the sign. Bank accounts and
-remittance details are not recorded.
+latest revision. Payer and payee follow from the sign. This read shows no bank
+or remittance details; P46 keeps our remittance instructions with its documents.
 
 Time. A line keeps the source's effective instant, its knowledge instant from
 the publication's knowledge receipt, and its money date: the due instant of an
@@ -3462,9 +3477,10 @@ Some sources refuse a record dated behind later activity, which limits where
 this case can arise.
 
 Measures. Determined, external cash in and out over a period of money dates,
-applied cash, and outstanding and due as each source reports them. The view
-does not derive a balance with a second algorithm, and where a source has no
-payment-to-obligation matching the line says so. Realized P&L is a P&L measure
+applied cash, and open amounts. Where a native read reports an open amount the
+view shows it. Otherwise it follows P46 Phase C: determined less paid at the
+grain at which that product's ledger discharges cash, labelled partial where
+determinations are incomplete. The view adds no further balance rule. Realized P&L is a P&L measure
 under each report's recognition policy; totalling it beside cash would count the
 same money twice. It stays out of these totals and a line links to its P&L
 report. The owner's "realized" means actual amounts as opposed to forecasts
@@ -3478,47 +3494,45 @@ Reads and paging. Swap, netting and gas-bill tables have no runtime read; they
 are reached through per-trade or per-agreement definer functions. The existing
 `security.read_cash_payment_ledger` needs `RunScenario`, takes an explicit book
 list and stops at 20,000 rows without paging. S1 therefore adds native read
-operations, as migrations with functions and no tables. Each carries its own
-visibility logic and needs authorization and temporal review. Totals are
+operations, as migrations with functions and no tables, written as the typed
+adapters P46 Phase C also uses. Each carries its own visibility logic and needs
+authorization and temporal review. Totals are
 evaluated over the whole filtered scope under a stated bound and refuse above
 it. One resolved context is pinned across the pages of a read.
 
-Documents. Received invoices and statements are stored as immutable PDFs keyed
-by the SHA-256 of their content, in the table that already holds agreement
-files (`desk.documents`, migration 0377: PDF only, at most 8 MiB, no raw
-access). That table's only reader and writer serve agreements, so Settlements
-needs its own reader, writer and permissions. A received document is identified
-by its receiving legal entity, issuer, class and the issuer's document number.
-The file digest is an attribute of a revision: a re-scan with different bytes is
-a new revision of the same document, and identical bytes are the same file
-whatever name they are uploaded under (D238). Its record names the parties as exact versions, the document's dates,
-the exact currency and stated total, and its knowledge time. Matching a document
-to lines is a separate reviewed fact whose variance stays visible. Because
-identical content is stored once across document classes, retention is decided
-on the records, not on the store.
+Documents. P46 Phase E records a counterparty's invoice or statement as it
+arrived and matches it to the expected lines; this read adds no document record
+of its own. D507's selections apply to Phase E: the file is stored in the
+database, it is recognized by the SHA-256 of its content whatever name it is
+uploaded under (D238), and its record keeps bitemporal revisions. Proposed for
+Phase E: reuse the table that already holds agreement files (`desk.documents`,
+migration 0377: PDF only, at most 8 MiB, no raw access) with its own reader,
+writer and permission, and identify a received document by its receiving legal
+entity, issuer, class and the issuer's document number, so that a re-scan with
+different bytes is a new revision of the same document. Because identical
+content is stored once across document classes, retention is decided on the
+records, not on the store. An object store would add a credential, a second
+consistency boundary and separate retention controls; revisit on a measured
+threshold of total size or backup and restore time.
 
-Storage location. Documents are stored in the database only, with no location
-setting (D507). The file and its record commit together and share backup,
-restore, authority and immutability. An object store would add a credential, a
-second consistency boundary and separate retention controls. Revisit on a
-measured threshold of total size or backup and restore time with a named
-installation need.
+Agent. After P46 Phase E, an agent may read a stored document and propose its
+fields and candidate matches for review. Sending a document to a model provider
+needs the installation's explicit admission of that use; nothing is routed
+silently. The [provider adapters](provider-adapters.md) send text and function
+tools today, so document input is a new capability with its own qualification.
+An accepted record retains the document digest, the extractor's identity and
+version, and the reviewer. Provider types stay out of domain contracts.
 
-Agent. An agent may read a stored document and propose its fields and candidate
-matches for review. Sending a document to a model provider needs the
-installation's explicit admission of that use; nothing is routed silently. The
-[provider adapters](provider-adapters.md) send text and function tools today,
-so document input is a new capability with its own qualification. An accepted
-record retains the document digest, the extractor's identity and version, and
-the reviewer. Provider types stay out of domain contracts.
-
-Access and place. A **Settlements** sidebar group after Scheduling, with one
-page at first. Records are shown in the shared filterable tables with paging;
+Access and place. The read is a page of P46's **Settlements** sidebar group.
+Proposed: it is the list of that group's **Cash** page, to which P46 Phase D
+later adds its recording actions, while **Accounts** stays the view of one
+counterparty. Records are shown in the shared filterable tables with paging;
 selecting a row opens its lineage, applications, evidence and owning operation.
-An opt-in human role, Settlements reader, holds `ReadMarketData`, `ReadTrades`,
-`ReadTradeParties`, `ReadPhysical`, `ReadRecInventory` and
-`ReadGasOwnedHoldings`, the reads every human trade-reading role carries under
-D444 and D460. No existing principal gains it. Authority is workspace-wide.
+The read needs P46's `ReadSettlementStatements` with the reader permissions its
+roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
+`ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. Whichever of P46
+Phase A and S1 is implemented first adds the group and that permission as P46
+specifies them. Authority is workspace-wide.
 
 Rejected. A unified cash ledger that products write to: a second copy can
 disagree with the first, and immutable records would need conversion. A derived
@@ -3527,7 +3541,8 @@ reconsidered only if the stated read workload fails, as its own decision. One
 SQL union over the native tables: it double counts movements stored twice and
 repeats each source's visibility rules. A translated single-currency total.
 Taking the trade's latest counterparty as the payer for every source. Letting
-an agent record an extracted invoice or payment without review.
+an agent record an extracted invoice or payment without review. A sidebar
+group, role, adapter set or document store beside P46's.
 
 #### Sources to read
 
@@ -3559,15 +3574,16 @@ margin adoption.
 
 | Phase | Deliverable | Gate |
 | --- | --- | --- |
-| S0 — Selections and contract | The owner's remaining D507 selection recorded, or its interim controls confirmed. Whether S1 includes the gas custody and transport financial cash that shares the recorded-cash layer, or names it in the coverage statement. The inventory above confirmed row by row. `docs/settlements.md` states the line shape, counting, sign and party rules and the coverage statement, with independent synthetic examples for two unlike sources | Examples reviewed before code; decisions updated |
-| S1 — Read contract on two sources | The first sources the owner selected (D507): native read operations over the shared recorded-cash layer for futures variation margin, listed-option premium and commissions, and over financial swaps, including same-trade and cross-trade net cash. Context, legal entity, counterparty, currency, trade, book and money-date filters; keyset paging; per-currency totals under a stated bound; coverage statement. The Settlements sidebar group and page with shared tables, row details and links to owning operations. The Settlements reader role | Cases ST01–ST12 below; independent review of authorization and temporal behavior; a stated read workload |
-| S2 — Remaining native sources | One adapter per increment: gas billing; gas cash-out and paired imbalance; owned gas, loans and operator claims; physical futures delivery; crude; LNG | Each adapter's independent example; every balance equals its source's own page; the coverage statement names no excluded family that holds accepted cash |
-| S3 — Received documents | Document reader, writer and permissions over the existing content-addressed store; manual entry of a received-document record; list and details; reviewed matches to lines with visible variance. PDF only | Idempotent re-upload; a re-scan is a revision; a document changes no obligation or cash; historical reads; the retention selection closed |
-| S4 — Agent proposals | An agent reads a stored document and proposes fields and candidate matches for review | Document input qualified through the provider adapters or local extraction; explicit provider admission; adversarial review of instructions embedded in documents; the manual path passes with no provider |
-| S5 — Futures broker statements | Clearing account, statement lines from a received statement, matches to margin, commission and position lines; the broker's stated initial margin retained as an external stated requirement | Joins phase F of the [margin plan](cross-trade-netting-margin-plan.md); needs settlement prices the installation is licensed to use; statement formats other than PDF need a named consumer to widen the store; the trading P&L report's futures refusal resolved or stated |
+| S0 — Selections and contract | The owner's remaining D507 selection recorded, or its interim controls confirmed. The adapter shape agreed with P46 Phase C. Whether S1 includes the gas custody and transport financial cash that shares the recorded-cash layer, or names it in the coverage statement. The inventory above confirmed row by row. `docs/settlements.md` states the line shape, counting, sign and party rules and the coverage statement, with independent synthetic examples for two unlike sources | Examples reviewed before code; decisions updated |
+| S1 — Read contract on two sources | The first sources the owner selected (D507): native read operations over the shared recorded-cash layer for futures variation margin, listed-option premium and commissions, and over financial swaps, including same-trade and cross-trade net cash. Context, legal entity, counterparty, currency, trade, book and money-date filters; keyset paging; per-currency totals under a stated bound; coverage statement. Its page in the Settlements group with shared tables, row details and links to owning operations | Cases ST01–ST12 below; independent review of authorization and temporal behavior; a stated read workload |
+| S2 — Remaining native sources | One adapter per increment: gas billing; gas cash-out and paired imbalance; owned gas, loans and operator claims; physical futures delivery; crude; LNG. A product adapter that P46 Phase C has already built is reused | Each adapter's independent example; every balance equals its source's own page; the coverage statement names no excluded family that holds accepted cash |
+| S3 — Agent proposals | After P46 Phase E: an agent reads a stored received document and proposes fields and candidate matches for review | Document input qualified through the provider adapters or local extraction; explicit provider admission; adversarial review of instructions embedded in documents; the manual path passes with no provider |
+| S4 — Futures broker statements | Clearing account, statement lines from a received statement, matches to margin, commission and position lines; the broker's stated initial margin retained as an external stated requirement | Joins phase F of the [margin plan](cross-trade-netting-margin-plan.md); needs settlement prices the installation is licensed to use; statement formats other than PDF need a named consumer to widen the store; the trading P&L report's futures refusal resolved or stated |
+
+Received documents and their matching are P46 Phase E, not a phase here.
 
 Outside this sequence until separately decided: bank statements and balances,
-payment dispatch, remittance details, FX translation and reporting-currency
+payment dispatch, FX translation and reporting-currency
 totals, journals and GL export, tax invoices and e-invoicing formats, book-level
 authority and any initial margin calculation.
 
@@ -3615,13 +3631,14 @@ permissions stay as they are.
   external model provider can conflict with confidentiality terms or data
   residency duties. S4 needs explicit admission per provider or local extraction.
 - Payment fraud. Changed bank details on an invoice are a common fraud route.
-  The application stores no remittance details and dispatches no payment. If
-  either is added, changes need a second person.
+  P46 keeps our own remittance instructions and changes them only with a second
+  person's approval. A counterparty's bank details are not stored, and no
+  payment is dispatched.
 - Screening. No sanctions or identity screening is performed. A payee named on
   this page is not a cleared payee.
-- Separation of duties. For swaps, recording a determination and recording its
-  cash both need `AmendTrade` today. Whether settlement needs different people
-  for each is a policy selection.
+- Separation of duties. P46 separates settlement setup from operations. For
+  swaps, recording a determination and recording its cash both need
+  `AmendTrade` today. Whether those need different people is a policy selection.
 - Document access. Whether each read of a stored document is recorded, as
   access-log reads are (D504).
 - Licensed inputs. Exchange settlement prices and some statement formats carry
