@@ -36,16 +36,21 @@ public sealed record SideCalendarPolicy
         new(delivery?CalendarBinding.Owned(calendar):CalendarBinding.NotApplicable(),
             observation?CalendarBinding.Owned(calendar):CalendarBinding.NotApplicable(),
             payment?CalendarBinding.Owned(calendar):CalendarBinding.NotApplicable(),Implementation);
-    public void RequirePurposes(bool delivery,bool observation,bool payment)
+    public void RequirePurposes(bool delivery,bool observation,bool payment,string? sideLabel=null)
     {
-        if(Delivery.Applicable!=delivery||Observation.Applicable!=observation||Payment.Applicable!=payment)
-            throw new MarketDataException("side_calendar_applicability","The calendar purposes do not match this Side's owned schedules.");
+        var prefix=string.IsNullOrWhiteSpace(sideLabel)?"":$"{sideLabel}: ";
+        var mismatched=new List<string>();
+        if(Delivery.Applicable!=delivery)mismatched.Add(delivery?"delivery calendar is required":"delivery calendar must be marked not applicable");
+        if(Observation.Applicable!=observation)mismatched.Add(observation?"observation calendar is required":"observation calendar must be marked not applicable");
+        if(Payment.Applicable!=payment)mismatched.Add(payment?"payment calendar is required":"payment calendar must be marked not applicable");
+        if(mismatched.Count>0)
+            throw new MarketDataException("side_calendar_applicability",$"{prefix}{string.Join("; ",mismatched)}.");
     }
     public CalendarDefinition For(CalendarPurpose purpose)=>(purpose switch
     {
         CalendarPurpose.Delivery=>Delivery,CalendarPurpose.Observation=>Observation,CalendarPurpose.Payment=>Payment,
         _=>throw new MarketDataException("side_calendar_policy","Select an explicit supported calendar purpose.")
-    }).Calendar??throw new MarketDataException("side_calendar_applicability","The selected schedule purpose is not applicable to this Side.");
+    }).Calendar??throw new MarketDataException("side_calendar_applicability",$"The {purpose.ToString().ToLowerInvariant()} calendar is not applicable to this Side.");
     public void RequireCalendar(CalendarPurpose purpose,CalendarDefinition calendar)
     {
         var binding=For(purpose);
