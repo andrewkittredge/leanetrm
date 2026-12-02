@@ -10205,10 +10205,16 @@ than the binding before it is priced at its own price.
 
 A shared period with a missed deadline on any of its bindings is unassessed on
 every one of them, as a coupled period is on one binding: its whole value and
-every share are unknown (`state` `period_unassessed`), and each binding's days
-of it that are not already missing or blocked count as unassessed, so every
-binding's position is incomplete and no day is counted twice. A binding with no
-other assessable open day then counts no swing value, as an uncut binding does.
+every share are unknown (`state` `period_unassessed`). Each binding's days of it
+that are not already missing or blocked are unassessed too, each named on the
+swing source with the reason `shared_period_unassessed`, so the count of
+unassessed days and the list of missing assessments agree, every binding's
+position is incomplete and no day of one binding is counted twice. A cut trade's
+unassessed days can therefore exceed an uncut twin's: the kept binding's elected
+days count, because that binding cannot assess its share either. A binding with
+no other assessable open day then counts no swing value, as an uncut binding
+does. A shared period every binding has decided stays assessed even when the
+binding is unassessed for another reason, such as a period of its own.
 
 The preview of an amendment that shares a period values the successor as the
 booking will hold it: in one budget with the bindings that keep the period's
@@ -10259,25 +10265,27 @@ error:
   bindings an earlier amendment cut.
 - Sharing a period an earlier amendment divided by statements
   (`gas_amendment_swing_shared`): the period offers statements only, as in D503.
-- A successor that does not restate the cut right unchanged, as the write's
-  restatement check (`trading.save_gas_swing_shared`) compares it: the swing
-  right's holder, daily minimum and maximum, planning step, limit period,
-  totals and total basis, changed-day count and count rule, quantity policy,
-  planning rule, deadline rule and lead, and its pricing model, day count,
-  numerical policy and marks convention, with no first period of its own (it
-  holds `first_shared` alone); its swing source's direction, ratio, receipt
-  ratio, valuation assignment and definition revision, pipeline, zone, point,
-  product, quantity basis, quantity policy and daily quantity; the gas setup;
-  and the trade quantity of the revision that booked it. Its swing source must
-  start on the effective day and hold every remaining day of the period and no
-  later day of the period's month (`gas_amendment_swing_shared`, at the
-  write). One valuation of one
+- A successor that does not restate the cut right unchanged, as the one
+  restatement check (`trading.gas_swing_restatement_refusal`) compares the
+  amendment's terms with the cut right, for the split read, the preview and the
+  write alike: the swing right's holder, daily minimum and maximum, planning
+  step, limit period, totals and total basis, changed-day count and count rule,
+  quantity policy, planning rule, deadline rule and lead, and its pricing model,
+  day count, numerical policy and marks convention, with no first period of its
+  own (`swingRights`); its swing source's direction, pipeline, zone, point,
+  product, quantity basis, quantity policy and daily quantity, with no link, so
+  the same ratio and receipt ratio, and the trade quantity, the source starting
+  on the effective day and holding every remaining day of the period and no
+  later day of the period's month (`physicalSides`); the definition revision, so
+  the same valuation assignment (`definitionRevisionId`); and the gas setup
+  (`gasSetupId`), each refusing with `gas_amendment_swing_shared` on that
+  field. One valuation of one
   budget needs the same right, curve and held reference quantity on every day;
   a successor that reshapes or drops the right, or holds other days, states
   shares instead. Its cash terms, such as a fixed price, and the right's covered
 entries are not compared: each day is priced by its own binding's Sides.
 - A shared budget when either binding holds an exercise right
-  (`gas_amendment_swing_shared`).
+  (`gas_amendment_swing_shared` on `exerciseRights`).
 
 Rejected. Dividing the budget by days at the amendment into stated shares: that
 is a D503 statement, and the ticket already suggests one. Valuing the shared

@@ -169,7 +169,8 @@ public sealed class GasCompositionStore(PreviewDatabase database)
  internal const string Profile="fixed_gas_composition_v1";
  internal const string IndexedProfile="indexed_gas_composition_v1";
  readonly PhysicalGasStore gas=new(database);
- static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
+ // The wire form of a composition command, as the native writer and the swing split read it.
+ internal static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
  static MarketDataException Invalid(string s)=>new("gas_composition_input",s);
  static ExactDecimal Number(string s)
  {

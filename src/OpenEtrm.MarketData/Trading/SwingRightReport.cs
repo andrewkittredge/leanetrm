@@ -22,6 +22,9 @@ public sealed record SwingQuantityRightValue(SwingQuantityRight Terms, ExactQuan
         Shared.Sum(s => s.UnassessedDays);
     // Each shared period this binding holds days of, valued once, and the share of it Counted includes (D507).
     public ImmutableArray<SharedSwingValue> Shared { get; init; } = [];
+    // This binding's days of a shared period another binding's missed deadline leaves unassessed, on its swing source.
+    internal ImmutableArray<MissingDayAssessment> SharedMissing => [..Shared.SelectMany(s => s.Unassessed.Select(day =>
+        new MissingDayAssessment(Terms.PhysicalSlot, day, "swing_right", Terms.Ordinal, SharedSwingValue.Reason)))];
 }
 
 public sealed record SwingPeriodReport(DateOnly From,DateOnly Through,int Days,string LimitPeriod,string? TotalBasis,int? ChangeCount,

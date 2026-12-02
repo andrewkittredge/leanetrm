@@ -144,22 +144,14 @@ internal static class GasAmendments
   return body.SharedSwingPeriod is null?null:split.GetProperty("proposal");
  }
  // The swing period the effective day cuts, the statements each binding owes for it, the budgets the amendment may choose for
- // it and the first refusal of that choice.
- // The successor's swing right and its source side are read from the stated terms.
+ // it and the first refusal of the terms' swing statements and choice, which the native writer applies to the same command.
  static async Task<JsonElement> SwingSplit(NpgsqlConnection c,Guid catalog,Guid trade,Guid binding,int revision,DateTimeOffset at,DateOnly effective,
   GasCompositionRequest terms,CancellationToken ct)
  {
-  var successor=terms.SwingRights is [var right]?right:null;
-  var source=successor is null?null:terms.PhysicalSides.SingleOrDefault(p=>p.Code==successor.Side);
-  await using var q=ScheduleStore.Command(c,"SELECT security.gas_swing_split($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10::jsonb)::text",catalog,trade,revision,binding,at,effective,
-   successor is null?"null":JsonSerializer.Serialize(successor,SwingJson),
-   source is null?"null":JsonSerializer.Serialize(new{source.DeliveryFrom,source.DeliveryTo},SwingJson),
-   terms.KeptSwingPeriod is {} kept?JsonSerializer.Serialize(kept,SwingJson):"null",
-   terms.SharedSwingPeriod is {} shared?JsonSerializer.Serialize(shared,SwingJson):"null");
+  await using var q=ScheduleStore.Command(c,"SELECT security.gas_swing_split($1,$2,$3,$4,$5,$6,$7::jsonb)::text",catalog,trade,revision,binding,at,effective,
+   JsonSerializer.Serialize(terms,GasCompositionStore.Json));
   return JsonSerializer.Deserialize<JsonElement>((string)(await q.ExecuteScalarAsync(ct))!);
  }
- // The wire names and omitted absent members the native writer reads.
- static readonly JsonSerializerOptions SwingJson=new(JsonSerializerDefaults.Web){DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull};
  // What the ticket shows of a cut swing period, with a pro rata suggestion of each binding's share of its per-period totals
  // by the gas days it holds, for review. Nothing is recorded; a change count is never suggested. The successor's remainder
  // is suggested only when its right limits the period as the cut right does and its source holds every day after the kept

@@ -753,7 +753,10 @@ profile's lifecycle and explicit no-discounting policy are unchanged.
   its gas days. The preview of a shared budget values the successor in it with
   the earlier bindings' days and elections (the split read's `proposal`), so the
   amendment can be made from that choice alone. An amendment that states shares
-  and shares the budget, or neither, refuses with `gas_amendment_swing_budget`.
+  and shares the budget, or neither, refuses with `gas_amendment_swing_budget`;
+  one whose successor does not restate the cut right refuses with
+  `gas_amendment_swing_shared` on the field that differs, in the split read, the
+  preview and the amendment alike.
 - There is one gas ticket. A single-point trade opens as the composition of one
   physical side it is: `physical-1` with its retained path, term, direction,
   quantity and basis; `cash-1`, paid by the side that receives the gas; and,

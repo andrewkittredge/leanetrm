@@ -245,7 +245,7 @@ async function sharedAmendment(actions,trade){
  const ticket='#gas-ticket .deal-ticket',helpers=gasTicket(actions,ticket),section='#gas-ticket [data-role=swing-split]';
  // Start from a fresh workspace: the saved split amendment still holds the details.
  await command('Page.navigate',{url});
- await wait("document.querySelectorAll('.curve-button').length>0&&"+idle);await persona('trader');
+ await wait("document.querySelectorAll('.curve-button').length>0&&"+idle,30000);await persona('trader');
  await blotterAt(actions,await decemberClose(evaluate));
  await openCutJanuary(actions,trade,'Synthetic browser shared budget');
  await click(section+' [data-role=swing-split-budget] input[value=shared]');

@@ -83,6 +83,30 @@ with `physical_lifecycle_coverage`, the kept binding of the blocked January
 counted an assessed zero with no unassessed days, and the turned successor was
 booked; the pricing check passed there too, pinning existing behaviour.
 
+After a second review, a coupled January with four changed days, a January
+volatility of 0.6 and no elections is valued by the joint lattice, which
+branches, at 3 300.380132980117363 as an uncut twin, and each binding of a
+shared January counts exactly 15/31 and 16/31 of that value; a risk job gives
+each binding exactly its days' share of the twin's base, up and down values, up
+differing from down. No rounding tolerance is used. The split read, the preview
+and the write ask one restatement check, `trading.gas_swing_restatement_refusal`,
+on the amendment's own terms: the successor taking the other side of the gas now
+refuses with `gas_amendment_swing_shared` on `physicalSides` at the preview as
+at the write. In the risk job at the 31 January frame, the blocked January's
+kept binding names each of its 15 unassessed days with the reason
+`shared_period_unassessed`, and the successor its 16 missed days, so each
+binding's unassessed count equals its list of missing assessments. A successor
+whose own 1 February day, due 72 hours ahead, missed its deadline unelected
+counts no swing value and one unassessed day, while the shared January every
+binding decided states `assessed` with a value and share of 0. Before these
+fixes, on `b9ad69ce`: the turned successor's preview returned 200 with a
+present value; the kept binding's risk row reported 15 unassessed days and no
+missing assessment; and that successor's decided January read
+`period_unassessed`. The volatile check passed before its fix too, since the
+joint lattice already handled marks on a peer's days; with the peer's open days
+left unmarked as a mutation, it fails there, the kept binding's position being
+unavailable for `exercise_marks`.
+
 Before the change the new API check failed where a cut January stating nothing
 was refused with D503's `gas_amendment_swing_split` on `keptSwingPeriod`, and
 the review checks where the shared amendment was rejected as malformed

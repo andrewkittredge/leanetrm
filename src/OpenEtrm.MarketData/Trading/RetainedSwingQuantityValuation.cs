@@ -12,10 +12,15 @@ public sealed record SwingPeer(RetainedGasInstrument Instrument, PhysicalCashSta
 
 // The whole value of a shared swing period, valued once over every day its bindings govern, and this binding's share of it:
 // the exact fraction its gas days of the period bear to all of them (D507). A period with a missed deadline on any binding is
-// unassessed on every one: neither amount is known, and this binding's days of it that are not already missing count as
-// unassessed (UnassessedDays), so each binding's position is incomplete and no day is counted twice.
+// unassessed on every one: neither amount is known, and this binding's days of it that are not already missing are
+// unassessed too (Unassessed), each named for that reason, so each binding's position is incomplete and no day of one
+// binding is counted twice.
 public sealed record SharedSwingValue(DateOnly From, DateOnly Through, int Days, int PeriodDays, string State, ExactMoney? Counted,
-    ExactMoney? Attributed, int UnassessedDays);
+    ExactMoney? Attributed, ImmutableArray<DateOnly> Unassessed)
+{
+    public const string Reason = "shared_period_unassessed";
+    public int UnassessedDays => Unassessed.Length;
+}
 
 // Ordinary and counterfactual occurrences retain the same contractual denominator.
 internal sealed class RetainedSwingQuantityValuation
@@ -204,9 +209,9 @@ internal sealed class RetainedSwingQuantityValuation
         var plan = results.SelectMany(r => r.Result.Plan).Where(p => unit.ContainsKey(p.Day) && Pending.Contains(p.Day))
             .ToDictionary(p => p.Day, p => ExactQuantity.FromRatio(p.QuantityRatio * size, reference.Specification));
         // A shared period blocked by a missed deadline on any binding leaves this binding's share of it unassessed too.
-        int Unassessed(SharedBudget s) => s.Budget.MissingCoupledPeriod
-            ? days.Count(d => s.Period.Holds(d.Day.Day) && d.State is not (Missing or Blocked)) : 0;
-        int missing = days.Count(d => d.State is Missing or Blocked) + shared.Sum(Unassessed);
+        ImmutableArray<DateOnly> Unassessed(SharedBudget s) => s.Budget.MissingCoupledPeriod
+            ? [..days.Where(d => s.Period.Holds(d.Day.Day) && d.State is not (Missing or Blocked)).Select(d => d.Day.Day)] : [];
+        int missing = days.Count(d => d.State is Missing or Blocked) + shared.Sum(s => Unassessed(s).Length);
         var assessed = !(unit.Count == 0 && missing > 0);
         return new SwingQuantityRightValue(right, reference, pricing, [..own.Periods, ..shared.Select(s => s.Budget)], [..days.Select(d => d with { Forward = forwards.GetValueOrDefault(d.Day.Day),
             PlannedQuantity = plan.GetValueOrDefault(d.Day), UnitPayoff = unit.GetValueOrDefault(d.Day) })],
@@ -215,10 +220,10 @@ internal sealed class RetainedSwingQuantityValuation
             results.Select(r => r.Result.Estimate).Aggregate((a, b) => a.Plus(b)), results.Select(r => r.Result.Work).Aggregate((a, b) => a.Plus(b)),
             sources, context.RetainedPrograms!.Scenario.Graph.Plan.Context.KnownAt)
         {
-            Shared = [..wholes.Select(w => w.Budget.Budget.MissingCoupledPeriod || !assessed
+            Shared = [..wholes.Select(w => w.Budget.Budget.MissingCoupledPeriod
                 ? new SharedSwingValue(w.Budget.Period.From, w.Budget.Period.Through, w.Budget.Days, w.Budget.Period.Days, Blocked, null, null, Unassessed(w.Budget))
                 : new SharedSwingValue(w.Budget.Period.From, w.Budget.Period.Through, w.Budget.Days, w.Budget.Period.Days, "assessed",
-                    Held(w.Result.CountedToUs), Held(w.Result.CountedToUs * w.Share), 0))]
+                    Held(w.Result.CountedToUs), Held(w.Result.CountedToUs * w.Share), []))]
         };
     }
 
