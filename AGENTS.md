@@ -53,6 +53,12 @@ choices. Update the decision record when a decision changes.
 - Follow DRY and favor simple, elegant code: clear names, small responsibilities
   and explicit contracts. Share proven common code in `src/OpenEtrm.Shared`;
   do not create speculative frameworks or a miscellaneous dumping ground.
+- Python docstrings follow the Google convention. Every function and method
+  docstring documents each parameter under `Args:` (except `self`/`cls`), the
+  returned value under `Returns:` (or yielded value under `Yields:`) and each
+  exception it raises under `Raises:`. Omit a section only when it would be
+  empty. Ruff checks the format and that an existing `Args:` section is
+  complete; it does not require the sections, so reviewers do.
 - For physical delivery and cash extensions, read `docs/physical-lifecycle-design.md`
   and `docs/physical-lifecycle-extension-guide.md`. Reuse Instrument/Side and
   booked physical delivery/lifecycle behavior through explicit composition. Keep
