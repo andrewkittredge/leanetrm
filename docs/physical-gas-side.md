@@ -524,8 +524,8 @@ planning step apart, refuses with `gas_amendment_swing_split`, as does a
 statement on a new booking or its preview. The split reads the swing source's
 first and last days only as exact year-month-day dates: any other day, such as
 `2021-02-31`, `soon` or `infinity`, is the composition's own refusal
-(`calendar_definition`), whether or not the amendment states shares, as for a
-new trade with the same terms and no statements. A kept share that admits no feasible completion,
+(`calendar_definition`), whether the amendment states shares, shares one budget
+(below) or neither, as for a new trade with the same terms and no statements. A kept share that admits no feasible completion,
 alone or with the elections it already holds, refuses with
 `gas_amendment_swing_feasibility`. A cut term whose successor's swing source runs
 past the term's last day refuses with `gas_amendment_swing_extension`, naming that day. `tickets/amend-split` describes the cut

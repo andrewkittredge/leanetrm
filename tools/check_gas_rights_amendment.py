@@ -673,8 +673,9 @@ def split_review_checks(c, t, base):
 
 def malformed_day_checks(t, base):
     """A swing source's day that is not an exact year-month-day date is the composition's own refusal. A native preview of a
-    running amendment that cuts a coupled January gets the refusal a new trade with the same terms gets, with or without
-    stated shares; the split never reads the day first, including one PostgreSQL would read, such as 'infinity'."""
+    running amendment that cuts a coupled January gets the refusal a new trade with the same terms gets, with stated shares,
+    with a shared budget (D508) or with neither; neither the split nor the budget checks read the day first, including one
+    PostgreSQL would read, such as 'infinity'."""
     booked = coupled_january(base)
     saved = t.book(booked)
     def code(body):
@@ -688,8 +689,9 @@ def malformed_day_checks(t, base):
                      'reason': 'Synthetic malformed day', 'amendmentPolicy': RUNNING, 'effectiveDay': '2021-01-16'}
         stated = {**amendment, 'keptSwingPeriod': dict(periodFrom='2021-01-01', totalMinimum='14000', totalMaximum='16500', changeCount=3),
                   'swingRights': [dict(terms['swingRights'][0], firstPeriod=dict(totalMinimum='15000', totalMaximum='16000', changeCount=7))]}
+        shared = {**amendment, 'sharedSwingPeriod': dict(periodFrom='2021-01-01')}
         assert code(terms) == ('calendar_definition', None), (key, day)
-        assert code(amendment) == code(stated) == code(terms), (key, day)
+        assert code(amendment) == code(stated) == code(shared) == code(terms), (key, day)
 
 
 def reamendment_checks(t, base, split, first_share):

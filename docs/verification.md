@@ -35,6 +35,23 @@ call to the writer still casts the days itself, which the API cannot reach.
 Its wording note on the gas contract was applied. The full `check_all.py` gas
 group, the frontend and the managed groups were not run.
 
+After master took shared swing budgets (D508, 0459), CI's gas group failed on
+this branch at `deliveryTo` `2021-02-31`. The budget check of an amendment with
+stated shares, and the restatement check of a shared period, read the physical
+sides' days before the composition. 0464 now also leaves such a day to the
+composition in `trading.gas_swing_amendment_refusal`, and the check covers a
+shared budget as well. Run on 2 December 2026 on this branch merged with master
+`b5d8a4b`, in the same container:
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 186 printed checks; the browser part was not run |
+
+An independent review found the patched function valid and unchanged for
+well-formed days. It noted that a missing (`null`) day still receives the swing
+refusal D508 selected rather than the composition's `gas_input`; that is
+unchanged.
+
 ## PPA booking settles without page-wide recalculation (local)
 
 Verified on 2 December 2026 on master `cfd2a0f5` and this change, in a Linux
