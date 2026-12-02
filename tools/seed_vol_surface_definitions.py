@@ -55,3 +55,36 @@ def publish_definition(query, manifest, product_code, code, name, *, amount='0.0
             'amount': published['shockDefault']['default']['amount'],
         },
     }
+
+
+def bind_product(query, manifest, product_code, definition_id, definition_version, *, as_of=None, effective_at=None, expected_revision=0, reason='Explicit product binding'):
+    """Records a certified per-product volatility surface binding as approver (SealMarketDefinitions, no ReadTrades)."""
+    catalog, tenant, workspace = (manifest[k] for k in ('catalogId', 'tenantId', 'workspaceId'))
+    issuer = manifest['identityIssuer']
+    product = {
+        'referenceCatalogId': manifest['referenceCatalogId'],
+        'referenceRevisionId': manifest['referenceRevisionId'],
+        'code': product_code,
+    }
+    at = as_of or manifest['frames'][0]['at']
+    day = at[:10]
+
+    def run_as(subject, sql):
+        token = query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
+                      f"'{issuer}','{subject}','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);")
+        return query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;")
+
+    def jlit(value):
+        return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
+
+    ctx = run_as('approver', f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);")
+    cmd = {
+        'requestId': str(uuid4()),
+        'product': product,
+        'expectedRevision': expected_revision,
+        'definition': {'id': definition_id, 'version': definition_version},
+        'effectiveAt': effective_at,
+        'reason': reason,
+    }
+    return json.loads(run_as('approver', f"SELECT security.record_vol_surface_binding('{catalog}','{ctx}','{at}'::timestamptz,{jlit(cmd)})::text;"))
+

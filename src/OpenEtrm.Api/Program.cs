@@ -126,7 +126,10 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.MessageText.StartsWith("vol_surface_definition",StringComparison.Ordinal)
         =>(p.SqlState=="42501"?403:p.MessageText is "vol_surface_definition_conflict"?409:422,
             p.MessageText,VolSurfaceDefinitionStore.Refusal(p.MessageText)),
-    MarketDataException m when m.Code is "curve_mark_request_conflict" or "curve_shock_default_request_conflict" or "vol_surface_shock_default_request_conflict" or "vol_surface_definition_conflict" or "risk_job_conflict" => (409,m.Code,m.Message),
+    PostgresException p when VolSurfaceBindingStore.RefusalCode(p.MessageText)
+        =>(p.SqlState=="42501"?403:p.MessageText is "vol_surface_binding_stale" or "vol_surface_binding_request_conflict"?409:422,
+            p.MessageText,VolSurfaceBindingStore.Refusal(p.MessageText)),
+    MarketDataException m when m.Code is "curve_mark_request_conflict" or "curve_shock_default_request_conflict" or "vol_surface_shock_default_request_conflict" or "vol_surface_definition_conflict" or "vol_surface_binding_stale" or "vol_surface_binding_request_conflict" or "risk_job_conflict" => (409,m.Code,m.Message),
     MarketDataException m when m.Code=="curve_mark_receipt" => (503,m.Code,m.Message),
     PostgresException p when p.MessageText.StartsWith("curve_mark_",StringComparison.Ordinal)
         =>(p.SqlState=="42501"?403:p.MessageText is "curve_mark_stale" or "curve_mark_request_conflict"?409:422,
@@ -747,6 +750,7 @@ CurveMarkEditorEndpoints.Map(api,database,Locked,Profile);
 CurveShockDefaultStore.Map(api,database,Locked,Profile,Frame);
 VolSurfaceDefinitionStore.Map(api,database,Locked,Profile);
 VolSurfaceShockDefaultStore.Map(api,database,Locked,Profile,Frame);
+VolSurfaceBindingStore.Map(api,database,Locked,Profile,Frame);
 async Task<SessionFramePlan> DiscoverFrames(NpgsqlConnection connection,PreviewSession session,CancellationToken ct,bool reuseRecordedInputs=false)
 {
     if(session.Live is not null)return new([],session.FrameCatalog);
