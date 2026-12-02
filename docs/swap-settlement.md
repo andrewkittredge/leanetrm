@@ -75,19 +75,23 @@ option lifecycle and fee engines remain outside these swap contracts.
 
 ## Implemented local capabilities
 
-S1–S6 have executable managed, persistence, HTTP, delegated-operation and browser
-consumers. This is a bounded local MVP, not production qualification.
+S1–S6 have executable managed, persistence and browser consumers. Reads also
+have HTTP and delegated-operation consumers. Determinations, cash and net
+settlement are recorded only through the reviewed
+[Lifecycle actions](#recording-through-lifecycle-actions). This is a bounded
+local MVP, not production qualification.
 
 - S1 uses `SidePaymentCash` for the same exact schedule arithmetic as existing
   pricing, without discounting. Preview retains quantity, application/fixing,
   model, numerical, currency-rounding and certified context evidence.
 - S2 persists trade-owned occurrences and immutable original/correction chains.
-  Authorized commands fence trade head, settlement version, input preview and
-  publication. Exact actor/payload retries return the prior result. Unchanged
-  periods retain occurrence identity across amendments; determined contractual
-  rewrites and changed completion sources are refused.
-- S3 records signed cash with explicit gross allocations, partial/full payment
-  and append-only reversals. Allocation and balance conservation are checked in
+  Authorized `swap.determine` commands fence trade head, settlement version,
+  input preview and publication. Exact actor/payload retries return the prior
+  result. Unchanged periods retain occurrence identity across amendments;
+  determined contractual rewrites and changed completion sources are refused.
+- S3 records signed cash through `swap.payment` and `swap.net`, with explicit
+  gross allocations, partial/full payment and append-only reversals. Allocation
+  and balance conservation are checked in
   the shared backend. Gross allocations cannot exceed their selected contributions or move across
   trades/currencies. Reversals restore the exact original allocation set.
 - S4 supplies binding-specific lifecycle valuation to trade inspection, blotter,
@@ -102,18 +106,63 @@ consumers. This is a bounded local MVP, not production qualification.
   trade/book scope. The separately selected D216 policy adds new trades and
   supported future-period amendments. Missing or unsupported selected contracts
   refuse the whole bridge rather than producing partial totals.
-- S6 extends trade inspection with occurrence/evidence tables, determination,
-  explicit correction due entry, cash/reversal entry and opening/closing P&L.
-  Backend previews bind market inputs, trade revision, settlement head and prior
-  determination. Changed context or stale submission requires recalculation.
-  Unknown write outcomes use existing operation-status recovery.
+- S6 extends trade inspection with read-only occurrence/evidence, balance and
+  cash-history tables and opening/closing P&L. **Open Lifecycle** leads to the
+  determination form, with explicit correction due entry, and the payment,
+  reversal and net forms. Backend previews bind market inputs, trade revision,
+  settlement head and prior determination. Changed context or stale submission
+  requires recalculation. Lifecycle commands return their first outcome on exact
+  replay. A determine, payment or net request that the browser retained from the
+  earlier direct routes offers only **Check earlier settlement** (the status read)
+  or, when no accepted outcome exists, dismissal; it is never retried.
 
-The host-facing `SwapSettlementOperations` adapter exposes the same preview,
-inspect, determine, cash, net preview/record, status and reconciliation operations under current
-principal/delegator/delegation checks. `swap_settlement_operator` is an opt-in,
-agent-only role; the migration creates no agent, delegation or default grant.
-The existing page assistant remains a reader. Agent arguments cannot replace the
-host's authorized frame or promote historical reads into writes.
+### Recording through Lifecycle actions
+
+Determinations, cash and same-trade net settlement are recorded only through the
+reviewed Lifecycle actions. [D401](decisions.md#d401--shared-lifecycle-ownership-and-economic-horizon-risk)
+adopted the shared Lifecycle path that owns review, authorization and
+idempotent commits. Under [D264](decisions.md), retired writers refuse
+rather than remain executable.
+
+| Action | Records | Configuration |
+| --- | --- | --- |
+| `swap.determine` | An original determination, or a correction with its explicit due instant | Swap profile for one exact trade revision, binding, membership and payment period (`POST /api/lifecycle/swaps/configure`) |
+| `swap.payment` | Single-contribution cash, or the exact reversal of an original payment | The same swap profile |
+| `swap.net` | D216 net cash, zero-net discharge or the exact reversal of an original net settlement | Same-trade net profile (`POST /api/lifecycle/swaps/net/configure`) |
+
+Each action also needs a saved action policy and `AmendTrade` to configure and
+execute it; an automatic policy also needs `RunJobs`. `swap.payment` and
+`swap.net` accept only manual or review policies.
+`swap.determine` can also be dispatched as a
+[source-derived task](automation.md#source-derived-lifecycle-tasks) or by a
+[close-triggered sweep](automation.md#close-triggered-lifecycle-sweeps-d493); its
+saved policy decides whether a person reviews it, and the swap worker's
+qualification remains a separate gate. Review and execution use
+`POST /api/lifecycle/preview` and `POST /api/lifecycle/execute`. The native
+wrappers call the same settlement arithmetic and cash producer, so the policies,
+fences and conservation checks in this document still apply.
+[Lifecycle actions](lifecycle-actions.md#explicit-configuration) records profile
+identity, source admission, acknowledgement of existing facts and receipt-first
+retries. Migrations 0261 and 0263 define `swap.determine` and `swap.payment`;
+0283 defines `swap.net`.
+
+The earlier direct writes still exist as routes and methods, but they refuse with
+`lifecycle_configuration_required` ("Configure and review the exact swap lifecycle
+action before recording settlement or cash.") and record nothing:
+
+- HTTP `POST /api/swaps/settlement/determine`, `/payment` and `/net`;
+- `SwapStore.DetermineSettlement`, `RecordSwapCash` and `RecordSwapNet`;
+- host-facing `SwapSettlementOperations.Determine`, `RecordCash` and `RecordNet`.
+
+HTTP `preview`, `inspect`, `pnl`, `net-preview` and `status` under
+`/api/swaps/settlement/` remain the read paths. The host-facing
+`SwapSettlementOperations` adapter catalogs only the inspect, preview, net preview,
+status and reconciliation reads, under current principal/delegator/delegation
+checks. `swap_settlement_operator` remains an opt-in, agent-only role, and the
+migration creates no agent, delegation or default grant. The role still holds
+`AmendTrade`, but this adapter offers no write for it to reach. The existing page
+assistant remains a reader. Agent arguments cannot replace the host's authorized
+frame.
 
 The economic bridge is:
 
@@ -136,8 +185,8 @@ per instrument is retained; book results stay partitioned by currency. First
 accepted determination enrolls the trade under the explicit policy versions.
 Inspection alone creates no obligation or silent enrollment.
 
-Single-contribution cash entry remains available. Multiple-target settlement on
-one trade uses D216 below; allocations across trades use the separate
+Single-contribution cash entry remains available through `swap.payment`.
+Multiple-target settlement on one trade uses D216 below; allocations across trades use the separate
 [D501 agreement and workflow](cross-trade-swap-netting.md). Effective-dated writes
 cannot precede a later recorded settlement command or their determination.
 Cross-trade attributions must be repaired or reversed as a group in that workspace.
@@ -157,6 +206,15 @@ interest, write-offs, disputes, configurable fees, option lifecycle, futures
 margining and physical settlement remain outside this MVP.
 
 ## Local verification
+
+**Historical record.** This section and [D216 local verification](#d216-local-verification)
+record the D215 and D216 increments. Those runs recorded determinations, cash and
+net settlement through the direct HTTP routes, delegated operations and
+trade-panel forms that now refuse with `lifecycle_configuration_required`. They
+are kept as evidence for those increments and do not verify the
+[Lifecycle path](#recording-through-lifecycle-actions). The browser workflows
+`tests/browser/swap-settlement.mjs` and `tests/browser/swap-netting.mjs` now
+drive the Lifecycle forms; no run of them is recorded here.
 
 Behavior checks exercise exact gross cash, final fixing eligibility, one-time
 booked quantity scaling, ties-to-even rounded corrections, payment conservation,
@@ -219,13 +277,18 @@ must be the exact opposite of the entire original allocation/policy set and can
 occur once; an immutable reversal restores the original gross balances, including
 zero-net discharge. History retains effective and recording knowledge separately.
 
-HTTP `net-preview` and `net` and the host-facing `PreviewNet`/`RecordNet` operations
-share these checks. Preview binds selected terms, balances, frame and versions;
-record requires its reviewed hash. Reverse previews derive exact original lines.
-The existing status operation recovers unknown outcomes using the retained
-operation identity. The trade settlement UI supports selection, explicit amounts,
-gross/net preview, record, history and reversal review. No new approval workflow
-is introduced.
+Net settlement is recorded only through the `swap.net` Lifecycle action under its
+same-trade net profile ([see above](#recording-through-lifecycle-actions)). HTTP
+`net` and the host-facing `RecordNet` refuse with `lifecycle_configuration_required`.
+HTTP `net-preview` and the host-facing `PreviewNet` remain reads under these
+checks: preview binds selected terms, balances, frame and versions. The Lifecycle
+review compares the complete proposed cash and gross lines with the selection,
+and execution requires the reviewed hash. The backend derives reversal amounts and
+every original gross line, and recognizes an already recorded complete payment
+without creating new cash ([Lifecycle actions](lifecycle-actions.md#explicit-configuration)).
+The Lifecycle page provides gross allocation entry, net review, recording and
+reversal; the trade settlement panel shows the resulting balances and cash history.
+No invoice or settlement approval workflow is added.
 
 ## Closing-context contractual P&L bridge (D216)
 
@@ -277,6 +340,9 @@ without recognizing profit again. Reporting UI explicitly selects the policy and
 can capture a certified opening snapshot before the trade was booked.
 
 ## D216 local verification
+
+**Historical record** of the D216 increment, run against the direct write paths
+that now refuse; see the note under [Local verification](#local-verification).
 
 The focused disposable swap gate passes managed allocation and contractual-change
 oracles, all six qualified observation conventions through preview/booking/reopen/
