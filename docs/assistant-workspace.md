@@ -196,7 +196,7 @@ before metadata work and between operations; the configured read bound is unchan
 | --- | --- |
 | Markets/curves | Navigation, evaluation, history, overlays, corrections, composition, save, publication and activation |
 | Reference/parties/schedules | Authorized catalogs, editors, conversion, date resolution, preview, save and publication |
-| Trading | Catalogs, positions, draft pricing/risk, booking, amendments and supported swap settlement |
+| Trading | Catalogs, positions, draft pricing/risk, booking, amendments and swap settlement reads; swap determinations, cash and net settlement are [Lifecycle actions](swap-settlement.md#recording-through-lifecycle-actions) |
 | Physical setup/operations | Gas/crude setup catalogs, validation and reviewed publication; facility quantities and explicit allocations; gas daily quantities, manual service/scheduling operations and daily cash determinations |
 | Risk | Interactive calculations, bounded statistical VaR setup, parametric and historical summaries and historical scenario drill-down, retained job directory/reports, submission and cancellation |
 | Interval/delivery data | Source/series catalogs, selected windows, corrections and supported curve/quantity previews |

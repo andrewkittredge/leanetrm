@@ -531,13 +531,13 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   value, delta, gamma, vega and theta for the Options page (D408). Governed
   surface definitions and dated absolute default volatility shocks driving D408
   option analytics are implemented locally on branch `vol-surface-definitions`
-  ([D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+  ([D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
   Increment 1 of
-  [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)).
+  [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)).
   Valuing options from the surface, surface-owned portfolio volatility shocks,
   sticky-moneyness dynamics, interpolated values for unsettled series and
   scheduled fitting remain planned increments in
-  [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)
+  [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
   ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
   Strategies on one expiry and their
   payoff are analysed and drawn (D409); strategies across expiries, futures

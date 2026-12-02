@@ -1,4 +1,4 @@
-// Pure DOM-free presentation helpers and types for D507 volatility surface definitions and absolute default shocks.
+// Pure DOM-free presentation helpers and types for D508 volatility surface definitions and absolute default shocks.
 import {friendly,publicText,referenceName} from './market-view.js';
 
 export type VolSurfaceProductRef={referenceCatalogId:string;referenceRevisionId:string;code:string;name?:string;exerciseStyle?:string};

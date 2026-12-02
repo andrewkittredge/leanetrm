@@ -1,4 +1,4 @@
--- D507 (Increment 1): versioned volatility surface definitions in market_data, published atomically with a required
+-- D508 (Increment 1): versioned volatility surface definitions in market_data, published atomically with a required
 -- absolute default volatility shock (D502 pattern) and dated shock-default revisions on the certified trading
 -- publication chain. Every post-0458 surface fit pins its exact published definition version and active shock-default
 -- revision; pre-0458 surface revisions remain immutable legacy history with null definition/default columns and zero
@@ -84,7 +84,7 @@ CREATE TABLE market_data.vol_surface_definition_requests(
  FOREIGN KEY(catalog_id,definition_id,version) REFERENCES market_data.vol_surface_definition_versions(catalog_id,definition_id,version)
 );
 
--- 2. Dated absolute default volatility shocks owned by exact published surface definition versions (D502/D507).
+-- 2. Dated absolute default volatility shocks owned by exact published surface definition versions (D502/D508).
 CREATE TABLE market_data.vol_surface_shock_defaults(
  catalog_id uuid NOT NULL REFERENCES market_data.catalogs(id),
  id uuid NOT NULL,

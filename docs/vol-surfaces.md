@@ -15,13 +15,13 @@ dynamics and skew attribution remain open. See [scenario policy](futures-options
 and [P&L explain](trading-pnl.md#current-explain-and-volatility-policy).
 
 Status: local implementation, verified as recorded in
-[verification](verification.md#volatility-surface-definitions-and-dated-absolute-default-shocks-d508-local)
+[verification](verification.md#volatility-surface-definitions-and-dated-absolute-default-shocks-d509-local)
 and [D304 verification](verification.md#volatility-surfaces-d304). This is not a
 production activation record. The base decision is [D304](decisions.md); D356 keys
 each surface to its close and adds the surface library;
-[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
 (local branch `vol-surface-definitions`, Increment 1 of
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects)) adds
+[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)) adds
 versioned surface definitions, dated absolute default volatility shocks and D408
 default-shock consumption.
 
@@ -33,7 +33,7 @@ not read it yet. Each option series is still calibrated to its own settlement an
 held under `option_implied_volatility_held_v1`, as described in
 [futures options](futures-options.md#valuation).
 
-## Surface definitions and dated default shocks (D508, local branch)
+## Surface definitions and dated default shocks (D509, local branch)
 
 **Surface definitions** live under **Reference Data → Curves → Surface definitions**
 (`market_data.vol_surface_definitions`, `vol_surface_definition_versions`,
@@ -325,7 +325,7 @@ or the code of why there is none. `priceBump` is the nominal futures bump used.
   factor bump (`ticks`, `priceSteps`, `absoluteTolerance`,
   `deltaRelativeTolerance`, `gammaRelativeTolerance`); `volatilityBump` matching
   the selected published surface definition's active `absolute` default shock
-  revision at the frame's valuation instant and captured context (D508, replacing
+  revision at the frame's valuation instant and captured context (D509, replacing
   the prior hardcoded `0.01`); and `clock`, null at a recorded close and one of
   the offered clock rules at a working snapshot. When an explicit published
   surface definition is selected, the read returns `sensitivities.offered`,
@@ -617,13 +617,13 @@ observations, not a performance qualification; see
 ## Remaining work
 
 The approved roadmap for promoting surfaces to priced market objects is recorded
-in [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects),
+in [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects),
 its [design specification](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)
 and the [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md).
 **Increment 1** (governed surface definitions, dated absolute default shocks and
 D408 default consumption) is implemented locally on branch
 `vol-surface-definitions` under
-[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
 (not yet merged or deployed). Increments 2–8 remain planned work;
 D304's view-only rule for booked option valuation and
 `option_implied_volatility_held_v1` remain the shipped behavior.

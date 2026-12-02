@@ -416,9 +416,9 @@ statement reconciliation and financial-accounting work for each.
   with fit residuals, term structure, rich/cheap heat maps and linked 3D views.
   Background fit jobs retain inputs, revisions and per-series
   delta/gamma/vega/theta. On branch `vol-surface-definitions`
-  ([D508](docs/decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+  ([D509](docs/decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
   Increment 1 of
-  [D507](docs/decisions.md#d507--volatility-surfaces-as-priced-market-objects)),
+  [D508](docs/decisions.md#d508--volatility-surfaces-as-priced-market-objects)),
   **Reference Data → Curves → Surface definitions** governs versioned surface
   definitions and dated `absolute` default volatility shocks in `market_data`
   without requiring `ReadTrades`, and D408 option analytics consume each
@@ -598,11 +598,11 @@ quanto/compo products are not. A CAD-linked index payable in USD needs explicit
 FX terms; a currency label alone selects no payoff. Governed volatility surface
 definitions and dated absolute default shocks driving D408 option analytics are
 implemented locally on branch `vol-surface-definitions`
-([D508](docs/decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch));
+([D509](docs/decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch));
 surface-backed option valuation, surface-owned portfolio volatility shocks,
 skew/smile dynamics and separate volatility, correlation and rate effects in P&L
 explain remain planned increments in
-[D507](docs/decisions.md#d507--volatility-surfaces-as-priced-market-objects).
+[D508](docs/decisions.md#d508--volatility-surfaces-as-priced-market-objects).
 See [currency scope](docs/currency-and-price-units.md),
 [volatility surfaces](docs/vol-surfaces.md) and
 [P&L scope](docs/trading-pnl.md#current-explain-and-volatility-policy).

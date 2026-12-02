@@ -1,4 +1,4 @@
-// D507 (Increment 1): versioned volatility surface definitions and dated absolute default volatility shocks.
+// D508 (Increment 1): versioned volatility surface definitions and dated absolute default volatility shocks.
 // Presentation only: all validation, solver parity, authority and bitemporal resolution live in OpenEtrm.Api and PostgreSQL.
 import {emptyGridLayout,renderDataGrid} from './data-grid.js';
 import {displayInstant,distinctChoices,friendly,publicText,referenceName} from './market-view.js';

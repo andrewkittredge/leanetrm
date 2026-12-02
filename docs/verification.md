@@ -1,10 +1,10 @@
 # Local verification and continuous integration
 
-## Volatility surface definitions and dated absolute default shocks (D508, local)
+## Volatility surface definitions and dated absolute default shocks (D509, local)
 
 Verified on 2 December 2026 on local branch `vol-surface-definitions` (branched
 from `cfd2a0f`, with migration `0459_vol_surface_definitions.sql` and decision
-[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Google Chrome. All database and browser
 scenarios ran against isolated disposable PostgreSQL clusters and synthetic

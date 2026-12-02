@@ -72,14 +72,14 @@ instead of a number of trading ticks. A job with a factor that has no single
 default is refused, naming each such factor; nothing falls back to ticks.
 Generated pilot closes keep ticks until they pin sizes across their phases. See [close sizing](risk-engine.md#curve-shock-defaults-d502).
 
-D507 records the approved design contract for
+D508 records the approved design contract for
 [volatility surfaces as priced market objects](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md):
 versioned surface definitions and dated default shocks in `market_data`, certified
 per-product bindings, attempt-fenced worker verification, parent-multiplicative
 relative shifts, smooth-model sticky-moneyness transport and same-underlying
 calendar/time bounds. Increment 1 is implemented locally on branch
 `vol-surface-definitions` under
-[D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
 (migration `0459_vol_surface_definitions.sql`): governed surface definitions and
 dated absolute default volatility shocks in `market_data` (`ReadMarketData` /
 `WriteMarketDefinitions` / `SealMarketDefinitions` without `ReadTrades`), D408
@@ -90,7 +90,7 @@ definitions share a close. Increments 2–8 remain planned work; D304's
 view-only rule for booked option valuation and
 `option_implied_volatility_held_v1` remain the shipped behavior until Increment 2
 is implemented and qualified. See
-[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects) and
+[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects) and
 [volatility surfaces](vol-surfaces.md).
 
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)

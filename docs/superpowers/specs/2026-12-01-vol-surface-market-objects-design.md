@@ -1,9 +1,9 @@
 # Volatility surfaces as priced market objects
 
-Status: **approved design (2026-12-01), recorded in [D507](../../decisions.md#d507--volatility-surfaces-as-priced-market-objects).**
+Status: **approved design (2026-12-01), recorded in [D508](../../decisions.md#d508--volatility-surfaces-as-priced-market-objects).**
 Increment 1 (surface definitions, dated absolute default shocks and D408 option
 analytics consumption) is **implemented locally on branch `vol-surface-definitions`**
-under [D508](../../decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+under [D509](../../decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
 (not yet merged or deployed). Increments 2–8 remain planned work. It extends
 D304 (surfaces are view-only), D408 (stored option
 analytics) and D502/D506 (object-owned shock defaults), and will supersede D304's

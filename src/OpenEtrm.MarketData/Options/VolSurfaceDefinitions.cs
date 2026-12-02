@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace OpenEtrm.MarketData.Options;
 
-/// <summary>Exact published volatility surface definition version that owns dated volatility shock defaults (D507).</summary>
+/// <summary>Exact published volatility surface definition version that owns dated volatility shock defaults (D508).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VolSurfaceShockOwner(Guid CatalogId, Guid DefinitionId, int Version)
 {
@@ -57,7 +57,7 @@ public sealed record VolSurfaceShockDefault(string Basis, string? Amount)
     private static MarketDataException Invalid(string message) => new("vol_surface_shock_default", message);
 }
 
-/// <summary>Draft terms of a versioned volatility surface definition (D507, Increment 1).</summary>
+/// <summary>Draft terms of a versioned volatility surface definition (D508, Increment 1).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VolSurfaceDefinitionDraft(string? Code, string? Name, string? ProductCode, string? ModelId, string? SolverPolicy);
 

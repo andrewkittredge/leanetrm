@@ -83,7 +83,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await persona('viewer');
   await check('the page is not listed for a market reader without Read trades',"document.querySelector('#nav-vol-surfaces')?.hidden===true");
 
-  // D507 Increment 1: Surface definitions live under Reference Data › Curves and require no ReadTrades.
+  // D508 Increment 1: Surface definitions live under Reference Data › Curves and require no ReadTrades.
   const surfDefTab="!!document.querySelector('#nav-vol-surface-definitions')?.offsetParent&&"+idle;
   await click('[data-area="curves"]');await wait(surfDefTab,30000);
   await click('#nav-vol-surface-definitions');await wait("!document.querySelector('#vol-surface-definitions-page').hidden&&!!document.querySelector('#vol-surface-def-list .tabulator-row')&&"+idle,30000);
