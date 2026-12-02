@@ -1,19 +1,15 @@
 import {chooseCalendars} from './side-calendars.mjs';
 import {reloadPage} from './reload-page.mjs';
-import {workspaceProbeScript} from './workspace-probe.mjs';
 import {sideSession} from './side-session.mjs';
 import {openPpaBookings} from './new-trade.mjs';
+import {ppaCaptureScript,ppaTicket} from './ppa-ticket.mjs';
 import {recalculations,within} from './recalculations.mjs';
 import {checkBookedTerms,checkReleased,checkSwapped,columnsKept,headerCutoff,releaseProbeScript,watchColumnsScript} from './booking-release.mjs';
 export async function run({command,evaluate,listen,wait,click,set,persona,check,shot,idle,fitsWidth,errors,url,fixture}){
- const nativeReady=async()=>{await wait("document.querySelector('#ppa-preview-rows [role=status]')?.textContent.includes('Complete')&&!!document.querySelector('#ppa-preview-rows .tabulator-row')");await click('#ppa-preview-rows .tabulator-row');};
+ const {nativeReady,chooseFrame,first,fill,payment,terms}=ppaTicket({evaluate,wait,click,set});
  const text=id=>`document.querySelector('#${id}').textContent`;
+ const captureFrames=()=>evaluate(ppaCaptureScript);
  const reload=async()=>{await reloadPage({command,evaluate,wait});await wait("document.querySelectorAll('.curve-button').length>0&&"+idle);};
- const captureFrames=()=>evaluate(workspaceProbeScript+`(()=>{const original=window.fetch;window.fetch=window.__workspaceProbe(original,async(input,init,original)=>{const args=[input,init];const response=await original(...args);if(String(args[0]).endsWith('/trading/workspace')&&response.ok)window.ppaShared=(await response.clone().json()).blotter.holdings;if(String(args[0]).endsWith('/ppa/frames')&&response.ok)window.ppaFrames=await response.clone().json();if(String(args[0]).endsWith('/ppa/editor')&&response.ok)window.ppaEditor=await response.clone().json();if(String(args[0]).endsWith('/ppa/validate')&&response.ok)window.ppaValidatedTerms=JSON.parse(init.body).terms;if(String(args[0]).endsWith('/ppa/preview')&&!response.ok)window.ppaRefusal=await response.clone().json();if(['book','amend','terminate','status'].some(op=>String(args[0]).endsWith('/ppa/'+op))&&response.ok){const receipt=await response.clone().json();if(receipt.tradeId)window.ppaSavedTrade=receipt.tradeId;}return response;});})()`);
- const chooseFrame=async(at,bundle=false)=>{await set('#ppa-frame',await evaluate(`window.ppaFrames.find(f=>new Date(f.at).getTime()===new Date(${JSON.stringify(at)}).getTime()&&!!f.ppaBundle===${bundle}).id`));await wait(idle);};
- const first=async id=>set('#'+id,await evaluate(`[...document.querySelector('#${id}').options].find(o=>o.value)?.value??(()=>{throw Error('Missing options for '+${JSON.stringify(id)}+'; '+document.querySelector('#error').textContent)})()`));
- const fill=async fields=>{for(const [id,value] of Object.entries(fields))await set('#'+id,value);};
- const payment=async index=>fill(Object.fromEntries(Object.entries({frequency:'monthly','payment-rule':'day_of_following_month','payment-number':'10','short-month':'reject',adjustment:'unadjusted'}).map(([k,v])=>[`ppa-component-${index}-${k}`,v])));
  async function manageSaved(){
   const id=await evaluate('window.ppaSavedTrade');
   const reference=await evaluate(`window.ppaShared.find(p=>p.tradeId===${JSON.stringify(id)}).tradeReference`);
@@ -23,17 +19,7 @@ export async function run({command,evaluate,listen,wait,click,set,persona,check,
  let firstContract=true;
  async function newContract(composition){
   if(!firstContract){await openPpaBookings({click,wait,evaluate});await chooseFrame(fixture.baseFrameAt);}firstContract=false;
- await set('#ppa-composition',composition);await set('#ppa-book','d1000000-0000-0000-0000-000000000002');await first('ppa-entity');await first('ppa-counterparty');
-  await fill({'ppa-clock':'synthetic_eastern','ppa-cadence':'60','ppa-from':'2031-11-01','ppa-to':'2031-12-01','ppa-coverage-from':'2031-11-02T00:00','ppa-coverage-to':'2031-11-03T00:00','ppa-mw':'80','ppa-unit':'test_capacity_quantity','ppa-currency':'usd','ppa-discount':'false','ppa-quantity-kind':'profile','ppa-profile-capacity':'test_capacity_quantity','ppa-profile-energy':'test_power_quantity','ppa-hours':'all','ppa-pending-actuals':'require_actuals_v1'});
-  await chooseCalendars({evaluate,set,wait},'#ppa-components','synthetic_eastern_holidays');
-  await set('#ppa-component-0-coefficient','1');await payment(0);await set('#ppa-component-1-coefficient','-1');await payment(1);
-  await fill({'ppa-component-1-price-kind':'flat','ppa-component-1-price-quantity':'test_power_quantity','ppa-component-1-multiplier':'1','ppa-component-1-price':'40'});
-  if(composition==='fixed_physical'){
-   await check('physical power keeps an explicit reference location choice without a curve override',"document.querySelector('#ppa-component-0-location').value===''&&[...document.querySelector('#ppa-component-0-location').options].some(o=>o.value==='synthetic_unmapped_power_location')&&document.querySelector('#ppa-component-0-curve').disabled&&document.querySelector('#ppa-component-0-curve').closest('label').hidden");
-   await set('#ppa-component-0-location','test_hub_a');
-  }
-  else await fill({'ppa-component-0-curve':'test_power_hourly_shaped','ppa-component-0-price-quantity':'test_power_quantity','ppa-component-0-multiplier':'1','ppa-component-0-index-multiplier':'1','ppa-component-0-adder':'1.25'});
-  await click('#ppa-preview');await nativeReady();
+  await terms(composition,()=>check('physical power keeps an explicit reference location choice without a curve override',"document.querySelector('#ppa-component-0-location').value===''&&[...document.querySelector('#ppa-component-0-location').options].some(o=>o.value==='synthetic_unmapped_power_location')&&document.querySelector('#ppa-component-0-curve').disabled&&document.querySelector('#ppa-component-0-curve').closest('label').hidden"));
  }
  await command('Runtime.enable');await command('Page.enable');await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await command('Page.navigate',{url:url+'/'});await wait("document.querySelectorAll('.curve-button').length>0&&"+idle);await persona('trader');
  await click('#profile-open');await set('#zone','America/New_York');await click('#preferences-form button[type=submit]');
