@@ -3,7 +3,7 @@
 ## Volatility surface definitions and dated absolute default shocks (D508, local)
 
 Verified on 2 December 2026 on local branch `vol-surface-definitions` (branched
-from `cfd2a0f`, with migration `0458_vol_surface_definitions.sql` and decision
+from `cfd2a0f`, with migration `0459_vol_surface_definitions.sql` and decision
 [D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Google Chrome. All database and browser
@@ -16,8 +16,8 @@ examples.
 | Standalone dependency boundaries (`python3 tools/check_standalone.py`) | Passed |
 | Managed market-data checks (`dotnet run --no-build --project tests/OpenEtrm.MarketData.Checks -c Release -- --vol-surface-definitions`) | Passed |
 | Managed API checks (`dotnet run --no-build --project tests/OpenEtrm.Api.Checks -c Release --` for `--vol-surface-definitions`, `--option-sensitivity-request`, `--option-strategy-request`, `--option-position-analytics`, `--assistant-workspace`) | All passed |
-| Repository Python unit tests (`python3 -m unittest discover -s tests`) | 236 passed (including migration identity with `0458_vol_surface_definitions.sql` and `tests/test_check_all.py`) |
-| Stock database schema (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173 combined-schema checks passed with migrations through `0458_vol_surface_definitions.sql` |
+| Repository Python unit tests (`python3 -m unittest discover -s tests`) | 236 passed (including migration identity with `0459_vol_surface_definitions.sql` and `tests/test_check_all.py`) |
+| Stock database schema (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173 combined-schema checks passed with migrations through `0459_vol_surface_definitions.sql` |
 | Native surface definitions, dated defaults, worker fencing and populated upgrade (`python3 tools/check_vol_surface_definitions.py --pg-bin /usr/lib/postgresql/19/bin`) | 44 passed: pre-0458 legacy continuity with zero fabricated definitions/defaults, `ReadMarketData`/`WriteMarketDefinitions`/`SealMarketDefinitions` without `ReadTrades`, atomic publish with required absolute default, D238 save/publish/shock-default/fit replay and conflict, D375 cutoffs and paged history, worker lease/actor fencing, unconditional `volatilityBump` checks, and `vol_surface_definition_ambiguous` refusal |
 | Native admission expiry (`python3 tools/check_vol_surface_admission_expiry.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed (3/3) |
 | Native fit authority and migration guard (`python3 tools/check_risk_fit_authority.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed (25/25) |

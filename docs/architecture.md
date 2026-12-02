@@ -80,7 +80,7 @@ relative shifts, smooth-model sticky-moneyness transport and same-underlying
 calendar/time bounds. Increment 1 is implemented locally on branch
 `vol-surface-definitions` under
 [D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
-(migration `0458_vol_surface_definitions.sql`): governed surface definitions and
+(migration `0459_vol_surface_definitions.sql`): governed surface definitions and
 dated absolute default volatility shocks in `market_data` (`ReadMarketData` /
 `WriteMarketDefinitions` / `SealMarketDefinitions` without `ReadTrades`), D408
 option analytics consuming the pinned active default shock, attempt-fenced worker

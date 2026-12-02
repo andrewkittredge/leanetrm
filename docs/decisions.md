@@ -10250,7 +10250,7 @@ fitting into Increment 2.
 Status: **implemented locally on branch `vol-surface-definitions` (2026-12-02)**;
 not yet merged or deployed. Implements Increment 1 of
 [D507](#d507--volatility-surfaces-as-priced-market-objects) via migration
-`0458_vol_surface_definitions.sql`.
+`0459_vol_surface_definitions.sql`.
 
 Decided and implemented:
 
@@ -10267,7 +10267,7 @@ Decided and implemented:
   reading published definitions and shock defaults requires `ReadMarketData`.
   None of these operations requires `ReadTrades`.
 - **Populated upgrade continuity without fabricated definitions.** Migration
-  `0458_vol_surface_definitions.sql` adds nullable
+  `0459_vol_surface_definitions.sql` adds nullable
   `(surface_definition_id, surface_definition_version, shock_default_id)` columns
   with all-null-or-all-non-null integrity to `trading.vol_surface_revisions`.
   Existing pre-0458 revisions stay intact and immutable as explicitly labeled

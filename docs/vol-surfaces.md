@@ -37,7 +37,7 @@ held under `option_implied_volatility_held_v1`, as described in
 
 **Surface definitions** live under **Reference Data → Curves → Surface definitions**
 (`market_data.vol_surface_definitions`, `vol_surface_definition_versions`,
-`vol_surface_shock_defaults`, migration `0458_vol_surface_definitions.sql`). They
+`vol_surface_shock_defaults`, migration `0459_vol_surface_definitions.sql`). They
 govern the model, solver policy and default volatility shock independently of trade
 visibility:
 
@@ -63,7 +63,7 @@ visibility:
   published definition's shock revision history render in the shared filterable
   table (`data-grid.ts`) with readable model, solver-policy and volatility-point
   labels rather than raw implementation identifiers.
-- **Populated upgrade continuity.** Migration `0458_vol_surface_definitions.sql`
+- **Populated upgrade continuity.** Migration `0459_vol_surface_definitions.sql`
   fabricates no synthetic definitions or defaults. Pre-0458 stored revisions remain
   immutable legacy history labeled explicitly as legacy on read; preview seeding
   publishes explicit synthetic demo definitions separately.
@@ -352,7 +352,7 @@ or the code of why there is none. `priceBump` is the nominal futures bump used.
 - **Identity.** A refit is compared with the latest revision of the same
   location, surface definition version, shock-default revision and stated
   selection (migrations `0341_vol_surface_sensitivities.sql` and
-  `0458_vol_surface_definitions.sql`). Recording a new dated shock default and
+  `0459_vol_surface_definitions.sql`). Recording a new dated shock default and
   recalibrating records a new revision rather than `vol_surface_nondeterministic`.
 
 These are the option model's own figures for the [Options page](futures-options.md#reads-and-entry-points).
@@ -361,7 +361,7 @@ They enter no Risk, VaR or P&L report.
 ## Stored revisions
 
 A surface is stored as an immutable, bitemporal revision (migration
-`0186_vol_surfaces.sql`; extended by `0458_vol_surface_definitions.sql`):
+`0186_vol_surfaces.sql`; extended by `0459_vol_surface_definitions.sql`):
 
 - **Business key.** The exact product version (reference catalog, reference revision
   and code, by foreign key), the settlement business date, the vol model, and
@@ -435,7 +435,7 @@ has a newer revision known at that context (`inputsRevised`); the read never ref
 A fit is a background job of kind `vol_surface_fit_v1` on the retained risk-job
 queue (`risk.jobs`), next to portfolio risk, under the same lease, attempt,
 cancellation and security-generation rules (migrations `0187_vol_surface_jobs.sql`
-and `0458_vol_surface_definitions.sql`). There is no separate queue, service or
+and `0459_vol_surface_definitions.sql`). There is no separate queue, service or
 cache.
 
 - **`POST /api/vol-surfaces/fit`** takes `{requestId, snapshotId, product, model,

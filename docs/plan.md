@@ -3164,7 +3164,7 @@ curves that have none. Remaining, each its own increment with its own checks:
    Delivery sequence:
    - **Increment 1 (implemented locally on branch `vol-surface-definitions`,
      [D508](decisions.md#d508--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
-     migration `0458_vol_surface_definitions.sql`; not yet merged or deployed):**
+     migration `0459_vol_surface_definitions.sql`; not yet merged or deployed):**
      versioned surface definitions and dated `absolute` default shocks in
      `market_data` (`ReadMarketData` / `WriteMarketDefinitions` /
      `SealMarketDefinitions` without `ReadTrades`), D408 option analytics

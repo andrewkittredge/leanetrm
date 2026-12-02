@@ -18,7 +18,7 @@ SOURCE = Path(__file__).resolve().parents[1]
 MODEL = 'smile_quadratic_log_moneyness_v1'
 CRR = 'american_futures_option_crr_v1'
 BLACK76 = 'european_futures_option_black76_v1'
-MIGRATION = '0458_vol_surface_definitions.sql'
+MIGRATION = '0459_vol_surface_definitions.sql'
 
 parser = argparse.ArgumentParser(description='Qualify volatility surface definitions, dated defaults, worker fencing and populated upgrade.')
 parser.add_argument('--pg-bin', type=Path, required=True)

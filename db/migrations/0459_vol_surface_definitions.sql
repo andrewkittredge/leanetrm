@@ -1292,4 +1292,23 @@ GRANT EXECUTE ON FUNCTION
  risk.finish_vol_surface_fit(uuid,uuid,uuid[],jsonb,text,jsonb)
  TO openetrm_risk_worker;
 
+-- Register market_data.vol_surface_definition_versions.publication_xid in the
+-- PostgreSQL 18-to-19 commit-time continuity inventory (D469).
+DO $migration$
+DECLARE
+ fn pg_proc;
+ definition text;
+ old_body text := $before$'trading.knowledge_receipts.publication_xid','trading.publications.publication_xid','trading.rec_inventory_facts.publication_xid']) THEN$before$;
+ new_body text := $after$'market_data.vol_surface_definition_versions.publication_xid','trading.knowledge_receipts.publication_xid','trading.publications.publication_xid','trading.rec_inventory_facts.publication_xid']) THEN$after$;
+BEGIN
+ SELECT * INTO STRICT fn FROM pg_proc WHERE oid='security.prepare_postgresql_upgrade(uuid,text,text)'::regprocedure;
+ IF md5(fn.prosrc)<>'71d8a1e006a33589c5eb2c25a2bf5292'
+  OR fn.prosecdef OR fn.provolatile<>'v' OR fn.proisstrict OR fn.proleakproof OR fn.proparallel<>'u'
+ THEN RAISE EXCEPTION 'vol_surface_upgrade_inventory_predecessor';END IF;
+ definition=pg_get_functiondef(fn.oid);
+ IF (length(definition)-length(replace(definition,old_body,'')))<>length(old_body)
+ THEN RAISE EXCEPTION 'vol_surface_upgrade_inventory_body';END IF;
+ EXECUTE replace(definition,old_body,new_body);
+END$migration$;
+
 COMMIT;
