@@ -77,7 +77,10 @@ explicit. Planned delivery areas include:
 - [Counterparty statements and invoices](superpowers/specs/2026-12-02-counterparty-statements-design.md)
   (P46): effective-dated settlement terms per agreement, monthly statements over
   existing native documents, numbered invoices/net statements, statement of account,
-  cash application and received-invoice matching. Gas is the proposed first consumer.
+  cash application and received-invoice matching. Gas is the first consumer.
+  Phase A (D512, pending on its branch) adds [settlement terms and the gas statement
+  read](settlement-statements.md) with a Settlements → Statements page and a terms
+  editor; documents follow.
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
@@ -3568,9 +3571,10 @@ counterparty. Records are shown in the shared filterable tables with paging;
 selecting a row opens its lineage, applications, evidence and owning operation.
 The read needs P46's `ReadSettlementStatements` with the reader permissions its
 roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
-`ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. Whichever of P46
-Phase A and S1 is implemented first adds the group and that permission as P46
-specifies them. Authority is workspace-wide.
+`ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. P46 Phase A
+(D512, pending on its branch) adds that permission and the `settlement_officer`
+role, and its screens add the Settlements group with its Statements page. S1 adds
+its read to that group. Authority is workspace-wide.
 
 Rejected. A unified cash ledger that products write to: a second copy can
 disagree with the first, and immutable records would need conversion. A derived

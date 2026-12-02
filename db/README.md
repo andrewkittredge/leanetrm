@@ -1914,3 +1914,17 @@ trade valuation and risk-worker reads retain their own authority boundaries.
 
 See the [editor contract](../docs/curve-marks-editor.md) and
 [verification](../docs/verification.md#curve-marks-editor-d453).
+
+## Migration 0465 — settlement terms and counterparty statements
+
+`desk.settlement_terms` retains an agreement's settlement terms by agreement code,
+each revision pinning the exact agreement revision it was recorded against and,
+for local-date due grouping, one exact published clock capture. Products are
+limited to physical gas, the only statement consumer. `desk.save_settlement_terms`
+records a revision under `ManageAgreements` with request receipts, head checks and
+identical-head acknowledgement; `desk.settlement_terms_directory` lists them.
+`security.read_settlement_gas_trades` supplies the statement read's candidate gas
+trades, admitted agreements and visible terms under `ReadSettlementStatements`,
+bounded to 256 trades. The migration adds the opt-in `settlement_officer` role.
+
+See [settlement statements](../docs/settlement-statements.md).

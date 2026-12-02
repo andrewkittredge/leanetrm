@@ -100,10 +100,10 @@ class CheckAllTests(unittest.TestCase):
             workloads[group] = [command for command in commands
                                 if command[0] == sys.executable and command[1].startswith('tools/')]
         previews = workloads['gas']
-        self.assertEqual(len(previews), 11)
+        self.assertEqual(len(previews), 12)
         self.assertTrue(all(command[1] == 'tools/run_preview.py' for command in previews))
         preview_flags = {
-            '--gas-basis-demo-check', '--gas-operations-check', '--gas-billing-check',
+            '--gas-basis-demo-check', '--gas-operations-check', '--gas-billing-check', '--settlement-statements-check',
             '--gas-daily-quantity-check', '--gas-amendments-check', '--gas-indexed-check',
             '--gas-in-term-check', '--gas-delivery-quantity-check', '--gas-pricing-check', '--gas-exercise-check', '--gas-charges-check', '--gas-swing-check'}
         self.assertEqual({part for command in previews for part in command if part in preview_flags},
