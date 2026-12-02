@@ -72,6 +72,16 @@ instead of a number of trading ticks. A job with a factor that has no single
 default is refused, naming each such factor; nothing falls back to ticks.
 Generated pilot closes keep ticks until they pin sizes across their phases. See [close sizing](risk-engine.md#curve-shock-defaults-d502).
 
+D507 records the approved design contract for
+[volatility surfaces as priced market objects](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md):
+versioned surface definitions and dated default shocks in `market_data`, certified
+per-product bindings, attempt-fenced worker verification, parent-multiplicative
+relative shifts, smooth-model sticky-moneyness transport and same-underlying
+calendar/time bounds. This is a design contract, not an implementation: D304's
+view-only rule, D408's fixed 0.01 bump and `option_implied_volatility_held_v1`
+remain the shipped behavior until each increment is implemented and qualified. See
+the [decision](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented).
+
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
 states: per currency, unpaid and paid commission beside gross execution P&L or
 option value, never added to them. A fee or its reversal counts from its

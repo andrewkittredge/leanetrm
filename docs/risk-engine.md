@@ -89,7 +89,11 @@ shocks, or arbitrary contract attribute changes. Separate typed volatility input
 support explicit shifts for qualified consumers including listed options, gas
 exercise rights and heat-rate calls. Listed-option portfolio price shocks hold their base calibrated
 volatility and do not resample an analytical smile. Correlation shocks and general
-surface-driven portfolio risk remain unsupported. A future valuation regime needs a typed, versioned contract and a
+surface-driven portfolio risk remain unsupported; the approved roadmap for
+surface-owned volatility shocks, defaults and sticky-moneyness dynamics is recorded
+in [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md), not yet built).
+A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be
 implemented as an arbitrary date property override.
 
@@ -289,8 +293,12 @@ curve-default table reviews and records the curves its targets are priced from
 that state none, and `tools/curve_shock_backfill.py` calls it against a preview.
 
 Saved run definitions keep their saved sizes, and the trading P&L report and option
-sensitivities keep their request-level bumps; moving those consumers is later work
-([plan](plan.md)).
+sensitivities keep their request-level bumps; moving option sensitivities and
+surface-owned volatility defaults is designed in
+[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md),
+not yet built) and moving the remaining consumers is later work
+([plan](plan.md#curve-owned-shock-defaults-d502)).
 
 Both holding detail and book summaries retain rational base/up/down values,
 shock P&L, delta and gamma. Exact wire values use decimal strings when

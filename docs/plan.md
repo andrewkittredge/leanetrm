@@ -75,9 +75,13 @@ Currency-specific yield curves and discounted USD/GBP/EUR/CAD synthetic examples
 are implemented. FX translation, cross-currency settlement, quanto/compo products
 and an AECO consumer remain open. Volatility smiles, option calibration/Greeks,
 monthly vol/correlation marking, historical covariance and PCA are implemented
-within their separate contracts. Surface-driven booked valuation, automatic smile
-resampling under curve shocks and full skew/volatility/rate/correlation P&L explain
-are not. See [currency scope](currency-and-price-units.md),
+within their separate contracts. Surface-driven booked valuation, surface-owned
+volatility shocks and defaults, smooth-model sticky-moneyness resampling and full
+skew/volatility/rate/correlation P&L explain are not yet built; the approved
+surface roadmap is recorded in
+[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
+See [currency scope](currency-and-price-units.md),
 [volatility scope](vol-surfaces.md) and [P&L scope](trading-pnl.md).
 
 ## Documentation and current delivery inventory
@@ -3140,7 +3144,7 @@ Merged (D502): a curve owns the default size of its price shock
 ([risk engine](risk-engine.md#curve-shock-defaults-d502)). Futures and forward curve
 definitions and custom curves are published with one, seeded curves receive one by
 dated revision, the risk catalog states each target's default, and the Risk view's
-presets can run with them. Implemented on the PR branch, not merged (D506):
+presets can run with them. Merged (D506):
 existing-close risk jobs can size each factor by its curves' default, refusing a
 job that has a factor without one, and one operation, used by the Risk view and
 `tools/curve_shock_backfill.py`, records first defaults in trading ticks for held
@@ -3149,11 +3153,35 @@ curves that have none. Remaining, each its own increment with its own checks:
 1. **Generated pilot closes.** Pin each factor's resolved default between the
    preflight and the report, then admit `curve_default` there too.
 
-2. **Volatility defaults.** Absolute volatility points, and relative bumps for
-   volatility only, on curves that carry volatility marks and on listed option
-   products, with a relative-volatility sensitivity axis. The option analytics'
-   fixed volatility bump is the first consumer. Portfolio volatility Greeks and
-   parallel rate risk are separate increments that would consume these defaults.
+2. **Volatility surfaces as priced market objects and volatility defaults
+   (D507, designed, not yet built).** Approved in
+   [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
+   ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
+   [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md)).
+   Delivery sequence:
+   - **Increment 1:** versioned surface definitions and dated `absolute` default
+     shocks in `market_data`, with D408 option analytics consuming the pinned
+     default shock.
+   - **Increment 2:** certified per-product surface bindings and opt-in
+     surface-backed valuation with exact `option_implied_volatility_held_v1`
+     parity, solver-policy parity and `inputsRevised` staleness refusal.
+   - **Increment 4:** parallel `absolute` and `relative` surface shocks
+     (`relative_annualized_volatility_parent_multiplicative_v1`), portfolio `vega`
+     and `relativeVega`, D408 `relative` defaults and `PriceSteps` refresh under
+     volatility layers.
+   - **Scheduled close-triggered fitting:** close-sweep fitting per session and
+     enrolled product/definition (D493 pattern) before books adopt surface-backed
+     valuation by default.
+   - **Increment 3:** smooth-model sticky moneyness (`sticky_moneyness_model_v1`),
+     wing rule and dynamics-named Greeks.
+   - **Increments 5–8:** model-parameter and per-slice vegas; SVI with discrete
+     and continuous butterfly checks and same-underlying calendar checks;
+     over-the-counter coordinates with same-underlying time interpolation; and
+     curve volatility marks plus explicit structured-transaction extrinsic
+     bindings (gas exercise/swing, heat-rate calls, storage and toll extrinsic)
+     sharing `PricingInputs.Volatility` so structured extrinsic positions and
+     listed-option hedges reprice together under one surface shock.
+   Parallel rate risk remains a separate increment.
 3. **Other consumers.** Saved risk run definitions, the trading P&L report's
    opening Greeks and the joint-risk editor's derivative axes keep request-level
    sizes until they read defaults explicitly.

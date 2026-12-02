@@ -10154,3 +10154,89 @@ command at a time from the browser: the rule of which curves to record belongs t
 the server, and a partial loop leaves no single outcome. Backfilling defaults in a
 migration: a default is a dated fact with an author, a reason and a knowledge
 time, and a migration would invent all three.
+
+## D507 — Volatility surfaces as priced market objects (approved design, not yet implemented)
+
+Approved design contract, decided by the owner on 2026-12-01. See the
+[design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md) and the
+[Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md).
+Nothing in this record is implemented or qualified: D304's view-only rule, D408's
+fixed 0.01 volatility bump and `option_implied_volatility_held_v1` remain the
+shipped behavior until each increment is implemented and qualified with its own
+decision, checks and pull request.
+
+A volatility surface becomes a versioned market object for one exact futures option
+product at one close, in the same sense as a price curve:
+
+- **Valuation boundary.** Instruments remain unaware of surface construction,
+  models and shocks, reading volatility through `PricingInputs.Volatility`. Every
+  listed call and put with a settlement is its own anchor priced at its own
+  settlement-implied volatility; the node for off-anchor coordinates is the
+  out-of-the-money anchor (`Put` for K < F, `Call` for K ≥ F, matching `OtmRight`,
+  with no averaging at K = F and no ITM substitution when the OTM right failed to
+  solve).
+- **Surface definitions and dated shock defaults.** Surface definitions live in
+  `market_data` (`ReadMarketData` to read published versions,
+  `WriteMarketDefinitions` for drafts, `SealMarketDefinitions` to publish and
+  record default-shock revisions, with no `ReadTrades`). Publishing a version
+  requires its first default shock atomically; subsequent changes are dated
+  revisions in `market_data.vol_surface_shock_defaults` (D502 pattern) rather than
+  new definition versions. Settings enter only with their consumer: Increment 1
+  introduces `model`, `solverPolicy` and `absolute` default shocks and switches
+  D408 option analytics from the hardcoded 0.01 to that pinned default.
+  Pre-definition stored surfaces remain immutable legacy history; migrations
+  fabricate no definitions or defaults.
+- **Per-product binding and worker fencing.** Each product resolves its surface
+  definition through a certified, revisioned per-product binding in `market_data`
+  (`SealMarketDefinitions` / `ReadMarketData`, pinning an exact immutable
+  `(definition_id, definition_version)`). Valuation policies select the volatility
+  source convention explicitly rather than repeating a per-product map. Because
+  `openetrm_risk_worker` executes both `vol_surface_fit_v1` jobs and portfolio
+  risk jobs, admission pins exact definition, shock-default, binding and surface
+  revision identities and the worker verifies them through attempt-fenced SQL
+  readers under current actor authority and a live lease (rather than inheriting
+  `curve_shock_default_authority`'s blanket worker denial).
+- **Shocks, dynamics and commodity arbitrage boundaries.** Parallel relative
+  volatility shocks use `relative_annualized_volatility_parent_multiplicative_v1`
+  (exact in `SignedRatio`, rounded once half-even to 30 places at
+  `LatticeDecimal`); `vega` and `relativeVega` remain separate measures with
+  distinct `ScenarioFactorUnit`s. `RiskEngine.WithLayer` re-resolves declared
+  price steps when volatility shifts are applied. Sticky moneyness
+  (`sticky_moneyness_model_v1`) transports along the smooth fitted model `σ̂`
+  (`σ′ = σ_base + σ̂(k′) − σ̂(k)`, scaling to
+  `(σ_base + σ̂(k′) − σ̂(k)) · (1 + h)` under a combined relative shock) so
+  half/nominal/double finite-difference gamma does not diverge on `C⁰` node
+  corners; P&L explain uses fixed-moneyness volatility changes under sticky
+  moneyness to avoid double-counting skew. Calendar arbitrage checks and time
+  interpolation apply strictly between slices sharing one underlying futures
+  contract, never across seasonal delivery months; arbitrage checks require an
+  explicit `report` or `refuse` choice on the definition.
+- **Delivery sequence.** Increment 1 (definitions, absolute defaults and D408
+  analytics) → Increment 2 (per-product binding and opt-in surface-backed
+  valuation with exact `option_implied_volatility_held_v1` parity, solver-policy
+  parity and `inputsRevised` staleness refusal) → Increment 4 (parallel absolute
+  and relative surface shocks, portfolio vega/relative vega, D408 relative default
+  and `PriceSteps` refresh) → scheduled close-triggered fitting (reusing the D493
+  close-sweep pattern before books adopt surface-backed valuation by default) →
+  Increment 3 (sticky moneyness) → Increment 5 (model-parameter and per-slice
+  vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC coordinates
+  and same-underlying time interpolation) → Increment 8 (curve volatility marks
+  and explicit structured-transaction extrinsic bindings—gas exercise/swing,
+  heat-rate calls, storage and toll extrinsic—sharing `PricingInputs.Volatility`
+  so structured extrinsic positions and listed-option hedges reprice together
+  under one surface shock; inter-month correlations and mean-reversion parameters
+  remain separate explicit inputs).
+
+Rejected. Baking the default shock into the immutable surface definition version
+(changing a bump would break definition identity for consumers, matching D502's
+rejection). Feeding piecewise-linear residual or total-variance `C⁰` corners at
+nodes into finite-difference sticky-moneyness gamma (central gamma diverges as
+`O(1/h)` and fails half/nominal/double stability). Checking calendar arbitrage or
+interpolating total variance in time across slices with different underlying
+futures delivery months. Repeating a per-product definition map on every valuation
+policy instead of using a certified per-product binding. Adding unused
+interpolation or arbitrage settings before their consumers exist, or backfilling
+authored definitions and defaults in a migration. Skipping Increment 2's
+valuation parity gate before dynamics or portfolio shocks, or bundling scheduled
+fitting into Increment 2.
+

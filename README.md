@@ -586,9 +586,13 @@ contracts and independent examples; see [NGL coverage](docs/parcel-cargo-account
 **FX-linked products and fuller P&L attribution:** currency-specific yield curves
 are implemented, but FX translation, cross-currency commodity settlement and
 quanto/compo products are not. A CAD-linked index payable in USD needs explicit
-FX terms; a currency label alone selects no payoff. Skew/smile dynamics and
-separate volatility, correlation and rate effects in P&L explain remain open.
-See [currency scope](docs/currency-and-price-units.md) and
+FX terms; a currency label alone selects no payoff. Surface-backed option
+valuation, surface-owned volatility shocks and defaults, skew/smile dynamics and
+separate volatility, correlation and rate effects in P&L explain remain open
+(approved surface design in
+[D507](docs/decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented),
+not yet built). See [currency scope](docs/currency-and-price-units.md),
+[volatility surfaces](docs/vol-surfaces.md) and
 [P&L scope](docs/trading-pnl.md#current-explain-and-volatility-policy).
 
 **Cross-margining remains planned in separate bilateral and cleared phases.**

@@ -403,10 +403,14 @@ units and any explicitly selected per-point display conversion.
 
 The stored analytical surface is currently not an option-pricing source. A later
 executable surface provider must bind it explicitly through the same input
-contract before a “surface shock” can affect PV. Recalibration from shocked market
-quotes is another explicit dependency path with its own cost and failure policy;
-it must not silently replace held-IV risk. Neither path requires an option branch
-in the risk engine.
+contract before a “surface shock” can affect PV; the approved design for
+surface-backed valuation, parent-multiplicative relative volatility shifts and
+smooth-model sticky-moneyness transport is recorded in
+[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md),
+not yet built). Recalibration from shocked market quotes is another explicit
+dependency path with its own cost and failure policy; it must not silently replace
+held-IV risk. Neither path requires an option branch in the risk engine.
 
 ## 8. Theta and event crossings
 

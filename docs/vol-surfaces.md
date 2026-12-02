@@ -504,23 +504,42 @@ observations, not a performance qualification; see
 
 ## Remaining work
 
-- **Valuing options from the surface.** No interpolated value for an unsettled
-  series, and no change to option valuation, Risk or close.
-- **Broader volatility risk.** Explicit joint scenarios can shift supported
-  declared volatility inputs, including listed-option implied volatilities.
-  Ordinary price shocks hold those volatilities. Stored vega on the Options page
-  does not establish a general portfolio vega report, volatility-history VaR or
-  separate volatility/skew P&L attribution; these remain open. Surface-driven
-  smile resampling is also unimplemented.
-- **Scheduled fitting** after each close: a fit triggered by a close being recorded,
-  for an explicitly configured, versioned list of products and model per session,
-  run as a named service principal. A session with nothing configured fits nothing.
+The approved roadmap for promoting surfaces to priced market objects is recorded
+in [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented),
+its [design specification](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)
+and the [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md).
+None of those increments is implemented yet; D304's view-only rule, D408's fixed
+0.01 volatility bump and `option_implied_volatility_held_v1` remain the shipped
+behavior.
+
+- **Surface definitions and absolute default shocks (Increment 1, designed).**
+  Versioned surface definitions and dated default shocks in `market_data`, with
+  D408 option analytics consuming the definition's pinned absolute default shock.
+- **Valuing options from the surface (Increment 2, designed).** Certified
+  per-product bindings, opt-in surface-backed valuation with exact
+  `option_implied_volatility_held_v1` parity, solver-policy parity and staleness
+  refusal; no interpolated value for an unsettled series yet, and no change to
+  option valuation, Risk or close today.
+- **Broader volatility risk (Increments 4, 3 and 5, designed).** Explicit joint
+  scenarios can shift supported declared volatility inputs, including
+  listed-option implied volatilities. Ordinary price shocks hold those
+  volatilities. Stored vega on the Options page does not establish a general
+  portfolio vega report, relative vega, sticky-moneyness dynamics, model-parameter
+  vegas, volatility-history VaR or separate volatility/skew P&L attribution; these
+  remain open.
+- **Scheduled fitting (designed, after Increment 4)** after each close: a fit
+  triggered by a close being recorded, for an explicitly configured, versioned
+  list of products and surface definitions per session, run as a named service
+  principal (reusing the D493 close-sweep pattern). A session with nothing
+  configured fits nothing.
 - **Reusing a surface at another close.** Not supported: carrying a smile to another
   day or session needs an explicit sticky-strike or sticky-moneyness policy and
   time decay, and rich/cheap against another day's smile measures the market's move,
   not mispricing.
-- **Heavier vol models**, such as SABR, local or stochastic volatility, vol dynamics
-  and arbitrage-free fitting across expiries.
+- **Heavier vol models and off-anchor coordinates (Increments 6–7, designed)**,
+  such as SVI with discrete/continuous butterfly and same-underlying calendar
+  checks, unlisted strike/expiry interpolation, and later SABR, local or
+  stochastic volatility.
 - **Agent fit access.** Agents cannot submit fits, and the assistant does not read
   the page.
 - **Settlement ingestion.** Option settlements remain synthetic example rows.

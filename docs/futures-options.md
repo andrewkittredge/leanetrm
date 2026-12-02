@@ -529,8 +529,12 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   rich/cheap and their graphics, are shipped for viewing as
   [volatility surfaces](vol-surfaces.md) (D304), and each fit stores its series'
   value, delta, gamma, vega and theta for the Options page (D408). Valuing
-  options from the surface, interpolated values for unsettled series, volatility
-  in Risk and scheduled fitting remain. Strategies on one expiry and their
+  options from the surface, surface-owned volatility shocks and defaults,
+  sticky-moneyness dynamics, interpolated values for unsettled series and
+  scheduled fitting are designed in
+  [D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
+  ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md))
+  and not yet built. Strategies on one expiry and their
   payoff are analysed and drawn (D409); strategies across expiries, futures
   legs, saved strategies and booking a strategy in one action remain. The shared valuation layer
   supports held calibrated-series IV and weighted-node shocks with explicit

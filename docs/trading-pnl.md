@@ -17,8 +17,12 @@ close can have a new calibration, so volatility movement can affect actual
 close-to-close P&L without being separately explained. Dedicated volatility
 shifts for supported declared inputs, including listed options, gas rights and
 heat-rate calls, are explicit scenarios, not automatic smile movement. Their
-existence does not supply general portfolio
-volatility/skew attribution. See [listed options](futures-options.md),
+existence does not supply general portfolio volatility/skew attribution. The
+approved roadmap for surface-backed valuation, sticky-moneyness dynamics and
+fixed-strike versus fixed-moneyness volatility attribution is recorded in
+[D507](decisions.md#d507--volatility-surfaces-as-priced-market-objects-approved-design-not-yet-implemented)
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md),
+not yet built). See [listed options](futures-options.md),
 [surfaces](vol-surfaces.md) and [heat-rate marks](heat-rate-call-option.md#marks).
 
 ## Physical gas and accounting boundaries
