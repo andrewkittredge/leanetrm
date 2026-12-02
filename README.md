@@ -831,6 +831,9 @@ docker build -f deploy/preview.Dockerfile -t leanetrm-preview .
 docker run --rm -it -p 127.0.0.1:8080:8081 leanetrm-preview
 ```
 
+To develop in VS Code with the toolchains and PostgreSQL in a container, use the
+[development container](docs/dev-container.md).
+
 Add `--with-regional-seed` for [regional currency examples](docs/regional-seed.md):
 NYC and UK closes plus working GBP, EUR and CAD swaps with independent discount
 curves. The preset uses explicitly synthetic 2020 history and preserves the
