@@ -638,13 +638,14 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     check('a library read names a known model', c.call('vol-surfaces/library', {'context': {'snapshotId': at_west['id'], 'convention': OPTION, 'knowledgeMode': 'current'},
                                                                               'model': 'smile_unknown_v1', 'offset': 0}, expected=422)['code'] == 'vol_model_unknown')
     # A recording names a close only with inputs the close pins: a working fit cannot be attributed to a close at its instant.
-    on_shock_rev1 = query(
-        f"SELECT id FROM market_data.vol_surface_shock_defaults WHERE(catalog_id,definition_id,definition_version,revision)=('{catalog}','{published_defs[PRODUCT]['id']}',1,1);")
+    on_shock_rev1, on_shock_amount = query(
+        f"SELECT id, trim_scale(amount)::text FROM market_data.vol_surface_shock_defaults WHERE(catalog_id,definition_id,definition_version,revision)=('{catalog}','{published_defs[PRODUCT]['id']}',1,1);").split('|')
     def attributed(inputs):
         located = json.dumps({'referenceCatalogId': manifest['referenceCatalogId'], 'referenceRevisionId': manifest['referenceRevisionId'], 'code': PRODUCT})
         pinned = 'ARRAY[' + ','.join(f"'{o}'" for o in inputs) + ']::uuid[]'
+        payload = json.dumps({'synthetic': 'attribution', 'sensitivities': {'volatilityBump': on_shock_amount}})
         return query(f"BEGIN;DO $check$ BEGIN PERFORM trading.record_vol_surface_revision('{catalog}','{trader}','{uuid4()}','{located}'::jsonb,'{DAY}','{MODEL}',"
-                     f"'{SOLVER_POLICY}','{uuid4()}','{west}','{frame['at']}',{pinned},'{{\"synthetic\":\"attribution\",\"sensitivities\":{{}}}}'::jsonb,'{'0' * 64}',"
+                     f"'{SOLVER_POLICY}','{uuid4()}','{west}','{frame['at']}',{pinned},'{payload}'::jsonb,'{'0' * 64}',"
                      f"'{published_defs[PRODUCT]['id']}',1,'{on_shock_rev1}');"
                      "RAISE EXCEPTION 'recorded';EXCEPTION WHEN SQLSTATE 'P0001' THEN PERFORM set_config('check.outcome',SQLERRM,true);END $check$;"
                      "SELECT current_setting('check.outcome');ROLLBACK;").splitlines()[-1]
