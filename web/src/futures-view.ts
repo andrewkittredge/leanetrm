@@ -18,7 +18,7 @@ import {readGasStorageView} from './gas-storage-view.js';
 import type {ProductTickets,TicketProduct} from './product-tickets.js';
 import {readBookedPpaView,readPpaView} from './ppa-trade-view.js';
 import {openPositionWindow,type PositionWindowSelection} from './position-window-selection.js';
-import {bookSelected,followBookedFacts,readPositionFacts,readPositionFactsPage,appendPositionFacts,requirePricedFacts,type BookedFacts,type PositionFact,type PositionFacts} from './position-facts.js';
+import {followBookedFacts,readPositionFacts,readPositionFactsPage,appendPositionFacts,requirePricedFacts,type BookedFacts,type PositionFact,type PositionFacts} from './position-facts.js';
 import {amountText,prepareAmountDisplay} from './amount-display.js';
 import {type PartyCatalog,type Trader} from './trade-annotations.js';
 import {setupSwapEditor,readSwapView} from './swap-editor.js';
@@ -176,9 +176,9 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   let loading:Loading|undefined;
   // The durable receipt of a booking the read under way follows (D509): its booked facts are drawn, its row among them, before their
   // values, even over a grid already on screen, and the totals kept from the previous read say which knowledge cutoff they are for.
-  type BookedReceipt={tradeId:string;revision:number;bookId:string;reference:string|null;bindingIds:string[]};
-  // How the read following a booking found its trade: in its facts, past the pages it reads, absent, or in a book the view leaves out.
-  let booked:BookedReceipt|undefined,bookedFacts:Promise<BookedFacts|{state:'outside'}|undefined>|undefined;
+  type BookedReceipt={tradeId:string;revision:number;reference:string|null;bindingIds:string[]};
+  // How the read following a booking found its trade: in its facts, past the pages it reads, or absent from the selection.
+  let booked:BookedReceipt|undefined,bookedFacts:Promise<BookedFacts|undefined>|undefined;
   // The pages of booked facts a booking is followed through, its first included, before the page is given back without its row.
   const followedPages=3;
   const factsPreview=document.createElement('div');factsPreview.id='blotter-facts-preview';factsPreview.hidden=true;
@@ -1531,8 +1531,6 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
         if(directory.kind!=='directory'||Object.hasOwn(directory,'contracts')||!directory.context?.contextId||!Array.isArray(directory.books)||
           source.context&&directory.context.contextId!==source.context.contextId)throw Error('The trading directory returned an inconsistent context. Refresh the Blotter.');
         catalog=directory;viewControls();
-        // A booking is followed into the books the view selects; one outside them is said so, and the read goes on as any other (D509).
-        if(follow&&!bookSelected(directory.books,follow.bookId,selectedView)){bookedFacts=Promise.resolve({state:'outside'});follow=undefined;}
         if(follow){booked={...follow};markKept();}
         let found:BookedFacts|undefined;
         // The count of booked positions is read beside the valuation, which waits for it only to check the bindings it values.
@@ -2015,12 +2013,11 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     const named=receipt.bindingIds.length===1?rows.find(p=>p.bindingId===receipt.bindingIds[0]):undefined,target=named??(rows.length===1?rows[0]:undefined);
     // Details of an earlier revision of the trade, or of its ticket, show what the booking has replaced.
     if(!target&&shown?.kind==='position'&&shown.tradeId===receipt.tradeId)deskPanel.reset();
-    if(found.state==='outside'){options.notice(`${saved} Its book is not among the books this view selects, so the Blotter does not show it.`);return;}
-    if(found.state==='beyond'){options.notice(`${saved} It is not yet in this view's rows: it appears once the Blotter's values are read.`);return;}
-    const notShown=`${saved} This Blotter read does not show it. The books or portfolios selected may leave out its book.`;
-    if(found.state==='absent'){options.notice(notShown);return;}
+    // The page cannot tell whether a trade it has not found is in the books the view selects: the read of its values says.
+    const notFound=`${saved} It is not among the rows read so far. If it is in this view's selected books, it appears when the Blotter's values are read.`;
+    if(found.state!=='shown'){options.notice(notFound);return;}
     if(view.mode!=='trades'){options.notice(`${saved} Its terms open from the Individual trades view.`);return;}
-    if(!rows.length){options.notice(notShown);return;}
+    if(!rows.length){options.notice(notFound);return;}
     if(!target){options.notice(`${saved} It holds ${rows.length} positions: choose one among its booked rows to open its terms.`);return;}
     const note=revisionNote(target.tradeReference,receipt.revision,target.revision);
     if(await deskPanel.openBooked(target,'terms')){markKept();markBookedRows();if(note)options.notice(note);}

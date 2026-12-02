@@ -1,11 +1,12 @@
 import {bookingSession,checkSwapped,headerCutoff,noPendingDetails} from './booking-release.mjs';
 
-// Where a booking's trade is followed (D509): not past the Blotter left mid-valuation, nor into a pivot's rows or a book the view leaves
-// out, and through a bounded number of pages of booked facts.
+// Where a booking's trade is followed (D509): not past the Blotter left mid-valuation, nor into a pivot's rows, and through three pages
+// of booked facts at most, whatever books the view selects.
 export async function run(a){
  const {evaluate,wait,check,click,set,idle}=a;
  const {book,settle,since,notBusy}=await bookingSession(a);
  const notice=text=>`document.querySelector('#notice').textContent.includes(${JSON.stringify(text)})`;
+ const notRead="It is not among the rows read so far. If it is in this view's selected books, it appears when the Blotter's values are read.";
  const valued=id=>`window.ppaShared.some(h=>h.tradeId===${JSON.stringify(id)})`;
 
  // Left and opened again while its values are held: the Blotter is read afresh, and the values arriving late replace nothing.
@@ -30,13 +31,14 @@ export async function run(a){
  await check('the pivot\'s new totals replace the labelled ones',"document.querySelector('#desk-stale-note').hidden&&document.querySelector('#futures-page').dataset.pricingState==='complete'");
  await set('#blotter-mode','trades');await click('#blotter-apply');await wait("document.querySelector('#blotter-table-title').textContent.startsWith('Positions')&&"+idle);
 
- // A trade booked into a book the view leaves out is not followed: the page is given back saying why, without paging the facts.
+ // A trade booked into a book the view leaves out is looked for no further than three pages of facts: the page is given back saying it is
+ // saved, is not among the rows read, and appears with the values if the view's books hold it.
  await click('#blotter-scope>summary');await click('#blotter-books-picker>summary');
  const other=await evaluate("[...document.querySelectorAll('#blotter-books-picker input[type=checkbox]')].map(n=>n.value).find(v=>v!=='d1000000-0000-0000-0000-000000000002')");
  await click(`#blotter-books-picker input[type=checkbox][value="${other}"]`);await click('#blotter-scope-apply');await wait(idle);
  await book('Synthetic follow booking H',{hold:false});
- await check('a booking into a book the view leaves out is said so, and its trade is not followed through the facts',
-  `${notice('Its book is not among the books this view selects')}&&!document.querySelector('#blotter-facts-preview tr[data-booked]')&&${since('trading/positions')}<=1`,
+ await check('a booking into a book the view leaves out is looked for in three pages of facts at most, and the page says it is saved and not among the rows read',
+  `${notice(notRead)}&&!document.querySelector('#blotter-facts-preview tr[data-booked]')&&${since('trading/positions')}<=3`,
   "({notice:document.querySelector('#notice').textContent,positions:window.__releaseRequests.slice(window.__submittedAt)})");
  await wait(idle,60000);
  await click('#blotter-scope>summary');await click('#blotter-books-picker>summary');await click(`#blotter-books-picker input[type=checkbox][value="${other}"]`);await click('#blotter-scope-apply');await wait(idle);
@@ -45,8 +47,8 @@ export async function run(a){
  const bindings=await evaluate("parseInt(document.querySelector('#futures-summary').textContent)");
  await evaluate(`window.__factsPage=${Math.max(1,Math.floor(bindings/4))}`);
  await book('Synthetic follow booking I',{hold:false});
- await check('a booked trade past three pages of facts is not followed further: the page is given back saying it appears with the values',
-  `${notice("It is not yet in this view's rows")}&&!document.querySelector('#blotter-facts-preview tr[data-booked]')&&${since('trading/positions')}===3`,
+ await check('a booked trade past three pages of facts is not followed further: the page is given back saying it is saved and not among the rows read',
+  `${notice(notRead)}&&!document.querySelector('#blotter-facts-preview tr[data-booked]')&&${since('trading/positions')}===3`,
   "({notice:document.querySelector('#notice').textContent,positions:window.__releaseRequests.slice(window.__submittedAt)})");
  await wait(idle,60000);
  await evaluate(`window.__factsPage=${Math.ceil((bindings+2)/3)}`);

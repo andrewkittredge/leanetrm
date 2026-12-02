@@ -57,15 +57,6 @@ export function appendPositionFacts(current:PositionFacts,value:unknown,limit:nu
  return{...current,positions,nextOffset:next.nextOffset};
 }
 
-/**
- * Whether a view's book scope selects a book, as the backend's book scope does: no books chosen selects every book, no portfolios every
- * portfolio, and a book must pass both. A book the directory does not list for this reader is not selected.
- */
-export function bookSelected(books:readonly {id:string;portfolio_id:string}[],bookId:string,scope:{bookIds:readonly string[];portfolioIds:readonly string[]}){
- const book=books.find(b=>b.id===bookId);
- return !!book&&(!scope.bookIds.length||scope.bookIds.includes(book.id))&&(!scope.portfolioIds.length||scope.portfolioIds.includes(book.portfolio_id));
-}
-
 /** How a read that follows a booking found the booked trade in its facts (D509). */
 export type BookedFacts={state:'shown'|'beyond'|'absent';facts:PositionFacts};
 /**

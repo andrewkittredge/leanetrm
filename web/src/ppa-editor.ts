@@ -18,18 +18,18 @@ import {refusalParts} from './request-refusal.js';
 
 type Api=<T>(path:string,body?:unknown,signal?:AbortSignal)=>Promise<T>;
 type Options={api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;actor:()=>string;can:(permission:string)=>boolean;historical:()=>boolean;onBooked?:(receipt:PpaReceipt)=>Promise<boolean>};
-/** A durable PPA write: the trade it saved, that trade's revision and book, its reference, and the bindings the revision holds. */
-export type PpaReceipt={tradeId:string;revision:number;bookId:string;reference:string|null;bindingIds:string[]};
-type Reply={tradeId?:unknown;revision?:unknown;bookId?:unknown;tradeReference?:unknown;bindings?:unknown};
-// Only a reply naming the trade, its revision, its book and the revision's bindings is a durable receipt; any other keeps the retained
-// request for its status check.
+/** A durable PPA write: the trade it saved, that trade's revision, its reference, and the bindings the revision holds. */
+export type PpaReceipt={tradeId:string;revision:number;reference:string|null;bindingIds:string[]};
+type Reply={tradeId?:unknown;revision?:unknown;tradeReference?:unknown;bindings?:unknown};
+// Only a reply naming the trade, its revision and the revision's bindings is a durable receipt; any other keeps the retained request
+// for its status check.
 function durableReceipt(value:Reply|null|undefined):PpaReceipt{
  const bindings=Array.isArray(value?.bindings)?(value.bindings as {bindingId?:unknown}[]).map(b=>b?.bindingId):undefined;
  if(typeof value?.tradeId!=='string'||!value.tradeId||typeof value.revision!=='number'||!Number.isInteger(value.revision)||value.revision<1||
-  typeof value.bookId!=='string'||!value.bookId||(value.tradeReference!==null&&typeof value.tradeReference!=='string')||
+  (value.tradeReference!==null&&typeof value.tradeReference!=='string')||
   !bindings||bindings.some(id=>typeof id!=='string'||!id))
   throw Object.assign(Error('We could not confirm the saved trade. Check its status before booking again.'),{code:'response_unknown'});
- return {tradeId:value.tradeId,revision:value.revision,bookId:value.bookId,reference:value.tradeReference??null,bindingIds:bindings as string[]};
+ return {tradeId:value.tradeId,revision:value.revision,reference:value.tradeReference??null,bindingIds:bindings as string[]};
 }
 export function setupPpa(options:Options){
  const root=document.getElementById('ppa-page')!;

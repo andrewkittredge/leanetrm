@@ -128,7 +128,7 @@ const terminate="(async()=>{await inspectTrade();await click('ppa-terminate-open
 test('a saved PPA the Blotter takes over reads no catalog or inspection, and its directory reads a fresh catalog first',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
   await evaluate("window.takeOver=true");await evaluate(terminate);
-  assert.deepEqual(await evaluate("({paths:calls.map(c=>c.path),receipts,errors})"),{paths:['ppa/terminate'],receipts:[{tradeId:'trade-a',revision:2,bookId:'book-a',reference:'TR-A',bindingIds:['binding-a']}],errors:[]});
+  assert.deepEqual(await evaluate("({paths:calls.map(c=>c.path),receipts,errors})"),{paths:['ppa/terminate'],receipts:[{tradeId:'trade-a',revision:2,reference:'TR-A',bindingIds:['binding-a']}],errors:[]});
   await evaluate("window.catalog.knownAt='2031-11-01T00:05:00Z';calls.length=0;click('ppa-list')");
   const listed=await evaluate("({paths:calls.map(c=>c.path).filter(p=>p.startsWith('ppa/')),knownAt:calls.find(c=>c.path==='ppa/directory')?.body.knownAt})");
   assert.deepEqual(listed.paths,['ppa/catalog','ppa/directory']);
@@ -159,13 +159,6 @@ test('a saved PPA\'s stale page reads nothing at its old cutoff when it changes 
  });
 });
 
-test('a PPA write whose reply names no book is not a receipt: the request stays for its status check',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async evaluate=>{
-  await evaluate("window.takeOver=true;window.receipt={tradeId:'trade-a',revision:2,tradeReference:'TR-A',bindings:[{bindingId:'binding-a'}]}");await evaluate(terminate);
-  assert.deepEqual(await evaluate("({receipts,pending:!document.querySelector('#ppa-pending').hidden})"),{receipts:[],pending:true});
- });
-});
-
 test('a cutoff the person chose before a PPA is saved stays: the saved trade is left out of a read at it',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
   // The double states every local time twice, so the person chooses its offset too.
@@ -180,7 +173,7 @@ test('a cutoff the person chose before a PPA is saved stays: the saved trade is 
 
 test('a PPA write whose reply names no revision is not a receipt: the request stays for its status check',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
-  await evaluate("window.takeOver=true;window.receipt={tradeId:'trade-a',bookId:'book-a',tradeReference:'TR-A',bindings:[{bindingId:'binding-a'}]}");await evaluate(terminate);
+  await evaluate("window.takeOver=true;window.receipt={tradeId:'trade-a',tradeReference:'TR-A',bindings:[{bindingId:'binding-a'}]}");await evaluate(terminate);
   assert.deepEqual(await evaluate("({receipts,pending:!document.querySelector('#ppa-pending').hidden,status:!document.querySelector('#ppa-status').disabled,unconfirmed:errors.some(e=>e.includes('could not confirm'))})"),
    {receipts:[],pending:true,status:true,unconfirmed:true});
  });

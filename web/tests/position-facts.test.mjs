@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bookSelected,followBookedFacts,readPositionFacts,readPositionFactsPage,requirePricedFacts} from '../dist/position-facts.js';
+import {followBookedFacts,readPositionFacts,readPositionFactsPage,requirePricedFacts} from '../dist/position-facts.js';
 
 const context={contextId:'synthetic-context-1',effectiveOn:'2031-11-01',knownAt:'2031-11-01T12:00:00Z'};
 const fact=(bindingId,revision=1)=>({tradeId:'synthetic-trade',bindingId,revision,tradeReference:'Synthetic trade',bookId:'synthetic-book',book:'Synthetic book',
@@ -96,12 +96,4 @@ test('a selection that ends without the booked trade says so, keeping the first 
  const absent=await follow(4,99);
  assert.equal(absent.state,'absent');assert.deepEqual(absent.asked,[2]);
  assert.deepEqual(absent.facts.positions.map(p=>p.tradeId),['other-0','other-1']);assert.equal(absent.facts.nextOffset,2);
-});
-test('a booking is followed only into a book the view selects',()=>{
- const books=[{id:'book-a',portfolio_id:'portfolio-1'},{id:'book-b',portfolio_id:'portfolio-2'}];
- assert.equal(bookSelected(books,'book-a',{bookIds:[],portfolioIds:[]}),true,'no scope chosen selects every book');
- assert.equal(bookSelected(books,'book-a',{bookIds:['book-b'],portfolioIds:[]}),false);
- assert.equal(bookSelected(books,'book-a',{bookIds:[],portfolioIds:['portfolio-2']}),false);
- assert.equal(bookSelected(books,'book-b',{bookIds:['book-b'],portfolioIds:['portfolio-2']}),true);
- assert.equal(bookSelected(books,'book-c',{bookIds:[],portfolioIds:[]}),false,'a book this reader is not listed is not selected');
 });

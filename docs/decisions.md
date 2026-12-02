@@ -10416,23 +10416,21 @@ whole valued Blotter before opening the trade until they have a reader of their
 terms from booked facts.
 
 **Release on a durable receipt.** The PPA page treats a write as saved only
-when its reply names the trade, its revision, its book and the revision's
-bindings. Any other reply, and a failed or unknown one, keeps the retained
+when its reply names the trade, its revision and the revision's bindings. Any other reply, and a failed or unknown one, keeps the retained
 request for `ppa/status` reconciliation, as before. A durable receipt hands the
 trade to the Blotter. The Blotter reads its directory and the booked position
 facts at a new knowledge cutoff, draws them, opens the trade's terms from them
 and gives the page back. Its values are read in the background.
 
-- The trade is followed only into the books the view selects, by the same rule
-  as the backend's book scope. Booked into a book the view leaves out, it is not
-  followed: the page is given back saying so, and the Blotter is read as any
-  other read.
 - Facts are ordered by trade reference, so a new trade can sort past the first
-  page. They are read on, three pages in all at most, until they hold the trade.
-  Past that, or when the selection ends without it, the booked rows are not
-  drawn: only the first page is kept, as D479 keeps it, and the page is given
-  back saying the trade is saved and appears once the values are read. The whole
-  selection is never drawn in its place.
+  page. They are read on, three pages in all at most, until they hold the trade;
+  a pivot view reads no further than the first. Past that, or when the
+  selection ends without it, the booked rows are not drawn: only the first page
+  is kept, as D479 keeps it. The page is given back saying the trade is saved at
+  its revision, is not among the rows read so far, and appears when the values
+  are read if the view's selected books hold it. The page does not judge the
+  book scope itself, which is the backend's. The whole selection is never drawn
+  in its place.
 
 - The booked rows come from the server's facts read, never from the ticket's
   form. Their Mark and Value cells say `Valuing…`, never blank or zero, and are
@@ -10502,7 +10500,9 @@ sorting again. A failed read's status line also states the error's code. All
 are display only.
 
 No schema, permission or server change: a read of one trade's facts would need
-one, and is not part of this decision. Rejected: rows drawn from the ticket's
+one, and is not part of this decision. Rejected also: deciding in the page
+whether the view's books hold the trade, which would repeat the backend's book
+scope rule. Rejected: rows drawn from the ticket's
 form; patching the new row into the kept grid; hiding or zeroing the previous
 totals; blank or zero value placeholders; keeping the hidden PPA reads; reading
 every page of facts for the trade.
