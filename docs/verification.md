@@ -186,10 +186,13 @@ cannot hold the change's workflow; the longest browser run of the change took
 | `tools/check_all.py --group managed` | Passed, 3,015 printed checks |
 | `tools/check_all.py --group frontend` | 2,712 of 2,722 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
 
-These ran on `4c711c72`, the tree with the second review's fixes merged with
-master `36bab2ab` and renumbered to 0459; a fresh cluster applied master's
-migrations through 0458 and then 0459. This record and a line of the design's
-refusal table are the only later changes. Not exercised: a shared term right; the preview of an amendment that cuts an
+The gas swing, gas amendment, gas exercise, repository and risk checks ran on
+`0e2027f3`, the third review's fixes on master `36bab2ab`; a fresh cluster
+applied master's migrations through 0458 and then 0459. The managed and frontend
+groups ran on `4c711c72`, the tree with the second review's fixes merged with
+that master; the third review changed no C# or TypeScript. The only later
+changes are this record and a merge of master `90ba1f78`, which changes only
+the PPA browser test. Not exercised: a shared term right; the preview of an amendment that cuts an
 already shared period again; elections recorded before a second cut on the
 binding it cuts; a shared budget whose root no longer governs any of its days;
 a separate check that a Side row spanning several days gives a peer's open day
