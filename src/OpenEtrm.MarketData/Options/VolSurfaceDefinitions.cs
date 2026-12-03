@@ -66,9 +66,67 @@ public sealed record VolSurfaceShockDefault(string Basis, string? Amount)
     private static MarketDataException Invalid(string message) => new("vol_surface_shock_default", message);
 }
 
-/// <summary>Draft terms of a versioned volatility surface definition (D512, Increment 1).</summary>
+/// <summary>Supported model-transport wing rules for sticky-moneyness smile transport (D512 Increment 3 / D520).</summary>
+public static class VolTransportWingRules
+{
+    public const string ModelContinuation = "model_continuation_v1";
+    public const string Refuse = "refuse";
+    public static readonly ImmutableArray<string> Supported = [ModelContinuation, Refuse];
+
+    public static string? ValidateOptional(string? wingRule)
+    {
+        if (wingRule is null) return null;
+        if (wingRule is ModelContinuation or Refuse) return wingRule;
+        throw new MarketDataException("vol_surface_definition",
+            $"Unsupported transport wing rule '{wingRule}'; choose '{ModelContinuation}' or '{Refuse}'.");
+    }
+}
+
+/// <summary>Explicit option volatility dynamics choices for surface-backed risk and P&amp;L attribution (D512 Increment 3 / D520).</summary>
+public static class VolSurfaceDynamics
+{
+    public const string StickyStrike = "sticky_strike_v1";
+    public const string StickyMoneynessModel = "sticky_moneyness_model_v1";
+    public static readonly ImmutableArray<string> Supported = [StickyStrike, StickyMoneynessModel];
+
+    public const string StickyStrikeDelta = "sticky_strike_delta";
+    public const string StickyStrikeGamma = "sticky_strike_gamma";
+    public const string StickyStrikeMixedGamma = "sticky_strike_mixed_gamma";
+    public const string FixedStrikeVega = "fixed_strike_vega";
+    public const string StickyMoneynessDelta = "sticky_moneyness_delta";
+    public const string StickyMoneynessGamma = "sticky_moneyness_gamma";
+    public const string StickyMoneynessMixedGamma = "sticky_moneyness_mixed_gamma";
+    public const string FixedMoneynessVega = "fixed_moneyness_vega";
+
+    public static string? ValidateOptional(string? dynamics)
+    {
+        if (dynamics is null) return null;
+        if (dynamics is StickyStrike or StickyMoneynessModel) return dynamics;
+        throw new MarketDataException("vol_dynamics",
+            $"Unsupported option volatility dynamics '{dynamics}'; choose '{StickyStrike}' or '{StickyMoneynessModel}'.");
+    }
+
+    public static string Require(string? dynamics) =>
+        ValidateOptional(dynamics) ?? throw new MarketDataException("vol_dynamics",
+            $"Choose explicit option volatility dynamics ('{StickyStrike}' or '{StickyMoneynessModel}').");
+
+    public static string DeltaMeasure(string? dynamics) =>
+        dynamics == StickyMoneynessModel ? StickyMoneynessDelta : StickyStrikeDelta;
+
+    public static string GammaMeasure(string? dynamics) =>
+        dynamics == StickyMoneynessModel ? StickyMoneynessGamma : StickyStrikeGamma;
+
+    public static string MixedGammaMeasure(string? dynamics) =>
+        dynamics == StickyMoneynessModel ? StickyMoneynessMixedGamma : StickyStrikeMixedGamma;
+
+    public static string VegaMeasure(string? dynamics) =>
+        dynamics == StickyMoneynessModel ? FixedMoneynessVega : FixedStrikeVega;
+}
+
+/// <summary>Draft terms of a versioned volatility surface definition (D512, Increment 1; optional wing rule in Increment 3).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record VolSurfaceDefinitionDraft(string? Code, string? Name, string? ProductCode, string? ModelId, string? SolverPolicy);
+public sealed record VolSurfaceDefinitionDraft(string? Code, string? Name, string? ProductCode, string? ModelId, string? SolverPolicy,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TransportWingRule = null);
 
 /// <summary>Exact published surface definition reference retained on a fitted surface revision.</summary>
 public sealed record SurfaceDefinitionRef(Guid Id, int Version, string Code, string Name);
@@ -88,7 +146,12 @@ public sealed record BoundVolSurface(
     DateTimeOffset ValuationAt,
     VolSurfaceResult Result,
     System.Collections.Immutable.ImmutableHashSet<Guid> InputObservationIds,
-    bool InputsRevised);
+    bool InputsRevised)
+{
+    /// <summary>Optional explicit model-transport wing rule from the published surface definition (D512 Increment 3). Null on pre-0473 definitions.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TransportWingRule { get; init; }
+}
 
 public static partial class VolSurfaceDefinitions
 {
@@ -126,7 +189,8 @@ public static partial class VolSurfaceDefinitions
         var expectedSolver = SolverPolicyFor(exerciseStyle);
         if (draft.SolverPolicy != expectedSolver)
             throw Invalid($"Select solver policy '{expectedSolver}' for exercise style '{exerciseStyle}'.");
-        return new(code, name, product, model.Id, expectedSolver);
+        var wingRule = VolTransportWingRules.ValidateOptional(draft.TransportWingRule);
+        return new(code, name, product, model.Id, expectedSolver, wingRule);
     }
 
     private static MarketDataException Invalid(string message) => new("vol_surface_definition", message);

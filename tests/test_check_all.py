@@ -703,7 +703,7 @@ class CheckAllTests(unittest.TestCase):
         runs = [c for c in commands if '--project' in c and c[c.index('--project') + 1] == market]
         self.assertEqual([c[c.index('--project') + 2:] for c in runs],
                          [[], ['--', '--futures-options'], ['--', '--spread-options'], ['--', '--unit-reuse'], ['--', '--exercise-rights'],
-                          ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--curve-shock-defaults'], ['--', '--vol-surface-definitions'], ['--', '--vol-surface-valuation'], ['--', '--vol-surface-shocks'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
+                          ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--curve-shock-defaults'], ['--', '--vol-surface-definitions'], ['--', '--vol-surface-valuation'], ['--', '--vol-surface-shocks'], ['--', '--vol-surface-sticky-moneyness'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
                           ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'], ['--', '--execution-commissions'],
                           *[['--', flag] for flag in ('--power-flat', '--power-atc', '--power-product-averages',
                                                       '--power-interval-quantities', '--ppa-sides')]])
@@ -809,7 +809,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(executed, expected)
         schedule_commands = [c for c in commands if '--project' in c and 'Api.Checks' in c[c.index('--project') + 1]]
         self.assertEqual([c[-2:] for c in schedule_commands],
-                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--risk-report-encoding', '--position-adjustment', '--execution-broker-compatibility', '--vol-surface-close-sweeps', '--close-risk', '--automation',
+                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--risk-report-encoding', '--position-adjustment', '--execution-broker-compatibility', '--vol-surface-close-sweeps', '--vol-surface-sticky-moneyness', '--close-risk', '--automation',
                            '--live-calculation', '--reference-intake', '--issue-tracker', '--preview-data', '--side-observation-compatibility',
                        '--gas-park-custody','--gas-park-custody-ticket','--gas-park-custody-evidence',
                        '--gas-park-custody-actions','--gas-park-custody-effects','--gas-park-custody-handler',
@@ -1031,6 +1031,22 @@ class CheckAllTests(unittest.TestCase):
                 if group in ('all', 'managed') else [], group)
             native = [command for command in commands if 'tools/check_vol_surface_close_sweeps.py' in command]
             self.assertEqual(native, [[sys.executable, 'tools/check_vol_surface_close_sweeps.py', '--pg-bin', '/pg']]
+                if group in ('all', 'database') else [], group)
+
+    def test_vol_surface_sticky_moneyness_checks_run_in_gate(self):
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                       run=lambda command, **options: commands.append(command))
+            managed = [command for command in commands if '--vol-surface-sticky-moneyness' in command]
+            self.assertEqual(managed, [
+                ['/sdk', 'run', '--no-restore', '--project',
+                 'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', '--', '--vol-surface-sticky-moneyness'],
+                ['/sdk', 'run', '--no-restore', '--project',
+                 'tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', '--', '--vol-surface-sticky-moneyness'],
+            ] if group in ('all', 'managed') else [], group)
+            native = [command for command in commands if 'tools/check_vol_surface_sticky_moneyness.py' in command]
+            self.assertEqual(native, [[sys.executable, 'tools/check_vol_surface_sticky_moneyness.py', '--pg-bin', '/pg']]
                 if group in ('all', 'database') else [], group)
 
 

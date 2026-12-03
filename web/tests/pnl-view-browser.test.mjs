@@ -653,3 +653,65 @@ test('a holding without Greeks opens both endpoints’ missing assessment detail
   ['Opening','1','2021-01-15','swing right 1','missing election'],['Opening','1','2021-01-15','reported balance 1','statement unavailable'],
   ['Closing','1','2021-01-15','swing right 1','missing election']]);
 }));
+
+test('P&L option volatility attribution is explicit opt-in, sends backend surfaceBoundPricingPolicy, and displays fixed-moneyness vega and smile slide',browser,()=>page(async evaluate=>{
+ await evaluate(setup);
+ await evaluate(`(async()=>{
+  const served=options.api;
+  const surfaceBoundPolicy={futuresOptions:{scenarioPolicy:'vol_surface_bound_v1'}};
+  options.api=(path,body)=>{
+   if(path==='portfolio/pnl/policies')return Promise.resolve(served(path,body)).then(p=>({
+    ...p,
+    volatilityAttribution:'opening_central_greeks_with_volatility_v1',
+    surfaceBoundPricingPolicy:surfaceBoundPolicy,
+    volatilityDynamicsChoices:[
+     {id:'sticky_strike_v1',label:'Sticky strike (fixed-strike vega)'},
+     {id:'sticky_moneyness_model_v1',label:'Sticky moneyness (fixed-moneyness vega)'},
+    ],
+   }));
+   if(path==='portfolio/pnl/run'&&body.volatilityDynamics==='sticky_moneyness_model_v1'){
+    calls.push({path,body});
+    const volReport={
+     ...structuredClone(report),
+     volatilityDynamics:'sticky_moneyness_model_v1',
+     deltaMeasure:'sticky_moneyness_delta',
+     gammaMeasure:'sticky_moneyness_gamma',
+     mixedGammaMeasure:'sticky_moneyness_mixed_gamma',
+     vegaMeasure:'fixed_moneyness_vega',
+     volatilityFactors:[{
+      axis:'vol_0',label:'ON-C3 (nymex_on)',seriesCode:'ON-C3',productCode:'nymex_on',basis:'relative',
+      measure:'fixed_moneyness_vega',dynamics:'sticky_moneyness_model_v1',
+      opening:{volatility:'0.40',futures:'3.30'},closing:{volatility:'0.43',futures:'3.33'},
+      smileSlide:'0.01',change:{volatility:'0.02'},unavailableReason:null,
+     }],
+    };
+    volReport.totals[0].volatilityFactorEffects=[{axis:'vol_0',vega:{amount:money(1.5),unavailableEstimates:0}}];
+    volReport.positions[0].contributions.push({formula:'central_first_difference_vega_v1',measure:'fixed_moneyness_vega',label:'Fixed-moneyness vega',axes:['vol_0'],amount:money(1.5),unavailableReason:null});
+    return Promise.resolve({report:volReport,...capture});
+   }
+   return served(path,body);
+  };
+  await desk.load();
+ })()`);
+ // Starts blank ("Price Greeks only (held IV)") — zero silent default.
+ assert.equal(await evaluate("advanced('Option volatility attribution').value"),'');
+ assert.equal(await evaluate("advanced('Option volatility attribution').parentElement.hidden"),false);
+ // Opt into sticky moneyness and run.
+ await evaluate("choose('Option volatility attribution','sticky_moneyness_model_v1');run()");
+ const sent=await evaluate("calls.filter(c=>c.path==='portfolio/pnl/run').at(-1).body");
+ assert.equal(sent.attributionPolicy,'opening_central_greeks_with_volatility_v1');
+ assert.equal(sent.volatilityDynamics,'sticky_moneyness_model_v1');
+ assert.equal(sent.pricingPolicy.futuresOptions.scenarioPolicy,'vol_surface_bound_v1');
+ const factorHeaders=await evaluate("rows('.pnl-factors thead tr')");
+ assert.deepEqual(factorHeaders,[
+  ['Factor','Opening','Closing','Change','Sticky-moneyness delta effect','Sticky-moneyness gamma effect'],
+  ['Option series','Opening vol (decimal)','Closing vol (decimal)','Smile slide (decimal)','Effective vol change (decimal)','Fixed-moneyness vega effect'],
+ ]);
+ const volRows=await evaluate("rows('.pnl-factors .table-wrap:nth-of-type(2) tbody tr')");
+ assert.deepEqual(volRows,[['ON-C3 (nymex_on)','0.40','0.43','0.01','0.02','1.5']]);
+ assert.match(await evaluate("document.querySelector('.pnl-hero').textContent"),/Option volatility dynamics · Sticky moneyness \(model v1\)/);
+ assert.ok((await evaluate("texts('.pnl-positions thead th')")).includes('Price & vol Greeks'));
+ // Restore offered values resets option volatility attribution back to blank.
+ await evaluate("button('Restore offered values').click()");
+ assert.equal(await evaluate("advanced('Option volatility attribution').value"),'');
+}));

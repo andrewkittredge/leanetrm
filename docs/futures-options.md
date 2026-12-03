@@ -181,18 +181,32 @@ enforcing solver-policy parity (`vol_surface_solver_policy`) and freshness
 (`vol_surface_stale`) while producing base PV and sticky-strike shocked values
 bit-for-bit identical to `option_implied_volatility_held_v1`;
 `FuturesOptionInstrument` stays unaware of surfaces and reads volatility only
-through `PricingInputs.Volatility`. On the local branch
-`vol-surface-portfolio-vega`
-([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)),
-`vol_surface_bound_v1` also admits parallel `absolute` (`vega`) and `relative`
-(`relativeVega`) volatility surface shocks and additive/multiplicative volatility
-stress layers (refused under `option_implied_volatility_held_v1` with
-`vol_surface_shock_policy`). Under both policies the option's declared pricing
-dependency is its underlying only. Its settlement curve is a calibration input
-read from the base market, not a risk factor, so no scenario shocks it; this is
-intentional. A new settlement revision changes the snapshot, and every run
-recalibrates from its pinned inputs (or refuses a stale surface under
-`vol_surface_bound_v1` until refitted).
+through `PricingInputs.Volatility`. Under
+[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+(merged on `master`, PR #461), `vol_surface_bound_v1` also admits parallel
+`absolute` (`vega`) and `relative` (`relativeVega`) volatility surface shocks
+and additive/multiplicative volatility stress layers (refused under
+`option_implied_volatility_held_v1` with `vol_surface_shock_policy`). On the
+local branch `vol-surface-sticky-moneyness`
+([D520](decisions.md#d520--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+not yet merged or deployed), `vol_surface_bound_v1` additionally admits an
+explicit `volatilityDynamics` choice (`sticky_strike_v1` or
+`sticky_moneyness_model_v1`). Under `sticky_moneyness_model_v1`,
+`ConnectedScenario` transports each solved anchor volatility along the bound
+slice's smooth fitted model `σ̂` (`σ′ = σ_base + σ̂(k′) − σ̂(k)`, scaling to
+`(σ_base + σ̂(k′) − σ̂(k)) · (1 + h)` under a combined relative volatility shift)
+in exact `SignedRatio` rounded once half-even to 30 places at `LatticeDecimal`,
+enforcing the definition's explicit `transport_wing_rule`
+(`model_continuation_v1` or `refuse`) and refusing gap expiries
+(`vol_dynamics_unfitted`), missing wing rules (`vol_dynamics_wing_rule_missing`),
+wing breaches (`vol_dynamics_wing_refused`) and non-positive continuation
+(`vol_dynamics_nonpositive`); `FuturesOptionInstrument` remains unaware of smile
+transport and continues to price solely from `PricingInputs.Volatility`. Under
+all policies the option's declared pricing dependency is its underlying only. Its
+settlement curve is a calibration input read from the base market, not a risk
+factor, so no scenario shocks it; this is intentional. A new settlement revision
+changes the snapshot, and every run recalibrates from its pinned inputs (or
+refuses a stale surface under `vol_surface_bound_v1` until refitted).
 
 **Price step.** The rebuilt tree is laid out around each scenario futures price,
 so its value is piecewise linear in that price. It bends where a lattice level
@@ -201,8 +215,11 @@ changes. The strike crossings lie one price step apart: the futures
 price times exp(2 · volatility · √(years ÷ steps)) − 1, which is 63 to 165 trading
 ticks for the example's at-the-money calls. A solved option declares its tree's
 step on its underlying futures dependency, at its base futures price and active
-scenario volatility (under D518 on the local branch, applying volatility stress
-layers refreshes `DeclaredPriceSteps` before any downstream curve bump check).
+scenario volatility (under D518 merged on `master`, applying volatility stress
+layers refreshes `DeclaredPriceSteps`, and under D520 locally on
+`vol-surface-sticky-moneyness`, curve stress layers under
+`sticky_moneyness_model_v1` also re-resolve `DeclaredPriceSteps` at the
+transported volatility before downstream two-step bump validation).
 An option valued at intrinsic has no lattice and declares none. A
 second difference of the value is meaningful only across whole steps. The
 [trading P&L bump](trading-pnl.md#price-bump) is sized from the step, and the

@@ -151,8 +151,8 @@ with PR #448 integrated; not yet deployed):
   `option_implied_volatility_held_v1` with `vol_surface_shock_policy`), and
   `RiskEngine.WithLayer` / `PortfolioRiskPreview.RequireTwoPriceSteps`
   refreshing declared `PriceSteps` under volatility stress layers.
-- Phase B — scheduled close-triggered fitting (**implemented locally on branch
-  `vol-surface-close-sweep`**, [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+- Phase B — scheduled close-triggered fitting (**pending review in PR #462** on
+  branch `vol-surface-close-sweep`, [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
   migration `0472_vol_surface_close_sweeps.sql`, not yet merged or deployed):
   dedicated `vol_surface_close_sweep_v1` operation reusing the D493 close-sweep
   pattern under minimal surface-fitting authority (`RunJobs`, `ReadMarketData`,
@@ -162,8 +162,24 @@ with PR #448 integrated; not yet deployed):
   of `risk.authorized(risk.jobs)` for queued child fits, unconfigured-session
   no-op, replacement-close refit, and standard `vol_surface_fit_v1` execution by
   `openetrm_risk_worker`.
+- Increment 3 — sticky-moneyness dynamics and P&L option volatility attribution
+  (**implemented locally on branch `vol-surface-sticky-moneyness`**,
+  [D520](decisions.md#d520--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+  migration `0473_vol_surface_sticky_moneyness.sql`, stacked on pending PR #462;
+  not yet merged or deployed): nullable `transport_wing_rule`
+  (`model_continuation_v1` | `refuse`, zero backfill on pre-0473 rows) on
+  `market_data.vol_surface_definition_versions`, smooth-model
+  `sticky_moneyness_model_v1` volatility transport in `ConnectedScenario`
+  (`σ′ = σ_base + σ̂(k′) − σ̂(k)`, scaled by `(1 + h)` under combined relative
+  shifts in exact `SignedRatio`) keeping `FuturesOptionInstrument`
+  surface-unaware, zero fallback on missing wing rules (`vol_dynamics_wing_rule_missing`)
+  or gap expiries (`vol_dynamics_unfitted`), curve-stress `DeclaredPriceSteps`
+  refresh, dynamics-named Delta/Gamma/Cross-gamma measures, and explicit opt-in
+  fixed-strike versus fixed-moneyness option volatility P&L attribution
+  (`opening_central_greeks_with_volatility_v1`) with saved-report bound-surface
+  reauthorization.
 Default booked-option valuation remains `option_implied_volatility_held_v1`;
-Increment 3 and Increments 5–8 remain planned work. See
+Increments 5–8 remain planned work. See
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects),
 [volatility surfaces](vol-surfaces.md) and
 [automation](automation.md#close-triggered-volatility-surface-sweeps-d519).

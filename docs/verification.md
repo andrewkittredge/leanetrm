@@ -1,5 +1,60 @@
 # Local verification and continuous integration
 
+## Sticky-moneyness volatility dynamics and P&L option volatility attribution (D520, local)
+
+Verified on 3 December 2026 on local branch `vol-surface-sticky-moneyness`
+(stacked on pending PR #462 `vol-surface-close-sweep` / `origin/master`
+`2b17532`, migration `0473_vol_surface_sticky_moneyness.sql`, decision
+[D520](decisions.md#d520--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Playwright Chromium. All database, API,
+worker and browser checks ran against isolated disposable PostgreSQL clusters
+and synthetic examples after all 11 adversarial-review fixes were applied.
+
+| Check | Result |
+| --- | --- |
+| Debug & Release builds (`dotnet build src/OpenEtrm.Api`, `src/OpenEtrm.Worker`, `OpenEtrm.MarketData.Checks`, `OpenEtrm.Api.Checks`) | Passed, 0 warnings, 0 errors (re-verified on the renumbered `0473` tree) |
+| Managed market-data checks (`OpenEtrm.MarketData.Checks --vol-surface-sticky-moneyness`, `--vol-surface-shocks`, `--vol-surface-valuation`, `--pnl-attribution`) | All suites passed (8/8 sticky-moneyness, 8/8 shocks, 7/7 valuation, 2/2 P&L attribution: `Scenario.Id` continuity, `[JsonIgnore]` `UnitPricingContract` purity, bit-for-bit base PV parity, finite-difference Delta/Gamma shifts, exact `SignedRatio` combined smile-slide + parent-multiplicative volatility folding, `vol_dynamics_wing_rule_missing` / `vol_dynamics_unfitted` / `vol_dynamics_wing_refused` / `vol_dynamics_nonpositive` refusals, `RiskEngine.WithLayer` curve-stress `DeclaredPriceSteps` refresh, dynamics-named Greeks, and pure smile-slide ~0 fixed-moneyness vega P&L) |
+| Managed API checks (`OpenEtrm.Api.Checks --vol-surface-sticky-moneyness`) | 4/4 passed (`transportWingRule` normalization & D238 null-omission compatibility, all `vol_dynamics_*` refusal mappings, `PortfolioRiskRequest` wire round-trip, `TradingPnlReport.Admit` pairing & `PnlEndpointReceipt` bound-surface retention) |
+| Native PostgreSQL 19 migration & SQL suite (`python3 tools/check_vol_surface_sticky_moneyness.py --pg-bin /usr/lib/postgresql/19/bin`) | **19/19 passed (exit 0)** on the renumbered `0473_vol_surface_sticky_moneyness.sql` tree stacked on `0471` + `0472`: clean apply over pre-0473 definitions with zero synthetic backfill, D238 exact replay/conflict, CHECK constraint refusal, branched v2 wing rule, `transportWingRule` echo on definition/fit/bound/worker-fenced reads, queued admission validation (`vol_dynamics`, `vol_dynamics_policy`, `vol_dynamics_wing_rule_missing` even for `at_intrinsic`, `vol_dynamics_unfitted` on gap expiries), F2 malformed/unpinned `optionCalibrations` `surfaceRevisionId` refusals, and summary echo |
+| Native PostgreSQL 19 regressions (`check_vol_surface_bindings.py`, `check_vol_surface_shocks.py`, `check_reference_schema.py --market --security`) | 33/33 bindings passed; 17/17 shocks passed; 173/173 combined-schema checks passed |
+| Repository Python unit tests & standalone boundary (`python3 -m unittest discover -s tests -p 'test_*.py'`, `python3 tools/check_standalone.py`) | 247/247 unit tests passed (including `test_migration_identity.py` with `0473_vol_surface_sticky_moneyness.sql` and `test_check_all.py`); standalone boundary passed |
+| Live Release HTTP API + `--risk-worker once` end-to-end suite (`tools/check_vol_surface_valuation_api.py` + `tools/check_vol_surface_sticky_moneyness_api.py`, executed across Phases 1 and 2a–2d on disposable PG19) | **All checks passed**: 21/21 Increment 2 + Increment 4 valuation/shock checks (including `CalibrationTreePrices == 0`, pinned worker replay, vol-only/mixed shocks, joint validation, options positions/strategies) plus all Increment 3 steps: `transportWingRule` 422 refusal & echo, catalog `volatilityDynamicsChoices` gating under `vol_surface_bound_v1`, `vol_dynamics` / `vol_dynamics_policy` refusals, `sticky_moneyness_model_v1` vs `sticky_strike_v1` bit-for-bit base PV + shifted Delta/Gamma + dynamics-named measures + 0 calibration solves, combined curve+vol stress/bumps, joint derivatives & named scenarios, queued worker replay bit-for-bit, NULL-wing `vol_dynamics_wing_rule_missing`, `refuse`-wing small move success vs out-of-range curve move & synchronous vol-only stressed admission refusal (`vol_dynamics_wing_refused`), 2-close Trading P&L Explain legacy vs fixed-strike vs fixed-moneyness option volatility attribution with exact smile-slide decomposition (`opening + smileSlide + change == closing`), save/list/reload bound-surface reauthorization, observation-revision `vol_surface_stale`, and D375 historical readability |
+| Frontend build, Node unit tests & Playwright Chromium browser checks (`npm run build --prefix web`, `npm test --prefix web`, `vol-surface-definitions.test.mjs`, `risk-results-view-browser.test.mjs`, `pnl-view-browser.test.mjs`) | Build passed; 1,893/1,893 Node unit tests passed, 0 failed; all 5 `vol-surface-definitions`, all 6 `risk-results-view-browser`, and the new Increment 3 `pnl-view-browser` checks passed (zero silent defaults on Transport wing rule & Option volatility dynamics, dynamics-named Delta/Gamma/Cross-gamma labels, dynamics-mismatch guards, opt-in P&L Option volatility attribution table) |
+
+Independent adversarial review inspected the migration, SQL admission/pinning
+guards, `VolSurfaceTransport`, `ConnectedScenario`/`ConnectedPortfolioRisk`,
+`TradingPnlAttribution`, API/worker wiring, and Workbench UI, surfacing 11
+findings across SQL, domain pricing, API and frontend. Every finding was
+resolved and regression-tested above:
+
+- **SQL pinning & null-wing admission hardening (F1, F2):** Enforced
+  `vol_dynamics_wing_rule_missing` at admission even when held series are
+  `at_intrinsic`, and hardened `risk.retain_vol_surfaces` and
+  `risk.read_job_vol_surfaces` to verify every solved `optionCalibrations` entry
+  is an object carrying a valid pinned UUID `surface.surfaceRevisionId`.
+- **Single-scale curve-stress `PriceSteps`, synchronous stress admission & wing
+  safety (F3, F4, F5, F6, F7):** Verified fitted strike bounds strictly from
+  `FitPoint` series alongside `Grid` consistency; enforced `DeclaredPriceStep.AtPrice`
+  once without double-scaling when curve `stress` layers are active; validated
+  curve and volatility stress layers synchronously before queuing vol-only and
+  joint-derivative jobs; rejected `sticky_moneyness_model_v1` on non-surface
+  volatility inputs; and guarded `PnlReportArtifacts.List` against visibility
+  refusals on saved reports.
+- **UI & P&L presentation hardening (F8–F11):** Kept `transportWingRule` and
+  `volatilityDynamics` strictly blank-initial without silent defaults; gated
+  saved/interactive P&L option volatility attribution on explicit backend policy
+  tokens; added dynamics-mismatch guards when combining or downloading multi-part
+  risk results; and explicitly documented/surfaced `closing_volatility_unavailable`
+  for closed options lacking closing surface bindings (left in Residual).
+
+Remaining limits noted explicitly: live HTTP end-to-end runs executed across
+five sequential phases against the Release API on this 2-vCPU VM (each full
+131-series American CRR `vol_surface_fit_v1` takes ~280 s in Release); closed
+options without closing surface bindings report `closing_volatility_unavailable`
+and stay in Residual; default booked-option valuation remains
+`option_implied_volatility_held_v1`; and Increments 5–8 remain planned work.
+
 ## Scheduled close-triggered volatility surface sweeps (D519, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-close-sweep`

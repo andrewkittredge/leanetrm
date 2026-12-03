@@ -417,12 +417,21 @@ from a certified bound surface revision. Under
 (`relative_annualized_volatility_parent_multiplicative_v1`) parallel surface
 shifts in exact `SignedRatio`, `RiskEngine.WithLayer` refreshes declared
 `PriceSteps` under volatility layers, and portfolio Risk reports separate
-`vega` (`CCY / vol pt`) and `relativeVega` (`CCY / 1% vol`). Scheduled
-close-triggered fitting (Phase B) is implemented locally on branch
-`vol-surface-close-sweep`
+`vega` (`CCY / vol pt`) and `relativeVega` (`CCY / 1% vol`). Scheduled close-triggered fitting (Phase B) is pending review in PR #462 on
+branch `vol-surface-close-sweep`
 ([D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
-not yet merged or deployed). Smooth-model sticky-moneyness
-transport and model-parameter/per-slice vegas remain planned increments in D512
+not yet merged or deployed). On local branch `vol-surface-sticky-moneyness`
+([D520](decisions.md#d520--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+Increment 3 of D512; not yet merged or deployed), `ConnectedScenario` also
+supports explicit `sticky_moneyness_model_v1` volatility dynamics on
+`vol_surface_bound_v1`: futures price shifts transport each solved anchor along
+the bound slice's smooth fitted model `σ̂` (`σ′ = σ_base + σ̂(k′) − σ̂(k)`,
+scaled by `(1 + h)` under combined relative volatility shifts) in exact
+`SignedRatio` while enforcing the definition's explicit `transport_wing_rule`
+(`model_continuation_v1` or `refuse`) and refusing unfitted slices, and
+`RiskEngine.WithLayer` refreshes declared `PriceSteps` under curve stress layers
+as well as volatility stress layers. Model-parameter/per-slice vegas and SVI /
+OTC / structured-extrinsic surface bindings remain planned increments in D512
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
 Recalibration from shocked market quotes is another explicit
 dependency path with its own cost and failure policy; it must not silently replace

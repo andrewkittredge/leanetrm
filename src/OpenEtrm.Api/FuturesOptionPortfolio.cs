@@ -213,14 +213,16 @@ internal static class FuturesOptionPortfolio
 
     internal static async Task<FuturesOptionMarket> Prepare(NpgsqlConnection connection,Guid catalog,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         ImmutableArray<FuturesOptionPosition> positions,FuturesOptionValuationPolicy policy,CancellationToken ct,
-        DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null)
-        =>(await PrepareCalculation(connection,catalog,data,frame,snapshot,positions,policy,ct,businessDate:businessDate,workerSurfaces:workerSurfaces))(ct);
+        DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null,
+        string? volatilityDynamics=null)
+        =>(await PrepareCalculation(connection,catalog,data,frame,snapshot,positions,policy,ct,businessDate:businessDate,workerSurfaces:workerSurfaces,volatilityDynamics:volatilityDynamics))(ct);
 
     // All authorized reads finish here, on the caller. The returned calculation
     // owns these inputs and performs only calibration; it never uses connection.
     private static async Task<Func<CancellationToken,FuturesOptionMarket>> PrepareCalculation(NpgsqlConnection connection,Guid catalog,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         ImmutableArray<FuturesOptionPosition> positions,FuturesOptionValuationPolicy policy,CancellationToken ct,BlotterPricing.CalibrationWorkers? workers=null,
-        DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null)
+        DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null,
+        string? volatilityDynamics=null)
     {
         ct.ThrowIfCancellationRequested();
         policy.Validate();
@@ -234,7 +236,7 @@ internal static class FuturesOptionPortfolio
         var cashStates=await CashPaymentStore.Read(connection,catalog,frame,snapshot,cashTrades,ct);
         var unsettled=positions.Where(p=>cashStates[new(p.Trade,p.PremiumBinding)].Outstanding(snapshot).Numerator!="0").Select(p=>premiums[p.PremiumBinding]).DistinctBy(p=>p.Id).Where(p=>!p.Due(snapshot.ValuationAt)).ToArray();
         var held=positions.Where(p=>p.OpenLots!=default).Select(p=>options[p.SeriesKey]).ToArray();
-        var calculate=await PrepareCalibration(connection,catalog,data,frame,snapshot,held,[..unsettled.Select(p=>p.Payment)],policy,ct,workers,businessDate,workerSurfaces);
+        var calculate=await PrepareCalibration(connection,catalog,data,frame,snapshot,held,[..unsettled.Select(p=>p.Payment)],policy,ct,workers,businessDate,workerSurfaces,volatilityDynamics);
         return cancellation=>
         {
             var calibrations=calculate(cancellation);
@@ -252,13 +254,15 @@ internal static class FuturesOptionPortfolio
     // coDiscountedPayments exists so held premiums share each currency's one discount context with the options, as they always have.
     internal static async Task<FuturesOptionCalibrations> Calibrate(NpgsqlConnection connection,Guid catalog,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         IReadOnlyCollection<FuturesOptionInstrument> options,ImmutableArray<SidePaymentKey> coDiscountedPayments,FuturesOptionValuationPolicy policy,CancellationToken ct,
-        DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null)
-        =>(await PrepareCalibration(connection,catalog,data,frame,snapshot,options,coDiscountedPayments,policy,ct,businessDate:businessDate,workerSurfaces:workerSurfaces))(ct);
+        DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null,
+        string? volatilityDynamics=null)
+        =>(await PrepareCalibration(connection,catalog,data,frame,snapshot,options,coDiscountedPayments,policy,ct,businessDate:businessDate,workerSurfaces:workerSurfaces,volatilityDynamics:volatilityDynamics))(ct);
 
     private static async Task<Func<CancellationToken,FuturesOptionCalibrations>> PrepareCalibration(NpgsqlConnection connection,Guid catalog,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         IReadOnlyCollection<FuturesOptionInstrument> options,ImmutableArray<SidePaymentKey> coDiscountedPayments,FuturesOptionValuationPolicy policy,CancellationToken ct,
         BlotterPricing.CalibrationWorkers? workers=null,DateOnly? businessDate=null,
-        ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null)
+        ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null,
+        string? volatilityDynamics=null)
     {
         ct.ThrowIfCancellationRequested();
         policy.Validate();
@@ -329,6 +333,8 @@ internal static class FuturesOptionPortfolio
                     var productRef=new VolSurfaceProductRef(productKey.Revision.CatalogId,productKey.Revision.RevisionId,productKey.Code);
                     var (surface,pin)=await VolSurfaceBindingStore.ResolveBoundSurface(connection,catalog,data,frame,snapshot,effectiveDate,
                         productRef,requiredSolver,workerSurfaces,ct);
+                    if(volatilityDynamics==VolSurfaceDynamics.StickyMoneynessModel&&surface.TransportWingRule is null)
+                        throw new MarketDataException("vol_dynamics_wing_rule_missing",VolSurfaceBindingStore.Refusal("vol_dynamics_wing_rule_missing"));
                     boundSurfaces.Add(productKey,surface);
                     volSurfacePins.Add(pin);
                 }

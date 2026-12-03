@@ -512,16 +512,28 @@ def run_checks(url, query, manifest, *, run_worker):
           and Decimal(strat_analyze['strategy']['vega']['amount']) != Decimal(strat_analyze['strategy']['relativeVega']['amount']),
           (strat_setup['offered']['sensitivities'], strat_analyze['strategy']))
 
+    # 6b. D512 Increment 3 (D520): sticky_moneyness_model_v1 sensitivity, joint, worker replay, wing-rule refusals, and P&L option volatility attribution.
+    import check_vol_surface_sticky_moneyness_api
+    latest_binding_rev = check_vol_surface_sticky_moneyness_api.run_checks(
+        risk=risk, trader=trader, editor=editor, approver=approver,
+        refresh_risk_client=refresh_risk_client, run_worker=run_worker,
+        product_on=product_on, def_on=def_on, alt_pub=alt_pub, book_on=book_on,
+        base_policy=base_policy, surface_policy=surface_policy,
+        base_cat=base_cat, surf_cat=surf_cat, ng_factor=ng_factor,
+        retained=retained, val_frame=val_frame, t_frames=t_frames, a_frame=a_frame,
+        sensitivities=SENSITIVITIES,
+    )
+
     # 7. Observation revision -> vol_surface_stale refusal on interactive valuation.
-    # Bind back to nymex_on_default (rev 3) and revise one of S1's pinned observations.
+    # Step 6b already restored nymex_on_default at val_frame['at']; verify D238 same-fact no-op and revise one of S1's pinned observations.
     a_now2 = approver.call('vol-surface-bindings/setup', {'snapshotId': a_frame['id'], 'products': [product_on]})
     b3 = approver.call('vol-surface-bindings/record', {
         'context': a_now2['context'], 'asOf': a_now2['asOf'],
-        'command': {'requestId': str(uuid4()), 'product': product_on, 'expectedRevision': 2,
+        'command': {'requestId': str(uuid4()), 'product': product_on, 'expectedRevision': latest_binding_rev,
                     'definition': {'id': def_on['id'], 'version': def_on['version']},
                     'effectiveAt': val_frame['at'], 'reason': 'Restore default binding for staleness check'},
     })
-    assert b3['revision'] == 3
+    assert b3['revision'] == latest_binding_rev
     one_input = query(f"SELECT observation_id FROM trading.vol_surface_inputs WHERE(catalog_id,revision_id)=('{catalog}','{s1_rev}') ORDER BY observation_id LIMIT 1;")
     query(f"INSERT INTO market_data.observations "
           f"SELECT (jsonb_populate_record(NULL::market_data.observations,to_jsonb(o)||jsonb_build_object("
@@ -534,4 +546,4 @@ def run_checks(url, query, manifest, *, run_worker):
     check('revised surface input observation refuses vol_surface_bound_v1 with vol_surface_stale',
           refused_stale['code'] == 'vol_surface_stale', refused_stale)
 
-    print('All volatility surface valuation and shock HTTP + worker checks passed.', flush=True)
+    print('All volatility surface valuation, shock and sticky-moneyness HTTP + worker checks passed.', flush=True)
