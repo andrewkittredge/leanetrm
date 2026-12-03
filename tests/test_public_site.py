@@ -72,5 +72,16 @@ class DefaultPublicPage(unittest.TestCase):
             if link.startswith('#'):
                 self.assertIn(f'id="{link[1:]}"', self.text)
 
+    def test_default_robots_allows_public_root_and_disallows_workspace_without_host(self):
+        robots = (ROOT / 'robots.txt').read_text()
+        lines = [line.strip() for line in robots.splitlines() if line.strip()]
+        self.assertIn('User-agent: *', lines)
+        self.assertIn('Allow: /', lines)
+        for blocked in ('/app', '/auth', '/api', '/examples'):
+            self.assertIn(f'Disallow: {blocked}', lines)
+        self.assertFalse(any(line.lower().startswith('sitemap:') for line in lines),
+                         'An installation adds its own Sitemap URL with its public host (D385).')
+        self.assertNotIn('leanetrm.com', robots.lower())
+
 if __name__ == '__main__':
     unittest.main()

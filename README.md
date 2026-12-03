@@ -1,4 +1,4 @@
-# LeanETRM
+# LeanETRM: Open Source ETRM (Energy Trading and Risk Management)
 
 **An open source ETRM being built for front-to-back commodity trading.**
 

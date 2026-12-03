@@ -160,10 +160,14 @@ def run_checks(root, manifest, query, dotnet, dll, environment, browser=None, co
         before_worker = query(worker)
         api = start()
         anonymous = Client(); anonymous.call('/', expected=302); anonymous.call('/api/bootstrap', expected=401)
+        anonymous.call('/nonexistent', expected=404); anonymous.call('/robots.txt', expected=404)
         anonymous.call('/api/bootstrap?includeFrames=false', expected=401)
         anonymous.call('/api/bootstrap?includeFrames=false&includeAccess=true', expected=401)
         anonymous.call('/api/profile', {'profile':'admin'}, expected=401)
         anonymous.call('/api/bootstrap', headers={'X-User': 'admin', 'X-Forwarded-User': 'admin'}, expected=401)
+        auth_html, auth_headers = anonymous.call('/auth')
+        assert '<meta name="robots" content="noindex, nofollow">' in auth_html, 'Hosted sign-in page must stay out of search indexes.'
+        assert auth_headers.get('X-Robots-Tag') == 'noindex, nofollow', 'Hosted responses must send X-Robots-Tag: noindex, nofollow.'
         for _ in range(15):
             anonymous.call('/auth');anonymous.call('/auth/script.js');anonymous.call('/auth/style.css')
         first = provision('invalid', ['trader', 'market_data_editor', 'access_administrator'])

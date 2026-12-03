@@ -1483,12 +1483,15 @@ selection and coverage-derived dependency analysis remain future work. See
 Gas native, browser and preview consumers run as three independently prepared
 jobs to keep the existing complete workload within each job's time budget.
 
-The default public page and hosted gateway route contract are available
-separately from the authenticated workspace (D163). An owned nginx check exercises
-static routes, native application routing and a synthetic sign-in upstream.
-This is gateway routing qualification, not verification of a real installation's
-identity service or authorization. Landing/gateway activation remains an explicit
-operator step outside automatic application-image updates.
+The default public page, `robots.txt` and hosted gateway route contract are
+available separately from the authenticated workspace (D163, D520), including
+optional operator `sitemap.xml` and `pages/` subpages, 404 answers for unknown
+paths, and `noindex, nofollow` on `/auth` and workspace routes. An owned nginx
+check exercises static routes, native application routing and a synthetic
+sign-in upstream. This is gateway routing qualification, not verification of a
+real installation's identity service or authorization. Landing/gateway
+activation remains an explicit operator step outside automatic
+application-image updates.
 
 The implemented trading workspace now has a shared Blotter with individual trade
 rows, managed pivots, account-saved layouts, exact-data exports and shared charts.

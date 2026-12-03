@@ -187,8 +187,15 @@ public sealed class HostedAuthentication : IAsyncDisposable
             throw new ArgumentException("The invitation belongs to another workspace.");
         return policy;
     }
-    private static string Page(string csrf,int minimum) => $$"""
-        <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>LeanETRM · Sign in</title><link rel="stylesheet" href="/auth/style.css"></head>
+    public static bool IsWorkspacePath(PathString path, Microsoft.Extensions.FileProviders.IFileProvider files)
+    {
+        var value = path.Value;
+        if (string.IsNullOrEmpty(value) || value == "/") return true;
+        var file = files.GetFileInfo(value);
+        return file.Exists && !file.IsDirectory;
+    }
+    public static string Page(string csrf,int minimum) => $$"""
+        <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="robots" content="noindex, nofollow"><title>LeanETRM · Sign in</title><link rel="stylesheet" href="/auth/style.css"></head>
         <body><main><h1><span class="mark" aria-hidden="true">L</span>LeanETRM</h1><p id="message">Private workspace. Sign in with your invited account.</p>
         <form id="signin" method="post" action="/auth/login"><input type="hidden" name="__RequestVerificationToken" value="{{csrf}}"><p><label>Login <input name="login" autocomplete="username" required maxlength="48"></label></p><p><label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label></p><button>Sign in</button></form>
         <form id="claim" method="post" action="/auth/claim" hidden><input type="hidden" name="__RequestVerificationToken" value="{{csrf}}"><input id="invitation" type="hidden" name="invitation"><p><label>Login <input name="login" autocomplete="username" pattern="[a-z][a-z0-9_]{0,47}" required maxlength="48"></label></p><p><label>Display name <input name="name" autocomplete="name" required maxlength="80"></label></p><p><label>Choose password <input name="password" type="password" autocomplete="new-password" required minlength="{{minimum}}" maxlength="1024"></label></p><button>Set password</button></form>
