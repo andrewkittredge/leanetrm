@@ -18,9 +18,16 @@ jobs:
     name: Select impacted checks
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # Lets the job list this workflow's earlier runs, on every event. Only a
+    # master push is given the token to do so, to find the last verified push.
+    # Nothing is written.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       groups: ${{ steps.plan.outputs.groups }}
       full: ${{ steps.plan.outputs.full }}
+      publish: ${{ steps.plan.outputs.publish }}
     steps:
       - name: Check out complete comparison history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,6 +38,9 @@ jobs:
         run: python3 -m unittest discover -s tests -p test_ci_impact.py
       - name: Select conservative verification groups
         id: plan
+        env:
+          # Empty unless this is a push, so pull request code never receives it.
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: python3 tools/ci_impact.py
 
   verification:
@@ -123,7 +133,7 @@ jobs:
   publish:
     name: Publish hosted release
     needs: [impact, checks]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.impact.outputs.full == 'true' && vars.RELEASE_PUBLICATION_ENABLED == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.impact.outputs.publish == 'true' && vars.RELEASE_PUBLICATION_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: hosted-release

@@ -1469,7 +1469,8 @@ These checks preserve the ordinary matrix and release gates.
 
 D405 separates shared behavior checks from integration preparation and selects
 conservative path consumers for pull requests. All existing full-gate commands
-and same-commit master publication remain required. Managed runtime feature
+remain required. Master publication keeps the same-commit gate, except for a
+documentation push that shares the runtime inputs of the last verified push. Managed runtime feature
 selection and coverage-derived dependency analysis remain future work. See
 [CI impact selection](ci-impact.md) for implemented boundaries and qualification.
 Gas native, browser and preview consumers run as three independently prepared
