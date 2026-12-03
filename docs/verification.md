@@ -10659,3 +10659,11 @@ it is not adopted to a gas profile or a cash-settled policy. General installatio
 provisioning, other recurring product adapters, financial sign-off and hosted
 deployment remain outside this qualification. The full frontend and other
 native CI groups were not rerun for this seed-only increment.
+
+The first PR #469 trading CI run exposed a stale regional startup assertion:
+it required the entire session catalog to contain only the two regional sessions,
+rejecting the additional synthetic sessions now supplied by the EOD seed. The
+check now requires both regional sessions and preserves its independent selected
+NYC convention check. The full `--regional-seed-startup-check --no-build` passed
+locally on the same pinned toolchain and PostgreSQL 19.0 after this correction;
+its owned disposable database was removed.
