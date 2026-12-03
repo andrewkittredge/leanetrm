@@ -25,13 +25,19 @@ test('model and solver policy labels map to readable names and refuse unknown id
  assert.throws(()=>solverPolicyLabel('unknown_policy_v1'),/Unsupported option solver policy/);
 });
 
-test('volatility shock default text formats exact decimals without float arithmetic and input refuses blank values',()=>{
+test('volatility shock default text formats exact decimals without float arithmetic and input refuses blank values or bases',()=>{
  assert.equal(volShockDefaultText({basis:'absolute',amount:'0.01'}),'±0.01 (±1.00 vol pts)');
  assert.equal(volShockDefaultText({basis:'absolute',amount:'0.025'}),'±0.025 (±2.50 vol pts)');
  assert.equal(volShockDefaultText({basis:'absolute',amount:'0.005'}),'±0.005 (±0.50 vol pts)');
- assert.deepEqual(volShockDefaultInput(' 0.02 '),{basis:'absolute',amount:'0.02'});
- assert.throws(()=>volShockDefaultInput(''),/Enter the default volatility shock/);
- assert.throws(()=>volShockDefaultInput('   '),/Enter the default volatility shock/);
+ assert.equal(volShockDefaultText({basis:'relative',amount:'0.05'}),'±0.05 (±5.00% relative)');
+ assert.equal(volShockDefaultText({basis:'relative',amount:'0.025'}),'±0.025 (±2.50% relative)');
+ assert.deepEqual(volShockDefaultInput(' 0.02 ','absolute'),{basis:'absolute',amount:'0.02'});
+ assert.deepEqual(volShockDefaultInput(' 0.05 ','relative'),{basis:'relative',amount:'0.05'});
+ assert.throws(()=>volShockDefaultInput('0.01',''),/shock basis/i);
+ assert.throws(()=>volShockDefaultInput('0.01',undefined),/shock basis/i);
+ assert.throws(()=>volShockDefaultInput('0.01','bogus'),/shock basis/i);
+ assert.throws(()=>volShockDefaultInput('','absolute'),/Enter the default volatility shock/);
+ assert.throws(()=>volShockDefaultInput('   ','relative'),/Enter the default relative volatility shock/);
 });
 
 test('definition table rows and choice labels present readable fields with zero raw implementation ids',()=>{
@@ -131,7 +137,7 @@ test('Surface definitions renders definitions and product bindings in shared fil
    }
    if(path==='vol-surface-shock-defaults/setup'){
     return {context:{effectiveOn:'2026-10-16',knownThrough:10,knownAt:'2026-10-16T16:00:01Z',contextId:'ctx'},asOf:'2026-10-16T16:00:00Z',canEdit:canPublish,
-     bases:['absolute'],states:body.owners.map(owner=>({stated:owner,owner,status:'configured',selected:revisions[0],headRevision:revisions[0].revision}))};
+     bases:['absolute','relative'],states:body.owners.map(owner=>({stated:owner,owner,status:'configured',selected:revisions[0],headRevision:revisions[0].revision}))};
    }
    if(path==='vol-surface-shock-defaults/history'){
     return {owner:body.owner,revisions:structuredClone(revisions),hasMore:false};
@@ -189,21 +195,25 @@ test('Surface definitions renders definitions and product bindings in shared fil
   await editor.load();await wait(50);
   // Click the row in the shared data grid to open the draft.
   $('#vol-surface-def-list .tabulator-row').click();await wait(50);
-  // Publish without shock default must refuse locally without calling API (zero silent default).
-  const initialShockBlank=$('#vol-surface-def-publish-shock').value==='';
+  // Publish without shock basis/amount must refuse locally without calling API (zero silent default).
+  const initialShockBlank=$('#vol-surface-def-publish-basis').value===''&&$('#vol-surface-def-publish-shock').value==='';
   $('#vol-surface-def-publish').click();await wait(20);
   const pubCallsBefore=calls.filter(c=>c.path==='vol-surface-definitions/publish').length;
 
+  $('#vol-surface-def-publish-basis').value='absolute';
+  $('#vol-surface-def-publish-basis').dispatchEvent(new Event('change'));
   $('#vol-surface-def-publish-shock').value='0.01';
   $('#vol-surface-def-publish').click();await wait(80);
   const pubCall=calls.find(c=>c.path==='vol-surface-definitions/publish');
   const historyGridPresent=!!$('#vol-surface-def-shock-history .tabulator');
 
-  // Record a dated revision 2 (0.02) from the shock-default panel.
-  $('#vol-surface-shock-amount').value='0.02';
+  // Record a dated relative revision 2 (0.05) from the shock-default panel.
+  $('#vol-surface-shock-basis').value='relative';
+  $('#vol-surface-shock-basis').dispatchEvent(new Event('change'));
+  $('#vol-surface-shock-amount').value='0.05';
   $('#vol-surface-shock-from-start').checked=true;
   $('#vol-surface-shock-from-start').dispatchEvent(new Event('change'));
-  $('#vol-surface-shock-reason').value='Desk calibration step';
+  $('#vol-surface-shock-reason').value='Desk relative calibration step';
   $('#vol-surface-shock-record').click();await wait(80);
   const recCall=calls.find(c=>c.path==='vol-surface-shock-defaults/record');
 
@@ -264,6 +274,7 @@ test('Surface definitions renders definitions and product bindings in shared fil
    pubCallsBefore,
    pubShock:pubCall?.body?.shockDefault,
    historyGridPresent,
+   recBasis:recCall?.body?.command?.default?.basis,
    recAmount:recCall?.body?.command?.default?.amount,
    recReason:recCall?.body?.command?.reason,
    bindingGridPresent,
@@ -277,7 +288,7 @@ test('Surface definitions renders definitions and product bindings in shared fil
    truncationNoticeVisible,
    resetStayedEmpty,
    hasRawIds:/smile_quadratic_log_moneyness_v1|american_futures_option_crr_v1/.test(pageText),
-   showsUpdated:pageText.includes('±0.02 (±2.00 vol pts)'),
+   showsUpdated:pageText.includes('±0.05 (±5.00% relative)'),
    showsBound:pageText.includes('NYMEX ON Desk · v1'),
    refreshNetworkCalls:histCallsAfterRefresh-histCallsBeforeRefresh,
    pendingPublishedMeta:/^Published · pending knowledge certification/.test(pendingMeta),
@@ -293,8 +304,9 @@ test('Surface definitions renders definitions and product bindings in shared fil
   pubCallsBefore:0,
   pubShock:{basis:'absolute',amount:'0.01'},
   historyGridPresent:true,
-  recAmount:'0.02',
-  recReason:'Desk calibration step',
+  recBasis:'relative',
+  recAmount:'0.05',
+  recReason:'Desk relative calibration step',
   bindingGridPresent:true,
   bindingDefStartsBlank:true,
   blankBindingCalls:0,

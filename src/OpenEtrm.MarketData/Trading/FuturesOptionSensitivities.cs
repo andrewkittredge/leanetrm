@@ -1,22 +1,33 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using OpenEtrm.MarketData.Calculation;
 using OpenEtrm.MarketData.Options;
 using OpenEtrm.MarketData.Risk;
+using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.MarketData.Trading;
 
 // What one calculation selects: the price bump and the agreement its estimates must reach (as a trading P&L report
-// selects them), and the volatility bump. First derivatives are held to Delta, the second to Gamma.
-public sealed record OptionSensitivitySelection(PnlFactorBump Bump,FiniteDifferenceTolerance Delta,FiniteDifferenceTolerance Gamma,ExactDecimal VolatilityBump);
+// selects them), and the volatility bump with its explicit basis (absolute or relative). First derivatives are held to Delta,
+// the second to Gamma.
+public sealed record OptionSensitivitySelection(PnlFactorBump Bump,FiniteDifferenceTolerance Delta,FiniteDifferenceTolerance Gamma,ExactDecimal VolatilityBump)
+{
+    public string VolatilityBumpBasis{get;init;}=VolSurfaceShockDefault.Absolute;
+}
 
 // A figure, or the code of why there is none. Exactly one is stated.
 public sealed record OptionMeasure(ExactDecimal? Value,string? Missing);
 
 // One listed series per unit of quote: the value of one contract divided by its multiplier. Delta is per 1.00 of the
-// underlying futures price and gamma per 1.00 squared, vega is per volatility point and theta is the change over the
-// selected day, later minus earlier. PriceBump is the nominal futures bump, absent where no price sample was taken.
+// underlying futures price and gamma per 1.00 squared, vega is per volatility point (0.01 absolute), relativeVega is
+// per 1% of volatility (0.01 relative), and theta is the change over the selected day, later minus earlier.
+// PriceBump is the nominal futures bump, absent where no price sample was taken.
 public sealed record OptionSeriesSensitivities(Guid InstrumentId,ExactDecimal Value,ExactDecimal? PriceBump,
-    OptionMeasure Delta,OptionMeasure Gamma,OptionMeasure Vega,OptionMeasure Theta);
+    OptionMeasure Delta,OptionMeasure Gamma,OptionMeasure Vega,OptionMeasure Theta)
+{
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public OptionMeasure? RelativeVega{get;init;}
+}
 
 // Sensitivities of listed option series from ordinary instrument PV under the shared price, volatility and clock layers,
 // through the common finite-difference sampler. Each series is a one-contract holding; nothing is priced here.
@@ -39,23 +50,26 @@ public static class FuturesOptionSensitivities
 
     // The series of one underlying future. The prepared portfolio holds UnitHoldings of exactly the bindings solved for a
     // volatility, and is absent when none is; a binding valued at intrinsic takes no layer and reports its settlement with
-    // no sensitivities. A sample
-    // the valuation refuses leaves its measures missing, with the refusing code, for every series; a first or second
-    // difference that does not agree across half, whole and double bumps is missing as unstable. Day is the instant one
-    // day later, or null where no clock was selected.
+    // no sensitivities. A sample the valuation refuses leaves its measures missing, with the refusing code, for every series;
+    // a first or second difference that does not agree across half, whole and double bumps is missing as unstable.
+    // D408: one parallel volatility axis (absolute or relative) produces both vega and relativeVega without doubling tree
+    // solves; the sampled axis governs the half/nominal/double stability check.
     public static ImmutableArray<OptionSeriesSensitivities> Calculate(PreparedConnectedPortfolioRisk? prepared,
         ImmutableDictionary<Guid,FuturesOptionMarketBinding> bindings,OptionSensitivitySelection selection,ClockChange? day,CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if(bindings is null||selection?.Bump is null||selection.Delta is null||selection.Gamma is null||selection.VolatilityBump.CompareTo(default)<=0)
+        if(bindings is null||selection?.Bump is null||selection.Delta is null||selection.Gamma is null)
             throw Error("Supply the series' bindings and an explicit selection.");
-        var solved=bindings.Values.Where(b=>b.Calibration is SolvedVolatility).ToDictionary(b=>UnitTrade(b.Instrument.Id));
+        try{_=new VolSurfaceShockDefault(selection.VolatilityBumpBasis,selection.VolatilityBump.ToString()).Normalize();}
+        catch(MarketDataException error){throw new MarketDataException("option_sensitivity_input",error.Message,error);}
+        var solved=bindings.Values.Where(b=>b.Calibration.AnchorVolatility is not null).ToDictionary(b=>UnitTrade(b.Instrument.Id));
         var held=prepared?.Holdings??[];
         if(!held.Select(h=>h.TradeId).ToHashSet().SetEquals(solved.Keys)||held.Length!=solved.Count)
             throw Error("The prepared portfolio must hold one contract of each solved series and nothing else.");
         OptionMeasure Absent(string code)=>new(null,code);
         var results=bindings.Values.Where(b=>b.Calibration is IntrinsicFallback).Select(b=>new OptionSeriesSensitivities(b.Instrument.Id,
-            b.BaseSettlement.ToExact(),null,Absent(AtIntrinsic),Absent(AtIntrinsic),Absent(AtIntrinsic),Absent(AtIntrinsic))).ToList();
+            b.BaseSettlement.ToExact(),null,Absent(AtIntrinsic),Absent(AtIntrinsic),Absent(AtIntrinsic),Absent(AtIntrinsic))
+            {RelativeVega=Absent(AtIntrinsic)}).ToList();
         if(prepared is null)return Ordered(results);
         if(prepared.Factors is not [{} future])throw Error("The series of one calculation are priced from one underlying future.");
 
@@ -72,7 +86,7 @@ public static class FuturesOptionSensitivities
         var values=RiskEngine.CalculateExact(prepared,[],RiskEngine.ExactNumericalPolicy,ct,RiskDetail.Holdings).Groups.SelectMany(g=>g.BasePositions)
             .ToDictionary(p=>p.TradeId,p=>Unit(p.TradeId,p.Value));
 
-        ExactDecimal? bump=null;Dictionary<Guid,OptionMeasure> delta,gamma,vega,theta;
+        ExactDecimal? bump=null;Dictionary<Guid,OptionMeasure> delta,gamma,vega,relativeVega,theta;
         try
         {
             bump=selection.Bump.Size(future.TradingTick,prepared.DeclaredPriceSteps.TryGetValue(future.Input,out var step)?step:null);
@@ -83,14 +97,49 @@ public static class FuturesOptionSensitivities
         catch(MarketDataException refused){bump=null;delta=All(refused.Code);gamma=All(refused.Code);}
         try
         {
-            // A scenario carries a bounded number of shifts, so the series' volatility inputs are bumped in bounded sets.
-            var axes=solved.Chunk(RiskEngine.MaxJointScenarioShifts).Select((set,n)=>(Id:"volatility_"+n,Trades:set.Select(s=>s.Key).ToArray(),
-                Input:new VolatilitySensitivityInput([..set.Select(s=>new VolatilityWeight(s.Value.Id,One))],selection.VolatilityBump,VolatilitySensitivityInput.Convention))).ToArray();
-            var run=Sample([..axes.Select(a=>new ConnectedSensitivityAxis(a.Id,a.Input,selection.Delta,selection.Gamma))],[]);
-            vega=axes.SelectMany(a=>{var estimates=Estimates(run,a.Id,RiskEngine.CentralDelta,VolatilityPoint);return a.Trades.Select(trade=>(trade,estimates[trade]));})
-                .ToDictionary(v=>v.trade,v=>v.Item2);
+            // One parallel volatility axis per surface target replaces per-series VolatilityWeight chunking and derives
+            // both vega (per 1 vol point) and relativeVega (per 1% of vol) from the same sampled axis (D408).
+            var surfaceGroups=solved
+                .GroupBy(s=>s.Value.Surface?.SurfaceRevisionId??VolSurfaceDefinitions.ProductTargetId(s.Value.Instrument.Series.Product))
+                .OrderBy(g=>g.Key)
+                .Select((g,n)=>(Id:"volatility_"+n,Trades:g.Select(s=>s.Key).ToArray(),
+                    Input:new ParallelVolatilitySensitivityInput(g.Key,selection.VolatilityBump,selection.VolatilityBumpBasis,ParallelVolatilitySensitivityInput.Convention)))
+                .ToArray();
+            var run=Sample([..surfaceGroups.Select(a=>new ConnectedSensitivityAxis(a.Id,a.Input,selection.Delta,selection.Gamma))],[]);
+            vega=new Dictionary<Guid,OptionMeasure>(solved.Count);
+            relativeVega=new Dictionary<Guid,OptionMeasure>(solved.Count);
+            var isRelative=selection.VolatilityBumpBasis==VolSurfaceShockDefault.Relative;
+            foreach(var axis in surfaceGroups)
+            {
+                var positions=run.Derivatives.Single(d=>d.Formula==RiskEngine.CentralDelta&&d.Axes.Single()==axis.Id)
+                    .Groups.SelectMany(g=>g.Positions).ToDictionary(p=>p.TradeId,p=>p.Estimate);
+                foreach(var trade in axis.Trades)
+                {
+                    var estimate=positions[trade];
+                    if(!estimate.Stable)
+                    {
+                        vega[trade]=Absent(Unstable);
+                        relativeVega[trade]=Absent(Unstable);
+                        continue;
+                    }
+                    var anchor=solved[trade].Calibration.AnchorVolatility!.Value;
+                    if(!SignedRatio.TryParse(anchor.ToString(),out var sigma)||sigma.Numerator.Sign<=0)
+                        throw Error("Solved option volatility must be strictly positive.");
+                    var scaled=estimate.Nominal.Scale(VolatilityPoint);
+                    if(isRelative)
+                    {
+                        relativeVega[trade]=new OptionMeasure(Unit(trade,scaled),null);
+                        vega[trade]=new OptionMeasure(Unit(trade,scaled.DivideBy(sigma)),null);
+                    }
+                    else
+                    {
+                        vega[trade]=new OptionMeasure(Unit(trade,scaled),null);
+                        relativeVega[trade]=new OptionMeasure(Unit(trade,scaled.Scale(sigma)),null);
+                    }
+                }
+            }
         }
-        catch(MarketDataException refused){vega=All(refused.Code);}
+        catch(MarketDataException refused){vega=All(refused.Code);relativeVega=All(refused.Code);}
         if(day is null)theta=All(NoClock);
         else try
         {
@@ -100,7 +149,8 @@ public static class FuturesOptionSensitivities
         }
         catch(MarketDataException refused){theta=All(refused.Code);}
 
-        results.AddRange(solved.Select(s=>new OptionSeriesSensitivities(s.Value.Instrument.Id,values[s.Key],bump,delta[s.Key],gamma[s.Key],vega[s.Key],theta[s.Key])));
+        results.AddRange(solved.Select(s=>new OptionSeriesSensitivities(s.Value.Instrument.Id,values[s.Key],bump,delta[s.Key],gamma[s.Key],vega[s.Key],theta[s.Key])
+            {RelativeVega=relativeVega[s.Key]}));
         return Ordered(results);
     }
 

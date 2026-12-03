@@ -1,11 +1,72 @@
 # Local verification and continuous integration
 
-## Certified product surface bindings and opt-in surface-backed option valuation (D514, local)
+## Parallel volatility surface shocks and relative defaults (D516, local)
 
-Verified on 2 December 2026 on local branch `vol-surface-valuation` (stacked on
-pending PR #441 `vol-surface-definitions` at `e13ad92`, with migration
+Verified on 3 December 2026 on local branch `vol-surface-portfolio-vega`
+(branched from `origin/master` `8ffe1fd`, with migration
+`0468_vol_surface_shocks.sql` and decision
+[D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Google Chrome. All database, HTTP, worker and
+browser checks ran against isolated disposable PostgreSQL clusters and synthetic
+examples after all adversarial-review fixes were applied.
+
+| Check | Result |
+| --- | --- |
+| Release builds (`dotnet build src/OpenEtrm.Api -c Release`, `OpenEtrm.Api.Checks`, `OpenEtrm.MarketData.Checks`) | Passed, 0 warnings, 0 errors |
+| Standalone dependency boundaries (`python3 tools/check_standalone.py`) | Passed |
+| Managed market-data checks (`OpenEtrm.MarketData.Checks -c Release` for `--vol-surface-shocks`, `--vol-surface-definitions`, `--vol-surface-valuation`, `--vol-surface`, `--option-sensitivities`, `--option-strategies`, `--valuation-environment`, `--connected-scenarios`, `--joint-scenario-risk`, `--european-options`) | All 10 suites passed (including non-commuting sequential additive/multiplicative volatility layers in exact `SignedRatio`, `Scenario.Id` backward compatibility, `relative` `(0, 0.5)` defaults, single-axis dual `vega` + `relativeVega` D408 analytics without doubling tree solves, `RiskEngine.WithLayer` refreshing declared `PriceSteps` under volatility layers, extreme underflow `scenario_volatility` + sub-ulp `PriceStep` omission, and `ConnectedScenario.VolatilityOffset` guard) |
+| Managed API checks (`OpenEtrm.Api.Checks -c Release` for `--vol-surface-shocks`, `--vol-surface-definitions`, `--vol-surface-bindings`, `--option-sensitivity-request`, `--option-position-analytics`, `--option-strategy-request`, `--portfolio-joint-risk`, `--risk-bump-price-steps`, `--risk-pricing-policy`, `--option-policy`) | All 10 suites passed (including relative default normalization, fit sensitivity basis parity, separate `vega` / `relativeVega` in positions and strategies, explicit `volatilityBumpBasis` enforcement on `OptionStrategyRead`, multiplicative joint volatility shifts, and `vol_surface_shock_policy` refusal) |
+| Repository Python unit tests (`python3 -m unittest discover -s tests -p 'test_*.py'`) | 244 tests OK (including `test_migration_identity.py` with `0468_vol_surface_shocks.sql` and `test_check_all.py`) |
+| Stock database schema (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173 combined-schema checks passed with migrations through `0468_vol_surface_shocks.sql` |
+| Native volatility surface shocks, relative defaults, admission & summary counts (`python3 tools/check_vol_surface_shocks.py --pg-bin /usr/lib/postgresql/19/bin`) | 17 passed: all 8 SHA-256 helper upgrade guards, relative `(0, 0.5)` half-divisible bounds & CHECK constraint, dated relative/absolute switches, fit admission/worker/recording basis parity (including explicit JSON `null` refusal), vol-only & mixed `volatilityBumps`/`volatilityStress` admission, `risk.summary_inline_report` `shocks=2`, `vol_surface_shock_policy` refusal under `option_implied_volatility_held_v1`, duplicate `(surface, basis)` refusal, missing/null `convention` refusal on `volatilityStress` and joint volatility shifts, relative joint shifts `<= -1` refusal, and unbound target refusal |
+| Native surface definitions and bindings regressions (`check_vol_surface_definitions.py`, `check_vol_surface_bindings.py` on PG19) | 44 definitions checks passed; 33 bindings checks passed |
+| Live Release HTTP API + `--risk-worker once` valuation & shock suite (`tools/check_vol_surface_valuation_api.py` against disposable PostgreSQL 19) | 22 passed (exit 0): recording dated `relative 0.05` default, worker fit under relative default producing dual `vega` and `relativeVega`, bit-for-bit `vol_surface_bound_v1` option parity with `CalibrationTreePrices == 0`, `vol_surface_shock_policy` refusal under `option_implied_volatility_held_v1`, vol-only absolute + relative surface shocks (`vega` and `relativeVega` with `CCY / vol pt` and `CCY / 1% vol`), mixed curve + vol + relative `volatilityStress` with `risk_stress` (`-1`) and `scenario_volatility` (`-0.99`) refusals, joint named scenario validation on top of parent `volatilityStress` in both directions, queued worker replay reporting `shocks=3` and matching interactive output bit-for-bit, `options/positions` & `options/strategy/analyze` separate `relativeVega`, and `vol_surface_stale` after observation revision |
+| Frontend build and Node unit checks (`npm run build --prefix web` and `npm test --prefix web`) | Build passed; 1,877 unit tests passed, 0 failed (880 browser-only tests skipped when `CHROME_BIN` is unset) |
+| Isolated headless Chrome component checks (`CHROME_BIN=/usr/bin/google-chrome node --test` on `vol-surface-definitions.test.mjs`, `risk-results-view-browser.test.mjs`, focused `options-view-browser.test.mjs`) | Passed across all suites: 5/5 `vol-surface-definitions` (explicit blank basis selector, relative `0.05` revision, refusal on omitted basis), 5/5 `risk-results-view-browser` (staged vol shock Run/Queue submission, scope-change carry-over cleanup, separate `Vega`/`Relative vega` charts & tables, vol-only `Risk graphic` bar/heatmap selector), and focused `options-view-browser` checks (`Relative vega` readout and 10-column `Rel. vega` positions table) |
+| Live end-to-end Chrome browser suites (`tests/browser/options.mjs` followed by `tests/browser/vol-surfaces.mjs` against disposable PostgreSQL 19, Release `OpenEtrm.Api` and live `--risk-worker serve`) | **37 options browser checks passed** (including 6 Strategy tiles with `Relative vega`) and **76 vol surfaces browser checks passed** (exit 0, including blank basis/amount publish refusal, dated `relative 0.05` revision, Product bindings, live `nymex_lo` worker calibration, 3D views, 375 px fit and historical cutoff) |
+
+Independent adversarial review inspected the migration, SQL admission and
+summary functions, domain scenario/pricing/sensitivity engine, API validation
+and worker replay, and frontend workbench views, surfacing 10 findings (3 High,
+4 Medium, 3 Low). Every finding was fixed and regression-tested above:
+
+- **SQL `NULL` 3-valued logic guards (H1, M5):** Added explicit
+  `jsonb_typeof(...) IS DISTINCT FROM 'string'` checks on `volatilityStress`,
+  joint `volatility` `convention`, and `sensitivities.volatilityBumpBasis` across
+  `risk.axis_commands_pre_economic_lifecycle`, `risk.read_vol_surface_fit_definition`,
+  `trading.record_vol_surface_revision`, and `risk.submit_vol_surface_fit`.
+- **Frontend staged-shock submission and scope carry-over (H2, H3):** Clearing
+  `volTarget`, `volBasis`, and `volSize` after `volAdd.onclick` allows submitting
+  staged volatility shocks directly via Run/Queue; `put(kept)` filters dropped
+  surfaces before rendering details and clears stale volatility shock/stress
+  inputs when bound surfaces disappear, while `requests()` and
+  `syncCustomRequired()` guard with `!volSection.hidden`.
+- **Parent `volatilityStress` joint validation, queued shock count and explicit strategy basis (M4, M6, M7):**
+  `PortfolioJointRisk.Resolve` validates direct joint volatility shifts on top
+  of parent `volatilityStress` layers via `ConnectedScenario.WithLayer` +
+  `ApplyVolatility`; `risk.summary_inline_report` (guarded by exact SHA-256) and
+  `web/src/risk-lens.ts` count `volatilityBumps` alongside curve `bumps`; and
+  `OptionStrategyRead.Validate` plus `volShockDefaultInput(amount, basis)`
+  require an explicit basis with no silent fallback.
+- **Extreme low-vol underflow, PPA row-scenario counting and vol-only UI polish (L8–L10):**
+  `FuturesOptions.ScenarioVolatility` raises `scenario_volatility` when chained
+  negative multiplicative stresses round to `<= 0` at 30-digit `LatticeDecimal`
+  and omits sub-ulp `DeclaredPriceStep` entries; `PortfolioValuation` preserves
+  PPA native row-scenario counting over curve bumps when PPAs declare zero
+  volatility inputs; `ConnectedScenario.VolatilityOffset` rejects multiplicative
+  or parallel shifts in ancestry; and `risk-results-view.ts` renders the `Risk
+  graphic` (`bar`/`heatmap`) control and 64-factor paging on vol-only reports.
+
+Not run locally on this 2-vCPU VM after the final edits: single-command
+`tools/run_preview.py --exchange-check` (staged across the isolated Release HTTP,
+worker and live Chrome suites above) and unrelated CI browser groups.
+
+## Certified product surface bindings and opt-in surface-backed option valuation (D514)
+
+Verified on 2 December 2026 on branch `vol-surface-valuation` (integrated into PR #441 and merged on `master`, with migration
 `0466_vol_surface_bindings.sql` and decision
-[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Google Chrome. All database and browser
 scenarios ran against isolated disposable PostgreSQL clusters and synthetic
@@ -82,11 +143,10 @@ Not run locally on this 2-vCPU VM after the final edits: single-command
 worker and live Chrome suites above), `tests/browser/options.mjs`, and unrelated
 CI browser groups.
 
-## Volatility surface definitions and dated absolute default shocks (D513, local)
+## Volatility surface definitions and dated absolute default shocks (D513)
 
-Verified on 2 December 2026 on PR #441 branch `vol-surface-definitions` (branched
-from `cfd2a0f`, with migration `0465_vol_surface_definitions.sql` and decision
-[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+Verified on 2 December 2026 on PR #441 branch `vol-surface-definitions` (merged on `master`, with migration `0465_vol_surface_definitions.sql` and decision
+[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Google Chrome. All database and browser
 scenarios ran against isolated disposable PostgreSQL clusters and synthetic

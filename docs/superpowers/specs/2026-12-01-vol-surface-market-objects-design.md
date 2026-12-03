@@ -2,15 +2,21 @@
 
 Status: **approved design (2026-12-01), recorded in [D512](../../decisions.md#d512--volatility-surfaces-as-priced-market-objects).**
 Increment 1 (surface definitions, dated absolute default shocks and D408 option
-analytics consumption) is **pending in PR #441 (`vol-surface-definitions`)**
-under [D513](../../decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
-(not yet merged or deployed). Increment 2 (certified per-product surface bindings
-and explicit opt-in `vol_surface_bound_v1` option valuation) is **implemented
-on pending PR #441 `vol-surface-definitions`** (merged from PR #448) under
-[D514](../../decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+analytics consumption,
+[D513](../../decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks))
+and Increment 2 (certified per-product surface bindings and explicit opt-in
+`vol_surface_bound_v1` option valuation,
+[D514](../../decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
+are **merged on `master`** (PR #441 with PR #448 integrated; not yet deployed).
+Increment 4 (parallel `absolute`/`relative` portfolio surface shocks, `relative`
+default shocks, single-axis dual `vega`/`relativeVega` analytics and
+volatility-layered `PriceSteps` refresh) is **implemented locally on branch
+`vol-surface-portfolio-vega`** under
+[D516](../../decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
 (not yet merged or deployed). Default shipped valuation remains
-`option_implied_volatility_held_v1`; Increments 3–8 and scheduled close-triggered
-fitting remain planned work. See [volatility surfaces](../../vol-surfaces.md) and
+`option_implied_volatility_held_v1`; scheduled close-triggered fitting,
+Increment 3 and Increments 5–8 remain planned work. See
+[volatility surfaces](../../vol-surfaces.md) and
 [futures options](../../futures-options.md#valuation).
 
 ## Purpose

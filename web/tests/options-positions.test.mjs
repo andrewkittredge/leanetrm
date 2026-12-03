@@ -47,5 +47,11 @@ test('subtotals and totals are the backend\'s figures, never recomputed, and a m
 test('a position whose product is not calibrated here has its lots, no figures, and names the product to calibrate',()=>{
  const crude=positionTable(read).groups[1].rows[0];
  assert.equal(crude.state,'notCalibrated');assert.equal(crude.openLots,'4');
- for(const cell of [crude.value,crude.delta,crude.gamma,crude.vega,crude.theta])assert.deepEqual(cell,{text:'—',missing:'not_calibrated'});
+ for(const cell of [crude.value,crude.delta,crude.gamma,crude.vega,crude.relativeVega,crude.theta])assert.deepEqual(cell,{text:'—',missing:'not_calibrated'});
+ const legacyPut=positionTable(read).groups[0].rows[0];
+ assert.deepEqual(legacyPut.relativeVega,{text:'—',missing:'not_recorded'},'pre-0468 surface omits relativeVega rather than fabricating zero');
+ const withRelative={...read,groups:[{...read.groups[0],rows:[{...read.groups[0].rows[0],relativeVega:figure('-30.000000000000000000')}],subtotal:{...read.groups[0].subtotal,relativeVega:figure('-30.000000000000000000')}}]};
+ const relTable=positionTable(withRelative);
+ assert.equal(relTable.groups[0].rows[0].relativeVega.text,'-30.000000000000000000');
+ assert.equal(relTable.groups[0].subtotal.relativeVega.text,'-30.000000000000000000');
 });

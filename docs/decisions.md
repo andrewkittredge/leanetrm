@@ -10489,17 +10489,24 @@ Additional source day-roll rules require another supported policy.
 
 Approved design contract, decided by the owner on 2026-12-01. See the
 [design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md), the
-[Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md) and
-the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md).
+[Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md),
+the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md) and
+the [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md).
 Increment 1 (surface definitions, dated absolute default shocks and D408 option
-analytics consumption) is pending in PR #441 (`vol-surface-definitions`) under
-[D513](#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
-(not yet merged or deployed). Increment 2 (certified per-product surface
-bindings and opt-in surface-backed option valuation) is combined into pending PR #441 (`vol-surface-definitions`, merged from PR #448) under
-[D514](#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+analytics consumption,
+[D513](#d513--volatility-surface-definitions-and-dated-absolute-default-shocks))
+and Increment 2 (certified per-product surface bindings and opt-in
+surface-backed option valuation,
+[D514](#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
+are **merged on `master`** (PR #441, with PR #448 integrated). Increment 4
+(parallel `absolute`/`relative` portfolio volatility surface shocks, `relative`
+default shocks, dual `vega`/`relativeVega` analytics and volatility-layered
+`PriceSteps` refresh) is **implemented locally on branch
+`vol-surface-portfolio-vega`** under
+[D516](#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
 (not yet merged or deployed). `option_implied_volatility_held_v1`
-(`base`) remains the default shipped pricing policy; Increments 3–8 and
-scheduled close-triggered fitting remain planned work.
+(`base`) remains the default shipped pricing policy; scheduled close-triggered
+fitting, Increment 3 and Increments 5–8 remain planned work.
 
 A volatility surface becomes a versioned market object for one exact futures option
 product at one close, in the same sense as a price curve:
@@ -10518,7 +10525,7 @@ product at one close, in the same sense as a price curve:
   requires its first default shock atomically; subsequent changes are dated
   revisions in `market_data.vol_surface_shock_defaults` (D502 pattern) rather than
   new definition versions. Settings enter only with their consumer: Increment 1
-  ([D513](#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch))
+  ([D513](#d513--volatility-surface-definitions-and-dated-absolute-default-shocks))
   introduces `model`, `solverPolicy` and `absolute` default shocks and switches
   D408 option analytics from the hardcoded 0.01 to that pinned default.
   Pre-definition stored surfaces remain immutable legacy history; migrations
@@ -10549,13 +10556,13 @@ product at one close, in the same sense as a price curve:
   contract, never across seasonal delivery months; arbitrage checks require an
   explicit `report` or `refuse` choice on the definition.
 - **Delivery sequence.** Increment 1 (definitions, absolute defaults and D408
-  analytics — pending PR #441 `vol-surface-definitions`, D513) →
+  analytics — merged on `master`, D513) →
   Increment 2 (per-product binding and opt-in surface-backed valuation with exact
   `option_implied_volatility_held_v1` parity, solver-policy parity and
-  `inputsRevised` staleness refusal — pending PR #441
-  `vol-surface-definitions`, merged from PR #448, D514) → Increment 4 (parallel absolute and
-  relative surface shocks, portfolio vega/relative vega, D408 relative default
-  and `PriceSteps` refresh) → scheduled close-triggered fitting (reusing the D493
+  `inputsRevised` staleness refusal — merged on `master`, D514) → Increment 4
+  (parallel absolute and relative surface shocks, portfolio vega/relative vega,
+  D408 relative default and `PriceSteps` refresh — local on branch
+  `vol-surface-portfolio-vega`, D516) → scheduled close-triggered fitting (reusing the D493
   close-sweep pattern before books adopt surface-backed valuation by default) →
   Increment 3 (sticky moneyness) → Increment 5 (model-parameter and per-slice
   vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC coordinates
@@ -10579,12 +10586,14 @@ authored definitions and defaults in a migration. Skipping Increment 2's
 valuation parity gate before dynamics or portfolio shocks, or bundling scheduled
 fitting into Increment 2.
 
-## D513 — Volatility surface definitions and dated absolute default shocks (local branch)
+## D513 — Volatility surface definitions and dated absolute default shocks
 
-Status: **pending in PR #441 (`vol-surface-definitions`, 2026-12-02)**;
-not yet merged or deployed. Implements Increment 1 of
+Status: **merged on `master`** (PR #441, 2026-12-02; not yet deployed).
+Implements Increment 1 of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
-`0465_vol_surface_definitions.sql`.
+`0465_vol_surface_definitions.sql`. Extended to support `relative` default
+shocks in
+[D516](#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps).
 
 Decided and implemented:
 
@@ -10650,10 +10659,10 @@ exceptions inside `ReadBound` without a `SAVEPOINT` (which left the transaction
 aborted with `25P02`). Falling back silently to `'american'` exercise style in
 frontend helpers when catalog metadata omits `exercise_style`.
 
-## D514 — Certified per-product volatility surface bindings and opt-in surface-backed option valuation (local branch)
+## D514 — Certified per-product volatility surface bindings and opt-in surface-backed option valuation
 
-Status: **pending in PR #441 (`vol-surface-definitions`, 2026-12-02, with PR #448 merged into PR #441)**;
-not yet merged or deployed. Implements Increment 2 of
+Status: **merged on `master`** (PR #441 with PR #448 integrated, 2026-12-02; not
+yet deployed). Implements Increment 2 of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
 `0466_vol_surface_bindings.sql`.
 
@@ -10820,3 +10829,90 @@ Rejected:
 - Keeping the agreement table's `UNIQUE(code, fact_hash)` acknowledgement for
   terms. Restating earlier terms after a different revision must make them govern
   again, not return the superseded row.
+
+## D516 — Parallel volatility surface shocks, relative defaults, dual vega analytics and volatility-layered price steps
+
+Status: **implemented locally on branch `vol-surface-portfolio-vega` (2026-12-03)**;
+not yet merged or deployed. Implements Increment 4 of
+[D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
+`0468_vol_surface_shocks.sql`.
+
+Decided and implemented:
+
+- **Relative volatility default shocks (`(0, 0.5)`, half-divisible).**
+  `market_data.vol_surface_shock_defaults` and `market_data.vol_surface_shock_stated`
+  admit `basis = 'relative'` alongside `basis = 'absolute'` (migration
+  `0468_vol_surface_shocks.sql`, `VolSurfaceShockDefault.SupportedBases`).
+  Absolute defaults require `0 < amount < 1`; relative defaults require
+  `0 < amount < 0.5` so the double step `1 - 2h > 0` remains strictly positive
+  with exact half-step divisibility (`decimal` up to 18 places). `POST /api/vol-surfaces/fit`,
+  `risk.submit_vol_surface_fit`, `risk.read_vol_surface_fit_definition` and
+  `trading.record_vol_surface_revision` pin and verify both `volatilityBump` and
+  `volatilityBumpBasis` against the active shock default (with legacy pre-0468
+  fit requests omitting `volatilityBumpBasis` accepted only when the pinned
+  default is `absolute`).
+- **Single-axis dual `vega` and `relativeVega` D408 option analytics.**
+  `FuturesOptionSensitivities` replaces its bounded 64-shift chunk loop with one
+  parallel surface axis (`ParallelVolatilitySensitivityInput`) over
+  `±h/2, ±h, ±2h` under the surface's active `absolute` or `relative` default
+  shock and computes both `Vega` (per 1 vol point = `0.01`, `CCY / vol pt`) and
+  `RelativeVega` (per 1% of vol = `0.01`, `CCY / 1% vol`) from the same sampled
+  scenarios without doubling tree solves, rounding once half-even to 18 decimal
+  places. `OptionPositionAnalytics` and `OptionStrategyRead` carry `relativeVega`
+  strictly separate from `vega` (reporting `not_recorded` rather than zero for
+  pre-0468 stored surfaces).
+- **Parallel surface shocks and non-commuting volatility stress layers.**
+  `VolatilityInput` carries an optional `SurfaceId` so `FuturesOptionInstrument`
+  stays surface-shock-unaware while `ConnectedScenario` folds sequential
+  root-to-leaf additive (`annualized_volatility_parent_additive_v1`, `σ + h`)
+  and parent-multiplicative
+  (`relative_annualized_volatility_parent_multiplicative_v1`, `σ · (1 + h)`,
+  `h > -1`) shifts in exact `SignedRatio`, rounding once half-even to 30 places
+  at `LatticeDecimal` and preserving byte-identical `Scenario.Id` SHA-256 digests
+  whenever `VolatilityShifts` is empty. `RiskEngine.CalculateExact` evaluates
+  `ConnectedVolatilityBump` axes alongside curve bumps on the shared base PV,
+  returning `ScenarioFactorUnit.AnnualizedVolatility` (`vega`, `CCY / vol pt`)
+  and `ScenarioFactorUnit.RelativeVolatility` (`relativeVega`, `CCY / 1% vol`)
+  as distinct measures never labelled `delta` and never summed together.
+- **Portfolio Risk admission, policy fence and worker replay.**
+  `PortfolioRiskPreview.Catalog` exposes bound `volSurfaceTargets` with each
+  surface's active `shockDefault` under `vol_surface_bound_v1` (empty under
+  `option_implied_volatility_held_v1`). Interactive `POST /api/portfolio/risk`
+  and queued `risk.jobs` (`risk.submit_portfolio_risk_job`) admit optional
+  `volatilityBumps` (supporting vol-only runs, mixed curve+vol runs, and both
+  `absolute` and `relative` on one surface, refusing duplicate `(surface, basis)`
+  pairs) and `volatilityStress` (sharing the 16-layer `MaxStress` bound,
+  refusing relative shifts `≤ -1` with `risk_stress` / `risk_axis_input` and
+  non-positive shifted volatilities with `scenario_volatility`). Non-sensitivity
+  methods (parametric, historical, Monte Carlo, economic) and
+  `option_implied_volatility_held_v1` refuse surface volatility shocks/stress
+  explicitly (`vol_surface_shock_policy` under `option_implied_volatility_held_v1`).
+  Joint scenarios also admit `relative_annualized_volatility_parent_multiplicative_v1`
+  (`h > -1`) and validate direct volatility shifts on top of any parent
+  `volatilityStress` layers; `options/strategy/analyze` requires explicit
+  `volatilityBumpBasis` (`option_sensitivity_policy`). Queued jobs report
+  `bumps + volatilityBumps` in `risk.summary_inline_report` (`shocks`) and replay
+  bit-for-bit in `openetrm_risk_worker` against their pinned `risk.job_vol_surfaces`
+  revisions with `CalibrationTreePrices == 0`.
+- **Volatility-layered `PriceSteps` refresh.**
+  `FuturesOptionInstrument.ResolvePriceSteps` reads active scenario volatility
+  through `PricingInputs.Volatility`; `RiskEngine.WithLayer` and
+  `PortfolioRiskPreview.RequireTwoPriceSteps` re-resolve `DeclaredPriceSteps`
+  under applied `volatilityStress` layers before curve stress scaling and
+  two-step bump validation.
+- **Workbench presentation.** **Surface definitions** adds explicit blank-initial
+  shock basis selectors (`absolute` / `relative`) for publishing and dated
+  revisions; **Vol surfaces**, **Options** (readout, `Rel. vega` column in
+  Positions, separate `Relative vega` tile in Strategy) and **Risk** (custom
+  bound surface shock controls with explicit `Use active default` opt-in,
+  volatility child stress controls, and separate `Vega` / `Relative vega` charts,
+  tables and detail panels) keep presentation strictly separate from business
+  calculations with zero silent defaults.
+
+Rejected. Labelling `vega` or `relativeVega` as `delta`, or plotting/summing
+`CCY / vol pt` and `CCY / 1% vol` on one axis. Doubling D408 tree solves to
+measure `vega` and `relativeVega` separately. Checking `RequireTwoPriceSteps`
+against unstressed base-volatility tree steps after volatility stress layers
+enlarged the lattice spacing. Auto-submitting active default shocks without an
+explicit user action, or silently admitting volatility surface shocks under
+`option_implied_volatility_held_v1`.

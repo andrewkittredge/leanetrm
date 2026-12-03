@@ -62,13 +62,14 @@ public sealed partial record FuturesOptionInstrument : Instrument
         if(context.PhysicalOptionValue() is {} physical)return DeclarePhysical(context,binding,physical);
         if(context.CashOptionValue() is {} cash)return DeclareCash(context,binding,cash);
         var heldVolatility = binding.Calibration.AnchorVolatility;
+        var surfaceTarget = binding.Surface?.SurfaceRevisionId ?? VolSurfaceDefinitions.ProductTargetId(Series.Product);
         return new(Id, binding.Policy.Id, [binding.Underlying], UnitQuantity.Specification, Currency) { Time = heldVolatility is not null?
             ValuationTimeDependency.Between(context.CalculationAt,IntervalEnd(context.CalculationAt)):ValuationTimeDependency.Pinned,
             DiscountInputs=[new(new(Id,0,Series.Terms.ExpiryAt,Currency){Timing=ValueTimingKind.Instant},binding.Discounting)],
-            Volatility=heldVolatility is {} sigma?[new(binding.Id,sigma.ToString(),VolatilityInput.Annualized)]:[],
+            Volatility=heldVolatility is {} sigma?[new(binding.Id,sigma.ToString(),VolatilityInput.Annualized){SurfaceId=surfaceTarget}]:[],
             // The tree's value repeats its pattern once per price step of the underlying. A tree centred on the strike has
             // none at a unit discount, the formula has none, and an option valued at intrinsic has no model.
-            PriceSteps=PriceSteps(binding,binding.DiscountToExpiry,context.CalculationAt) };
+            PriceSteps=PriceSteps(binding,heldVolatility,binding.DiscountToExpiry,context.CalculationAt) };
     }
     // Where the event-free interval of a solved valuation ends. An American holder's rights change at a stated
     // instruction cutoff, so the interval ends at one still ahead. A European series is exercised only at expiry.
@@ -78,11 +79,20 @@ public sealed partial record FuturesOptionInstrument : Instrument
     {
         if(context.PhysicalOptionValue() is not null||context.CashOptionValue() is not null)return [];
         var binding=Binding(context);
-        return binding.Calibration.AnchorVolatility is not null?PriceSteps(binding,LatticeDecimal.From(Discount(context,binding).DiscountFactor),context.CalculationAt):[];
+        if(binding.Calibration.AnchorVolatility is null)return [];
+        var volatility=ScenarioVolatility(context.Inputs,binding.Id);
+        return PriceSteps(binding,volatility,LatticeDecimal.From(Discount(context,binding).DiscountFactor),context.CalculationAt);
     }
-    private static ImmutableArray<DeclaredPriceStep> PriceSteps(FuturesOptionMarketBinding binding,LatticeDecimal factor,DateTimeOffset at)=>
-        binding.Calibration.AnchorVolatility is {} held&&FuturesOptionModels.PriceStep(binding.Instrument.Series.Terms,binding.BaseFutures,held,
-            factor,at,binding.Policy) is {} step?[new(binding.Underlying,step.ToExact())]:[];
+    private static LatticeDecimal ScenarioVolatility(PricingInputs inputs,Guid bindingId)
+    {
+        var volatility=LatticeDecimal.Parse(inputs.Volatility(bindingId).Format(30,MidpointRounding.ToEven));
+        if(volatility.CompareTo(default)<=0)
+            throw Error("scenario_volatility","The shifted volatility rounded to zero or below at the option solver scale.");
+        return volatility;
+    }
+    private static ImmutableArray<DeclaredPriceStep> PriceSteps(FuturesOptionMarketBinding binding,LatticeDecimal? volatility,LatticeDecimal factor,DateTimeOffset at)=>
+        volatility is {} sigma&&FuturesOptionModels.PriceStep(binding.Instrument.Series.Terms,binding.BaseFutures,sigma,
+            factor,at,binding.Policy) is {} step&&step.ToExact() is var exact&&exact.CompareTo(default)>0?[new(binding.Underlying,exact)]:[];
 
     // The unit price at the scenario futures price is rounded once, half-even, to
     // the 18-digit working scale before the multiplier is applied.
@@ -99,7 +109,7 @@ public sealed partial record FuturesOptionInstrument : Instrument
         context.Market!.Model.RequireFuturesOptionDefinition(Series, binding.Underlying, binding.Settlement);
         var futures = LatticeDecimal.From(inputs.ExactPrice(binding.Underlying).ToUnitPriceExact().Value);
         var discount=Discount(context,binding);
-        var volatility=binding.Calibration.AnchorVolatility is not null?LatticeDecimal.Parse(inputs.Volatility(binding.Id).Format(30,MidpointRounding.ToEven)):(LatticeDecimal?)null;
+        var volatility=binding.Calibration.AnchorVolatility is not null?ScenarioVolatility(inputs,binding.Id):(LatticeDecimal?)null;
         var unit = binding.UnitPrice(futures, inputs.ValuationAt, context.Cancellation,LatticeDecimal.From(discount.DiscountFactor),volatility).ToExact();
         return new(context, ExactMoney.FromMoney(new Money(unit, Currency)).Scale(Series.Multiplier), UnitQuantity.Specification);
     }

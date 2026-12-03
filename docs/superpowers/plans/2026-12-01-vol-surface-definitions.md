@@ -8,7 +8,7 @@
 
 **Tech Stack:** C# / .NET 10 (`OpenEtrm.MarketData`, `OpenEtrm.Api`), stock PostgreSQL 19, TypeScript (`web/`), Python preview/HTTP checks, Chromium browser checks.
 
-**Status:** **Implemented locally on branch `vol-surface-definitions` (2026-12-02)** as migration `0465_vol_surface_definitions.sql` and decision [D513](../../decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch); not yet merged or deployed.
+**Status:** **Implemented, verified, and merged on `master` (PR #441, 2026-12-02)** as migration `0465_vol_surface_definitions.sql` and decision [D513](../../decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks); not yet deployed.
 
 **Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md) (D512)
 

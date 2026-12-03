@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.MarketData.Options;
 
@@ -14,21 +16,25 @@ public sealed record VolSurfaceShockOwner(Guid CatalogId, Guid DefinitionId, int
     }
 }
 
-/// <summary>A surface definition's default volatility shock: in Increment 1, an exact positive annualized volatility amount
-/// below 1.0 (100 volatility points) that admits an exact half step for central finite differences.</summary>
+/// <summary>A surface definition's default volatility shock: either an exact positive absolute annualized volatility amount
+/// below 1.0 (100 volatility points) or an exact positive relative fraction below 0.5 (50% of volatility, so double-down
+/// central differences remain strictly positive), each admitting an exact half step.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VolSurfaceShockDefault(string Basis, string? Amount)
 {
     public const string Absolute = "absolute";
+    public const string Relative = "relative";
+    public static readonly ImmutableArray<string> SupportedBases = [Absolute, Relative];
     private static readonly ExactDecimal Two = ExactDecimal.Parse("2");
-    private static readonly ExactDecimal Bound = ExactDecimal.Parse("1");
+    private static readonly ExactDecimal AbsoluteBound = ExactDecimal.Parse("1");
+    private static readonly ExactDecimal RelativeBound = ExactDecimal.Parse("0.5");
 
     public VolSurfaceShockDefault Normalize()
     {
-        if (Basis != Absolute || Amount is null)
-            throw Invalid("State an absolute annualized volatility shock default (for example 0.01 for one volatility point).");
+        if (Basis is not (Absolute or Relative) || Amount is null)
+            throw Invalid("State an absolute or relative annualized volatility shock default (for example 0.01 for one volatility point or 0.05 for 5% relative).");
         var amount = Number(Amount);
-        RequireSize(amount);
+        RequireSize(Basis, amount);
         return this with { Amount = amount.ToString() };
     }
 
@@ -43,10 +49,13 @@ public sealed record VolSurfaceShockDefault(string Basis, string? Amount)
         }
     }
 
-    private static void RequireSize(ExactDecimal size)
+    private static void RequireSize(string basis, ExactDecimal size)
     {
         if (size.CompareTo(default) <= 0) throw Invalid("A volatility default shock must be positive.");
-        if (size.CompareTo(Bound) >= 0) throw Invalid("An absolute volatility default shock must be below 1 (100 volatility points).");
+        if (basis == Absolute && size.CompareTo(AbsoluteBound) >= 0)
+            throw Invalid("An absolute volatility default shock must be below 1 (100 volatility points).");
+        if (basis == Relative && size.CompareTo(RelativeBound) >= 0)
+            throw Invalid("A relative volatility default shock must be below 0.5 (50% of volatility) so double-down shifts stay positive.");
         try { _ = size.DivideExact(Two); }
         catch (MarketDataException error)
         {
@@ -85,6 +94,10 @@ public static partial class VolSurfaceDefinitions
 {
     public const int MaxDefinitions = 64;
     public const int MaxVersion = 64;
+
+    /// <summary>Deterministic parallel-surface target identity for a listed option product when no stored surface revision is bound (such as during surface fitting).</summary>
+    public static Guid ProductTargetId(ReferenceKey product) =>
+        ContractIdentity.FromCanonical($"vol_surface_product_target_v1:{product.Revision.CatalogId:D}:{product.Revision.RevisionId:D}:{product.Code}");
 
     [GeneratedRegex("^[a-z][a-z0-9_.-]{0,63}$", RegexOptions.CultureInvariant)]
     private static partial Regex CodePattern();

@@ -107,7 +107,7 @@ internal sealed class VolSurfaceDefinitionStore(PreviewDatabase database)
             throw new MarketDataException("vol_surface_definition", "Supply a stable request identity and exact draft definition version and generation.");
         if (body.ShockDefault is null)
             throw new MarketDataException("vol_surface_shock_default_required",
-                "State the surface definition's initial absolute default volatility shock (for example 0.01 for one volatility point).");
+                "State the surface definition's initial default volatility shock (for example absolute 0.01 for one volatility point or relative 0.05 for 5% of volatility).");
         var shock = body.ShockDefault.Normalize();
         return body with { ShockDefault = shock };
     }

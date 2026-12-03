@@ -84,6 +84,11 @@ test('sensitivity tiles carry each figure with its unit, and a sum with a missin
  assert.deepEqual(sensitivityTiles(analysis),[{term:'Value',value:'1,600.000',unit:'USD',missing:null},{term:'Delta',value:'460',unit:'MMBtu',missing:null},
   {term:'Gamma',value:'39,759.107',unit:'MMBtu per (USD/MMBtu)',missing:null},{term:'Vega',value:'—',unit:'USD per volatility point',missing:'A position in this sum has no figure'},
   {term:'Theta',value:'-82.400',unit:'USD for one day',missing:null}]);
+ const withRelative={...analysis,strategy:{...analysis.strategy,relativeVega:figure('600')}};
+ assert.deepEqual(sensitivityTiles(withRelative).map(t=>[t.term,t.value,t.unit]),[
+  ['Value','1,600.000','USD'],['Delta','460','MMBtu'],['Gamma','39,759.107','MMBtu per (USD/MMBtu)'],
+  ['Vega','—','USD per volatility point'],['Relative vega','600.000','USD per 1% volatility'],['Theta','-82.400','USD for one day'],
+ ]);
 });
 
 test('the chart draws the stated payoff through its breakevens, one curve per dated instant, and marks only what lies in range',()=>{

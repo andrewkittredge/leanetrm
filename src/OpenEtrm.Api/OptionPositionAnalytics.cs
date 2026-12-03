@@ -25,8 +25,8 @@ internal sealed record OptionSurfaceLookup(VolSurfaceResult? Surface,string? Ref
 // are money.
 internal static class OptionPositionAnalytics
 {
-    internal const string NotCalibrated="not_calibrated",NotFitted="series_not_fitted",Incomplete="incomplete",DaysDiffer="theta_days_differ";
-    private static readonly string[] Measures=["value","delta","gamma","vega","theta"];
+    internal const string NotCalibrated="not_calibrated",NotFitted="series_not_fitted",Incomplete="incomplete",DaysDiffer="theta_days_differ",NotRecorded="not_recorded";
+    private static readonly string[] Measures=["value","delta","gamma","vega","relativeVega","theta"];
 
     internal static async Task<object> Read(NpgsqlConnection connection,PreviewDatabase database,TradingView view,OptionPositionsRequest body,CancellationToken ct)
     {
@@ -72,7 +72,8 @@ internal static class OptionPositionAnalytics
                 ["priceUnitReference"]=JsonSerializer.SerializeToNode(new{group.First().Position.QuoteUnit.Currency,group.First().Position.QuoteUnit.Quantity,multiplier=group.First().Position.QuoteUnit.Multiplier.ToString()},PpaStore.Json),
                 // The selection the group's surface was fitted under, with the day its thetas run to; none without a surface.
                 ["sensitivities"]=group.First().Stated is {} stated?new JsonObject{["policy"]=stated.Policy,["ticks"]=stated.Ticks,["priceSteps"]=stated.PriceSteps,
-                    ["volatilityBump"]=stated.VolatilityBump.ToString(),["clockSource"]=stated.ClockSource,["clockZone"]=stated.ClockZone,["dayTo"]=stated.DayTo}:null,
+                    ["volatilityBump"]=stated.VolatilityBump.ToString(),["volatilityBumpBasis"]=stated.VolatilityBumpBasis??VolSurfaceShockDefault.Absolute,
+                    ["clockSource"]=stated.ClockSource,["clockZone"]=stated.ClockZone,["dayTo"]=stated.DayTo}:null,
                 ["rows"]=new JsonArray([..group.OrderBy(r=>ExactDecimal.Parse(r.Position.Series.Text("strike"))).ThenBy(r=>r.Position.Series.Text("option_right"),StringComparer.Ordinal)
                     .ThenBy(r=>r.Position.Trade).Select(r=>r.Json())]),
                 ["subtotal"]=Sums(group,Measures)
@@ -111,8 +112,10 @@ internal static class OptionPositionAnalytics
         // One contract is the unit figure times the multiplier; the holding is that times its signed open lots.
         var scale=Ratio(ExactDecimal.Parse(position.Series.Text("multiplier")))*Ratio(position.OpenLots);
         (SignedRatio?,string?) Scaled(OptionMeasure measure)=>measure.Value is {} value?(Ratio(value)*scale,null):(null,measure.Missing);
+        var relativeVega=analytics.RelativeVega??new OptionMeasure(null,analytics.Vega.Missing??NotRecorded);
         var measures=ImmutableDictionary<string,(SignedRatio? Amount,string? Missing)>.Empty.Add("value",(Ratio(analytics.Value)*scale,null))
-            .Add("delta",Scaled(analytics.Delta)).Add("gamma",Scaled(analytics.Gamma)).Add("vega",Scaled(analytics.Vega)).Add("theta",Scaled(analytics.Theta));
+            .Add("delta",Scaled(analytics.Delta)).Add("gamma",Scaled(analytics.Gamma)).Add("vega",Scaled(analytics.Vega))
+            .Add("relativeVega",Scaled(relativeVega)).Add("theta",Scaled(analytics.Theta));
         // A series with a value and no sensitivity at all says why once, on the row.
         var none=new[]{analytics.Delta,analytics.Gamma,analytics.Vega,analytics.Theta}.Select(m=>m.Value is null?m.Missing:null).Distinct().ToArray();
         return none is [{} reason]?new(position,"unavailable",reason,measures,surface.Sensitivities):new(position,"analysed",null,measures,surface.Sensitivities);
@@ -124,7 +127,7 @@ internal static class OptionPositionAnalytics
         foreach(var measure in measures)
             sums[measure]=members.Any(r=>r.Measures[measure].Amount is null)?Figure(null,Incomplete):
                 measure=="theta"&&members.Select(r=>r.Stated?.DayTo).Distinct().Count()>1?Figure(null,DaysDiffer):
-                Figure(measure is "value" or "vega" or "theta"?MoneySum(members,measure):SignedRatio.Sum(members.Select(r=>r.Measures[measure].Amount!.Value)),null);
+                Figure(measure is "value" or "vega" or "relativeVega" or "theta"?MoneySum(members,measure):SignedRatio.Sum(members.Select(r=>r.Measures[measure].Amount!.Value)),null);
         return sums;
     }
     private static JsonNode Reference(ReferenceKey key)=>JsonSerializer.SerializeToNode(key,PpaStore.Json)!;
