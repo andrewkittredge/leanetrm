@@ -35,7 +35,7 @@ BROWSER_GROUPS = {
 }
 # API and MarketData check projects also export fixtures and execute database
 # modes. Until those relationships are narrower, their edits require every group.
-MANAGED_CHECKS = frozenset(('OpenEtrm.Rates.Checks', 'OpenEtrm.Shared.Checks'))
+MANAGED_CHECKS = frozenset(('OpenEtrm.Rates.Tests', 'OpenEtrm.Shared.Tests', 'OpenEtrm.Benchmarks'))
 ROOT_DOCUMENTS = frozenset(('README.md', 'CONTRIBUTING.md', 'CLA.md', 'SECURITY.md'))
 WORKFLOW = 'ci.yml'
 # Enough recent master runs to pass over cancelled and failed pushes. When none

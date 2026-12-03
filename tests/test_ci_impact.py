@@ -37,8 +37,10 @@ class ImpactTests(unittest.TestCase):
                          ['repository', 'frontend'])
 
     def test_managed_test_edits_select_the_managed_checks(self):
-        self.assertEqual(self.groups('tests/OpenEtrm.Rates.Checks/Program.cs'),
-                         ['repository', 'managed'])
+        for path in ('tests/OpenEtrm.Rates.Tests/MonthlySwapFixture.cs',
+                     'tests/OpenEtrm.Shared.Tests/DateSetTests.cs',
+                     'tests/OpenEtrm.Benchmarks/Program.cs'):
+            self.assertEqual(self.groups(path), ['repository', 'managed'], path)
 
     def test_managed_integration_helpers_select_every_consumer(self):
         for path in ('tests/OpenEtrm.Api.Checks/GasBookingChecks.cs',

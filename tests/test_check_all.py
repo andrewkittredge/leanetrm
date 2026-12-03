@@ -643,6 +643,34 @@ class CheckAllTests(unittest.TestCase):
                 selected = [command for command in commands if '--exercise-rights' in command]
                 self.assertEqual(selected, [expected] if group in ('managed', 'all') else [])
 
+    def test_xunit_projects_restore_locked_and_run_once_in_managed_and_all(self):
+        sdk = Path('/selected sdk/dotnet')
+        projects = ['tests/OpenEtrm.Rates.Tests/OpenEtrm.Rates.Tests.csproj',
+                    'tests/OpenEtrm.Shared.Tests/OpenEtrm.Shared.Tests.csproj']
+        expected = [command for project in projects for command in (
+            [str(sdk), 'restore', project, '--locked-mode'],
+            [str(sdk), 'test', '--no-restore', '--project', project])]
+        for group in ('all', *ALL_GROUPS):
+            with self.subTest(group=group):
+                commands = []
+                run_checks(Path('/pg'), sdk, Path('/browser'), group=group,
+                           run=lambda command, **options: commands.append(command))
+                selected = [command for command in commands if any('.Tests.csproj' in part for part in command)]
+                self.assertEqual(selected, expected if group in ('managed', 'all') else [])
+
+    def test_benchmark_driver_is_built_but_never_run_in_the_gate(self):
+        sdk = Path('/selected sdk/dotnet')
+        project = 'tests/OpenEtrm.Benchmarks/OpenEtrm.Benchmarks.csproj'
+        for group in ('all', *ALL_GROUPS):
+            with self.subTest(group=group):
+                commands = []
+                run_checks(Path('/pg'), sdk, Path('/browser'), group=group,
+                           run=lambda command, **options: commands.append(command))
+                selected = [command for command in commands if project in command]
+                self.assertEqual(selected, [[str(sdk), 'restore', project, '--locked-mode'],
+                                            [str(sdk), 'build', project, '--no-restore']]
+                                 if group in ('managed', 'all') else [])
+
     def test_cashout_upgrade_gates_populated_receipts_with_selected_tools(self):
         for group in ('all', *ALL_GROUPS):
             commands = []
@@ -824,7 +852,8 @@ class CheckAllTests(unittest.TestCase):
         restored = {c[c.index('restore') + 1] for c in commands if 'restore' in c}
         executed = {c[c.index('--project') + 1] for c in commands if '--project' in c}
         self.assertEqual(restored, expected | {'src/OpenEtrm.Worker/OpenEtrm.Worker.csproj','tools/OpenEtrm.Seed/OpenEtrm.Seed.csproj'})
-        self.assertEqual(executed, expected)
+        # The benchmark driver measures; the gate builds it without running it.
+        self.assertEqual(executed, expected - {'tests/OpenEtrm.Benchmarks/OpenEtrm.Benchmarks.csproj'})
         schedule_commands = [c for c in commands if '--project' in c and 'Api.Checks' in c[c.index('--project') + 1]]
         self.assertEqual([c[-2:] for c in schedule_commands],
                          [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--risk-report-encoding', '--position-adjustment', '--execution-broker-compatibility', '--exchange-connectors', '--margin-proxies', '--close-risk', '--automation',

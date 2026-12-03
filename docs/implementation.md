@@ -1942,13 +1942,14 @@ The storage routines do not implement sign-in or a trading application.
 
 ## Verification
 
-Use the SDK pinned by [global.json](../global.json). The MarketData and Rates libraries and their check projects use the framework
-only. The API pins Npgsql for PostgreSQL access:
+Use the SDK pinned by [global.json](../global.json). The MarketData and Rates libraries and the MarketData check project use the
+framework only; the Rates and Shared test projects add the test-only xUnit framework
+([D521](decisions.md#d521--xunit-for-managed-unit-tests-starting-with-shared-and-rates)). The API pins Npgsql for PostgreSQL access:
 
 ```sh
 dotnet run --project tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj
 dotnet run --project tests/OpenEtrm.MarketData.Checks -- --mixed-resolution
-dotnet run --project tests/OpenEtrm.Rates.Checks/OpenEtrm.Rates.Checks.csproj
+dotnet test --project tests/OpenEtrm.Rates.Tests
 python3 tools/check_reference_schema.py --pg-bin /path/to/preinstalled/postgresql/bin --market --security
 ```
 

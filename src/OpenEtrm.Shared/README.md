@@ -88,11 +88,11 @@ are reusable coding capabilities; see the separate [named-shortcut implementatio
 Run with the SDK pinned by the repository:
 
 ```sh
-dotnet run --project tests/OpenEtrm.Shared.Checks -c Release
-dotnet run --project tests/OpenEtrm.Shared.Checks -c Release --no-build -- --benchmark /tmp/temporal-benchmark.json
+dotnet test --project tests/OpenEtrm.Shared.Tests
+dotnet run --project tests/OpenEtrm.Benchmarks -c Release -- --temporal /tmp/temporal-benchmark.json
 ```
 
-The initial 31 behavior checks include exhaustive small-set comparison against an
+The tests include exhaustive small-set comparison against an
 independent oracle, joint calendars, roll collisions, immutable ownership,
 concurrent interning, deliberate hash collisions, mask word boundaries and
 subhourly/DST durations. Behavior was written and observed failing before the

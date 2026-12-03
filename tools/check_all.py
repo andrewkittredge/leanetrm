@@ -22,8 +22,6 @@ CHECK_PROJECTS = (
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--calendar-policy',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--payment-date-policy',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--schedule-pivot',)),
-    ('tests/OpenEtrm.Rates.Checks/OpenEtrm.Rates.Checks.csproj', ()),
-    ('tests/OpenEtrm.Shared.Checks/OpenEtrm.Shared.Checks.csproj', ()),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--context-resolution',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--read-references',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--schedules',)),
@@ -50,6 +48,11 @@ CHECK_PROJECTS = (
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--exchange-connectors',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--margin-proxies',)),
 )
+TEST_PROJECTS = (
+    'tests/OpenEtrm.Rates.Tests/OpenEtrm.Rates.Tests.csproj',
+    'tests/OpenEtrm.Shared.Tests/OpenEtrm.Shared.Tests.csproj',
+)
+BENCHMARK_PROJECT = 'tests/OpenEtrm.Benchmarks/OpenEtrm.Benchmarks.csproj'
 
 
 GROUPS = ('workspace', 'reference', 'standard', 'exchange', 'assistant', 'risk',
@@ -100,6 +103,11 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
                   [str(dotnet), 'build', project, '--no-restore'], suite=group)
     check('locked frontend install', ['npm', 'ci', '--prefix', 'web', '--ignore-scripts'], suite='frontend')
     check('frontend build and checks', ['npm', 'test', '--prefix', 'web'], suite='frontend')
+    for project in TEST_PROJECTS:
+        check(f'locked restore: {Path(project).stem}', [str(dotnet), 'restore', project, '--locked-mode'], suite='managed')
+        check(Path(project).stem, [str(dotnet), 'test', '--no-restore', '--project', project], suite='managed')
+    check('locked benchmark restore', [str(dotnet), 'restore', BENCHMARK_PROJECT, '--locked-mode'], suite='managed')
+    check('benchmark build', [str(dotnet), 'build', BENCHMARK_PROJECT, '--no-restore'], suite='managed')
     for project in dict.fromkeys(project for project, _ in CHECK_PROJECTS):
         check(f'locked restore: {Path(project).stem}', [str(dotnet), 'restore', project, '--locked-mode'], suite='managed')
     for project, arguments in CHECK_PROJECTS:

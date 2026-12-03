@@ -16,7 +16,10 @@ def main():
             if not target.is_relative_to(ROOT) or not target.is_file():
                 raise SystemExit(f'Project reference leaves this repository: {project.relative_to(ROOT)}')
         for package in tree.iter('PackageReference'):
-            if (package.get('Include'),package.get('Version'))!=('Npgsql','10.0.3'):
+            reference=(package.get('Include'),package.get('Version'))
+            # The test framework is never referenced by shipped source or tools.
+            test_framework=reference==('xunit.v3','4.0.3') and project.parent.parent==ROOT/'tests'
+            if reference!=('Npgsql','10.0.3') and not test_framework:
                 raise SystemExit(f'Review the new package boundary: {project.relative_to(ROOT)}')
         if list(tree.iter('Import')) or list(tree.iter('Exec')):
             raise SystemExit(f'Review the external build boundary: {project.relative_to(ROOT)}')
@@ -25,7 +28,7 @@ def main():
         raise SystemExit('Review the new browser dependency boundary.')
     if list(ROOT.glob('**/Cargo.toml')) or list(ROOT.glob('**/base.lock.json')):
         raise SystemExit('Unexpected native or external platform dependency manifest.')
-    print(f'PASS standalone boundary: {len(projects)} managed projects; public database driver, pinned TypeScript/browser bundler and presentation components.')
+    print(f'PASS standalone boundary: {len(projects)} managed projects; public database driver, test-only xUnit framework, pinned TypeScript/browser bundler and presentation components.')
 
 
 if __name__=='__main__':

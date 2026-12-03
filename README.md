@@ -899,6 +899,10 @@ Read the [project instructions](AGENTS.md), [architecture](docs/architecture.md)
 [delivery plan](docs/plan.md) before changing the application.
 
 - `python3 tools/check_standalone.py` checks dependency boundaries.
+- `dotnet test --project tests/OpenEtrm.Shared.Tests` and
+  `dotnet test --project tests/OpenEtrm.Rates.Tests` run the xUnit unit tests of
+  those libraries. MarketData and API checks are still console programs run with
+  `dotnet run --project tests/OpenEtrm.MarketData.Checks` and their documented switches.
 - Add `--check` to the preview command to run the HTTP integration checks, then clean up.
 - `npm test --prefix web` runs presentation checks, including isolated browser-control
   checks when `CHROME_BIN` names an installed browser. The complete verification

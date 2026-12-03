@@ -54,6 +54,32 @@ Remaining verification gaps (not run in this container):
   entitlements, and authorized reference portfolios outside this public
   repository.
 
+## xUnit for Shared and Rates unit tests (D521, local)
+
+Run on 3 December 2026 on the uncommitted `xunit` branch over master `9d7eb3c6`,
+Windows 11 x64, .NET SDK 10.0.402, `xunit.v3` 4.0.3. Python checks ran under
+Ubuntu on WSL with Python 3.12.3. Synthetic data only; no database.
+
+| Check | Result |
+| --- | --- |
+| `dotnet restore --locked-mode` for `tests/OpenEtrm.Shared.Tests`, `tests/OpenEtrm.Rates.Tests`, `tests/OpenEtrm.Benchmarks` | Passed |
+| `dotnet build` of the same three projects | Passed, 0 warnings |
+| `dotnet test --project tests/OpenEtrm.Shared.Tests` | Passed (99/99) |
+| `dotnet test --project tests/OpenEtrm.Rates.Tests` | Passed (150/150) |
+| One assertion deliberately broken in each test project | Run failed with exit code 2 and named the test; restored |
+| Generated test entry point of both projects | No telemetry extension registered |
+| `dotnet run --project tests/OpenEtrm.Benchmarks -- --temporal` and `-- --monthly-swap` (Debug, smoke only) | Completed with their correctness guards; timings not recorded |
+| `python3 tools/check_standalone.py` | Passed (13 managed projects) |
+| `python3 -m unittest discover -s tests -p 'test_*.py'` | 269 of 270 passed; `test_tracked_tree_has_no_symlinks_or_submodules` errored because Git under WSL could not open this Windows worktree |
+
+The test counts exceed the former 61 and 94 checks because loops became theory
+rows and single blocks covering several behaviours were split; an independent
+file-by-file comparison of all 29 former check files found no assertion,
+rejection case, input or expected value dropped.
+
+Not run: `tools/check_all.py` end to end, the GitHub workflows, and the
+MarketData and API check programs, which this change does not modify.
+
 ## Blotter retained program batches (local)
 
 Measured on 2 December 2026 on the branch's commits over master `d5cca9de`. The

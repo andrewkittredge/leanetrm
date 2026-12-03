@@ -2687,6 +2687,11 @@ implementation evidence.
 
 ## Later scope
 
+Managed unit tests are moving to xUnit (D521). Shared and Rates are done on the
+`xunit` branch. The self-contained checks of `tests/OpenEtrm.MarketData.Checks`
+and `tests/OpenEtrm.Api.Checks` are still to move; their fixture-driven,
+database-backed and measuring modes stay console drivers for the Python tools.
+
 Gas storage has a [physical facility workflow](storage-facility-operations.md)
 and a separate [commercial contract](gas-storage-contract.md). Power facilities
 support [supplied operating plans](operating-facilities.md). Broader dispatch,

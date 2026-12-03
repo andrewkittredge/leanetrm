@@ -250,7 +250,8 @@ MarketData.Checks switches `--curve-engine-cutover`,
 `--temporal-bindings`, `--connected-curves`, `--connected-scenarios`,
 `--exact-curve-prices`,
 `--connected-recipes`, `--custom-projection` and `--connected-portfolios`.
-Generic dependency-plan and frame-memo checks run in `OpenEtrm.Shared.Checks`.
+Generic dependency-plan and frame-memo tests run in `OpenEtrm.Shared.Tests`
+(`dotnet test --project tests/OpenEtrm.Shared.Tests`).
 `tools/run_preview.py --connected-portfolio-check` exercises the saved projection,
 weighted multi-source recipes, published-source chains, booking, shared portfolio and durable worker path
 in a disposable database. Before applying 0080/0081, that gate also verifies

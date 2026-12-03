@@ -11205,3 +11205,44 @@ proxy or local evaluator receipts as official clearing statements; adding
 unconsumed PostgreSQL connector/margin tables before a persisted consumer is
 selected; or bypassing exact scope/UTC/checksum verification on wire intake.
 
+## D521 — xUnit for managed unit tests, starting with Shared and Rates
+
+Status: **implemented locally on branch `xunit` (2026-12-03)**; not yet merged.
+
+Decided and implemented:
+
+- **Framework.** Self-contained managed unit tests use xUnit v3 (`xunit.v3` 4.0.3)
+  and run with `dotnet test` on the Microsoft Testing Platform runner selected in
+  `global.json`. A test project is still an executable, so
+  `dotnet run --project <tests project>` runs the same tests with the framework's
+  own console runner and its class and method filters.
+- **Dependency boundary.** `tools/check_standalone.py` admits exactly that pinned
+  package, and only for projects directly under `tests/`. Source, tools and
+  release images do not reference it, so it adds no redistributed notice. Each
+  test project commits a `packages.lock.json` and restores in locked mode. The
+  package brings the Microsoft Testing Platform and its usage-telemetry extension
+  transitively; each test project removes that extension's registration, so a
+  test run sends nothing whether or not an opt-out variable is set.
+- **Shape.** One `[Fact]` or `[Theory]` per named behaviour, its statement kept as
+  the display name, using the framework's assertions. Tests share no mutable
+  state and do not depend on execution order.
+- **First projects.** `tests/OpenEtrm.Shared.Tests` and
+  `tests/OpenEtrm.Rates.Tests` replace the former console check projects of the
+  same libraries. Their former subset switches are replaced by test filters.
+- **Measurements are not tests.** The temporal and monthly-swap benchmarks move to
+  the console driver `tests/OpenEtrm.Benchmarks` (`--temporal [output-path]`,
+  `--monthly-swap`). The gate builds it and never runs it. The monthly-swap
+  benchmark no longer runs the check suite before measuring, so new timings are
+  not strictly like-for-like with figures recorded before this change.
+
+Not yet done. `tests/OpenEtrm.MarketData.Checks` and `tests/OpenEtrm.Api.Checks`
+remain console check programs. Their self-contained checks are to move to xUnit
+projects in later changes. Their modes that take a fixture, packet or connection
+path from the Python tools, write fixtures or measure performance stay console
+drivers, because a test takes no command-line arguments.
+
+Rejected. Passing fixture paths to tests through environment variables, which
+would hide a required input from the command that needs it. Wrapping each former
+check group in a single test, which reports a whole group as one result and stops
+at its first failure. Adding the VSTest adapter and test SDK packages, which the
+platform runner makes unnecessary.

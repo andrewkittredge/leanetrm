@@ -12,7 +12,7 @@ publication enablement/environment controls.
 | Named root Markdown documents, Markdown under `docs/`, separate `site/`, root Python tests | None |
 | `specs/settlement/` | PPA, whose settlement previews import the reference model as their oracle |
 | `web/tests/` | Frontend |
-| Rates/Shared managed test projects | Managed |
+| Rates/Shared xUnit test projects and the benchmark driver | Managed |
 | Explicitly mapped browser scenarios | Every declared consumer, including frontend startup consumers |
 | `web/src/` | Frontend, database and all sixteen integration groups |
 | Managed runtime, API/MarketData check projects, shared fixtures, SQL, dependencies, build/tooling, workflow, deployment, unknown paths/helpers | Every group |

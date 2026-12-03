@@ -136,6 +136,6 @@ reuse 238/718; base builds evaluate 120/360 nodes. Managed-heap/resident point
 measurements were 54.80/107.99 MB and 76.36/136.18 MB respectively.
 
 ```sh
-dotnet run --project tests/OpenEtrm.Rates.Checks -c Release -- --monthly-swap-benchmark
+dotnet run --project tests/OpenEtrm.Benchmarks -c Release -- --monthly-swap
 dotnet run --project tests/OpenEtrm.MarketData.Checks -c Release -- --commodity-lookup-benchmark
 ```
