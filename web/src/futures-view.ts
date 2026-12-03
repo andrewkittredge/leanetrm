@@ -254,8 +254,8 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   let drawn:{rows:DeskRow[];colors:ReadonlyMap<string,string>}|undefined;
   let view=newBlotterView(),savedViews:BlotterView[]=[],table:ReturnType<typeof renderDataGrid>|undefined,tableColumns:string[]=[];
   // The trade rows and summary strip of the previous read, kept on screen, stale, while the Blotter is read again or after that read failed.
-  // A position is opened only from the read on screen, so these rows open nothing.
-  let kept:{strip:StripItem[]|undefined;context:Catalog['context']|undefined}|undefined,strip:StripItem[]|undefined;
+  // A position is opened only from the read on screen, so these rows open nothing. The header labels them with the read they came from.
+  let kept:{strip:StripItem[]|undefined;context:Catalog['context']|undefined;asOf:string|undefined}|undefined,strip:StripItem[]|undefined;
   // The delta ladder (D230) the Ladder lens draws in place of the trade rows, by the value it shows, with what an export of it states.
   let ladderTable:ReturnType<typeof renderDataGrid>|undefined,ladderValue:LadderValue='delta',ladderShown:ReturnType<typeof ladderExport>|undefined;
   let pivotExportReferences:Record<string,Record<string,unknown>>[]=[];
@@ -1213,7 +1213,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     clearFactsPreview();
     resetFullReport();fullReportPanel.open=false;fullReportPanel.hidden=true;
     cachedRead=undefined;pendingRiskNotice=undefined;pendingShapes.clear();
-    kept=keepGrid?{strip:strip??kept?.strip,context:displayedContext()}:undefined;strip=undefined;
+    kept=keepGrid?{strip:strip??kept?.strip,context:displayedContext(),asOf:holdings?.asOf??kept?.asOf??catalog?.asOf}:undefined;strip=undefined;
     // A read again keeps the position the details show, which the read arriving draws again (deskPanel.sync) or, when it no longer holds it,
     // closes; anything else the details hold closes now.
     const keepDetails=keepGrid&&panel.current()?.kind==='position';
@@ -1550,8 +1550,12 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
           }else if(follow)found={state:'shown',facts:read};
           facts=read;factsRequest=query;if(get('futures-page').hidden||holdings)return read;
           if(loading?.state==='reading')showLoad({state:'valuing',total:read.total});
-          // The booked facts drawn over a kept grid are labelled with their own cutoff, as the grid and its label are swapped together.
-          get('desk').hidden=false;drawStrip();drawFactsPreview();if(!keep||booked&&view.mode==='trades')options.onReadContext(read.asOf,read.context.knownAt);syncBooked();markKept();sync();
+          // The booked facts drawn over a kept grid are labelled with their own cutoff, as the grid and its label are swapped together;
+          // a kept grid with no booked facts over it keeps its own label.
+          get('desk').hidden=false;drawStrip();drawFactsPreview();
+          if(!keep||booked&&view.mode==='trades')options.onReadContext(read.asOf,read.context.knownAt);
+          else if(kept?.context&&kept.asOf)options.onReadContext(kept.asOf,kept.context.knownAt);
+          syncBooked();markKept();sync();
           return read;
         })().catch(error=>{countFailed=error;throw error;});
         if(follow)bookedFacts=factsRead.then(()=>found);
