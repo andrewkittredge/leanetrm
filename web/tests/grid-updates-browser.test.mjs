@@ -224,3 +224,23 @@ test('text typed in a cell control that its rows\' replacement removes is report
   return {replaced,redrawn,heard};
  })()`),{replaced:{drawn:false,heard:['99']},redrawn:true,heard:['99']});
 }));
+
+test('a new column order lays the rows out once, not once per moved column, keeping widths, hidden columns and sort',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
+ const result=await evaluate(`(async()=>{
+  const {renderDataGrid}=await import('/data-grid.js'),host=document.querySelector('#host');
+  const keys=Array.from({length:10},(_,i)=>'k'+i),values=Array.from({length:30},(_,row)=>keys.map((_,column)=>String(row*10+column)));
+  const options=order=>({keys,rowKeys:values.map((_,row)=>'r'+row),layout:{order,widths:{k3:180},sort:[{key:'k1',direction:'desc'}]},visible:keys.map(key=>key!=='k5'),onLayout(){}});
+  const grid=renderDataGrid(host,'reorder','synthetic',keys.map(key=>key.toUpperCase()),values,[1],()=>false,options(keys));${ready}
+  // Each time the grid lays a row out again it draws that row's cells anew.
+  let drawn=0;const observer=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.classList?.contains('tabulator-cell'))drawn++;});
+  observer.observe(host.querySelector('.tabulator-tableholder'),{childList:true,subtree:true});
+  const reversed=[...keys].reverse();await grid.reconfigure(values,options(reversed));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));observer.disconnect();
+  const shown=host.querySelectorAll('.tabulator-row').length*(keys.length-1);
+  const result={order:grid.layout().order,layouts:drawn/shown,hidden:host.querySelector('.tabulator-col[tabulator-field=c5]').offsetParent===null,
+   width:host.querySelector('.tabulator-col[tabulator-field=c3]').getBoundingClientRect().width,first:host.querySelector('.tabulator-row [tabulator-field=c1]').textContent};
+  grid.destroy();return result;
+ })()`);
+ assert.deepEqual(result.order,['k9','k8','k7','k6','k5','k4','k3','k2','k1','k0']);
+ assert.ok(result.layouts<=3,`the rows were laid out ${result.layouts} times for one new column order`);
+ assert.equal(result.hidden,true);assert.equal(Math.round(result.width),180);assert.equal(result.first,'291');
+}));

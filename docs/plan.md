@@ -1,5 +1,23 @@
 # Delivery plan and acceptance criteria
 
+D516, implemented on local branch `d516/unit-instrument-reuse` (pending
+approval and merge), elevates economic equivalence, unit-instrument reuse and
+cross-instrument immutable `Side` sharing to enforced acceptance gates
+alongside D417. Implemented on the branch: front-door documentation of the four
+founding pillars (`README.md`, `docs/architecture.md`,
+`docs/instrument-contracts.md`, `AGENTS.md`); scenario-local cross-instrument
+`Side` reuse (including full `DiscountInputs` declaration-fence verification)
+and deduplicated swap hydration, batched settlement state and shared
+currency-default discounting; additive booking deduplication, D375-safe
+definition-period instrument effective times, and separate per-trade
+`binding_id`s for heat-rate call options (`0468`) and REC forwards (`0469`,
+including Blotter retained-Side detail drawer compatibility); shared unit
+scoping for unpaid `CashPaymentInstrument` bindings; reflection/cross-book
+conformance checks (`--unit-reuse`, `check_unit_reuse_upgrade.py`); and Release
+synthetic benchmarks (`docs/risk-benchmark.md`). Local branch verification is
+recorded in [verification](verification.md#economic-equivalence-unit-instrument-reuse-and-side-sharing-d516-local);
+merge and hosted deployment remain separate steps.
+
 D508, pending merge, lets a running amendment keep a cut swing period as one
 budget of the right's own limits shared by the bindings, chosen explicitly
 instead of statements. Elections on any binding draw on it,
@@ -3618,16 +3636,16 @@ An accepted record retains the document digest, the extractor's identity and
 version, and the reviewer. Provider types stay out of domain contracts.
 
 Access and place. The read is a page of P46's **Settlements** sidebar group.
-Proposed: it is the list of that group's **Cash** page, to which P46 Phase D
-later adds its recording actions, while **Accounts** stays the view of one
-counterparty. Records are shown in the shared filterable tables with paging;
+It is the list of that group's **Cash** page (D507; the owner deferred this
+choice to the maintainer on 2026-12-03). P46 Phase D later adds its recording
+actions to that page, and **Accounts** stays the view of one counterparty. Records are shown in the shared filterable tables with paging;
 selecting a row opens its lineage, applications, evidence and owning operation.
 The read needs P46's `ReadSettlementStatements` with the reader permissions its
 roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
 `ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. P46 Phase A
 (D515, merged) adds that permission and the `settlement_officer`
 role, and its screens add the Settlements group with its Statements page. S1 adds
-its read to that group. Authority is workspace-wide.
+its read to that group as the Cash page. Authority is workspace-wide.
 
 Rejected. A unified cash ledger that products write to: a second copy can
 disagree with the first, and immutable records would need conversion. A derived

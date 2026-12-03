@@ -51,6 +51,8 @@ function installAsyncReadProbe(){
   catch(error){if(id)pending.delete(id);throw error;}
  };
  window.fetch=baseFetch;
+ // Whether a fetch delivers a reply the server has already sent on an asynchronous read's response stream.
+ window.__asyncReadReply=init=>!!init&&Object.hasOwn(init,ticket);
  window.EventSource=class extends NativeSource{
   constructor(url,options){
    super(url,options);

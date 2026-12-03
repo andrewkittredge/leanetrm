@@ -52,6 +52,7 @@ public sealed partial class SideValuationContext
         copy.sideValues=new(ReferenceEqualityComparer.Instance);
         copy.retainedOccurrences=null;
         copy.retainedOccurrenceParent=null;
+        copy.ClearSharedSides();
         return copy;
     }
     private RetainedOccurrenceContexts Occurrences()

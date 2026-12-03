@@ -13,7 +13,7 @@ internal sealed class RecScheduleSource(PreviewDatabase database):IBookedSchedul
         async Task<RecPosition> Position(CancellationToken token)=>(await RecPositions.Read(connection,database.Manifest,[],[],token,selected)).Single();
         var position=await Position(ct);var retained=new RetainedScheduleStore(database);
         async Task<ImmutableArray<BookedScheduleSide>> Directory(CancellationToken token)=>BookedScheduleSources.Headers(
-            await retained.Directory(connection,position.Binding,view.CalculationFrame.ContextId,view.CalculationFrame.At,token),[]);
+            await retained.Directory(connection,position.InstrumentId,view.CalculationFrame.ContextId,view.CalculationFrame.At,token),[]);
         var headers=await Directory(ct);
         async Task<SideScheduleSnapshot> Evaluate(int slot,string? window,CancellationToken token)
         {
@@ -30,16 +30,17 @@ internal sealed class RecScheduleSource(PreviewDatabase database):IBookedSchedul
             }
             catch(MarketDataException error)when(error.Code is "rec_delivery_lifecycle" or "operating_delivery_lifecycle" or "side_payment_due")
             {
-                var program=(await retained.LoadPrograms(connection,position.Binding,frame.ContextId,frame.At,token)).Single(p=>p.Slot==slot);
+                var program=(await retained.LoadPrograms(connection,position.InstrumentId,frame.ContextId,frame.At,token)).Single(p=>p.Slot==slot);
                 return SideScheduleSnapshot.Plan(program.SideId,frame.Id,frame.ContextId!.Value,$"side_{slot}",program.Program,
                     BookedScheduleSources.Utc,frame.At,SchedulePreview.ParseAt(view.Context.KnownAt),error.Code);
             }
         }
         async Task Recheck(CancellationToken token)
         {
-            if((await Position(token)).Binding!=position.Binding)throw TradePositionSelection.Unavailable();
+            var current=await Position(token);
+            if(current.Binding!=position.Binding||current.InstrumentId!=position.InstrumentId)throw TradePositionSelection.Unavailable();
             BookedScheduleSources.RequireSame(headers,await Directory(token));
         }
-        return new(selected,position.Binding,headers,Evaluate,Recheck);
+        return new(selected,position.InstrumentId,headers,Evaluate,Recheck);
     }
 }

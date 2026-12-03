@@ -66,7 +66,8 @@ native ledger has already determined and rounded.
 - D507 asks for one view of cash in and out across products and counterparties.
   Its proposal, P47, is a [cross-product read](../../plan.md#settlements-view-d507)
   in this workspace that shares Phase C's product adapters and adds the sources
-  Phase C does not list. It adds no table, role or document store.
+  Phase C does not list. It adds no table, role or document store. Its read is
+  the list of the Cash page below, to which Phase D adds its recording actions.
 
 ## Facts this design builds on
 

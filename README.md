@@ -36,6 +36,42 @@ their schedules and PV. Independent signed memberships and trade quantities rema
 separate. Implemented composition and remaining qualification work are
 recorded in [the plan](docs/plan.md).
 
+## Core architecture
+
+Four foundational contracts govern storage, pricing and risk across every desk:
+
+1. **Bi-temporal ledger on stock PostgreSQL:** Every business fact and relationship
+   retains independent effective-time (`effective_from`/`effective_to`) and
+   commit-certified knowledge-time (`known_from`/`known_to`) coordinates on
+   unmodified PostgreSQL with `track_commit_timestamp=on`—never overwriting
+   history and never leaking later corrections or closes into earlier views
+   (D22–D26, D375). See [historical context and temporal data](docs/context.md)
+   and [architecture §7](docs/architecture.md#7-persistence-revisions-and-historical-replay).
+2. **Connected calculation graph:** Primitive quotes, basis spreads, rolling
+   contract selectors and custom curve recipes compile into one acyclic dependency
+   graph (`DependencyPlan` / `GraphSession<T>`) with lazy paged memoization,
+   reverse affected-closure traversal and copy-on-write frame advances. See
+   [connected curve calculation](docs/connected-calculation.md) and the
+   [graph kernel benchmark](docs/connected-graph-benchmark.md).
+3. **Immutable scenario layers and ephemeral runtime contexts:** Financial
+   contexts are constructed per authorized operation and released before commit
+   (no saved context stores, D434–D435). Price, clock and volatility shocks are
+   immutable sparse overlay layers (up to 64 levels deep) over admitted inputs;
+   risk applies shocks once to a shared scenario and asks the portfolio to value
+   through its normal `PV` contract. See [valuation context layers](docs/valuation-context-layers.md),
+   [runtime context cutover](docs/ephemeral-context-cutover.md) and
+   [nested scenarios](docs/risk-engine.md).
+4. **Unit instruments, reusable Sides and external quantity scaling:** Every
+   instrument values one normalized unit; signed quantities, books, parties and
+   lifecycle state stay outside on `Trade`. Economic parameters marked with
+   `[EconomicDefinition]` / `[IdentityField]` establish canonical equivalence so
+   identical instruments (and shared immutable `Side`s across instruments) are
+   evaluated once per affected scenario and scaled across applicable trades and
+   books (D11, D145–D147, D417, D516). See
+   [unit instruments and trade bindings](docs/instrument-contracts.md),
+   [architecture §3.1 & §5.2](docs/architecture.md#31-definition-identity-and-versions)
+   and the [shared scenario benchmark](docs/risk-benchmark.md).
+
 ## Feature inventory
 
 Inventory checked against this source tree on **2026-11-30**. Implemented
@@ -472,7 +508,9 @@ statement reconciliation and financial-accounting work for each.
 ### Workbench, history and access
 
 - **Blotter:** booked positions appear while initial valuation runs, with bounded
-  pricing memory and bounded parallel PPA, gas and swap calculations. Opening a
+  pricing memory and bounded parallel PPA, gas and swap calculations. A PPA
+  booking gives the page back once saved, its booked row pending until its
+  values arrive (D517). Opening a
   new future reads its current catalog without repricing the portfolio. PPA frame
   choices and discount receipts avoid repeating dense market inputs. The
   [automated journey benchmark](docs/hosted-journey-benchmark.md) measures fresh
@@ -755,8 +793,12 @@ automatically enrolled or ready to net.
 - [Architecture and domain contracts](docs/architecture.md)
 - [Delivery plan and acceptance criteria](docs/plan.md)
 - [Decisions, proposals and unresolved choices](docs/decisions.md)
-- [Events and lifecycle](docs/lifecycle.md)
 - [Historical context and temporal data](docs/context.md)
+- [Connected curve calculation, booked projections and scenarios](docs/connected-calculation.md)
+- [Valuation context and scenario layers](docs/valuation-context-layers.md)
+- [Runtime context cutover (ephemeral contexts)](docs/ephemeral-context-cutover.md)
+- [Unit instruments, reusable Sides and trade bindings](docs/instrument-contracts.md)
+- [Events and lifecycle](docs/lifecycle.md)
 - [Market model proposal and key linkages](docs/market-model.md)
 
 **Implementation**

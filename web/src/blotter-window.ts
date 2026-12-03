@@ -19,10 +19,11 @@ import type {BlotterView} from './blotter-layout.js';
 import {dockedGroupsFrom} from './dock-model.js';
 import {setupFutures} from './futures-view.js';
 import {validateMarketNavigation,type MarketNavigation} from './market-navigation.js';
-import {displayInstant,publicText,setCurveNames} from './market-view.js';
+import {publicText,setCurveNames} from './market-view.js';
 import {bookingFallback} from './new-trade.js';
 import {withNotice} from './notice-text.js';
 import {newPreferences,type Preferences} from './preferences.js';
+import {showReadContext} from './read-context-label.js';
 
 const $=<T extends HTMLElement=HTMLElement>(id:string):T=>{const node=document.getElementById(id);if(!node)throw Error('This window could not load. Close it and pop the Blotter out again.');return node as T;};
 const text=(id:string,value:string)=>{$(id).textContent=publicText(value);};
@@ -43,7 +44,6 @@ let prefs:Preferences=newPreferences(Intl.DateTimeFormat().resolvedOptions().tim
 let latest:BlotterContext|undefined,applied:BlotterContext|undefined,handed:BlotterView|undefined,started=false;
 let liveness:ReturnType<typeof setInterval>|undefined;
 const main=document.querySelector('main')!;
-const instant=(value:string)=>displayInstant(value,prefs.timeZone);
 const can=(permission:string)=>permissions.includes(permission);
 const knowledge=()=>navigation?.live?'live' as const:applied?.knowledgeMode==='retained'?'historical' as const:'working' as const;
 function notice(message:string){const shown=$('notice');text('notice',withNotice(shown.hidden?'':shown.textContent??'',publicText(message)));shown.hidden=false;}
@@ -137,7 +137,7 @@ const mainWindowTickets:ProductTickets={async open(product){throw Error(`${produ
   detach:()=>undefined,active:()=>undefined,trade:()=>undefined,unsaved:()=>false,pending:()=>[],sync:()=>undefined};
 const futures=setupFutures({volSurface:null,riskReportUrl:id=>{if(!tied)throw Error('This window has no verified workspace for a report link.');return riskReportAddress(id,{hosted,example:tied.example});},window:{kind:'popout',close:()=>bringBack(),example:tied?.example},api,stream:async(body,handlers,signal)=>{await streamBlotter(responseFor,body,handlers,signal);if(!busy)checkAccount();},act,busy:()=>busy,updatesBlocked:()=>false,zone:()=>prefs.timeZone,profile:()=>scope,knowledge,
   narrow:()=>main.clientWidth<dockedGroupsFrom,canRunRisk:()=>can('RunScenario'),canRecordShockDefaults:()=>can('SealMarketDefinitions')&&knowledge()==='working',contextDirty:()=>false,bookingUnavailableReason:()=>bookingFallback({contextDirty:false,view:knowledge(),canBook:can('BookTrade')}),
-  onReadContext:(at,known)=>text('header-calculation-time',`As of ${instant(at)} · knowledge cutoff ${instant(known)}`),failed,failureCleared:()=>{$('error').hidden=true;},notice,
+  onReadContext:(asOf,knownAt)=>showReadContext($('header-calculation-time'),{asOf,knownAt,zone:prefs.timeZone}),failed,failureCleared:()=>{$('error').hidden=true;},notice,
   // This window has no navigation of saved views, Curves & prices, or PPA and physical gas editors: those are the main window's.
   onViews:()=>undefined,curveListed:()=>false,openCurve:async()=>{throw Error('Curves & prices opens in the main window.');},tickets:mainWindowTickets,
   source:()=>{
@@ -229,7 +229,7 @@ function end(why:string,mainClosed=false){
   futures.leavePage();
   retaining=kept!==undefined;
   if(retaining)futures.keepOnlyRetained();else{clearInterval(liveness);futures.reset(null);$('futures-page').hidden=true;}
-  setCurveNames([]);text('header-calculation-time','');$('error').hidden=true;$('notice').hidden=true;
+  setCurveNames([]);showReadContext($('header-calculation-time'),null);$('error').hidden=true;$('notice').hidden=true;
   text('blotter-window-ended',retaining?`${why} · ${kept}`:why);$('blotter-window-ended').hidden=false;$('blotter-window-close').hidden=false;text('status','');
   syncControls();
 }

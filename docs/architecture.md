@@ -1,5 +1,23 @@
 # Architecture and domain contracts
 
+## Core architectural pillars
+
+Four baseline contracts anchor the entire application—jump straight to their
+detailed sections or dedicated contracts below (the reverse-chronological
+decision summary follows immediately after):
+
+| Pillar | What it governs | Primary sections & contracts |
+| --- | --- | --- |
+| **Bi-temporal ledger** | Independent effective (`effective_at`) and commit-certified knowledge (`known_at`) coordinates on unmodified PostgreSQL (`track_commit_timestamp=on`), immutable revisions and replay (D22–D26, D375) | [§7 Persistence & replay](#7-persistence-revisions-and-historical-replay), [context.md](context.md), [contextual-versions.md](contextual-versions.md) |
+| **Connected dependency graph** | Compact acyclic `DependencyPlan` + lazy paged `GraphSession<T>` connecting primitive quotes, basis curves, rolling selectors and custom recipes into `Instrument.PV` (D12, D36, D182, D186, D188) | [§4 Market factors](#4-market-factors-and-curve-dependencies), [connected-calculation.md](connected-calculation.md), [live-calculation.md](live-calculation.md), [connected-graph-benchmark.md](connected-graph-benchmark.md) |
+| **Scenario layers & ephemeral contexts** | Operation-scoped runtime contexts with no persisted context store (D434–D435), plus immutable sparse overlay layers (`ConnectedScenario`, `PreparedValuationEnvironment`) for price/clock/volatility risk (D09, D291) | [§5 Shared scenarios](#5-shared-scenarios-and-black-box-pricers), [valuation-context-layers.md](valuation-context-layers.md), [ephemeral-context-cutover.md](ephemeral-context-cutover.md), [risk-engine.md](risk-engine.md) |
+| **Unit instruments, reusable Sides & external quantity scaling** | Canonical `[EconomicDefinition]` / `[IdentityField]` equivalence, mandatory `Instrument`/`Side` composition (D417), once-per-scenario unit and shared-Side PV, and external `Trade` quantity scaling across books (D11, D145–D147, D516) | [§3.1 Definition identity](#31-definition-identity-and-versions), [§5.2 Unit instruments & external quantities](#52-unit-instruments-and-external-quantities), [§8 Performance & reuse](#8-performance-and-result-reuse), [instrument-contracts.md](instrument-contracts.md), [risk-benchmark.md](risk-benchmark.md) |
+
+D516, implemented on local branch `d516/unit-instrument-reuse` (pending
+approval and merge), enforces economic-equivalence deduplication and unit/Side
+reuse across scalable products alongside D417's Side composition gates; see
+[unit instruments and trade bindings](instrument-contracts.md#economic-equivalence-and-unit-reuse-d516).
+
 D508, pending merge, lets a running gas amendment keep a cut swing period as one
 budget shared by the trade's bindings. Each binding is still a position, but a
 binding that shares a period values it once over every binding's days, each day
@@ -2866,6 +2884,14 @@ no prices or totals. It is discarded on navigation or denied authority and is
 replaced by the complete validated financial report. Refreshes retain the prior
 complete report marked stale. Neither preview rows nor streamed partial values
 enter financial actions, grouping, risk or export.
+
+D517 gives the page back once a PPA write from the Blotter's panel is durably
+saved. The Blotter draws the booked facts that hold the trade, over a grid
+already on screen, with `Valuing…` value cells, and opens the trade's terms
+from them; the totals kept from the previous read are labelled with that read's
+knowledge cutoff. The valued read, at its later cutoff, replaces the rows, totals
+and label together. The PPA page reads none of the catalog or inspection the
+Blotter would hide, and reads its catalog again before any read at its cutoff.
 
 D428 applies negotiated gzip to an explicit allowlist of existing JSON HTTP/SSE
 reads and reuses compact completion JSON at SSE publication. Financial projections,

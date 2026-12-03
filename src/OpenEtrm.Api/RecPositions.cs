@@ -10,7 +10,8 @@ namespace OpenEtrm.Api;
 internal sealed record RecPosition(JsonElement Head,JsonElement Book,JsonElement Product)
 {
     internal Guid Trade=>Head.Id("trade_id");
-    internal Guid Binding=>Head.Id("instrument_id");
+    internal Guid InstrumentId=>Head.Id("instrument_id");
+    internal Guid Binding=>Head.Id("binding_id");
     internal Guid Definition=>Head.Id("definition_revision_id");
     internal string From=>Head.Text("delivery_from");
     internal string To=>Head.Text("delivery_to");
@@ -27,9 +28,9 @@ internal sealed record RecPosition(JsonElement Head,JsonElement Book,JsonElement
         booking=new{tradeDate=Head.Text("trade_date"),legalEntityId=Head.Id("legal_entity_id"),legalEntityRevision=int.Parse(Head.Text("legal_entity_revision"),CultureInfo.InvariantCulture),
             legalEntity=Head.Text("legal_entity"),counterpartyId=Head.Id("counterparty_id"),counterpartyRevision=int.Parse(Head.Text("counterparty_revision"),CultureInfo.InvariantCulture),counterparty=Head.Text("counterparty")},
         traderId=Head.Id("booker_id"),trader=Head.Text("booker_name"),traderCode=Head.Text("booker_login"),memo=(string?)null,
-        tradeId=Trade,bindingId=Binding,instrumentId=Binding,revision=Head.Text("revision"),tradeReference=TradingReference.Trade(Head),instrumentReference=TradingReference.Instrument(Head),
+        tradeId=Trade,bindingId=Binding,instrumentId=InstrumentId,revision=Head.Text("revision"),tradeReference=TradingReference.Trade(Head),instrumentReference=TradingReference.Instrument(Head),
         bookId=Book.Id("id"),book=Book.Text("name"),portfolioId=Book.Id("portfolio_id"),portfolio=Book.Text("portfolio"),
-        instrumentType=RecPositions.Type,contractIdentityKind="rec_forward",contractId=Binding,definitionRevisionId=Definition,
+        instrumentType=RecPositions.Type,contractIdentityKind="rec_forward",contractId=InstrumentId,definitionRevisionId=Definition,
         curve=Curve,projectionCurves=Product.GetProperty("projection_curves").EnumerateArray().Select(x=>x.GetString()).ToArray(),marketKey=Curve,marketLabel=MarketLabel,
         commodity=new{code=Product.Text("commodity_code"),name=Product.Text("commodity_name")},certificateProduct=Product.Text("code"),vintageFrom=Head.Text("vintage_from"),vintageTo=Head.Text("vintage_to"),
         deliveryFrom=From,deliveryTo=To,lots=(string?)null,quantity=TotalQuantity.ToString(),unit=Product.Text("unit"),quantitySpecification=Quantity,
