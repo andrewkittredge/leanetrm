@@ -1024,8 +1024,9 @@ remain a performance item.
 D405 adds conservative [CI impact selection](ci-impact.md): shared behavior checks
 run once across the matrix, and pull requests select explicitly declared path
 consumers. Unknown/shared changes and unavailable comparison history require the
-full gate. Master publication retains the complete same-commit gate and exact-head
-release contract. Integration jobs retain independent builds and disposable state.
+full gate. Master publication retains the exact-head release contract and the
+complete same-commit gate, except that a documentation push is published on the
+gate of the last verified push whose runtime inputs it shares. Integration jobs retain independent builds and disposable state.
 
 A neutral default public page lives in `site/` (D385), separately from the authenticated
 workspace assets. The hosted gateway serves only its exact homepage, two public

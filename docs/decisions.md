@@ -5730,6 +5730,45 @@ the current head's release, so a head without one would strand the runtime
 change before it. That needs its own decision on publishing a
 documentation-only head from an earlier complete gate.
 
+This amendment is superseded in part by the 2026-12-03 amendment below, which is
+that decision. Its "full gate of their master push" now excepts a verified
+documentation push.
+
+The 2026-12-03 amendment, owner-directed, supersedes for one case "Every master
+push and manual dispatch requires the full gate", "Publication requires that
+complete plan for the same master push" and "documentation pushes retain that
+path so they cannot strand earlier runtime changes" above. A master push runs
+only the repository group, and is still published, when every change since the
+last verified master push is release-neutral: a named root Markdown document,
+Markdown under `docs/`, `site/` or a root Python test. Those paths are stated
+apart from the pull-request consumer map, so a path later mapped to the
+repository checks is not thereby exempt. The last verified push is the first
+commit, among the workflow's most recent successful pushes to the default
+branch as listed, that is in the pushed history and is not the head. Its gate
+stands for the unchanged runtime inputs. By induction every published head
+either completed the full gate itself or differs in documentation only from a
+head that did, and D135's admission of the current head's successful
+exact-source run is unchanged. Manual dispatches and every other master push
+keep the full gate.
+
+The comparison starts at that verified commit, not at the push's `before`, so a
+runtime push whose run was cancelled or failed is still compared and the next
+push runs everything. This is what keeps a documentation push from stranding an
+earlier runtime change, the reason the original rule gave. No verified ancestor,
+no token, a refused, cut-short or unreadable answer, a submodule pointer, an
+empty comparison, another branch or another checkout selects everything, and
+none of them fails the job. The impact job gains `actions: read` on every event
+to list the workflow's earlier runs; only a master push is given the token, the
+request follows no redirect, and nothing is written.
+
+Rejected in this amendment. Comparing a push with its own `before`: a cancelled
+runtime push followed by a documentation push would then publish runtime inputs
+no gate completed. Skipping publication for a documentation push: the pull
+operator admits only the current head's release. Narrowing a master push that
+has any consumer besides the repository group: only an unchanged runtime lets an
+earlier gate stand for a later head. Trusting a published release as the
+verified commit: publication can be disabled, and the run is the evidence.
+
 ## D406 · Bookable Park and Loan with independent native owners
 
 **Status:** implemented with disposable local qualification; aggregate CI and release qualification remain open.

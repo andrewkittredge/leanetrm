@@ -4716,8 +4716,10 @@ For the current complete command and prerequisites, start with
 [Required tools](#required-tools). `tools/check_all.py` runs all suites by
 default. CI adds four shared groups (`repository`, `frontend`, `managed`,
 `database`) to sixteen integration partitions. Pull requests select
-the union of declared path consumers; master pushes and manual dispatch retain
-the complete gate. See [impact selection](ci-impact.md) for rules and limits.
+the union of declared path consumers; manual dispatch and master pushes retain
+the complete gate, except a
+[verified documentation push](ci-impact.md#verified-documentation-pushes). See
+[impact selection](ci-impact.md) for rules and limits.
 
 Shared behavior checks run once across a full matrix. Every integration job
 retains locked preparation in its own checkout and owned disposable resources.
@@ -7347,11 +7349,15 @@ local gate retains every registered command in the same order.
 
 The stable `Stock database and browser checks` aggregate requires successful
 impact selection and every selected job. Failed, cancelled and skipped jobs
-cannot qualify. A separate publisher requires the complete gate for the same
-master push, explicit publication enablement and the hosted-release environment.
-All master pushes remain full because the updater admits a release only for the
-exact current branch head; a documentation push must not strand earlier runtime
-changes. Pull requests never publish an application release.
+cannot qualify. A separate publisher requires the selection's admission for the
+same master push, explicit publication enablement and the hosted-release
+environment. That admission is the complete gate, or since the 2026-12-03
+amendment of D405 a
+[verified documentation push](ci-impact.md#verified-documentation-pushes), which
+is published on the gate of the last verified push. Every master head is still
+published, because the updater admits a release only for the exact current
+branch head and a documentation push must not strand earlier runtime changes.
+Pull requests never publish an application release.
 
 The job installs stock PostgreSQL 19.0 from the reviewed package lock and uses
 the runner's Chrome. [Dependency caches](ci-dependencies.md) cover NuGet, npm and
