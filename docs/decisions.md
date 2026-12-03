@@ -10470,21 +10470,28 @@ whole valued Blotter before opening the trade until they have a reader of their
 terms from booked facts.
 
 **Release on a durable receipt.** The PPA page treats a write as saved only
-when its reply names the trade, its revision and the revision's bindings. Any other reply, and a failed or unknown one, keeps the retained
-request for `ppa/status` reconciliation, as before. A durable receipt hands the
+when its reply names the trade the request names (any trade, for a new
+booking), an integer revision of at least one and the revision's bindings, each
+once. Any other reply, and a failed or unknown one, keeps the retained request
+for `ppa/status` reconciliation, as before. A durable receipt hands the
 trade to the Blotter. The Blotter reads its directory and the booked position
 facts at a new knowledge cutoff, draws them, opens the trade's terms from them
 and gives the page back. Its values are read in the background.
 
-- Facts are ordered by trade reference, so a new trade can sort past the first
-  page. They are read on, three pages in all at most, until they hold the trade;
-  a pivot view reads no further than the first. Past that, or when the
-  selection ends without it, the booked rows are not drawn: only the first page
-  is kept, as D479 keeps it. The page is given back saying the trade is saved at
-  its revision, is not among the rows read so far, and appears when the values
-  are read if the view's selected books hold it. The page does not judge the
-  book scope itself, which is the backend's. The whole selection is never drawn
-  in its place.
+- Facts are ordered by trade reference, so a new trade, or one of its
+  bindings, can sort past the first page. They are read on, three pages in all
+  at most, until they hold every binding the receipt names; a pivot view reads
+  no further than the first. Past that, or when the selection ends without
+  them, no booked rows or details are drawn from the facts. A grid already on
+  screen stays, marked stale and labelled with the read it came from; a first
+  read draws only the first page, as D479 draws it. The page is given back
+  saying the trade is saved at its revision, is not among the rows read so far,
+  and appears when the values are read if the view's selected books hold it.
+  The page does not judge the book scope itself, which is the backend's. The
+  whole selection is never drawn in its place.
+- A revision that leaves the trade no positions, as a termination from its
+  start does, is looked for nowhere: the page says the trade is saved at its
+  revision and holds no positions.
 
 - The booked rows come from the server's facts read, never from the ticket's
   form. Their Mark and Value cells say `Valuing…`, never blank or zero, and are
@@ -10502,7 +10509,9 @@ and gives the page back. Its values are read in the background.
 - The booked rows and their details belong to the read that follows the
   booking. Any other read of the Blotter, a Refresh, an Apply or a newer
   booking, succeeding or failing, closes details drawn from booked facts and
-  draws no booked rows; values a superseded read returns replace nothing.
+  draws no booked rows, whether or not its own facts hold its trade. Only the
+  Retry of the same booking keeps them. Values a superseded read returns
+  replace nothing.
 - The valued read carries a later cutoff. When it completes, the grid, its
   totals and the header label replace the booked rows together, and the details
   draw the valued position. A row is never patched into a grid labelled with
@@ -10515,8 +10524,8 @@ and gives the page back. Its values are read in the background.
   update) wait: the assistant's work on the page, an open dialog, edits in the
   details, a trade or risk request whose outcome is unconfirmed, or an
   operation open in the details. The rows stay pending, saying `Values
-  waiting`, and the status line names what holds them, until nothing does; a
-  newer read makes them moot.
+  waiting`, and the status line names what holds them, as one hold gives way
+  to another, until nothing does; a newer read makes them moot.
 - Export is not offered while rows are pending, and says so. The assistant's
   page report names the booked trade the details show, at the revision its
   facts hold; the assistant's own reads remain the server's.
@@ -10526,9 +10535,11 @@ kept from the previous read stay visible, marked `Totals at the previous
 knowledge cutoff, <instant>` with why they still are: the positions are being
 valued, could not be counted or valued, or their new values wait. They are never
 shown as current beside the booked rows. A pivot view keeps its previous pivot,
-marked the same way, and draws no booked rows. That label and the header's
-knowledge cutoff show seconds, since two reads can share a minute, and the
-header keeps the exact cutoff it shows.
+marked the same way, and draws no booked rows. A grid kept on screen keeps the
+header label of the read it came from until a read replaces both, also when no
+booked rows are drawn over it or its facts read fails. That label and the
+header's knowledge cutoff show seconds, since two reads can share a minute, and
+the header keeps the exact cutoff it shows.
 
 **The PPA page reads nothing the Blotter hides.** When the Blotter takes the
 trade over, the PPA page reads neither its catalog nor the trade's inspection.
@@ -10538,8 +10549,9 @@ cutoff (listing, inspection, valuation, preview, pricing) reads the catalog
 again first, so its directory never leaves out the saved trade. A read whose
 page changes meanwhile stops, and the page stays stale. Only a page at the
 catalog's own cutoff becomes stale: a cutoff the person chose, before or after
-the save, is kept, and a read at it leaves the saved trade out, as a historical
-read should. Without a Blotter to take over, it reads the catalog again and
+the save, is kept, and a read at it shows what was known then, so a cutoff
+earlier than the save leaves the saved trade out, as a historical read
+should. Without a Blotter to take over, it reads the catalog again and
 inspects the trade, as before; so does a Blotter popped out to its own window,
 which reads nothing in the main window.
 
