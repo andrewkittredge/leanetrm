@@ -766,6 +766,14 @@ The preview builds the app, creates its own throwaway PostgreSQL cluster seeded 
 synthetic data, and deletes it when you stop it with Ctrl+C. It never connects to an
 existing database.
 
+With Docker instead of local toolchains, the [preview container](docs/preview-container.md)
+runs the same launcher; publish it on host loopback port 8080 exactly as shown:
+
+```sh
+docker build -f deploy/preview.Dockerfile -t leanetrm-preview .
+docker run --rm -it -p 127.0.0.1:8080:8081 leanetrm-preview
+```
+
 Add `--with-regional-seed` for [regional currency examples](docs/regional-seed.md):
 NYC and UK closes plus working GBP, EUR and CAD swaps with independent discount
 curves. The preset uses explicitly synthetic 2020 history and preserves the
