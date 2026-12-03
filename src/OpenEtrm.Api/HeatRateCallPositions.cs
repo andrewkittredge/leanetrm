@@ -61,7 +61,8 @@ internal static class HeatRateCallPositions
         var inventory=await PreviewDatabase.Rows(connection,"SELECT value::text FROM jsonb_array_elements(security.heat_rate_call_position_scope($1,$2::uuid[],$3::uuid[],$4::uuid[]))",arguments,ct);
         var selected=BookScope.Select(books,bookIds,portfolioIds).ToImmutableDictionary(b=>b.Id("id"));
         if(selected.IsEmpty)return [];
-        var rows=await PreviewDatabase.Rows(connection,"SELECT value::text FROM jsonb_array_elements(security.read_heat_rate_call_positions($1,$2::uuid[],$3::uuid[],$4::uuid[]))",arguments,ct);
+        // The authorized scope is the complete inventory: when it is empty there are no positions to read.
+        ImmutableArray<JsonElement> rows=inventory.IsEmpty?[]:await PreviewDatabase.Rows(connection,"SELECT value::text FROM jsonb_array_elements(security.read_heat_rate_call_positions($1,$2::uuid[],$3::uuid[],$4::uuid[]))",arguments,ct);
         var heads=rows.Select(r=>r.GetProperty("head")).ToImmutableArray();PositionInventory.Require(inventory,heads,Missing);
         if(position is not null)position.Require(heads);
         // Labels belong to each admitted position's retained definition, including historical reads.

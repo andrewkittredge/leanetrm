@@ -58,7 +58,8 @@ internal static class GasStoragePositions
         var inventory=await PreviewDatabase.Rows(connection,"SELECT value::text FROM jsonb_array_elements(security.gas_storage_position_scope($1,$2::uuid[],$3::uuid[],$4::uuid[]))",arguments,ct);
         var selected=BookScope.Select(books,bookIds,portfolioIds).ToImmutableDictionary(b=>b.Id("id"));
         if(selected.IsEmpty)return [];
-        var rows=await PreviewDatabase.Rows(connection,"SELECT value::text FROM jsonb_array_elements(security.read_gas_storage_positions($1,$2::uuid[],$3::uuid[],$4::uuid[]))",arguments,ct);
+        // The authorized scope is the complete inventory: when it is empty there are no positions to read.
+        ImmutableArray<JsonElement> rows=inventory.IsEmpty?[]:await PreviewDatabase.Rows(connection,"SELECT value::text FROM jsonb_array_elements(security.read_gas_storage_positions($1,$2::uuid[],$3::uuid[],$4::uuid[]))",arguments,ct);
         var heads=rows.Select(r=>r.GetProperty("head")).ToImmutableArray();PositionInventory.Require(inventory,heads,Missing);
         if(position is not null)position.Require(heads);
         var result=rows.Select(row=>new GasStoragePosition(row.GetProperty("head"),selected[row.GetProperty("head").Id("book_id")],row.GetProperty("terms"),

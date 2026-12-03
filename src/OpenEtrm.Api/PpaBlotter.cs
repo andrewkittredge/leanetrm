@@ -140,23 +140,23 @@ internal static class PpaBlotter
         }
         return [..units.Select(unit=>unit.ToImmutableArray())];
     }
-    // Each listed trade's booking facts and the exact revisions of its parties.
+    // Each listed trade's booking facts and the exact revisions of its parties, read for all of them together.
     private static async Task<Dictionary<Guid,JsonElement>> Facts(NpgsqlConnection connection,Guid catalog,ImmutableDictionary<Guid,JsonElement> heads,CancellationToken ct)
     {
-        var facts=new Dictionary<Guid,JsonElement>();
-        foreach(var (trade,head) in heads)
-        {
-            var rows=await PreviewDatabase.Rows(connection,"""
-                SELECT row_to_json(r)::text FROM(SELECT f.*,e.name AS legal_entity,p.name AS counterparty
-                FROM trading.booking_facts f
-                JOIN trading.legal_entities e ON e.catalog_id=f.catalog_id AND(e.id,e.revision)=($3,$4)
-                JOIN trading.counterparties p ON p.catalog_id=f.catalog_id AND(p.id,p.revision)=($5,$6)
-                WHERE f.catalog_id=$1 AND f.trade_id=$2)r
-                """,[catalog,trade,head.Id("legal_entity_id"),head.GetProperty("legal_entity_revision").GetInt32(),
-                    head.Id("counterparty_id"),head.GetProperty("counterparty_revision").GetInt32()],ct);
-            facts.Add(trade,rows.Length==1?rows[0]:throw new MarketDataException("trade_booking","PPA booking facts and exact parties must be available."));
-        }
-        return facts;
+        if(heads.IsEmpty)return [];
+        var listed=heads.ToArray();
+        var rows=await PreviewDatabase.Rows(connection,"""
+            SELECT row_to_json(r)::text FROM(SELECT f.*,e.name AS legal_entity,p.name AS counterparty
+            FROM unnest($2::uuid[],$3::uuid[],$4::integer[],$5::uuid[],$6::integer[]) h(trade_id,legal_entity_id,legal_entity_revision,counterparty_id,counterparty_revision)
+            JOIN trading.booking_facts f ON f.catalog_id=$1 AND f.trade_id=h.trade_id
+            JOIN trading.legal_entities e ON e.catalog_id=f.catalog_id AND(e.id,e.revision)=(h.legal_entity_id,h.legal_entity_revision)
+            JOIN trading.counterparties p ON p.catalog_id=f.catalog_id AND(p.id,p.revision)=(h.counterparty_id,h.counterparty_revision))r
+            """,[catalog,listed.Select(h=>h.Key).ToArray(),listed.Select(h=>h.Value.Id("legal_entity_id")).ToArray(),
+                listed.Select(h=>h.Value.GetProperty("legal_entity_revision").GetInt32()).ToArray(),listed.Select(h=>h.Value.Id("counterparty_id")).ToArray(),
+                listed.Select(h=>h.Value.GetProperty("counterparty_revision").GetInt32()).ToArray()],ct);
+        var facts=rows.GroupBy(row=>row.Id("trade_id")).ToDictionary(trade=>trade.Key,trade=>trade.ToArray());
+        return listed.ToDictionary(h=>h.Key,h=>facts.TryGetValue(h.Key,out var found)&&found.Length==1?found[0]
+            :throw new MarketDataException("trade_booking","PPA booking facts and exact parties must be available."));
     }
     private static JsonElement Book(ImmutableArray<JsonElement> books,JsonElement head)=>books.Single(b=>b.Id("id")==head.Id("book_id"));
     // The positions of trades the Blotter does not value, for the reason given. Their facts are stated under the versions each was
@@ -173,18 +173,20 @@ internal static class PpaBlotter
         }
         var (tradeReferences,instrumentReferences)=await PpaPortfolio.References(connection,catalog,[..trades],[..terms.Keys],ct);
         var rows=new List<JsonObject>();
+        // Bindings that share a booked reference, quantity and currency share their names' one read.
+        var read=new Dictionary<(ReferenceRevision,string,string),ImmutableArray<JsonElement>>();
         foreach(var binding in bindings)
         {
             var trade=binding.Id("trade_id");var instrument=binding.Id("instrument_id");var booked=terms[instrument];
             var revision=new ReferenceRevision(booked.ReferenceCatalogId,booked.ReferenceRevisionId);
-            var names=await PreviewDatabase.Rows(connection,"""
+            if(!read.TryGetValue((revision,booked.UnitQuantity,booked.Currency),out var names))read.Add((revision,booked.UnitQuantity,booked.Currency),names=await PreviewDatabase.Rows(connection,"""
                 SELECT json_build_object('commodity',c.code,'commodityName',c.name,'unit',u.symbol,'currency',m.display_code)::text
                 FROM ref_data.quantity_specifications q
                 JOIN ref_data.commodities c ON(c.catalog_id,c.revision_id,c.code)=(q.catalog_id,q.revision_id,q.commodity_code)
                 JOIN ref_data.units u ON(u.catalog_id,u.revision_id,u.code)=(q.catalog_id,q.revision_id,q.unit_code)
                 JOIN ref_data.currencies m ON(m.catalog_id,m.revision_id,m.code)=($1,$2,$4)
                 WHERE(q.catalog_id,q.revision_id,q.code)=($1,$2,$3)
-                """,[revision.CatalogId,revision.RevisionId,booked.UnitQuantity,booked.Currency],ct);
+                """,[revision.CatalogId,revision.RevisionId,booked.UnitQuantity,booked.Currency],ct));
             // Reference reads hide a revision the close's context does not see: not in force at its date or not yet known
             // by its cutoff. Access is checked again first, since it may have been revoked since the scope read.
             if(names.Length!=1)

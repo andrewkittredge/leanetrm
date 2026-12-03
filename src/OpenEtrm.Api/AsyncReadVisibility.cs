@@ -34,8 +34,9 @@ internal sealed record AsyncReadVisibilityProof(ImmutableArray<PreviewManifest> 
             if(!Equals(await check.ExecuteScalarAsync(ct),true))throw new PreviewDeniedException();
         }
         foreach(var calendar in Calendars)await SideCalendarPolicies.RequirePublication(connection,calendar.Reference,calendar.Publication,ct);
-        foreach(var instrument in Instruments)await new RetainedScheduleStore(instrument.Catalog).RequireProgramAuthority(connection,
-            instrument.Id,instrument.Context,instrument.AsOf,instrument.Members,ct);
+        foreach(var read in Instruments.GroupBy(instrument=>(instrument.Catalog,instrument.Context,instrument.AsOf)))
+            await new RetainedScheduleStore(read.Key.Catalog).RequireProgramAuthority(connection,
+                [..read.Select(instrument=>(instrument.Id,instrument.Members))],read.Key.Context,read.Key.AsOf,ct);
     }
 }
 
