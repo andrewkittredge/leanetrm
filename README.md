@@ -508,7 +508,9 @@ statement reconciliation and financial-accounting work for each.
 ### Workbench, history and access
 
 - **Blotter:** booked positions appear while initial valuation runs, with bounded
-  pricing memory and bounded parallel PPA, gas and swap calculations. Opening a
+  pricing memory and bounded parallel PPA, gas and swap calculations. A PPA
+  booking gives the page back once saved, its booked row pending until its
+  values arrive (D517). Opening a
   new future reads its current catalog without repricing the portfolio. PPA frame
   choices and discount receipts avoid repeating dense market inputs. The
   [automated journey benchmark](docs/hosted-journey-benchmark.md) measures fresh

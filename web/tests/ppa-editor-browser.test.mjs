@@ -29,13 +29,14 @@ async function fixture(work){
     const result=path==='ppa/frames'?[{id:'frame-a',name:'Synthetic frame',at:catalog.knownAt}]:path==='ppa/catalog'?catalog:path==='ppa/editor'?editor:
      path==='ppa/directory'?{heads:[head],bindings:[binding],total:window.total}:path==='ppa/preview'?preview:
      path==='ppa/inspect'?{...preview,detail:{bindingId:'binding-a',sideId:'side-a',draftSide:null,month:body.preview.detailMonths[0],total:1,offset:body.offset,limit:body.limit,hasMore:false,rows:[nativeRow]}}:
-     path==='time/inspect'?{candidates:[{instant:'2031-11-02T05:00:00Z',offset:'-04:00'},{instant:'2031-11-02T06:00:00Z',offset:'-05:00'}]}:{tradeId:'trade-a',revision:2};
+     path==='time/inspect'?{candidates:[{instant:'2031-11-02T05:00:00Z',offset:'-04:00'},{instant:'2031-11-02T06:00:00Z',offset:'-05:00'}]}:window.receipt??{operationId:'operation-a',tradeId:'trade-a',bookId:'book-a',controlState:'current',revision:2,tradeReference:7,bindings:[{bindingId:'binding-a',quantity:'1'}]};
     if(window.hold===path){window.hold=null;await new Promise((resolve,reject)=>{window.release=resolve;window.reject=reject;});}
     return structuredClone(result);
    };
    let busy=false;window.action=Promise.resolve();let ppa;
    const act=work=>{if(busy)return Promise.resolve();return window.action=(async()=>{busy=true;ppa.sync();try{await work();}catch(e){errors.push(e.message);}finally{busy=false;ppa.sync();}})();};
-   ppa=setupPpa({api,act,busy:()=>busy,zone:()=>window.zone,actor:()=> 'synthetic-actor',can:()=>true,historical:()=>false});
+   window.catalog=catalog;window.receipts=[];window.takeOver=false;
+   ppa=setupPpa({api,act,busy:()=>busy,zone:()=>window.zone,actor:()=> 'synthetic-actor',can:()=>true,historical:()=>false,onBooked:async receipt=>{window.receipts.push(receipt);return window.takeOver;}});
    window.ppa=ppa;await ppa.load();
    window.set=(id,value,type='change')=>{const n=document.getElementById(id);n.value=value;n.dispatchEvent(new Event(type,{bubbles:true}));};
    window.click=async id=>{document.getElementById(id).click();await window.action;};
@@ -119,5 +120,79 @@ test('late valuation denials cannot clear the replacement policy view',{skip:!br
   assert.equal(await evaluate("document.querySelector('#ppa-pending-actuals').value"),'estimate_until_actual_v1');
   assert.equal(await evaluate("document.querySelector('#ppa-inspection').hidden"),false);
   assert.deepEqual(await evaluate('errors'),[]);
+ });
+});
+
+// D517: a durable termination the Blotter takes over reads nothing the Blotter hides, and leaves the page stale.
+const terminate="(async()=>{await inspectTrade();await click('ppa-terminate-open');set('ppa-termination-at','2031-11-02T03:00','input');set('ppa-termination-reason','Synthetic correction','input');await click('ppa-terminate-review');const offset=document.querySelector('#ppa-termination-at + select');offset.value='2031-11-02T05:00:00Z';offset.dispatchEvent(new Event('change',{bubbles:true}));await click('ppa-terminate-review');errors.length=0;document.querySelector('#ppa-termination-confirm').checked=true;document.querySelector('#ppa-termination-confirm').dispatchEvent(new Event('change'));calls.length=0;await click('ppa-terminate');})()";
+test('a saved PPA the Blotter takes over reads no catalog or inspection, and its directory reads a fresh catalog first',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  await evaluate("window.takeOver=true");await evaluate(terminate);
+  assert.deepEqual(await evaluate("({paths:calls.map(c=>c.path),receipts,errors})"),{paths:['ppa/terminate'],receipts:[{tradeId:'trade-a',revision:2,bindingIds:['binding-a']}],errors:[]});
+  await evaluate("window.catalog.knownAt='2031-11-01T00:05:00Z';calls.length=0;click('ppa-list')");
+  const listed=await evaluate("({paths:calls.map(c=>c.path).filter(p=>p.startsWith('ppa/')),knownAt:calls.find(c=>c.path==='ppa/directory')?.body.knownAt})");
+  assert.deepEqual(listed.paths,['ppa/catalog','ppa/directory']);
+  assert.equal(new Date(listed.knownAt).toISOString(),'2031-11-01T00:05:00.000Z');
+  await evaluate("calls.length=0;click('ppa-list')");
+  assert.deepEqual(await evaluate("calls.map(c=>c.path).filter(p=>p.startsWith('ppa/'))"),['ppa/directory'],'a fresh catalog is read once');
+ });
+});
+
+test('a cutoff chosen after a saved PPA is kept: no fresh catalog replaces it',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  await evaluate("window.takeOver=true");await evaluate(terminate);
+  // The double states every local time twice, so the person chooses its offset too.
+  await evaluate("(async()=>{window.catalog.knownAt='2031-11-01T00:05:00Z';set('ppa-known','2031-11-02T01:00','input');await click('ppa-list');const offset=document.querySelector('#ppa-known + select');offset.value='2031-11-02T05:00:00Z';offset.dispatchEvent(new Event('change',{bubbles:true}));calls.length=0;await click('ppa-list');})()");
+  const listed=await evaluate("({paths:calls.map(c=>c.path).filter(p=>p.startsWith('ppa/')),knownAt:calls.find(c=>c.path==='ppa/directory')?.body.knownAt})");
+  assert.deepEqual(listed.paths,['ppa/directory']);assert.equal(new Date(listed.knownAt).toISOString(),'2031-11-02T05:00:00.000Z');
+ });
+});
+
+test('a saved PPA\'s stale page reads nothing at its old cutoff when it changes while its catalog is read again',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  await evaluate("window.takeOver=true");await evaluate(terminate);
+  await evaluate("window.hold='ppa/catalog';calls.length=0;window.listing=click('ppa-list');true");
+  await evaluate("(async()=>{while(!window.release)await new Promise(r=>setTimeout(r,10));set('ppa-book-filter','book-b');window.release();await window.listing;})()");
+  assert.deepEqual(await evaluate("calls.map(c=>c.path).filter(p=>p.startsWith('ppa/'))"),['ppa/catalog'],'the listing stops rather than read at the old cutoff');
+  await evaluate("calls.length=0;click('ppa-list')");
+  assert.deepEqual(await evaluate("calls.map(c=>c.path).filter(p=>p.startsWith('ppa/'))"),['ppa/catalog','ppa/directory'],'the page is still stale and reads its catalog first');
+ });
+});
+
+test('a cutoff the person chose before a PPA is saved stays: the saved trade is left out of a read at it',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  // The double states every local time twice, so the person chooses its offset too.
+  await evaluate("(async()=>{set('ppa-known','2031-11-02T01:00','input');await click('ppa-list');const offset=document.querySelector('#ppa-known + select');offset.value='2031-11-02T05:00:00Z';offset.dispatchEvent(new Event('change',{bubbles:true}));errors.length=0;})()");
+  await evaluate("window.takeOver=true");await evaluate(terminate);
+  await evaluate("window.catalog.knownAt='2031-11-01T00:05:00Z';calls.length=0;click('ppa-list')");
+  const listed=await evaluate("({paths:calls.map(c=>c.path).filter(p=>p.startsWith('ppa/')),knownAt:calls.find(c=>c.path==='ppa/directory')?.body.knownAt})");
+  assert.deepEqual(listed.paths,['ppa/directory'],'no fresh catalog replaces the chosen cutoff');
+  assert.equal(new Date(listed.knownAt).toISOString(),'2031-11-02T05:00:00.000Z');
+ });
+});
+
+// A durable receipt names the trade the request names, an integer revision of at least one, and the revision's bindings, each once.
+const notReceipts={
+ 'names no revision':{tradeId:'trade-a',tradeReference:7,bindings:[{bindingId:'binding-a'}]},
+ 'names no bindings':{tradeId:'trade-a',revision:2,tradeReference:7},
+ 'names bindings that are not a list':{tradeId:'trade-a',revision:2,bindings:{bindingId:'binding-a'}},
+ 'names a binding without its identity':{tradeId:'trade-a',revision:2,bindings:[{bindingId:'binding-a'},{quantity:'1'}]},
+ 'names a binding twice':{tradeId:'trade-a',revision:2,bindings:[{bindingId:'binding-a'},{bindingId:'binding-a'}]},
+ 'names another trade than the request':{tradeId:'trade-b',revision:2,bindings:[{bindingId:'binding-a'}]},
+};
+for(const [what,reply] of Object.entries(notReceipts))
+ test(`a PPA write whose reply ${what} is not a receipt: the request stays for its status check`,{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+  await fixture(async evaluate=>{
+   await evaluate(`window.takeOver=true;window.receipt=${JSON.stringify(reply)}`);await evaluate(terminate);
+   assert.deepEqual(await evaluate("({receipts,pending:!document.querySelector('#ppa-pending').hidden,status:!document.querySelector('#ppa-status').disabled,unconfirmed:errors.some(e=>e.includes('could not confirm'))})"),
+    {receipts:[],pending:true,status:true,unconfirmed:true});
+  });
+ });
+
+test('without a Blotter to take it over, a saved PPA reads the catalog again and inspects the trade',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  await evaluate(terminate);
+  assert.deepEqual(await evaluate("calls.map(c=>c.path).filter(p=>p.startsWith('ppa/'))"),['ppa/terminate','ppa/catalog','ppa/editor']);
+  assert.equal(await evaluate("document.querySelector('#ppa-inspection').hidden"),false);
  });
 });

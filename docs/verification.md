@@ -1,5 +1,95 @@
 # Local verification and continuous integration
 
+## A PPA booking gives the page back once saved (D517, local)
+
+Verified on 2 and 3 December 2026, against the base `54ed4388`, in a Linux
+x86-64 container limited to four processors and shared with other jobs, with
+.NET SDK 10.0.402, Node 24.22.0, stock PostgreSQL 19.0 and headless Chrome for
+Testing 158.0.8127.36. Each run created its own disposable database and
+synthetic PPA fixture. Each run started only once no other preview or check
+was running. The suites and timings below ran on `39545b58`, which includes
+master `4d5045fa`. The change then merged master `87be01d9`, which took D516,
+and this decision became D517. On that merge, the TypeScript build, the 75 unit
+checks of the booking modules, the booking probe's 3 harness checks and the
+check runner's tests passed. The suites were not run again after it.
+
+### Time to an interactive page
+
+The workload books the same synthetic one-day physical PPA six times in one
+browser session from the Blotter's panel, using the browser's own `fetch`, into
+a Blotter of 28 to 33 positions. Five sessions ran on each tree, alternating.
+Times are on the page's clock from the click on Submit:
+
+- *interactive* is when the page stops being busy;
+- *valued* is when the Blotter's values are complete and the page is not busy.
+
+| Measure | Base `54ed4388` | This change `39545b58` |
+| --- | --- | --- |
+| Interactive, first booking after page load (5) | median 6.43 s (5.81 to 6.65) | median 1.92 s (1.69 to 1.99) |
+| Interactive, later bookings (25) | median 4.24 s (3.69 to 5.04) | median 1.34 s (1.19 to 1.61) |
+| Fully valued, all bookings (30) | median 4.37 s (3.69 to 6.65) | median 3.92 s (3.48 to 4.60) |
+| Booking write's reply (`ppa/book`, 30) | median 0.51 s | median 0.50 s |
+| Receipt to interactive (30) | median 3.85 s (3.26 to 5.62) | median 0.85 s (0.75 to 1.02) |
+| Longest task, first booking (5) | 1.42 to 1.99 s | 0.13 to 0.18 s |
+
+Before this change, the page stayed busy until the whole valuation completed,
+so both measures were the same. Now the page is given back after these steps:
+
+1. the booking's reply;
+2. the Blotter's directory and booked-facts reads;
+3. the opening of the trade's terms.
+
+The valuation then completes in the background. It also finishes sooner,
+because:
+
+- the PPA page no longer reads its catalog and an inspection;
+- the grid no longer moves every column on its first refresh.
+
+The valuation's server time is unchanged and remains most of the valued time.
+
+### Failing first
+
+| Check | Run against | Result |
+| --- | --- | --- |
+| New PPA browser checks, made non-fatal | Base `54ed4388` | Every new contract failed. The page stayed busy 60 s while the valued read was held. There was no booked row, and the totals were not labelled with a cutoff. The PPA page read `ppa/catalog` and `ppa/editor` after the write. The first booking moved column headers 181 times, with one 1,837 ms task. The waiting state could not be reached because the page stayed busy |
+| New frontend checks | Base `54ed4388` | The grid laid its rows out 11.1 times for one new column order. The PPA hand-off read `ppa/catalog` and `ppa/editor`. A reply without a revision was taken as a receipt |
+| Follow, pivot and paging browser checks, made non-fatal | `dd306e58` | An amendment's two positions, a second booking's own row, the pivot's cutoff label, and the three-page bound for an excluded book and for a trade past the pages all failed |
+| Review fixes' unit checks | `62828a4c` | These failed: the opening choice, the held-value wait, a binding split across pages, `drawsBooked`, and two receipt cases (another trade's reply, a repeated binding). Removing the bindings check made three receipt cases fail |
+| Review fixes' browser checks, made non-fatal | `62828a4c` application with the final checks | A Refresh whose booked-facts read fails cleared the header label. A revision that leaves no positions read facts for the trade and did not keep the grid |
+| No-positions and kept-label browser checks, made non-fatal | Final application with those two fixes reverted | The no-positions check failed: a facts page was read for the trade, and the grid on screen was replaced by an empty preview |
+| Booking probe harness checks (`tests/browser/booking-release.test.mjs`) | The probe before `dc1c3b20` and `39545b58` | A given-up asynchronous reply stayed held until released. A failure set for the replacing read was taken by the given-up reply |
+| Kept pivot totals lose their cutoff label (mutation) | `62828a4c` application with its checks | Killed: the pivot check failed |
+| `requireCurrentRead` made a no-op (mutation) | `e6f24ca8` application with the final checks | Survived: all 382 checks passed. The read a booking supersedes is also aborted, and the async-read client rejects it, so no superseded value reached the page in these scenarios |
+
+The details drawn from one booking's facts close when a newer booking's read
+does not hold its trade. This is a defensive invariant in the Blotter's `load`.
+Its failing-first evidence is the desk panel's `drawsBooked` unit check. The
+browser scenario that books two PPAs (K, then L past three pages) passes on
+`62828a4c` too, because entering New trade already resets the details
+(`futures-view.ts`, presentation change). A Manage action from booked details
+writes the same trade, whose details the page already closed. A booking from
+the PPA page's own ticket hands nothing to the Blotter, and the Blotter's next
+read closes booked details. No path through the page is known to reach the
+defect, so the scenario is a regression guard.
+
+### Suites
+
+| Check | Result on `39545b58` |
+| --- | --- |
+| PPA bookings, HTTP oracles and browser (`--ppa-bookings-check --browser-check`) | Passed, 382 printed checks, including 80 booking and inspection, 11 release and 14 follow browser checks |
+| `tools/check_all.py --group ppa` | Passed, 1,336 printed checks |
+| `tools/check_all.py --group standard` | Passed, 3,099 printed checks |
+| `tools/check_all.py --group trading` | Passed, 1,953 printed checks |
+| `tools/check_all.py --group repository` | Passed. Owned browser readiness ran 59 checks, including the booking probe's 3 |
+| `tools/check_all.py --group frontend` | 2,770 of 2,780 passed. The 10 failures are the deal-ticket day-quantity Enter/Tab checks. They fail the same way on master `4d5045fa` in this container (17 of 27 in both trees, run back to back on a quiet box). Master's CI frontend job, on Google Chrome 158.0.8127.88, passes them |
+
+Not exercised:
+
+- the assistant's report of a booked trade, beyond a unit check of the desk
+  panel;
+- a Blotter popped out during a booking;
+- hosted or production latency.
+
 ## Certified product surface bindings and opt-in surface-backed option valuation (D514, local)
 
 Verified on 2 December 2026 on local branch `vol-surface-valuation` (stacked on
@@ -256,6 +346,7 @@ An independent review found the patched function valid and unchanged for
 well-formed days. It noted that a missing (`null`) day still receives the swing
 refusal D508 selected rather than the composition's `gas_input`; that is
 unchanged.
+
 
 ## PPA booking settles without page-wide recalculation (local)
 

@@ -1,4 +1,4 @@
-export type GridColumn={getElement():HTMLElement;getField():string;getWidth():number;setWidth(width:number):void;move(to:string,after:boolean):void;show():void;hide():void};
+export type GridColumn={getElement():HTMLElement;getField():string;getWidth():number;setWidth(width:number):void;getDefinition():Record<string,unknown>;show():void;hide():void};
 export type GridRow={getData():Record<string,string>;getElement():HTMLElement;getCell(field:string):{setValue(value:string):void;getElement():HTMLElement;getRow():GridRow;getColumn():GridColumn}|false;scrollTo(position?:'top'|'center'|'bottom'|'nearest',ifVisible?:boolean):Promise<void>;normalizeHeight():void;pageTo():Promise<void>};
 export type GridGroup={getKey():string;getElement():HTMLElement|false;isVisible():boolean;toggle():void;getRows():GridRow[]};
 export class TabulatorFull {
@@ -22,6 +22,8 @@ export class TabulatorFull {
  getRow(index:string):GridRow|false;
  setHeight(height:string):void;
  getColumns():GridColumn[];
+ /** Replaces every column in one layout; the rows stay. */
+ setColumns(definitions:Record<string,unknown>[]):void;
  getColumn(field:string):GridColumn|false;
  getSorters():{field:string;dir:'asc'|'desc'}[];
  setSort(sort:{column:string;dir:'asc'|'desc'}[]):void;

@@ -2885,6 +2885,14 @@ replaced by the complete validated financial report. Refreshes retain the prior
 complete report marked stale. Neither preview rows nor streamed partial values
 enter financial actions, grouping, risk or export.
 
+D517 gives the page back once a PPA write from the Blotter's panel is durably
+saved. The Blotter draws the booked facts that hold the trade, over a grid
+already on screen, with `Valuing…` value cells, and opens the trade's terms
+from them; the totals kept from the previous read are labelled with that read's
+knowledge cutoff. The valued read, at its later cutoff, replaces the rows, totals
+and label together. The PPA page reads none of the catalog or inspection the
+Blotter would hide, and reads its catalog again before any read at its cutoff.
+
 D428 applies negotiated gzip to an explicit allowlist of existing JSON HTTP/SSE
 reads and reuses compact completion JSON at SSE publication. Financial projections,
 exact context, limits and fresh publication authorization retain their owners.

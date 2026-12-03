@@ -538,11 +538,14 @@ export function renderDataGrid(host:HTMLElement,key:string,scope:string,headers:
   // Brings the standing columns to a layout a later render asks for, such as a saved view's: their order, widths and sort.
   function applyLayout(next:GridLayout){
     const wanted=ordered(next);
-    if(!options.columnGroups&&!options.headerGroups&&layout().order.join('\u0000')!==wanted.join('\u0000'))
-      wanted.forEach((key,at)=>{const column=table.getColumn(field(options.keys.indexOf(key)));if(at>0&&column)column.move(field(options.keys.indexOf(wanted[at-1])),true);});
+    // Tabulator lays every row out again for each column it moves, so a new order replaces the columns in one step, as they stand:
+    // their definitions keep the widths the person gave them, and each keeps whether it is shown now.
+    const reordered=!options.columnGroups&&!options.headerGroups&&layout().order.join('\u0000')!==wanted.join('\u0000');
+    if(reordered)table.setColumns(wanted.flatMap(key=>{const i=options.keys.indexOf(key),column=table.getColumn(field(i));return column?[{...column.getDefinition(),visible:shown(i)}]:[];}));
     for(const [key,width] of Object.entries(next.widths)){const column=options.keys.includes(key)?table.getColumn(field(options.keys.indexOf(key))):false;if(column&&Math.abs(column.getWidth()-width)>1)column.setWidth(width);}
     const sort=next.sort.filter(s=>options.keys.includes(s.key)).map(s=>({column:field(options.keys.indexOf(s.key)),dir:s.direction}));
-    if(JSON.stringify(sort)!==JSON.stringify(table.getSorters().map(s=>({column:s.field,dir:s.dir}))))table.setSort(sort);
+    // Sorters name the columns they were set on, so replaced columns are sorted again.
+    if(reordered||JSON.stringify(sort)!==JSON.stringify(table.getSorters().map(s=>({column:s.field,dir:s.dir}))))table.setSort(sort);
   }
   function fitHeight(){sizeContainer();const next=height();if(next!==drawnHeight){drawnHeight=next;table.setHeight(next);}}
   async function replaceAll(){fitHeight();await table.replaceData(rowData());}
