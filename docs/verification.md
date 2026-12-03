@@ -78,17 +78,37 @@ stated mutation, each run against the same owned database:
 | No page bound on carried content | The schedules beyond one page are no longer read by their parts |
 | The gas heads read skipped on an empty scope | The hidden-head Blotter returns 200 with no rows instead of `position_facts` |
 
-Independent adversarial review of the first commit found that skipping the gas
-heads read on an empty scope could turn a `position_facts` refusal into an empty
-result, that the fallback did not cover every database error, and that a booking
-within the supported limits could exceed PostgreSQL's value limit in the batch.
-All three are fixed, as are its notes on the check's strength, the content
-projection's drift and the migration guard. Its race-only observations are
-documented in [booked side programs](booked-side-programs.md#report-batches).
-A second review of the fixes found the paged-read assertion counted the forced
-read, missing gas, page-boundary and corrupt-content cases, a fallback on lost
-sessions and statement timeouts, and the long booking affecting later checks of
-the same preview; each is fixed as described above.
+Race-only behaviour of the batch is documented in
+[booked side programs](booked-side-programs.md#report-batches).
+
+Suites on `569906ff`, the branch merged with master `4d5045fa`, each on its own
+isolated database:
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --regional-seed-startup-check` (every migration, including this one's guard) | Passed |
+| `tools/check_all.py --group repository` | Passed, 7 checks |
+| `tools/check_all.py --group managed` | Passed, 3,056 checks |
+| `tools/check_all.py --group trading` | Passed, 1,963 checks |
+| `tools/check_all.py --group ppa` | Passed, 1,290 checks |
+| `tools/check_all.py --group gas` | Passed, 1,653 checks |
+| `tools/check_all.py --group risk` | Passed, 1,145 checks |
+| `tools/check_all.py --group portfolio` | Passed, 1,537 checks |
+| `tools/check_all.py --group frontend` | 2,743 of 2,753 passed; the 10 failures are the deal ticket's Enter and Tab day-quantity checks, which fail the same way on master in this container and pass in master's continuous integration |
+| `tools/run_preview.py --check --blotter-loading-check --browser-check` | Passed, 1,954 printed checks |
+| `tools/run_preview.py --check --browser-check` | Passed, 2,948 printed checks |
+
+The branch then merged master `939ed7d2`, which added migrations 0468 and 0469,
+so this change's migration is 0470. Those migrations change none of the
+definitions its guard pins. On the merged head `ca43a346`:
+
+| Check | Result |
+| --- | --- |
+| Master `939ed7d2` and branch APIs on one database, 25 extra PPAs, the same 53 requests | Identical |
+| `tools/run_preview.py --check --demo-instruments-check`, including the read-work and batch checks | Passed, 138 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 checks |
+| `tools/check_all.py --group trading` | Passed, 1,963 checks |
+| `tools/check_all.py --group portfolio` | Passed, 1,537 checks |
 
 ## A PPA booking gives the page back once saved (D517, local)
 
