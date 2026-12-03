@@ -520,7 +520,7 @@ through the evidence and acceptance criteria in the plan.
 | P43 | Execute D253's booked schedules directly with dynamic inputs under one resolved context | [side-plans.md](side-plans.md): answers D253's row-node question for D258's retained schedules. Rows are retained relationally but are not individual calculation-graph nodes. The owner's 2026-10-29 amendment supersedes compilation per calculation: booking retains the complete executable schedule, and valuation directly reads its price, quantity and discount inputs under one context with explicit per-role cutoffs. Independent authorized source reads run concurrently in bounded batches; source selection and evaluated row states vary with context while the stored instructions do not. Scenarios recompute affected terms and report no per-node amount. No cross-calculation value cache. Accepted for the local implementation trial on 2026-10-28, amended 2026-10-29; direct-execution implementation and qualification remain pending |
 | P44 | Compose typed physical lifecycle and cash objects around trade bindings | Proposed implementation of D303: [ownership, capabilities, lineage, valuation and staged consumers](physical-lifecycle-design.md). Preserve existing crude/swap behavior, prove a selected gas consumer and a distinct power geometry, and extract only matching mechanisms. Proposed ledger/schedule, constraint-assessment and lifecycle types are not current APIs. Qualify native-interval conservation, measured-breach preservation, enforced-plan races and scoped idempotent notifications for the facility consumer; no universal invoice/finality/rounding/title/operating-limit rule or LNG/NGL model is selected. |
 | P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python-terminal execution is a separate in-progress workstream as of 2026-11-30; see the delivery status update above. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
-| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Implementation has not started |
+| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Phase A (settlement terms, the statement read and its screens) is implemented under D515, pending on its branch; later phases have not started |
 | P47 | Add one cross-product read of determined obligations and recorded cash to the Settlements group | Proposed implementation of D507 beside P46: [line contract, counting rules, source inventory, phases and acceptance cases](plan.md#settlements-view-d507). It shares P46 Phase C's typed product adapters and adds the sources that design does not list: futures variation margin, listed-option premium, commissions, owned gas and net-settlement cash. External cash and its gross applications are separate measures; superseding payment revisions count once at the knowledge cutoff; each response states its coverage. It adds no table, role or document store of its own. Validate with the plan's independent examples and a stated read workload before widening beyond the first sources |
 
 ### Local proposal — structured power products
@@ -5706,6 +5706,30 @@ resources. The full gate keeps every existing command in order, and its matrix
 requires every behavior command exactly once. The job limit and stable aggregate
 failure rules remain unchanged; hosted qualification covers the new partitioning.
 
+The 2026-12-02 amendment, owner-directed, changes the pull-request comparison
+and supersedes "Compare the PR common ancestor with its tested merge result"
+above. The comparison runs from the first parent of the tested merge result to
+that result, which is exactly what the pull request changes in it. A pull request
+that is behind its target no longer selects the groups of target changes it did
+not make: a documentation change behind a runtime change selected every group.
+The event's reported base is not the comparison point, because it stays at the
+common ancestor once the target moves on. Those target changes remain subject to
+their own pull request's selection and to the full gate of their master push.
+A checkout that is not the two-parent merge of the reported head onto a target
+containing the reported base selects everything, as does a pull request to any
+branch other than the default one, since a change of target runs no CI. The
+settlement reference model under `specs/settlement/` now selects the PPA group,
+whose previews import it. Master pushes, manual runs, publication and the stable
+required check are unchanged.
+
+Rejected in this amendment. Comparing with the event's reported base: it equals
+the common ancestor for a pull request that is behind, so it changed nothing, and
+where it differs from the merge's first parent it can hide a change the merge
+makes. Narrowing a documentation-only master push: the pull operator admits only
+the current head's release, so a head without one would strand the runtime
+change before it. That needs its own decision on publishing a
+documentation-only head from an earlier complete gate.
+
 ## D406 · Bookable Park and Loan with independent native owners
 
 **Status:** implemented with disposable local qualification; aggregate CI and release qualification remain open.
@@ -10711,3 +10735,88 @@ product binding or latest fitted surface at execution time instead of pinning ex
 revisions at job admission. Accepting a stored surface whose discount factor or
 observation pins drifted since fitting, or matching D238 same-fact idempotency
 against superseded historical binding revisions instead of the current head.
+
+## D515 — Settlement terms per agreement and the counterparty statement read
+
+Implements Phase A of P46 for physical gas, in the Settlements workspace D507 shares
+with P46. It adds the `ReadSettlementStatements` permission and the role D507 leaves
+to P46; D507's cross-product view (P47) remains a later read in the same workspace. Settlement terms are their own record,
+revisioned by agreement code. Each revision pins, as evidence, the agreement's
+current revision, and states five things:
+
+- the procedure: each payee invoices, or one named party issues a net statement;
+- `agreement_delivery_month_v1` as the scope policy;
+- `physical_gas` as the only product;
+- the due grouping: by native due instant, or by local due date under one exact
+  published clock capture;
+- `no_tax_lines_v1` as the tax treatment.
+
+**Which revision governs.** Terms take effect by delivery month. A month is
+governed by the revision with the latest effective month at or before it, then the
+highest revision, among those known at the knowledge cutoff.
+
+**Saving.** Saving needs `ManageAgreements` on working data.
+
+- A retried operation returns its first outcome.
+- Terms identical to the current head return that head.
+- Any other save is a new revision against the expected head.
+
+**The statement read.** `POST /api/settlements/statements/read` returns, for one
+delivery month, one statement per legal entity, counterparty and agreement. It is
+built from the gas monthly bills and adjustment notes already issued, and assesses
+each trade's month exactly as its bill read does.
+
+- A trade belongs to the agreement its latest visible revision was admitted under.
+- A documented determination belongs to the agreement its own trade revision was
+  admitted under. Matching parties never place a trade.
+- Each line is one trade document, booked direction and due instant.
+- Due rows total receive and signed pay amounts per currency and due group. A net
+  appears only under a netting procedure. Nothing is rounded again.
+
+**Refusals and exceptions.**
+
+- A statement is refused, in this order, when:
+  - a trade of the parties has no admission (`agreement_unresolved`);
+  - a bill's determinations resolve to another agreement (`bill_spans_agreements`);
+  - no terms govern the month for gas (`settlement_terms_required`);
+  - one currency code appears under two reference revisions
+    (`currency_revision_mismatch`);
+  - a due instant falls outside the governing clock's captured coverage
+    (`settlement_clock_coverage`).
+- A statement is incomplete while a trade's monthly bill is not issued.
+- Determinations awaiting a trade adjustment note are named but do not block.
+- Payments monthly bills do not cover are listed with their reason.
+- The read is bounded to 256 gas trades active in the month, matched on each
+  trade's latest visible revision. Terms revisions are selected by knowledge
+  alone, since their effective month carries their business meaning.
+
+**Screens.** A Settlements sidebar group lists a Statements page that reads a
+chosen month in the header's context and shows each statement, its due rows,
+lines, exceptions and uncovered payments as the backend returned them. The
+Parties page records terms revisions through an explicit form with no preselected
+choice.
+
+**Authority.** Migration 0467 adds `ReadSettlementStatements` and an opt-in
+`settlement_officer` role. The role carries the D501 trade-reader prerequisites
+and `ReadTradeParties`, and no principal receives it automatically.
+
+**Departures from the P46 draft.** These were decided while building and are
+recorded in the design and in the [contract](settlement-statements.md):
+
+- terms take effect by month rather than by instant over gas-day intervals;
+- a statement is per agreement and month, with currencies as sections;
+- membership comes from admissions, not per-binding coverage;
+- one bounded read replaces the proposed list and preview.
+
+Rejected:
+
+- Resolving terms at each gas day's instant. It needs every trade's gas-day clock
+  and a refusal for a change inside a month, while settlement terms change from a
+  delivery month in practice.
+- Placing an unadmitted trade under an agreement by matching its parties. Several
+  agreements can cover the same parties.
+- Inferring a due grouping zone from the agreement or the user's profile. The zone
+  is an exact published clock or nothing.
+- Keeping the agreement table's `UNIQUE(code, fact_hash)` acknowledgement for
+  terms. Restating earlier terms after a different revision must make them govern
+  again, not return the superseded row.

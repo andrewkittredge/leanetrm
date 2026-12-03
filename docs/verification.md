@@ -10217,3 +10217,47 @@ assignment; a payment recorded on a kept charge row after the amendment, at a
 frame after delivery has started; and the ticket's preview, which, as for
 `gas_amendment_term`, does not run the check on the stated terms; recording the
 amendment does.
+
+## Settlement terms and counterparty statements (D515)
+
+Run on 2 December 2026 in a Linux container, with .NET SDK 10.0.402,
+PostgreSQL 19.0 from the PostgreSQL apt repository (the locked bundle's
+`libicu74` package is no longer on the Ubuntu archive), Node 24.22 and an
+unprivileged check user. All data is synthetic. These are local results on the
+feature branch, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --counterparty-statement` | Passed: the design's worked example by hand-summed totals, governing terms, due grouping by instant and local date, every refusal and exception |
+| The same check against three deliberately broken implementations | Each failed: a net shown under the gross procedure, a revision tie ignored (after the check was corrected to present revisions in both orders), and terms that do not cover gas accepted |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks` | Passed: 815 managed core checks |
+| `tools/run_preview.py --check --settlement-statements-check` | Passed: six printed statement checks through the native operations, after the physical gas preview checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed: 152 printed checks, the same as on unmodified master in this container, after the monthly bill store shared its month assessment |
+| `tools/check_all.py --group repository` | Passed |
+| After merging master (its D507, D508 and migration 0459), with this migration renumbered 0460 | The statement integration check, the `--counterparty-statement` domain check and the repository unit tests passed again |
+| After merging master `eb769d9` (migrations 0460 to 0464 and D509 to D511), with this migration renumbered 0465 and the decision D512 | The statement integration check (103 printed checks), the `--counterparty-statement` domain check, the 236 repository unit tests and the 34 Settlements web tests passed again |
+| In the batch 2 consolidation on master `eb769d9`, after #441's migrations 0465 and 0466 and decisions D512 to D514, with this migration renumbered 0467 and the decision D515 | The statement integration check (103 printed checks), the `--counterparty-statement` domain check, the 244 repository unit tests and the 34 Settlements web tests passed |
+| `web/tests/navigation-groups`, `settlement-statements-browser`, `settlement-terms-browser` | Passed: 34 tests. The navigation and Statements tests failed before their implementation existed |
+| Full web suite (`node --test tests/*.test.mjs`) | 2,716 of 2,729 passed. Three failures were fixtures that did not yet know the new page (the parties mock and the account-refresh module list); both were updated and pass. The other ten are `deal-ticket-browser.test.mjs` typed day-quantity tests, which fail identically on unmodified master in this container (17 passed, 10 failed) |
+| Statements view and terms editor at 1280 px and 390 px (synthetic data, headless Chromium) | No console errors and no page-level horizontal overflow. Short tables clipped their last row until the grid was given the app's 41 px row height |
+
+The integration check found two defects before it passed, both fixed:
+
+- Terms were saved with the save's wall-clock time as their business time, so
+  any view with an earlier business time could not see them. Terms are now
+  selected by knowledge alone.
+- The statement read's `month` parameter was ambiguous with the gas bill column
+  of the same name.
+
+An independent review found seven defects, all fixed in the branch:
+
+- the business-time defect above;
+- party filters applied before each trade's head revision was chosen;
+- a trade limit that counted inactive trades;
+- statement authorities not rechecked before publication;
+- a raw-text request fingerprint;
+- unvalidated null policies;
+- a clock coverage gap that failed the whole read.
+
+Not run: a benchmark, a browser check (there is no screen yet), and the other CI
+groups.

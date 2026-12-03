@@ -3,9 +3,10 @@
 Status: proposed under P46 on 2 December 2026 and revised the same day after an
 independent adversarial review. The owner then selected the eight policies under
 [Selected policies](#selected-policies), each the maintainer's recommendation.
-Nothing here is implemented: no migration, operation, permission, role or
-screen exists, and the names below are proposals, not APIs. Phase A may begin;
-each phase still needs its own checks and review before publication.
+Phase A's terms, statement read and screens are implemented under D515, pending on
+their branch; see [the contract](../../settlement-statements.md). Everything else
+here is proposed: names in later phases are not
+APIs, and each phase needs its own checks and review before publication.
 
 ## Intent
 
@@ -117,7 +118,7 @@ These apply to every phase.
 
 | Term | Meaning |
 | --- | --- |
-| Statement scope | Our legal entity, one counterparty, one agreement (by `code`), one delivery month and one currency code. The agreement code fixes both parties. |
+| Statement scope | Our legal entity, one counterparty, one agreement (by `code`) and one delivery month. The agreement code fixes both parties. Currencies are sections of a scope, through its due rows; documents are per currency. |
 | Settlement line | One native trade document's amount in one booked direction, within one due group. |
 | Due group | The lines of a scope that share a due group under the elected `due_grouping`: either one exact due instant, or one due date in a declared zone. |
 | Due row | A due group's totals: receive, pay and, only under a netting procedure, net. |
@@ -163,11 +164,11 @@ Keeping them separate means three things:
 - the agreement's fingerprint is unchanged;
 - numbering is not tied to agreements.
 
-Supersession follows `desk.resolve`: at an instant, the terms revision in force
-is the latest by effective time, then by revision, visible at the knowledge
-cutoff. An agreement adopts terms with a revision effective from any earlier
-instant, including its own first effective time. Saving terms requires the
-existing `ManageAgreements` permission, and a save is idempotent under D238.
+Terms take effect by delivery month. A month is governed by the revision with
+the latest effective month at or before it, then the highest revision, among
+the revisions known at the knowledge cutoff. An agreement adopts terms with a
+revision effective from any earlier month. Saving terms requires the existing
+`ManageAgreements` permission, and a save is idempotent under D238.
 
 | Field | Values proposed for the first consumer | Meaning |
 | --- | --- | --- |
@@ -177,23 +178,18 @@ existing `ManageAgreements` permission, and a save is idempotent under D238.
 | `due_grouping` | `due_date_in_zone_v1` with an IANA zone, or `due_instant_v1` | Which lines share a due row and may net. A line's due instant is always its native determination's `due_at`. Payment-term arithmetic is not computed. |
 | `tax_treatment` | `no_tax_lines_v1` | Documents carry no tax lines and no tax legends. An agreement that needs either cannot elect a supported value. |
 
-**Which terms govern a scope.** A scope's instants are the union of the
-retained native intervals of its gas days in the month, each under its own
-trade's gas-day clock. No new zone is introduced. Resolution:
+**Which terms govern a scope.** Exactly one revision governs a month, so a terms
+change never falls inside a month. (Revised while building Phase A under D515.
+The first draft resolved terms over the instants of each trade's gas days,
+which needed every trade's gas-day clock and a `settlement_terms_changed_in_period`
+refusal.)
 
-1. **Governing revisions.** The governing terms revisions are those in force,
-   after supersession, at some instant of the scope.
-2. **Comparison.** Only the fields that apply to the scope's product are
-   compared: `procedure`, `due_grouping`, `tax_treatment`, and whether the
-   product is covered. Adding a product to one revision does not disturb
-   another product's scopes.
-3. **Refusals.** If no revision is in force at some instant, the scope is
-   `refused` with `settlement_terms_required`. If governing revisions disagree
-   on a compared field, it is `refused` with `settlement_terms_changed_in_period`.
-4. **Retention.** A document retains every governing terms revision.
-5. **Adjustments.** An adjustment whose governing terms differ, on a compared
-   field, from those its scope's original retained is refused with
-   `settlement_terms_changed_after_issue`.
+1. **Refusals.** A month with no governing revision, or whose revision does not
+   cover the product, is `refused` with `settlement_terms_required`.
+2. **Retention.** A document retains its governing terms revision.
+3. **Adjustments.** An adjustment whose governing terms differ, on a field that
+   applies to the scope's product, from those its scope's original retained is
+   refused with `settlement_terms_changed_after_issue`.
 
 **Agreement status.** An agreement's status and `valid_to` restrict new
 bookings, not the settlement of trades already admitted. Terms therefore govern
@@ -212,11 +208,11 @@ already issues:
   have no admission, the bill is listed with `bill_spans_agreements` or
   `agreement_unresolved`, and every scope it touches is `refused`. These have
   no remedy in the first release.
-- **Expected trades.** A scope expects every gas trade whose billable payments
-  (under `gas_trade_month_gross_v1`) have a gas day in the month that is
-  governed by a binding admitted under the agreement. A binding governs a day
-  under D477. Each expected trade without an issued monthly bill is listed with
-  `trade_bill_missing`, together with the reason the bill read gives.
+- **Expected trades.** A scope expects every gas trade with activity in the
+  month (under `gas_trade_month_gross_v1`) whose latest visible revision was
+  admitted under the agreement. Each expected trade without an issued monthly
+  bill is listed with `trade_bill_missing`, together with the reason the bill
+  read gives.
 - **Unresolved trades.** A gas trade of the same legal entity and counterparty
   that has billable days in the month but no admission (booked before 0377) is
   listed with `agreement_unresolved`. It also refuses every scope of that
@@ -236,31 +232,33 @@ already issues:
 
 ### The statement read
 
-**`settlement/statements/list`** returns the statement scopes visible at the
-selected business time and knowledge cutoff, paged on the server and filtered
-by legal entity, counterparty, agreement and month. Each scope has a state:
+**`settlement/statements/read`** returns the statement scopes visible at the
+selected business time and knowledge cutoff for one month, filtered by legal
+entity and counterparty, each with its details. (Phase A merged the proposed
+list and preview into this one bounded read; the next document's preview
+arrives with Phase B.) Each scope has a state:
 
 | State | Meaning |
 | --- | --- |
 | `refused` | The scope cannot be stated; the state carries the code. |
 | `incomplete` | Some expected trade has no issued monthly bill. |
 | `ready` | The original document can be issued. |
-| `documented` | Every line is on a document. |
-| `adjustment_due` | Some line is not yet on a document of that kind. |
+| `documented` | Every line is on a document (Phase B). |
+| `adjustment_due` | Some line is not yet on a document of that kind (Phase B). |
 
 A refusal belongs to its scope. It never fails the whole list.
 
 The list also returns, per scope, the receive and pay totals and the document
 numbers. It returns a net amount only under a netting procedure.
 
-**`settlement/statements/preview`** reads one scope and returns:
+Each scope also returns:
 
 - its lines and due rows;
 - expected trades that are missing, unresolved trades, and payments not covered,
   each with its reason;
-- the governing terms revisions;
-- for each document the procedure has us issue, the next document's ordinal and
-  content, and its digest.
+- the governing terms revision;
+- from Phase B, for each document the procedure has us issue, the next
+  document's ordinal and content, and its digest.
 
 Under the gross procedure, pay-direction lines are shown as the counterparty
 invoice we expect. Under `net_counterparty_issues_v1`, the net is the statement
@@ -617,10 +615,10 @@ bill, so the next adjustment ordinal carries it.
   determination. The scope is `incomplete`; the preview lists T5 with
   `trade_bill_missing` and the missing day, and issuing ordinal 1 refuses with
   `statement_incomplete`.
-- A terms revision effective 15 November elects `due_instant_v1`. The scope is
-  `refused` with `settlement_terms_changed_in_period`.
-- A further revision with the same effective time and a higher revision number,
-  restating `due_date_in_zone_v1`, supersedes it, and the scope is stated again.
+- A terms revision effective from December elects `due_instant_v1`. November
+  keeps its earlier revision; December uses the new one.
+- A further revision for December with a higher revision number, restating
+  `due_date_in_zone_v1`, supersedes it for December onwards.
 
 ## Verification
 
@@ -631,7 +629,7 @@ and numerical correctness are all involved.
 - **Totals.** Every case's totals match independently computed expected values,
   including the worked example, the signs and the re-rounding case.
 - **Refusals.** Each of these refuses, naming the cause:
-  - missing terms, terms changed in the month, and terms changed after issue;
+  - missing terms, terms that do not cover the product, and terms changed after issue;
   - a pre-0377 trade;
   - a bill that spans agreements;
   - a currency revision mismatch;
@@ -641,8 +639,9 @@ and numerical correctness are all involved.
   - a document date out of order;
   - a later document;
   - a refusal in one scope never fails the list.
-- **Supersession.** Terms superseded at the same effective time stop governing.
-  An agreement adopts terms by a backdated terms revision.
+- **Supersession.** A later effective month, or a higher revision for the same
+  month, supersedes earlier terms. An agreement adopts terms by a revision
+  effective from an earlier month.
 - **Netting.** No net appears under the gross procedure. Netting never crosses
   currencies, currency revisions or due groups.
 - **Coverage and concurrency.**

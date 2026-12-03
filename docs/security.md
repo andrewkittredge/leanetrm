@@ -129,6 +129,11 @@ separate netting capability. D444/D460's human trade-reader prerequisites also
 supply `ReadPhysical`, `ReadRecInventory` and `ReadGasOwnedHoldings`; these roles
 receive no physical, REC or owned-gas write/setup capability and no automatic
 principal assignment. See the [netting contract](cross-trade-swap-netting.md).
+Migration 0467 adds `ReadSettlementStatements` and the opt-in Settlement
+statements role (D515). The role holds that permission, `ReadTradeParties` and
+the same human trade-reader prerequisites, with no write capability and no
+automatic principal assignment. Settlement terms are saved under the existing
+`ManageAgreements`. See [settlement statements](settlement-statements.md).
 
 Users & access serves role names/permissions from the stored catalog. The native
 directory returns a null permission aggregate for a role with no permission rows.
