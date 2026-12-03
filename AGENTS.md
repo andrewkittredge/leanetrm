@@ -176,25 +176,38 @@ choices. Update the decision record when a decision changes.
 - Run relevant correctness and integration checks before publishing changes.
 - Python adopts the ruff settings in `pyproject.toml` one definition at a time.
   When you add or change a function, method or class, leave that definition
-  compliant: run `uv run ruff check <file>` and fix the findings reported on
-  its lines, then format it with
-  `uv run ruff format --range <start>-<end> <file>`. A class is in scope when
-  you add it or change its own statements; changing one method puts only that
-  method in scope. Fix module-level findings, such as import order, only for
-  the lines you change. A new file must pass `uv run ruff check` and
-  `uv run ruff format --check` in full. Leave the rest of an existing file as it
-  is, so do not run `--fix` or an unranged `ruff format` on it, unless the task
-  is the cleanup itself. Do not add `# noqa`, use `--unsafe-fixes` or change the
-  configuration to silence a finding without a stated reason.
+  compliant: run `uv run --locked ruff check <file>` and fix the findings
+  reported on its lines, then format it with
+  `uv run --locked ruff format --range <start>-<end> <file>`. A class is in
+  scope when you add it or change its own statements; changing one method puts
+  only that method in scope. Fix module-level findings, such as import order,
+  only for the lines you change. A new file must pass
+  `uv run --locked ruff check` and `uv run --locked ruff format --check` in
+  full. Leave the rest of an existing file as it is, so do not run `--fix` or an
+  unranged `ruff format` on it, unless the task is the cleanup itself. Do not
+  add `# noqa`, use `--unsafe-fixes` or change the configuration to silence a
+  finding without a stated reason.
+- A large existing dispatch or entry function is the exception to the
+  definition scope. `run_checks` in `tools/check_all.py` and `main` in
+  `tools/run_preview.py` change in most feature work, and bringing either into
+  compliance at once rewrites thousands of lines under every open branch. In
+  these, and in any existing function of more than about 100 lines, fix the
+  findings on the lines you add or change and range-format only that block.
+  Bringing the whole function into compliance is a cleanup task of its own.
 - Type checking with ty follows the same scope. Run
-  `uv run ty check --output-format concise <file>` and fix the diagnostics
-  reported on the lines of the definition you added or changed; a new file must
-  pass in full. A changed signature or return type can break callers, so also
-  check the files that use the definition and fix every diagnostic your change
-  introduced there. Leave other existing diagnostics alone unless the task is
-  the cleanup itself. Do not add `# ty: ignore` or `# type: ignore`, widen a
-  type to `Any` or change the configuration to silence a diagnostic without a
-  stated reason.
+  `uv run --locked ty check --output-format concise <file>` and fix the
+  diagnostics reported on the lines of the definition you added or changed; a
+  new file must pass in full. A changed signature or return type can break
+  callers, so also check the files that use the definition and fix every
+  diagnostic your change introduced there. Leave other existing diagnostics
+  alone unless the task is the cleanup itself. Do not add `# ty: ignore` or
+  `# type: ignore`, widen a type to `Any` or change the configuration to
+  silence a diagnostic without a stated reason.
+- `--locked` runs the ruff and ty versions pinned in `uv.lock` and fails if the
+  lock no longer matches `pyproject.toml`, instead of rewriting it. If `uv` is
+  not installed, or the pinned tools cannot be downloaded, do not substitute
+  another version or skip the step silently: report that the lint and type
+  checks did not run.
 - Obtain independent adversarial review for changes involving authorization,
   temporal behavior, async execution, numerical correctness, scenario reuse or
   release/deployment boundaries. Resolve findings before publication.

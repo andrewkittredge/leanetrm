@@ -11,17 +11,29 @@ dev = ["ruff", "ty"]
 [tool.uv]
 package = false
 
+# Checks import helpers across these directories through sys.path, so both
+# tools resolve them as first-party module roots.
 [tool.ruff]
 target-version = "py312"
+src = ["tools", "tests", "tests/fixtures", "specs/settlement"]
 
 [tool.ruff.lint]
+# Parameters, *args/**kwargs and return types are annotated; docstrings follow
+# the Google convention.
+extend-select = ["ANN001", "ANN002", "ANN003", "ANN201", "ANN202", "D"]
 # The checks build closures inside loops and call them within the same
 # iteration, which B023 cannot tell apart from a late-binding bug.
-extend-select = ["ANN001", "D"]
 extend-ignore = ["B023"]
+
+# A test's name states what it checks, so test classes, methods and functions
+# need no docstring. Helper modules beside the tests keep the full rule set.
+[tool.ruff.lint.per-file-ignores]
+"tests/**/test_*.py" = ["D101", "D102", "D103"]
+"specs/settlement/test_*.py" = ["D101", "D102", "D103"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
 [tool.ty.environment]
 python-version = "3.12"
+root = ["tools", "tests", "tests/fixtures", "specs/settlement"]

@@ -1,5 +1,7 @@
 .local/
 .cache/
+.venv/
+.ruff_cache/
 .env
 .env.*
 !.env.example

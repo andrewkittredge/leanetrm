@@ -1,6 +1,8 @@
 .git/
 .local/
 .cache/
+.venv/
+.ruff_cache/
 .env
 .env.*
 **/bin/
