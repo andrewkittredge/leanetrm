@@ -5,6 +5,12 @@ lifecycle traversal, expiry independent of financial execution permissions, scop
 waiting reasons and a visual [end-of-day status page](end-of-day.md). Remaining:
 trade-level setup completeness, deployment provisioning and retained sign-off.
 
+D521 wires both synthetic example markets through the real EOD scheduler under
+the existing modes, including post-exercise future discovery and recurring daily
+gas review. Implemented and qualified locally on the branch, pending merge. Physical
+crude futures continuation remains an explicit adapter gap; general installation
+provisioning, full trade-level setup coverage and financial sign-off remain open.
+
 D516, implemented on local branch `d516/unit-instrument-reuse` (pending
 approval and merge), elevates economic equivalence, unit-instrument reuse and
 cross-instrument immutable `Side` sharing to enforced acceptance gates

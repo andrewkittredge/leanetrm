@@ -645,12 +645,18 @@ API's own operations. Worker-only source edits are not detected, as with any
 other `--no-build` output. This applies to interactive standard previews,
 `--regional-seed-startup-check` and `--scheduler-check`.
 
-Qualified so far: `--scheduler-check` confirms, for both catalogs, the stated
-policies, an idempotent repeated seed, exactly one scheduler with a lifecycle
-runtime, and a readiness job completed by that scheduler. The native
-option-expiry check runs the built worker binary with the same service identity
-for an automatic expiry. A review-mode task and a task saved through the
-preview's HTTP or browser path have not yet been run by the preview scheduler.
+D521 on the local branch adds the complete supported synthetic EOD setup:
+margin policies/adoption, swap payment profiles, automatic listed-gas expiry,
+explicit settlement evidence and enrolled close sweeps, plus a recurring daily
+gas billing review. The two exchange closes let the later scan see the future
+created by the earlier option expiry. The physical crude continuation remains an
+explicit setup gap. See the [seed walkthrough](end-of-day.md#seeded-end-of-day-walkthrough-d521-pending-merge).
+
+`--scheduler-check` exercises the same agreement coverage as interactive startup.
+It checks the stated modes, actual worker outcomes and EOD scan completion,
+receipt replay from a new client, separate exact option settlements and the
+absence of unapproved financial or title events, alongside readiness. Execution
+results are recorded separately in [verification.md](verification.md).
 
 Remaining work:
 

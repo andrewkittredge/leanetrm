@@ -76,9 +76,58 @@ Hosted scheduler activation remains a separate deployment qualification.
 The interactive seed supplies disposable service identities and synthetic action
 policies: option expiry automatic; margin, swap determination and daily gas
 billing on review. These are demonstration choices, not installation defaults.
-At this increment it does not automatically adopt every seeded future, configure
-every swap/option profile, or enroll every recurring scope. The dashboard makes
-the absence of enrollments visible instead of labelling an empty day complete.
+The local D521 seed now configures supported seeded futures and swap periods,
+two listed gas options and a daily fixed-entry gas billing example, and enrolls
+their work. The ordinary public product contains this seed code; its instances
+remain private, disposable synthetic previews. It changes no hosted installation.
+
+### Seeded end-of-day walkthrough (D521, pending merge)
+
+Start a standard preview with `--with-exchange`. In Administration → End of day,
+inspect **1 February 2021** in the baseline example and **1 December 2026** in
+the exchange example, selecting the **Synthetic end of day** session.
+
+- Baseline futures have exact dated margin policies and adoption. Each existing
+  swap payment period has a saved determination profile. Their close-driven
+  jobs produce review proposals. A separate recurring Daily gas processing
+  enrollment uses an explicit scheduled quantity and final allocated quantity
+  for one synthetic gas day; its review is available in Jobs.
+- The exchange example supplies separate, labelled synthetic daily and final
+  settlement observations. Original trader marks retain their original roles.
+  At the 24 November close a one-lot gas call with strike 3.15 exercises against
+  the supplied 3.25 settlement; a call with strike 3.35 expires. Both use the
+  saved automatic expiry policy. The exercise creates its strike-basis future
+  with exact margin and physical-continuation adoption. The 1 December close
+  can then discover that new future and retain its margin review.
+- Qualified futures use V2 margin policies: include the opening instant, an
+  explicit daily occurrence and final occurrence, payment due at each occurrence,
+  0.01 cash increment, half-even rounding at the held-binding payment total.
+  Native swap profiles select the existing nominal-due, completed-period P&L
+  and explicit-correction contracts. These are stated synthetic example terms,
+  never installation defaults.
+- Gas continuation uses an owned account, a longer-dated exact asset mark,
+  currency-curve carrying, retained UTC delivery bounds and principal due at
+  noon one calendar day after delivery ends. Its physical-delivery action policy
+  is manual. Automatic option expiry creates no physical title or payment.
+- The existing physical crude future is reported as
+  `physical_continuation_adapter_unavailable`. It is not adopted to a gas
+  account or treated as cash-settled. See Lifecycle's futures setup and the
+  startup setup-gap count. Wider crude futures continuation is product work.
+
+The real workers process at most eight sweep items per run at a 60-second
+interval. Populated scopes can take several minutes to finish. **Review
+required** is the expected terminal processing state under these policies;
+financial determination and payment remain unapproved. Other price-browsing
+sessions are separate from the explicitly enrolled synthetic EOD session.
+Both catalogs' service registrations, grants and product setup finish before
+either worker starts, so startup does not change authorization while a first
+sweep is running.
+
+Seed operations use ordinary authenticated product operations and preserve
+their exact request IDs and timed bodies in private preview files. Accepted
+bookings and quantity records reconcile by their public status operations;
+configuration commands retain native receipt replay. No session cookie or
+credential is included in the repository.
 
 | Work | Product capability | Required setup / seed gap |
 | --- | --- | --- |

@@ -11136,3 +11136,45 @@ enrollment, diagnostics and this status contract. Synthetic seed choices remain
 explicit demonstration policies; installation provisioning, trade-level setup
 completeness, heartbeats and retained sign-off remain separate work. See
 [end-of-day.md](end-of-day.md) for the product setup matrix and remaining scope.
+
+## D521 — Executable synthetic end-of-day seed
+
+Status: implemented and qualified locally on `codex/lifecycle-eod`, pending
+merge. This extends D492's explicit demo setup, not installation defaults or
+hosted scheduler deployment.
+
+Both example catalogs seed supported product configuration and EOD enrollment
+through the existing authenticated operations. Baseline futures adopt dated
+margin policies; swap payment periods retain native determination contracts;
+one fixed-entry gas day has explicitly supplied scheduled and final allocated
+quantity evidence and a recurring billing enrollment. Exchange futures use
+separate synthetic settlement curves where their original curves are trader
+marks. Synthetic daily, final and index-fixing evidence remains explicitly
+labelled and temporally selected; original observations are not relabelled.
+
+The selected action modes remain automatic listed-option expiry and review for
+futures margin, swap determination and daily gas billing. Two December gas calls
+straddle the separately supplied 3.25 expiry settlement: strike 3.15 exercises
+into one future and strike 3.35 expires. An earlier expiry close precedes the
+later EOD close, so the later sweep can discover the newly created future.
+Physical continuation retains its independently owned gas account, exact delivery
+profile and manual evidence policy. Neither exercise nor a review proposal
+establishes title or paid cash.
+
+The seed states its own V2 margin occurrences, immediate due instants, 0.01
+half-even payment rounding and existing swap determination policies. These are
+executable synthetic examples, not inferred conventions for imported trades.
+The seed retains timed request bodies and request IDs in private owned-preview
+files. Bookings and quantity commands reconcile through public status operations;
+configuration retries use their native receipts. A mismatched live owner/socket
+or API instance is refused before business writes. Runtime permissions remain
+separate from the synthetic configuration author's permissions.
+
+The demo uses the supported eight-item scan/dispatch limit, 60-second recurrence
+and 30-second attempt limit. Reviews remain outstanding for operator action.
+Both catalogs finish provisioning and configuration before either worker starts;
+the shared authorization epoch is not deliberately changed during a first sweep.
+Unqualified crude futures continuation is reported as a setup gap, not mapped to
+gas or silently treated as cash settlement. Deployment provisioning, other
+recurring product adapters, full installation setup coverage and retained
+financial sign-off remain separate work.

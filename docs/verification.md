@@ -10627,3 +10627,35 @@ fencing, current authorization, close visibility, retained scan evidence and
 async identity changes. Reported findings were corrected and the final scoped
 review found no remaining actionable issues. Not run: the full frontend suite,
 other native CI groups, a large-portfolio benchmark or hosted deployment checks.
+
+## Executable example-market EOD seed (D521)
+
+Run locally on 3 December 2026 with stock PostgreSQL 19.0, .NET SDK 10.0.402
+and the pinned Node 24.22.0. Each preview owned its disposable database, API,
+workers and synthetic data. Nothing was deployed or run against an existing
+application. These results extend the earlier D492/D520 readiness-only seed checks.
+
+| Check | Result |
+| --- | --- |
+| Updated `tools/run_preview.py --scheduler-check --no-build` | Passed on the complete interactive financial mix: eight baseline futures, sixteen ordinary swaps and eight heat-rate swaps; thirteen exchange futures and two listed gas calls |
+| Baseline configuration and execution | Eight futures adopted, 48 swap payment profiles, recurring daily gas review; every enrolled close item finished and the EOD scope reached review required |
+| Exchange configuration and execution | Twelve supported original futures adopted; the lower-strike call exercised against the independently supplied dated 3.25 settlement and the higher-strike call expired with native outcome `abandoned` |
+| Exercise continuation | Exactly one one-lot future booked at strike 3.15 with margin adoption; its own succeeded margin-review result is linked to the 1 December close. Thirteen futures adoptions include this generated future |
+| Review boundaries | Zero futures-margin determinations, swap determinations or gas cash determinations; automatic option expiry creates no owned physical lot |
+| Repeated seed from new client sessions | Passed: unchanged counts for trades, policies, profiles, adoptions, financial command receipts, quantities, option events, enrollments and jobs. Frame-first writes reconcile through public status operations; context-bearing configuration replays its native receipt |
+| Scheduler readiness and activation order | Both real schedulers completed readiness jobs. The first run starts no earlier than the last scheduler service grant; all catalogs finish setup before activation |
+| Repository Python unit suite | 249 tests passed before the final actor-fence check was added |
+| Final seed unit checks | Five passed: owner/API health before session creation, accepted status replay across sessions, preserving unresolved requests, exact timed bodies and rejecting a changed command actor |
+| Independent adversarial review and whitespace checks | Passed after correcting the timeout limits, interactive agreement coverage, enrollment response shape, cross-session replay and qualification assertions |
+
+The original check failed because no EOD enrollment existed. The full-mix
+qualification also exposed a `lifecycle_schedule_authority` failure with workers
+started between catalogs' provisioning phases. Setup and activation are now
+separate phases; the final qualification checks their real grant/run timestamps.
+No native permission, epoch, lease or deadline fence was relaxed.
+
+The physical crude future remains an explicit unsupported-continuation gap;
+it is not adopted to a gas profile or a cash-settled policy. General installation
+provisioning, other recurring product adapters, financial sign-off and hosted
+deployment remain outside this qualification. The full frontend and other
+native CI groups were not rerun for this seed-only increment.
