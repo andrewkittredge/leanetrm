@@ -153,7 +153,7 @@ with PR #448 integrated; not yet deployed):
   refreshing declared `PriceSteps` under volatility stress layers.
 - Phase B — scheduled close-triggered fitting (**implemented locally on branch
   `vol-surface-close-sweep`**, [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
-  migration `0471_vol_surface_close_sweeps.sql`, not yet merged or deployed):
+  migration `0472_vol_surface_close_sweeps.sql`, not yet merged or deployed):
   dedicated `vol_surface_close_sweep_v1` operation reusing the D493 close-sweep
   pattern under minimal surface-fitting authority (`RunJobs`, `ReadMarketData`,
   `ReadTrades`, `PublishMarketData`; no `AmendTrade`/`BookTrade`; no agents),

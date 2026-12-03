@@ -2531,6 +2531,14 @@ Blotter reads choose visible latest heads before book scope and term hydration;
 checks refuse hidden required instruments, preserve historical book membership
 and avoid obsolete or unselected terms. Editor history remains complete.
 Full application latency remains a separate measurement.
+The PPA report now reads its instruments' retained programs and schedules in
+batches (migration 0471), evaluating each membership's authority three times per
+read instead of once for every schedule part. The remaining retained-read cost is
+those evaluations: in the measured book each `require_side_schedule_read` took
+about 6 ms on average, most of it in about 95 `has_permission` calls, and one
+part read's time rose from about 2 ms to 10 ms across the instruments of one
+read, a cause not yet isolated. Making one evaluation cheaper is open work for the security
+functions themselves; see [verification](verification.md#blotter-retained-program-batches).
 Base connected valuation compiles the declared dependency closure; available quotes
 are additional roots only for explicit scenario discovery and retained risk replay.
 Qualification compares independently calculated prices, missing-input refusals,
@@ -3286,7 +3294,7 @@ curves that have none. Remaining, each its own increment with its own checks:
      UI controls and separate `Vega` / `Relative vega` displays.
    - **Phase B — Scheduled close-triggered fitting (implemented locally on
      branch `vol-surface-close-sweep`, [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
-     migration `0471_vol_surface_close_sweeps.sql`; not yet merged or deployed):**
+     migration `0472_vol_surface_close_sweeps.sql`; not yet merged or deployed):**
      dedicated `vol_surface_close_sweep_v1` close-sweep enrollments per session
      and exact-version published surface definition list under minimal
      surface-fitting authority (`RunJobs`, `ReadMarketData`, `ReadTrades`,

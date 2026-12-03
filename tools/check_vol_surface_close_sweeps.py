@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Native PostgreSQL 19 qualification for D512 Phase B (D519): scheduled close-triggered
-volatility surface fitting sweeps (0471_vol_surface_close_sweeps.sql)."""
+volatility surface fitting sweeps (0472_vol_surface_close_sweeps.sql)."""
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
@@ -14,7 +14,7 @@ import tempfile
 from uuid import uuid4
 
 SOURCE = Path(__file__).resolve().parents[1]
-MIGRATION = '0471_vol_surface_close_sweeps.sql'
+MIGRATION = '0472_vol_surface_close_sweeps.sql'
 MODEL = 'smile_quadratic_log_moneyness_v1'
 CRR = 'american_futures_option_crr_v1'
 
@@ -30,7 +30,7 @@ GUARDED_FUNCTIONS = (
     'risk.authorized(risk.jobs)',
 )
 
-parser = argparse.ArgumentParser(description='Qualify 0471 scheduled close-triggered volatility surface sweeps.')
+parser = argparse.ArgumentParser(description='Qualify 0472 scheduled close-triggered volatility surface sweeps.')
 parser.add_argument('--pg-bin', type=Path, required=True)
 PG = parser.parse_args().pg_bin.resolve()
 sys.path.insert(0, str(SOURCE / 'tools'))
@@ -98,8 +98,8 @@ try:
     query((SOURCE / 'db/bootstrap.sql').read_text() + '\n' + '\n'.join(p.read_text() for p in prior))
 
     # 1. Upgrade guards: refuse tampered wrapped functions and automation.jobs constraints.
-    sql_0471 = target_path.read_text()
-    check_guard(query, sql_0471, '0471', 'vol_surface_sweep_upgrade',
+    sql_0472 = target_path.read_text()
+    check_guard(query, sql_0472, '0472', 'vol_surface_sweep_upgrade',
                 [(f"ALTER FUNCTION {sig} SET work_mem='64kB';", sig) for sig in GUARDED_FUNCTIONS])
     for cname, replacement in (
         ('jobs_operation_check', "CHECK(operation IS NOT NULL)"),
@@ -107,11 +107,11 @@ try:
     ):
         r = query(f"BEGIN;ALTER TABLE automation.jobs DROP CONSTRAINT {cname};"
                   f"ALTER TABLE automation.jobs ADD CONSTRAINT {cname} {replacement};"
-                  + migration_body(sql_0471) + "ROLLBACK;", checked=False)
+                  + migration_body(sql_0472) + "ROLLBACK;", checked=False)
         assert r.returncode != 0 and 'vol_surface_sweep_upgrade' in r.stderr, f'Guard for {cname} failed: {r.stderr}'
-        print(f'PASS migration 0471 refuses tampered constraint {cname}', flush=True)
+        print(f'PASS migration 0472 refuses tampered constraint {cname}', flush=True)
 
-    query(sql_0471 + '\n' + '\n'.join(p.read_text() for p in later))
+    query(sql_0472 + '\n' + '\n'.join(p.read_text() for p in later))
 
     # 2. Seed baseline + exchange fixture (real option products, published definitions, shock defaults, closes).
     transport = NativeReadTransport()
@@ -1089,7 +1089,7 @@ FROM risk.workers WHERE login={literal(risk_worker_login)};
     else:
         raise AssertionError('Managed OpenEtrm.Worker.dll / OpenEtrm.Api.dll binaries are required for live E2E verification')
 
-    print('PASS all 0471 vol_surface_close_sweep_v1 native PostgreSQL 19 + live worker checks', flush=True)
+    print('PASS all 0472 vol_surface_close_sweep_v1 native PostgreSQL 19 + live worker checks', flush=True)
 finally:
     if startup_attempted and (data / 'postmaster.pid').exists():
         subprocess.run([str(PG / 'pg_ctl'), '-D', str(data), '-m', 'fast', 'stop'], capture_output=True, env=env, cwd=SOURCE)

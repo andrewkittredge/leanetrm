@@ -239,7 +239,7 @@ replay. Defaults are stored as their own revisioned owner family in `market_data
 
 Implemented locally on branch `vol-surface-close-sweep` under
 [D519](../../decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
-(migration `0471_vol_surface_close_sweeps.sql`, not yet merged or deployed):
+(migration `0472_vol_surface_close_sweeps.sql`, not yet merged or deployed):
 
 - Reuses the D493 close-sweep pattern on a dedicated
   `vol_surface_close_sweep_v1` operation: explicit per-session enrollment naming

@@ -21,6 +21,8 @@ def run_checks(url, manifest, query, *, run_worker, owned_root, run_id, psql, en
     only = c.call('trading/workspace', dict(context=context, view=view, bookingCatalog='directory', summaries=[]))
     assert len(only['blotter']['holdings']) == 5 and all(r['instrumentType'] == 'ppa' for r in only['blotter']['holdings'])
     print('PASS PPA-only directory cannot take the empty futures/swap shortcut', flush=True)
+    from check_blotter_read_work import run_checks as check_work
+    check_work(c, context, view, query, owned_root)
     original_context = {**context, 'knowledgeMode': 'retained', 'contextId': only['catalog']['context']['contextId']}
     from seed_preview_positions import seed_positions
     from seed_preview_swaps import seed_swaps

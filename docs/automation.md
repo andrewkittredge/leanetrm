@@ -729,7 +729,7 @@ under D492, which applies to sweep children too.
 ## Close-triggered volatility surface sweeps (D519)
 
 Status: **implemented locally on branch `vol-surface-close-sweep`** (not yet merged or deployed; migration
-`0471_vol_surface_close_sweeps.sql`).
+`0472_vol_surface_close_sweeps.sql`).
 
 **Jobs → Volatility surface close sweep** enrolls one close session, a
 business-day window of at most 366 days, an explicit list of 1–64 published

@@ -2,14 +2,14 @@
 
 > **For agentic workers:** Follow TDD (write failing checks before implementation), keep TypeScript presentation-only, preserve exact-version foreign keys and D238 idempotency, never silently default financial terms or sessions, forbid agent principals from enrolling or fitting surfaces, and commit with `git commit -s`.
 
-**Goal:** Implement D512 Phase B ("Scheduled close-triggered fitting", decision `D519`, migration `0471_vol_surface_close_sweeps.sql`): explicit per-session recurring enrollments (`vol_surface_close_sweep_v1`) following the D493 close-sweep pattern that watch a configured close session within an explicit business-day window and dispatch standard `vol_surface_fit_v1` jobs into the existing `risk.jobs` queue (executed by `openetrm_risk_worker`) for each enrolled published surface definition whenever a close in force is recorded or superseded by a replacement close.
+**Goal:** Implement D512 Phase B ("Scheduled close-triggered fitting", decision `D519`, migration `0472_vol_surface_close_sweeps.sql`): explicit per-session recurring enrollments (`vol_surface_close_sweep_v1`) following the D493 close-sweep pattern that watch a configured close session within an explicit business-day window and dispatch standard `vol_surface_fit_v1` jobs into the existing `risk.jobs` queue (executed by `openetrm_risk_worker`) for each enrolled published surface definition whenever a close in force is recorded or superseded by a replacement close.
 
 **Architecture:**
 1. **Dedicated operation and minimal authority (`vol_surface_close_sweep_v1`):**
    - Separate from `lifecycle_action_v1` so volatility surface fitting never requires trade mutation authority (`AmendTrade`, `BookTrade`, or gas holdings permissions).
    - Required permissions on BOTH the enrolling/owning human principal AND the executing scoped service principal: `RunJobs`, `ReadMarketData`, `ReadTrades`, `PublishMarketData`.
    - Explicitly forbids `kind = 'agent'` on BOTH the owner/caller and the executing service principal (and forbids `delegation_id IS NOT NULL`), matching `risk.submit_vol_surface_fit`.
-2. **Exact-version enrollment & D493 close-cursor state (`0471_vol_surface_close_sweeps.sql`):**
+2. **Exact-version enrollment & D493 close-cursor state (`0472_vol_surface_close_sweeps.sql`):**
    - `automation.vol_surface_sweep_profiles` (immutable profile per enrollment revision: `tenant_id`, `workspace_id`, `catalog_id`, `session_code` FK to `market_data.close_sessions`, `[from_day, to_day)` <= 366 days, `discovery_policy = 'vol_surface_close_sweep_v1'`, `knowledge_policy = 'current_knowledge_at_execution_v1'`, explicit sensitivity settings `sensitivity_policy = 'option_sensitivities_layers_v1'`, `ticks`, `price_steps`, `absolute_tolerance`, `delta_relative_tolerance`, `gamma_relative_tolerance`, `page_limit` 1..8, `dispatch_limit` 1..page_limit).
    - `automation.vol_surface_sweep_enrollments` (`id`, `revision`, `profile_id`, `catalog_id`, `job_id` DEFERRABLE FK to `automation.jobs`).
    - `automation.vol_surface_sweep_targets` (`profile_id`, `catalog_id`, `definition_id`, `definition_version` exact-version FK to `market_data.vol_surface_definition_versions(catalog_id, definition_id, version)`, ordered deterministically by `(definition_id, definition_version)`).
@@ -25,9 +25,9 @@
    - `GET /api/vol-surfaces/sweeps/choices` (`ReadMarketData` + `ReadTrades`), `POST /api/vol-surfaces/sweeps/enroll` (`RunJobs`, D238 `503 job_outcome_unknown` on uncertain attempts), `GET /api/jobs/vol-surface-sweeps/{id}` (`ReadMarketData` + `ReadTrades`).
    - `web/src/vol-surface-sweep.ts` + `web/src/vol-surface-sweep-report.ts` wired into `web/src/jobs-view.ts` using shared `regular-table.ts` for swept closes and dispatched `vol_surface_fit_v1` jobs, with zero silent defaults.
 
-**Tech Stack:** Stock PostgreSQL 19 (`db/migrations/0471_vol_surface_close_sweeps.sql`), C# / .NET 10 (`OpenEtrm.Automation`, `OpenEtrm.Api`, `OpenEtrm.Worker`), TypeScript (`web/`), Python verification suites (`tools/`).
+**Tech Stack:** Stock PostgreSQL 19 (`db/migrations/0472_vol_surface_close_sweeps.sql`), C# / .NET 10 (`OpenEtrm.Automation`, `OpenEtrm.Api`, `OpenEtrm.Worker`), TypeScript (`web/`), Python verification suites (`tools/`).
 
-**Status:** **Implemented and verified locally on branch `vol-surface-close-sweep`** (not yet merged or deployed). Migration `0471_vol_surface_close_sweeps.sql` and decision `D519`.
+**Status:** **Implemented and verified locally on branch `vol-surface-close-sweep`** (not yet merged or deployed). Migration `0472_vol_surface_close_sweeps.sql` and decision `D519`.
 
 **Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md#scheduled-close-triggered-fitting) (D512)
 
@@ -46,9 +46,9 @@
 
 ## Tasks
 
-### Task 1: Native PostgreSQL 19 Migration (`0471_vol_surface_close_sweeps.sql`) & Native DB Suite
+### Task 1: Native PostgreSQL 19 Migration (`0472_vol_surface_close_sweeps.sql`) & Native DB Suite
 - [x] Write failing native PG19 + live worker suite `tools/check_vol_surface_close_sweeps.py` (registered in `tools/check_all.py` and `tests/test_check_all.py`).
-- [x] Implement `db/migrations/0471_vol_surface_close_sweeps.sql` with exact SHA-256 guards on all 9 wrapped helpers (including `risk.authorized(risk.jobs)`) & `automation.jobs` constraints.
+- [x] Implement `db/migrations/0472_vol_surface_close_sweeps.sql` with exact SHA-256 guards on all 9 wrapped helpers (including `risk.authorized(risk.jobs)`) & `automation.jobs` constraints.
 - [x] Verify all 55 native PG19 + live worker assertions: upgrade guards, permission boundaries (`RunJobs`+`ReadMarketData`+`ReadTrades`+`PublishMarketData`, NO `AmendTrade`/`BookTrade`), agent denial, unconfigured session no-op, close cursor + replacement close refit, backpressure/paging, D238 replay/conflict, same-session revision cursor continuity, deferred commit trigger authority expiry, adversarial hardening regressions (F1/F2/F3/F6/F8/F14), and `check_reference_schema.py` + `check_close_sweeps.py` + `check_vol_surface_shocks.py` regressions.
 
 ### Task 2: Scheduler, Worker & API Integration (`OpenEtrm.Automation`, `OpenEtrm.Api`, `OpenEtrm.Worker`)

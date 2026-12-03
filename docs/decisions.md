@@ -11087,7 +11087,7 @@ Status: **implemented locally on branch `vol-surface-close-sweep` (2026-12-03)**
 not yet merged
 or deployed. Implements Phase B ("Scheduled close-triggered fitting") of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
-`0471_vol_surface_close_sweeps.sql`.
+`0472_vol_surface_close_sweeps.sql`.
 
 Decided and implemented:
 

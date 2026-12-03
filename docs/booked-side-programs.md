@@ -76,6 +76,45 @@ and worker claims. Unpublished, unavailable, unsupported or inconsistent program
 refuse. Callers still select instruments through their authorized trade-revision
 read; this loader does not replace book scope or trade selection.
 
+### Report batches
+
+The Blotter's PPA report reads the programs and schedules of all its instruments
+together, at most 64 a call, through `security.read_instruments_side_programs`
+(migration 0471). The function reads each instrument through the unchanged
+`read_instrument_side_programs`, so authority is evaluated once for each
+membership under the read's own context and as-of. For each schedule whose every
+part fits one page of the typed part reads (1,024 rows) it also returns the
+header and six parts once, with the columns and order of those reads (instants in
+UTC, parameters as their jsonb text); a larger schedule is read by its typed
+parts, page by page, as before. The schedule's manifest is still recomputed from
+the decoded content and compared. An instrument whose retained schedule is
+missing or unsupported is returned as that refusal and is excluded with its whole
+trades, as before. Any other database error, unless the read was cancelled, makes
+the report read each instrument on its own, as before, so the instrument and code
+it reports do not depend on batching. Programs decode as they are read, but a
+program's failure is reported at its instrument's turn, in the report's order;
+schedule content decodes at that turn. After the last instrument and before any
+PPA row is published or streamed, one statement rechecks every decoded
+membership; the read's final publication recheck is also one statement for each
+catalog, context and as-of. Each membership's authority is therefore evaluated
+three times in a report read instead of once for every schedule part; a schedule
+beyond one typed page adds its typed reads' evaluations, one for its header and
+one for each page of each part, as before. A schedule whose stored part holds more
+rows than its header counts is refused when carried, where a single typed page
+read only the counted rows; that difference arises only for corrupt content. Strict
+whole-book consumers and risk workers keep reading each instrument on its own;
+only the runtime may call the batch.
+
+Two differences appear only when authority or data changes during one read.
+The recheck of a decoded instrument now follows the remaining instruments' reads
+instead of its own, so if authority over one instrument lapses mid-read and a
+later instrument is corrupt, the corrupt instrument's refusal is reported rather
+than the denial; and the final recheck reports the first failing instrument of
+its group. A Blotter read also lists its book directory and each set of booked
+reference names once, so a change during the read is seen by the publication
+recheck rather than by a later product's read. Neither discloses anything the
+reader may not see.
+
 The loaded program executes against explicit input columns through the shared
 evaluator. This checkpoint does not provide production source-selection adapters
 or establish paid state. Payment facts belong to trade obligations.
