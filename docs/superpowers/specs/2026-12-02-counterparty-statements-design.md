@@ -3,8 +3,8 @@
 Status: proposed under P46 on 2 December 2026 and revised the same day after an
 independent adversarial review. The owner then selected the eight policies under
 [Selected policies](#selected-policies), each the maintainer's recommendation.
-Phase A's terms, statement read and screens are implemented under D515, pending on
-their branch; see [the contract](../../settlement-statements.md). Everything else
+Phase A's terms, statement read and screens are implemented and merged under D515;
+see [the contract](../../settlement-statements.md). Everything else
 here is proposed: names in later phases are not
 APIs, and each phase needs its own checks and review before publication.
 
@@ -66,7 +66,8 @@ native ledger has already determined and rounded.
 - D507 asks for one view of cash in and out across products and counterparties.
   Its proposal, P47, is a [cross-product read](../../plan.md#settlements-view-d507)
   in this workspace that shares Phase C's product adapters and adds the sources
-  Phase C does not list. It adds no table, role or document store.
+  Phase C does not list. It adds no table, role or document store. Its read is
+  the list of the Cash page below, to which Phase D adds its recording actions.
 
 ## Facts this design builds on
 
