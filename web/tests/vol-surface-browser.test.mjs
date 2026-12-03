@@ -136,7 +136,7 @@ for(const action of ['leave','reset'])browser(`a fit answer after ${action} does
  return {extraReads:calls.filter(c=>c.path==='vol-surfaces/read').length-before,controlsHidden:$('#vol-axis-controls').hidden,errors};
 `,{extraReads:0,controlsHidden:true,errors:[]});
 
-browser('a pre-0458 legacy fitted surface displays an explicit legacy notice',`
+browser('a pre-0465 legacy fitted surface displays an explicit legacy notice',`
  legacy=false;legacySurface=true;
  readReplies=[{...fitted,job:null,legacy:true,surfaceDefinition:null,shockDefault:null}];
  await view.open('p');await tick();

@@ -7,7 +7,7 @@ using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
 using Market = FuturesOptionChecks.OptionMarket;
 
-// Increment 2 (D508 / D510): surface-backed option valuation (vol_surface_bound_v1).
+// Increment 2 (D512 / D514): surface-backed option valuation (vol_surface_bound_v1).
 // Verifies bit-for-bit PV and sticky-strike Greeks parity with option_implied_volatility_held_v1
 // across American (CRR) and European (Black-76) books, gap-expiry anchors, intrinsic fallbacks,
 // anchor receipts without bisection iteration claims, solver-policy parity, staleness refusals,

@@ -6,9 +6,9 @@ analytics consumption) is **pending in PR #441 (`vol-surface-definitions`)**
 under [D513](../../decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
 (not yet merged or deployed). Increment 2 (certified per-product surface bindings
 and explicit opt-in `vol_surface_bound_v1` option valuation) is **implemented
-locally on branch `vol-surface-valuation`** (stacked on pending PR #441) under
+on pending PR #441 `vol-surface-definitions`** (merged from PR #448) under
 [D514](../../decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
-(not yet pushed, merged or deployed). Default shipped valuation remains
+(not yet merged or deployed). Default shipped valuation remains
 `option_implied_volatility_held_v1`; Increments 3–8 and scheduled close-triggered
 fitting remain planned work. See [volatility surfaces](../../vol-surfaces.md) and
 [futures options](../../futures-options.md#valuation).

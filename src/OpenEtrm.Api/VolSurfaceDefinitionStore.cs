@@ -13,7 +13,7 @@ public sealed record VolSurfaceProductRef(
     [property: JsonRequired] Guid ReferenceRevisionId,
     [property: JsonRequired] string Code);
 
-/// <summary>Immutable whole-term settings of a volatility surface definition version (D508, Increment 1).</summary>
+/// <summary>Immutable whole-term settings of a volatility surface definition version (D512, Increment 1).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VolSurfaceDefinitionTerms(
     [property: JsonRequired] string Code,
@@ -41,7 +41,7 @@ public sealed record VolSurfaceDefinitionPublishRequest(
     [property: JsonRequired] int Generation,
     VolSurfaceShockDefault? ShockDefault = null);
 
-/// <summary>D508: versioned volatility surface definitions governed in market_data without ReadTrades.</summary>
+/// <summary>D512: versioned volatility surface definitions governed in market_data without ReadTrades.</summary>
 internal sealed class VolSurfaceDefinitionStore(PreviewDatabase database)
 {
     internal static readonly JsonSerializerOptions Json = CurveMarkEditorEndpoints.Json;

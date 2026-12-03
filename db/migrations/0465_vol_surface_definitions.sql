@@ -1,7 +1,7 @@
--- D508 (Increment 1): versioned volatility surface definitions in market_data, published atomically with a required
+-- D512 (Increment 1): versioned volatility surface definitions in market_data, published atomically with a required
 -- absolute default volatility shock (D502 pattern) and dated shock-default revisions on the certified trading
--- publication chain. Every post-0458 surface fit pins its exact published definition version and active shock-default
--- revision; pre-0458 surface revisions remain immutable legacy history with null definition/default columns and zero
+-- publication chain. Every post-0465 surface fit pins its exact published definition version and active shock-default
+-- revision; pre-0465 surface revisions remain immutable legacy history with null definition/default columns and zero
 -- backfills. The risk worker verifies pinned fit definitions only through an attempt-fenced reader.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
@@ -84,7 +84,7 @@ CREATE TABLE market_data.vol_surface_definition_requests(
  FOREIGN KEY(catalog_id,definition_id,version) REFERENCES market_data.vol_surface_definition_versions(catalog_id,definition_id,version)
 );
 
--- 2. Dated absolute default volatility shocks owned by exact published surface definition versions (D502/D508).
+-- 2. Dated absolute default volatility shocks owned by exact published surface definition versions (D502/D512).
 CREATE TABLE market_data.vol_surface_shock_defaults(
  catalog_id uuid NOT NULL REFERENCES market_data.catalogs(id),
  id uuid NOT NULL,
@@ -172,8 +172,8 @@ DO $$DECLARE t text; BEGIN
  END LOOP;
 END$$;
 
--- 3. Pin published surface definition version and active shock default on post-0458 surface revisions.
--- Pre-0458 rows keep all three columns NULL as immutable legacy history without synthetic backfills.
+-- 3. Pin published surface definition version and active shock default on post-0465 surface revisions.
+-- Pre-0465 rows keep all three columns NULL as immutable legacy history without synthetic backfills.
 ALTER TABLE trading.vol_surface_revisions
  ADD COLUMN surface_definition_id uuid,
  ADD COLUMN surface_definition_version integer,

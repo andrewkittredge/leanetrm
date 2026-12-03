@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native PostgreSQL 19 qualification for D508 Increment 1: versioned volatility surface definitions,
+"""Native PostgreSQL 19 qualification for D512 Increment 1: versioned volatility surface definitions,
 dated absolute default shocks, populated-upgrade legacy preservation, and worker attempt fencing."""
 import argparse
 from datetime import datetime, timedelta
@@ -83,9 +83,9 @@ try:
     assert Path(query('SHOW data_directory;')).resolve() == data
 
     migrations = sorted((SOURCE / 'db/migrations').glob('[0-9][0-9][0-9][0-9]_*.sql'))
-    before_0458 = [p for p in migrations if p.name < MIGRATION]
-    after_0458 = [p for p in migrations if p.name >= MIGRATION]
-    query((SOURCE / 'db/bootstrap.sql').read_text() + '\n' + '\n'.join(p.read_text() for p in before_0458))
+    before_0465 = [p for p in migrations if p.name < MIGRATION]
+    after_0465 = [p for p in migrations if p.name >= MIGRATION]
+    query((SOURCE / 'db/bootstrap.sql').read_text() + '\n' + '\n'.join(p.read_text() for p in before_0465))
 
     transport = NativeReadTransport()
     reference, market, security, baseline_manifest = baseline(SOURCE)
@@ -115,8 +115,8 @@ try:
     approver_id = query(f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{issuer}' AND subject='approver';")
     viewer_id = query(f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{issuer}' AND subject='viewer';")
 
-    # Record a pre-0458 legacy surface row before applying 0458 to verify populated-upgrade preservation.
-    legacy_surface = {'synthetic': 'legacy_pre_0458', 'sensitivities': {'policy': 'synthetic_selection', 'volatilityBump': '0.01'},
+    # Record a pre-0465 legacy surface row before applying 0465 to verify populated-upgrade preservation.
+    legacy_surface = {'synthetic': 'legacy_pre_0465', 'sensitivities': {'policy': 'synthetic_selection', 'volatilityBump': '0.01'},
                       'expiries': [], 'series': []}
     legacy_frame = str(uuid4())
     legacy_pins_sql = 'ARRAY[' + ','.join(literal(p) for p in pins) + ']::uuid[]'
@@ -125,9 +125,9 @@ try:
         f"'{legacy_frame}',NULL,'{frame_at}'::timestamptz,{legacy_pins_sql},{jlit(legacy_surface)},'{digest(legacy_surface)}')::text;"))
     legacy_rev = legacy_recorded['revision']
 
-    # Apply 0458_vol_surface_definitions.sql (and any later migrations).
-    assert any(p.name == MIGRATION for p in after_0458), f'Missing migration {MIGRATION}'
-    for path in after_0458:
+    # Apply 0465_vol_surface_definitions.sql (and any later migrations).
+    assert any(p.name == MIGRATION for p in after_0465), f'Missing migration {MIGRATION}'
+    for path in after_0465:
         query(path.read_text())
 
     # Grant trader PublishMarketData and provision worker before submitting jobs (so security.epoch stays stable).
@@ -151,12 +151,12 @@ try:
         return as_user(subject, f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);")
 
     # 1. Populated-upgrade legacy continuity & zero backfills.
-    check('migration 0458 leaves legacy pre-0458 row intact with null definition/default and invents zero authored definitions or defaults',
+    check('migration 0465 leaves legacy pre-0465 row intact with null definition/default and invents zero authored definitions or defaults',
           query(f"SELECT concat_ws('|',surface_definition_id IS NULL,surface_definition_version IS NULL,shock_default_id IS NULL,content_sha256) "
                 f"FROM trading.vol_surface_revisions WHERE(catalog_id,id)=('{catalog}','{legacy_rev}');") == f"t|t|t|{digest(legacy_surface)}"
           and query("SELECT concat_ws('|',(SELECT count(*) FROM market_data.vol_surface_definitions),(SELECT count(*) FROM market_data.vol_surface_definition_versions),(SELECT count(*) FROM market_data.vol_surface_shock_defaults));") == '0|0|0'
           and query("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='trading' AND p.proname='record_vol_surface_revision' AND p.pronargs=13;") == '0')
-    check('legacy pre-0458 row remains immutable after upgrade',
+    check('legacy pre-0465 row remains immutable after upgrade',
           query(f"BEGIN;{rejection('UPDATE trading.vol_surface_revisions SET catalog_id=catalog_id', None, '55000')}"
                 f"{rejection('DELETE FROM trading.vol_surface_revisions', None, '55000')}ROLLBACK;") is not None)
 
@@ -166,7 +166,7 @@ try:
         f"SELECT security.use_trading_context('{catalog}','{frame_at}');"
         f"SELECT security.read_vol_surface('{catalog}','{manifest['revisionId']}',{jlit(product_on)},'{day}','{MODEL}',NULL,'{frame_at}'::timestamptz,{legacy_pins_sql})::text;",
         end='ROLLBACK'))
-    check('legacy pre-0458 row reads cleanly as legacy with null definition and shockDefault',
+    check('legacy pre-0465 row reads cleanly as legacy with null definition and shockDefault',
           legacy_read['revision'] == legacy_rev and legacy_read['legacy'] is True
           and legacy_read['surfaceDefinition'] is None and legacy_read['shockDefault'] is None, legacy_read)
 

@@ -57,8 +57,28 @@ re-verified above:
   `No close selected` from `Unbound`, surfaces 10-page product truncation, and
   labels Risk surface provenance as `bound surface:`.
 
+Re-verified on 2 December 2026 on combined PR #441 (`vol-surface-definitions`,
+after PR #448 merged into PR #441 and merging `origin/master` `eb769d9`, which
+added migrations `0459`–`0464` and decisions `D508`–`D511`, shifting these
+migrations to `0465_vol_surface_definitions.sql` / `0466_vol_surface_bindings.sql`
+and decisions to `D512`–`D514`, and fixing `Synthetic verification (exchange)` by
+scoping temporary `market_data_editor` `ReadTrades`/`ReadGasOwnedHoldings` grants
+inside `LifecycleOptionClient.enroll`): Release builds (`OpenEtrm.Api`,
+`OpenEtrm.Api.Checks`, `OpenEtrm.MarketData.Checks`: 0 warnings, 0 errors),
+`OpenEtrm.MarketData.Checks --vol-surface-valuation`, `OpenEtrm.Api.Checks`
+(`--vol-surface-bindings`, `--vol-surface-definitions`, `--risk-pricing-policy`,
+`--option-policy`, `--european-options`, `--assistant-prompts`, `--close-risk`),
+`check_standalone.py`, `unittest discover -s tests` (236/236),
+`check_reference_schema.py --market --security` (173/173 through `0466`),
+`check_vol_surface_definitions.py` (44/44), `check_vol_surface_bindings.py`
+(33/33), `npm run build --prefix web`, `npm test --prefix web` (1,874/1,874),
+live Release HTTP + `--risk-worker once` `check_vol_surface_valuation_api`
+(13/13), and live Release HTTP + worker `seed_exchange_positions` →
+`check_futures_option_lifecycle` → `check_futures_option_portfolio` confirming
+zero leaked `ReadTrades`/`ReadGasOwnedHoldings` on `market_data_editor`.
+
 Not run locally on this 2-vCPU VM after the final edits: single-command
-`tools/run_preview.py --exchange-check` (covered via the isolated Release HTTP,
+`tools/run_preview.py --exchange-check` (staged across the isolated Release HTTP,
 worker and live Chrome suites above), `tests/browser/options.mjs`, and unrelated
 CI browser groups.
 
@@ -80,7 +100,7 @@ examples.
 | Managed API checks (`dotnet run --no-build --project tests/OpenEtrm.Api.Checks -c Release --` for `--vol-surface-definitions`, `--option-sensitivity-request`, `--option-strategy-request`, `--option-position-analytics`, `--assistant-workspace`) | All passed |
 | Repository Python unit tests (`python3 -m unittest discover -s tests`) | 236 passed (including migration identity with `0465_vol_surface_definitions.sql` and `tests/test_check_all.py`) |
 | Stock database schema (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173 combined-schema checks passed with migrations through `0465_vol_surface_definitions.sql` |
-| Native surface definitions, dated defaults, worker fencing and populated upgrade (`python3 tools/check_vol_surface_definitions.py --pg-bin /usr/lib/postgresql/19/bin`) | 44 passed: pre-0458 legacy continuity with zero fabricated definitions/defaults, `ReadMarketData`/`WriteMarketDefinitions`/`SealMarketDefinitions` without `ReadTrades`, atomic publish with required absolute default, D238 save/publish/shock-default/fit replay and conflict, D375 cutoffs and paged history, worker lease/actor fencing, unconditional `volatilityBump` checks, and `vol_surface_definition_ambiguous` refusal |
+| Native surface definitions, dated defaults, worker fencing and populated upgrade (`python3 tools/check_vol_surface_definitions.py --pg-bin /usr/lib/postgresql/19/bin`) | 44 passed: pre-0465 legacy continuity with zero fabricated definitions/defaults, `ReadMarketData`/`WriteMarketDefinitions`/`SealMarketDefinitions` without `ReadTrades`, atomic publish with required absolute default, D238 save/publish/shock-default/fit replay and conflict, D375 cutoffs and paged history, worker lease/actor fencing, unconditional `volatilityBump` checks, and `vol_surface_definition_ambiguous` refusal |
 | Native admission expiry (`python3 tools/check_vol_surface_admission_expiry.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed (3/3) |
 | Native fit authority and migration guard (`python3 tools/check_risk_fit_authority.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed (25/25) |
 | End-to-end storage + Release HTTP API + live `--risk-worker once` definitions suite (`check_vol_surface_storage` plus live editor/approver/trader HTTP and worker checks against disposable PostgreSQL 19) | Passed: all 54 `check_vol_surface_storage` checks plus editor/approver without `ReadTrades`, dated `0.02` shock default revision and D375 cutoff, D238 fit retry across a newer `0.03` shock revision (`409 risk_job_conflict` on payload mismatch), real risk worker calibrating `nymex_on` with `0.02` D408 analytics, `SAVEPOINT`-protected `definitionRequired` ambiguity over HTTP, and revoked-authority job failure |

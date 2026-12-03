@@ -2,7 +2,7 @@ using System.Text.Json;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Options;
 
-// Increment 1 (D508): versioned volatility surface definitions and dated absolute default shocks.
+// Increment 1 (D512): versioned volatility surface definitions and dated absolute default shocks.
 internal static class VolSurfaceDefinitionChecks
 {
     internal static void Run()

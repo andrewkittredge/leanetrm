@@ -71,8 +71,8 @@ Increment 1 surface definitions and dated absolute default shocks are pending in
 PR #441 `vol-surface-definitions` under
 [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
 Increment 2 certified per-product bindings and opt-in `vol_surface_bound_v1`
-sticky-strike option valuation are implemented locally on branch
-`vol-surface-valuation` under
+sticky-strike option valuation are implemented on pending PR #441
+(`vol-surface-definitions`, merged from PR #448) under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
 while sticky-moneyness dynamics and Increments 3–8 remain planned). See
 [listed options](futures-options.md), [surfaces](vol-surfaces.md) and

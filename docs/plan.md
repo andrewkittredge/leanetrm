@@ -134,8 +134,8 @@ dated absolute default shocks driving D408 option analytics are pending in
 PR #441 (`vol-surface-definitions`,
 [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
 and certified per-product surface bindings with explicit opt-in surface-backed
-option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) are pending in
-PR #448 (`vol-surface-valuation`,
+option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) are combined into pending
+PR #441 (`vol-surface-definitions`, merged from PR #448,
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)).
 Surface-owned portfolio volatility shocks, scheduled close-triggered fitting,
 smooth-model sticky-moneyness resampling and full skew/volatility/rate/correlation
@@ -3216,7 +3216,7 @@ curves that have none. Remaining, each its own increment with its own checks:
    preflight and the report, then admit `curve_default` there too.
 
 2. **Volatility surfaces as priced market objects and volatility defaults
-   (D512; Increment 1 pending in PR #441 under D513; Increment 2 pending in PR #448 under D514).**
+   (D512; Increments 1 and 2 pending in PR #441 under D513 and D514).**
    Approved in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
    ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
    [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md);
@@ -3231,8 +3231,8 @@ curves that have none. Remaining, each its own increment with its own checks:
      consuming the pinned default shock, worker attempt fencing, D238 fit retry
      across shock revisions, explicit multi-definition ambiguity refusal, and
      **Reference Data → Curves → Surface definitions**.
-   - **Increment 2 (pending in PR #448 `vol-surface-valuation`,
-     stacked on pending PR #441,
+   - **Increment 2 (pending in PR #441 `vol-surface-definitions`,
+     merged from PR #448,
      [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
      migration `0466_vol_surface_bindings.sql`; not yet merged or deployed):**
      certified per-product surface bindings (`ReadMarketData` /

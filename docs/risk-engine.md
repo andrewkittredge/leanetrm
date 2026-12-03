@@ -90,7 +90,7 @@ support explicit shifts for qualified consumers including listed options, gas
 exercise rights and heat-rate calls. Listed-option portfolio price shocks hold their base
 volatility (calibrated per series under default `option_implied_volatility_held_v1`,
 or supplied from the product's bound fitted surface under explicit opt-in
-`vol_surface_bound_v1` on local branch `vol-surface-valuation`) and do not resample
+`vol_surface_bound_v1` on pending PR #441 `vol-surface-definitions`) and do not resample
 an analytical smile. Correlation shocks and general surface-driven portfolio risk
 remain unsupported; the approved roadmap for surface-owned volatility shocks,
 defaults and sticky-moneyness dynamics is recorded in
@@ -100,7 +100,7 @@ Increment 1 surface definitions and dated absolute default shocks for D408 optio
 analytics are pending in PR #441 `vol-surface-definitions` under
 [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
 Increment 2 certified per-product bindings and opt-in `vol_surface_bound_v1`
-valuation are implemented locally on branch `vol-surface-valuation` under
+valuation are implemented on pending PR #441 (`vol-surface-definitions`, merged from PR #448) under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
 and portfolio surface shocks / Increments 3–8 remain planned).
 A future valuation regime needs a typed, versioned contract and a
@@ -308,9 +308,9 @@ surface sensitivities consume each published surface definition's dated
 `absolute` default volatility shock
 ([D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
 Increment 1 of
-[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)). On local
-branch `vol-surface-valuation`
-([D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)). On pending PR #441
+(`vol-surface-definitions`,
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
 Increment 2), portfolio Risk adds explicit opt-in pricing policy
 `surface-bound-v1` (`vol_surface_bound_v1`) reading certified bound surfaces and
 pinning exact revisions on retained risk jobs (`risk.job_vol_surfaces`), while

@@ -5,7 +5,7 @@ using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Options;
 using OpenEtrm.MarketData.Trading;
 
-// Increment 2 (D508 / D510) API-layer contract checks without a database:
+// Increment 2 (D512 / D514) API-layer contract checks without a database:
 // - FuturesOptionValuationPolicy.SurfaceBound admission and Physical/CashFunding refusal,
 // - FuturesOptionMarket.CalibrationTreePrices returns 0 for surface-backed receipts,
 // - RiskPricingPolicies offers explicit opt-in surface-bound-v1 while keeping base as default,
