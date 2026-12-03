@@ -10,13 +10,12 @@ and Increment 2 (certified per-product surface bindings and explicit opt-in
 are **merged on `master`** (PR #441 with PR #448 integrated; not yet deployed).
 Increment 4 (parallel `absolute`/`relative` portfolio surface shocks, `relative`
 default shocks, single-axis dual `vega`/`relativeVega` analytics and
-volatility-layered `PriceSteps` refresh) is **pending in PR #461** on branch
-`vol-surface-portfolio-vega` under
+volatility-layered `PriceSteps` refresh) is **merged on `master`** (PR #461) under
 [D518](../../decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
-(not yet merged or deployed). Scheduled close-triggered fitting (Phase B) is
+(not yet deployed). Scheduled close-triggered fitting (Phase B) is
 **implemented locally on branch `vol-surface-close-sweep`** under
 [D519](../../decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
-(stacked on PR #461; not yet merged or deployed). Default shipped valuation
+(not yet merged or deployed). Default shipped valuation
 remains `option_implied_volatility_held_v1`; Increment 3 and Increments 5–8
 remain planned work. See [volatility surfaces](../../vol-surfaces.md) and
 [futures options](../../futures-options.md#valuation).
@@ -240,8 +239,7 @@ replay. Defaults are stored as their own revisioned owner family in `market_data
 
 Implemented locally on branch `vol-surface-close-sweep` under
 [D519](../../decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
-(migration `0471_vol_surface_close_sweeps.sql`, stacked on pending PR #461; not
-yet merged or deployed):
+(migration `0471_vol_surface_close_sweeps.sql`, not yet merged or deployed):
 
 - Reuses the D493 close-sweep pattern on a dedicated
   `vol_surface_close_sweep_v1` operation: explicit per-session enrollment naming

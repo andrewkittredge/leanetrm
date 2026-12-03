@@ -137,9 +137,9 @@ with PR #448 integrated; not yet deployed):
   (`risk.job_vol_surfaces`) and attempt-fenced worker reads
   (`risk.read_job_vol_surfaces`), strict solver-policy parity and staleness
   refusal, and lifecycle/pilot-close refusal (`option_policy`).
-- Increment 4 (**pending in PR #461 on branch `vol-surface-portfolio-vega`**,
+- Increment 4 (**merged on `master`** (PR #461),
   [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-  migration `0470_vol_surface_shocks.sql`, not yet merged or deployed):
+  migration `0470_vol_surface_shocks.sql`; not yet deployed):
   `relative` `(0, 0.5)` half-divisible default shocks on
   `market_data.vol_surface_shock_defaults`, single-axis dual `vega` and
   `relativeVega` D408 option analytics without doubling tree solves, parallel
@@ -152,8 +152,7 @@ with PR #448 integrated; not yet deployed):
   `RiskEngine.WithLayer` / `PortfolioRiskPreview.RequireTwoPriceSteps`
   refreshing declared `PriceSteps` under volatility stress layers.
 - Phase B — scheduled close-triggered fitting (**implemented locally on branch
-  `vol-surface-close-sweep`**, stacked on PR #461,
-  [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  `vol-surface-close-sweep`**, [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
   migration `0471_vol_surface_close_sweeps.sql`, not yet merged or deployed):
   dedicated `vol_surface_close_sweep_v1` operation reusing the D493 close-sweep
   pattern under minimal surface-fitting authority (`RunJobs`, `ReadMarketData`,

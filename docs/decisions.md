@@ -10506,12 +10506,12 @@ surface-backed option valuation,
 are **merged on `master`** (PR #441, with PR #448 integrated). Increment 4
 (parallel `absolute`/`relative` portfolio volatility surface shocks, `relative`
 default shocks, dual `vega`/`relativeVega` analytics and volatility-layered
-`PriceSteps` refresh) is **pending in PR #461** (`vol-surface-portfolio-vega`,
-[D518](#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-not yet merged or deployed). Scheduled close-triggered fitting (Phase B) is
+`PriceSteps` refresh) is **merged on `master`** (PR #461,
+[D518](#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
+not yet deployed). Scheduled close-triggered fitting (Phase B) is
 **implemented locally on branch `vol-surface-close-sweep`** under
 [D519](#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
-(stacked on PR #461; not yet merged or deployed). `option_implied_volatility_held_v1`
+(not yet merged or deployed). `option_implied_volatility_held_v1`
 (`base`) remains the default shipped pricing policy; Increment 3 and Increments
 5–8 remain planned work.
 
@@ -10568,8 +10568,7 @@ product at one close, in the same sense as a price curve:
   `option_implied_volatility_held_v1` parity, solver-policy parity and
   `inputsRevised` staleness refusal — merged on `master`, D514) → Increment 4
   (parallel absolute and relative surface shocks, portfolio vega/relative vega,
-  D408 relative default and `PriceSteps` refresh — pending in PR #461 on branch
-  `vol-surface-portfolio-vega`, D518) → scheduled close-triggered fitting (reusing the D493
+  D408 relative default and `PriceSteps` refresh — merged on `master`, PR #461, D518) → scheduled close-triggered fitting (reusing the D493
   close-sweep pattern — implemented locally on branch `vol-surface-close-sweep`, D519,
   before books adopt surface-backed valuation by default) →
   Increment 3 (sticky moneyness) → Increment 5 (model-parameter and per-slice
@@ -10995,8 +10994,8 @@ keeping the hidden PPA reads; reading every page of facts for the trade.
 
 ## D518 — Parallel volatility surface shocks, relative defaults, dual vega analytics and volatility-layered price steps
 
-Status: **implemented locally on branch `vol-surface-portfolio-vega` (2026-12-03)**;
-not yet merged or deployed. Implements Increment 4 of
+Status: **merged on `master` (PR #461, 2026-12-03)**; not yet deployed.
+Implements Increment 4 of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
 `0470_vol_surface_shocks.sql`.
 
@@ -11085,7 +11084,7 @@ explicit user action, or silently admitting volatility surface shocks under
 ## D519 — Scheduled close-triggered volatility surface fitting sweeps
 
 Status: **implemented locally on branch `vol-surface-close-sweep` (2026-12-03)**;
-stacked on pending PR #461 (`vol-surface-portfolio-vega`, D518); not yet merged
+not yet merged
 or deployed. Implements Phase B ("Scheduled close-triggered fitting") of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
 `0471_vol_surface_close_sweeps.sql`.

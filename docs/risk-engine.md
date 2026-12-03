@@ -92,12 +92,11 @@ volatility (calibrated per series under default `option_implied_volatility_held_
 or supplied from the product's bound fitted surface under explicit opt-in
 `vol_surface_bound_v1`, merged on `master` under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
-and do not resample an analytical smile. On pending PR #461
-(`vol-surface-portfolio-vega`,
-[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-Increment 4 of
-[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects), not yet
-merged or deployed), `vol_surface_bound_v1` portfolio Risk admits explicit
+and do not resample an analytical smile. Under
+[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+(merged on `master`, PR #461, Increment 4 of
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects); not yet
+deployed), `vol_surface_bound_v1` portfolio Risk admits explicit
 parallel `absolute` (`vega`, `CCY / vol pt`) and `relative` (`relativeVega`,
 `CCY / 1% vol`) volatility surface shocks (`volatilityBumps`) and sequential
 additive/multiplicative volatility stress layers (`volatilityStress`), re-resolving
@@ -113,7 +112,7 @@ under
 Increment 2 bindings and opt-in `vol_surface_bound_v1` valuation are merged on
 `master` under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
-Increment 4 is pending in PR #461 under D518, Phase B scheduled close-triggered
+Increment 4 is merged on `master` under D518, Phase B scheduled close-triggered
 fitting is local on `vol-surface-close-sweep` under
 [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 and Increment 3 / Increments 5–8 remain planned).
@@ -331,7 +330,7 @@ merged on `master`, Increment 2), while `base`
 closes / lifecycle projections refuse `vol_surface_bound_v1`. On the local
 branch `vol-surface-portfolio-vega`
 ([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-Increment 4, not yet merged or deployed), `market_data.vol_surface_shock_defaults`
+merged on `master`, PR #461, Increment 4), `market_data.vol_surface_shock_defaults`
 also admits `relative` defaults `(0, 0.5)`, the Risk catalog exposes bound
 `volSurfaceTargets` with their active default shocks (offered for explicit
 opt-in, never auto-submitted), `portfolio/risk` and queued `risk.jobs` admit

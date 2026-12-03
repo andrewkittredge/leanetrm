@@ -74,7 +74,7 @@ Increment 2 certified per-product bindings and opt-in `vol_surface_bound_v1`
 sticky-strike option valuation are merged on `master` under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
 Increment 4 parallel `absolute`/`relative` surface shocks and `relative`
-defaults are pending in PR #461 on branch `vol-surface-portfolio-vega` under
+defaults are **merged on `master`** (PR #461) under
 [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 and Phase B scheduled close-triggered fitting is implemented locally on branch
 `vol-surface-close-sweep` under

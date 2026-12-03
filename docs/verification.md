@@ -3,7 +3,7 @@
 ## Scheduled close-triggered volatility surface sweeps (D519, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-close-sweep`
-(stacked on PR #461 `vol-surface-portfolio-vega`, migration
+(branched from `master` after PR #461, migration
 `0471_vol_surface_close_sweeps.sql`, decision
 [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,

@@ -10,7 +10,7 @@ select books, close session, day window, action policies and physical-delivery
 participation. Jobs displays assessed occurrence outcomes; replaced closes and
 pending/retried children retain their explicit rules. On the local branch
 `vol-surface-close-sweep` ([D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
-stacked on pending PR #461, not yet merged or deployed),
+not yet merged or deployed),
 **Jobs → Volatility surface close sweep** adds dedicated close-triggered
 volatility surface fitting enrollments (`vol_surface_close_sweep_v1`) that
 dispatch standard `vol_surface_fit_v1` jobs into `risk.jobs` under minimal
@@ -728,8 +728,7 @@ under D492, which applies to sweep children too.
 
 ## Close-triggered volatility surface sweeps (D519)
 
-Status: **implemented locally on branch `vol-surface-close-sweep`** (stacked on
-pending PR #461; not yet merged or deployed; migration
+Status: **implemented locally on branch `vol-surface-close-sweep`** (not yet merged or deployed; migration
 `0471_vol_surface_close_sweeps.sql`).
 
 **Jobs → Volatility surface close sweep** enrolls one close session, a
