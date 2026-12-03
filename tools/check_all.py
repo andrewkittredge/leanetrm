@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Run the synthetic verification suites with explicitly supplied local tools."""
 import argparse
+from collections import deque
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
+import threading
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECK_PROJECTS = (
@@ -59,19 +64,87 @@ SHARED_GROUPS = ('repository', 'frontend', 'managed', 'database')
 ALL_GROUPS = (*SHARED_GROUPS, *GROUPS)
 
 
-def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
+def copy_checkout(destination, *, source=ROOT):
+    """Copy the tracked and unignored working files, so a lane restores, builds and runs in a tree of its own."""
+    names = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=source)
+    for name in filter(None, names.split(b'\0')):
+        original = source / os.fsdecode(name)
+        if original.is_symlink() or original.is_file():  # A tracked file can be deleted in the working tree.
+            copy = destination / os.fsdecode(name)
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(original, copy, follow_symlinks=False)
+
+
+def run_lanes(preparation, checks, jobs, environment, run, checkout):
+    """Run the checks in `jobs` concurrent lanes.
+
+    Each lane owns a copy of the checkout, prepares it, then takes the next unstarted check until none remains.
+    Lanes share no build output, so a check that rebuilds or publishes a project cannot disturb another lane.
+    A failure lets the running checks finish, starts no further check and is raised.
+    """
+    pending, failures, printing = deque(checks), [], threading.Lock()
+
+    def execute(lane, root, label, command):
+        started = time.monotonic()
+        with printing:
+            print(f'START {label} [lane {lane}]', flush=True)
+        with tempfile.TemporaryFile() as output:
+            try:
+                run(command, cwd=root, env=environment, check=True, stdout=output, stderr=subprocess.STDOUT)
+            finally:
+                output.seek(0)
+                with printing:
+                    print(f'CHECK {label} [lane {lane}, {time.monotonic() - started:.0f}s]')
+                    print(output.read().decode(errors='replace'), end='', flush=True)
+
+    def work(lane, root):
+        try:
+            checkout(root)
+            for label, command in preparation:
+                if failures:
+                    return
+                execute(lane, root, label, command)
+            while not failures:
+                try:
+                    label, command = pending.popleft()
+                except IndexError:
+                    return
+                execute(lane, root, label, command)
+        except BaseException as failure:  # An interrupted lane stops the others as a failed one does.
+            failures.append(failure)
+
+    with tempfile.TemporaryDirectory(prefix='openetrm-lanes-', ignore_cleanup_errors=True) as directory:
+        lanes = [threading.Thread(target=work, args=(number, Path(directory) / f'lane-{number}'))
+                 for number in range(1, jobs + 1)]
+        for lane in lanes:
+            lane.start()
+        try:
+            for lane in lanes:
+                lane.join()
+        except BaseException as failure:
+            failures.insert(0, failure)
+            for lane in lanes:
+                lane.join()
+    if failures:
+        raise failures[0]
+
+
+def run_checks(pg_bin, dotnet, browser, *, group='all', jobs=1, run=subprocess.run, checkout=copy_checkout):
     if group not in ('all', *ALL_GROUPS):
         raise ValueError(f'Unknown verification group: {group}')
+    if jobs < 1:
+        raise ValueError('--jobs must be at least 1.')
     if not __debug__ or os.environ.get('PYTHONOPTIMIZE') not in (None, '', '0'):
         raise ValueError('Python assertions must remain enabled for verification.')
     environment = {**os.environ, 'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'DOTNET_NOLOGO': '1',
                    'CHROME_BIN': str(browser), 'OPENETRM_CHECK_BROWSER': str(browser), 'DOTNET': str(dotnet)}
 
-    def check(label, command, *, suite='repository'):
-        if group != 'all' and suite != group:
-            return
-        print(f'CHECK {label}', flush=True)
-        run(command, cwd=ROOT, env=environment, check=True)
+    selected = []
+
+    def check(label, command, *, suite='repository', prepares=False):
+        """Select a command. `prepares` marks a restore, install or build that every concurrent lane repeats."""
+        if group == 'all' or suite == group:
+            selected.append((prepares, label, command))
 
     check('verification runner', [sys.executable, '-m', 'unittest', 'discover',
                                   '-s', 'tests', '-p', 'test_*.py'])
@@ -81,27 +154,27 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
     check('standalone dependencies', [sys.executable, 'tools/check_standalone.py'])
     if group in ('all','reference','trading'):
         regional_group='reference' if group=='all' else group
-        check('locked regional seed restore',[str(dotnet),'restore','tools/OpenEtrm.Seed/OpenEtrm.Seed.csproj','--locked-mode'],suite=regional_group)
-        check('regional seed build',[str(dotnet),'build','tools/OpenEtrm.Seed/OpenEtrm.Seed.csproj','--no-restore'],suite=regional_group)
+        check('locked regional seed restore',[str(dotnet),'restore','tools/OpenEtrm.Seed/OpenEtrm.Seed.csproj','--locked-mode'],suite=regional_group,prepares=True)
+        check('regional seed build',[str(dotnet),'build','tools/OpenEtrm.Seed/OpenEtrm.Seed.csproj','--no-restore'],suite=regional_group,prepares=True)
     check('owned process cleanup', [sys.executable, 'tools/check_owned_process.py'])
     check('owned browser readiness', ['node', '--test', 'tests/browser/owned-browser.test.mjs', 'tests/browser/recalculations.test.mjs', 'tests/browser/gas-ticket.test.mjs', 'tests/browser/booking-release.test.mjs'])
     check('hosted diagnostic request guards', ['node', '--test', 'tests/browser/hosted-benchmark.test.mjs', 'tests/browser/hosted-fence.test.mjs'])
     # Each integration checkout builds its own assets; shared behavior checks
     # execute only in their named groups.
     if group in ('database', *GROUPS):
-        check('locked frontend install', ['npm', 'ci', '--prefix', 'web', '--ignore-scripts'], suite=group)
-        check('frontend build', ['npm', 'run', 'build', '--prefix', 'web'], suite=group)
+        check('locked frontend install', ['npm', 'ci', '--prefix', 'web', '--ignore-scripts'], suite=group, prepares=True)
+        check('frontend build', ['npm', 'run', 'build', '--prefix', 'web'], suite=group, prepares=True)
         for project in ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj',
                         'src/OpenEtrm.Worker/OpenEtrm.Worker.csproj',
                         'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj'):
             check(f'locked integration restore: {Path(project).stem}',
-                  [str(dotnet), 'restore', project, '--locked-mode'], suite=group)
+                  [str(dotnet), 'restore', project, '--locked-mode'], suite=group, prepares=True)
             check(f'integration build: {Path(project).stem}',
-                  [str(dotnet), 'build', project, '--no-restore'], suite=group)
-    check('locked frontend install', ['npm', 'ci', '--prefix', 'web', '--ignore-scripts'], suite='frontend')
+                  [str(dotnet), 'build', project, '--no-restore'], suite=group, prepares=True)
+    check('locked frontend install', ['npm', 'ci', '--prefix', 'web', '--ignore-scripts'], suite='frontend', prepares=True)
     check('frontend build and checks', ['npm', 'test', '--prefix', 'web'], suite='frontend')
     for project in dict.fromkeys(project for project, _ in CHECK_PROJECTS):
-        check(f'locked restore: {Path(project).stem}', [str(dotnet), 'restore', project, '--locked-mode'], suite='managed')
+        check(f'locked restore: {Path(project).stem}', [str(dotnet), 'restore', project, '--locked-mode'], suite='managed', prepares=True)
     for project, arguments in CHECK_PROJECTS:
         command = [str(dotnet), 'run', '--no-restore', '--project', project]
         check(' '.join((Path(project).stem, *arguments)), [*command, '--', *arguments] if arguments else command, suite='managed')
@@ -112,8 +185,8 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
     check('independent gas swing finite-grid and analytic references',
           [sys.executable, 'tools/check_gas_swing_unit_numerics.py', '--dotnet', str(dotnet)], suite='managed')
     worker_project='src/OpenEtrm.Worker/OpenEtrm.Worker.csproj'
-    check('locked worker restore',[str(dotnet),'restore',worker_project,'--locked-mode'], suite='managed')
-    check('independent worker build',[str(dotnet),'build',worker_project,'--no-restore'], suite='managed')
+    check('locked worker restore',[str(dotnet),'restore',worker_project,'--locked-mode'], suite='managed', prepares=True)
+    check('independent worker build',[str(dotnet),'build',worker_project,'--no-restore'], suite='managed', prepares=True)
     check('isolated database login boundaries',[sys.executable,'tools/check_database_login_boundaries.py',
           '--pg-bin',str(pg_bin),'--dotnet',str(dotnet),'--no-build'], suite='database')
     check('managed automation contracts',[str(dotnet),'run','--no-restore','--project','tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj','--','--automation'], suite='managed')
@@ -388,6 +461,15 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
     preview_check('parametric VaR/ES, retained history custody and graphical reports', [*preview, '--parametric-risk-check', '--browser-check', '--browser', str(browser)], suite='risk')
     preview_check('aligned held-factor history and graphical diagnostics', [*preview, '--factor-history-check', '--browser-check', '--browser', str(browser)], suite='risk')
     preview_check('mixed-period preview', [*preview, '--example', 'mixed-gas'])
+    preparation = [(label, command) for prepares, label, command in selected if prepares]
+    checks = [(label, command) for prepares, label, command in selected if not prepares]
+    # A single check gains nothing from a second checkout.
+    if min(jobs, len(checks)) > 1:
+        run_lanes(preparation, checks, min(jobs, len(checks)), environment, run, checkout)
+    else:
+        for _, label, command in selected:
+            print(f'CHECK {label}', flush=True)
+            run(command, cwd=ROOT, env=environment, check=True)
     message = ('All synthetic verification suites passed.' if group == 'all'
                else f'Synthetic verification group {group} passed.')
     print(message, flush=True)
@@ -400,6 +482,8 @@ def main():
     parser.add_argument('--browser', type=Path, required=True, help='Installed Chromium-compatible executable')
     parser.add_argument('--group', choices=('all', *ALL_GROUPS), default='all',
                         help='CI partition; integration groups build assets without repeating shared checks')
+    parser.add_argument('--jobs', type=int, default=1,
+                        help='Concurrent lanes; above 1, each lane prepares and runs checks in its own copy of the checkout')
     args = parser.parse_args()
     pg_bin, dotnet, browser = (p.resolve() for p in (args.pg_bin, args.dotnet, args.browser))
     binaries = [dotnet, browser]
@@ -413,7 +497,7 @@ def main():
     if actual_node != expected_node:
         parser.error(f'Use Node {expected_node} from .node-version; found {actual_node}')
     try:
-        run_checks(pg_bin, dotnet, browser, group=args.group)
+        run_checks(pg_bin, dotnet, browser, group=args.group, jobs=args.jobs)
     except ValueError as error:
         parser.error(str(error))
     except subprocess.CalledProcessError as error:

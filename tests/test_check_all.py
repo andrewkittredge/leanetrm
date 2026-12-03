@@ -7,6 +7,7 @@ import subprocess
 import re
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -1050,6 +1051,120 @@ class CheckAllTests(unittest.TestCase):
             upgrade = [command for command in commands if 'tools/check_unit_reuse_upgrade.py' in command]
             self.assertEqual(upgrade, [[sys.executable, 'tools/check_unit_reuse_upgrade.py', '--pg-bin', '/pg']]
                 if group in ('all', 'database') else [], group)
+
+    def concurrent(self, group, jobs, run):
+        roots = []
+        run_checks(Path('/pg'), Path('/dotnet'), Path('/browser'), group=group, jobs=jobs, run=run,
+                   checkout=roots.append)
+        return roots
+
+    def test_concurrent_lanes_prepare_private_checkouts_and_run_each_check_once(self):
+        def prepares(command):
+            return 'restore' in command or 'build' in command or 'ci' in command
+
+        for group in ('all', *ALL_GROUPS):
+            with self.subTest(group=group), redirect_stdout(io.StringIO()):
+                serial = []
+                run_checks(Path('/pg'), Path('/dotnet'), Path('/browser'), group=group,
+                           run=lambda command, **options: serial.append(tuple(command)))
+                preparation = [command for command in serial if prepares(command)]
+                checks = [command for command in serial if not prepares(command)]
+                ran, lock = {}, threading.Lock()
+
+                def run(command, *, cwd, **options):
+                    with lock:
+                        ran.setdefault(cwd, []).append(tuple(command))
+
+                roots = self.concurrent(group, 3, run)
+                if len(checks) == 1:
+                    # A single check gains nothing from a copy and runs in place.
+                    self.assertEqual((roots, ran), ([], {ROOT: serial}))
+                    continue
+                self.assertEqual(len(set(roots)), min(3, len(checks)))
+                self.assertNotIn(ROOT, roots)
+                self.assertLessEqual(set(ran), set(roots))
+                for commands in ran.values():
+                    # Every lane prepares its own checkout before its first check
+                    # and keeps the gate's order among the checks it takes.
+                    self.assertEqual(commands[:len(preparation)], preparation)
+                    taken = commands[len(preparation):]
+                    self.assertEqual(taken, [command for command in checks if command in taken])
+                self.assertEqual(sorted(command for commands in ran.values() for command in commands[len(preparation):]),
+                                 sorted(checks))
+
+    def test_concurrent_failure_starts_no_further_check_and_never_claims_completion(self):
+        started, lock = [], threading.Lock()
+
+        def run(command, **options):
+            if '--pg-bin' in command:
+                with lock:
+                    started.append(command)
+                raise subprocess.CalledProcessError(17, command)
+
+        output = io.StringIO()
+        with redirect_stdout(output), self.assertRaises(subprocess.CalledProcessError) as failure:
+            self.concurrent('lifecycle', 2, run)
+        self.assertEqual(failure.exception.returncode, 17)
+        self.assertLessEqual(len(started), 2)
+        self.assertNotIn('verification group lifecycle passed', output.getvalue())
+
+    def test_concurrent_checks_print_their_output_whole(self):
+        def run(command, *, stdout, stderr, **options):
+            self.assertEqual(stderr, subprocess.STDOUT)
+            for part in ('first', 'second'):
+                stdout.write(f'{part} line of {" ".join(command)}\n'.encode())
+
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.concurrent('physical', 3, run)
+        lines = [line for line in output.getvalue().splitlines() if not line.startswith('START ')]
+        headings = [index for index, line in enumerate(lines) if line.startswith('CHECK ')]
+        self.assertEqual(len(lines), 3 * len(headings) + 1)
+        for index in headings:
+            first, second = lines[index + 1:index + 3]
+            self.assertTrue(first.startswith('first line of '), first)
+            self.assertEqual(second, first.replace('first', 'second', 1))
+        self.assertEqual(lines[-1], 'Synthetic verification group physical passed.')
+
+    def test_concurrency_is_explicit_and_defaults_to_one_checkout(self):
+        with self.assertRaisesRegex(ValueError, 'jobs'):
+            run_checks(Path('/pg'), Path('/dotnet'), Path('/browser'), jobs=0,
+                       run=lambda *args, **kwargs: self.fail('Started an unchecked run'))
+        with tempfile.TemporaryDirectory(prefix='openetrm-ci-tools-') as temporary:
+            root = Path(temporary)
+            dotnet, browser = root / 'dotnet', root / 'browser'
+            dotnet.touch()
+            browser.touch()
+            for extra, expected in (([], 1), (['--jobs', '3'], 3)):
+                with self.subTest(extra=extra), \
+                     patch.object(sys, 'argv', ['check_all.py', '--group', 'managed', '--pg-bin', str(root / 'missing-pg'),
+                                               '--dotnet', str(dotnet), '--browser', str(browser), *extra]), \
+                     patch.object(check_all.subprocess, 'check_output', return_value='v' + (ROOT / '.node-version').read_text().strip()), \
+                     patch.object(check_all, 'run_checks') as selected:
+                    self.assertEqual(check_all.main(), 0)
+                    self.assertEqual(selected.call_args.kwargs['jobs'], expected)
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        self.assertRegex(workflow, r'tools/check_all\.py --group "\$\{\{ matrix\.group \}\}" --jobs [2-4] \\\n')
+
+    def test_lane_checkout_copies_source_without_build_outputs_or_history(self):
+        with tempfile.TemporaryDirectory(prefix='openetrm-ci-tools-') as temporary:
+            source, destination = Path(temporary) / 'source', Path(temporary) / 'lane'
+            (source / 'tools').mkdir(parents=True)
+            (source / 'web/dist').mkdir(parents=True)
+            (source / '.gitignore').write_text('**/dist/\n')
+            (source / 'tools/tracked.py').write_text('tracked')
+            (source / 'tools/removed.py').write_text('removed')
+            (source / 'web/dist/bundle.js').write_text('built')
+            git = ['git', '-c', 'user.name=Synthetic', '-c', 'user.email=synthetic@example.invalid']
+            for command in (['init', '-q'], ['add', '.'], ['commit', '-q', '-m', 'Synthetic source']):
+                subprocess.run([*git, *command], cwd=source, check=True)
+            (source / 'tools/tracked.py').write_text('edited')
+            (source / 'tools/removed.py').unlink()
+            (source / 'tools/new.py').write_text('new')
+            check_all.copy_checkout(destination, source=source)
+            copied = sorted(path.relative_to(destination).as_posix() for path in destination.rglob('*') if path.is_file())
+            self.assertEqual(copied, ['.gitignore', 'tools/new.py', 'tools/tracked.py'])
+            self.assertEqual((destination / 'tools/tracked.py').read_text(), 'edited')
 
 
 if __name__ == '__main__':

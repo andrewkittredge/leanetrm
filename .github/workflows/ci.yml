@@ -112,7 +112,7 @@ jobs:
       - name: Run synthetic verification
         shell: bash
         run: |
-          python3 tools/check_all.py --group "${{ matrix.group }}" \
+          python3 tools/check_all.py --group "${{ matrix.group }}" --jobs 3 \
             --pg-bin /usr/lib/postgresql/19/bin \
             --dotnet "$(command -v dotnet)" \
             --browser "$(command -v google-chrome)"

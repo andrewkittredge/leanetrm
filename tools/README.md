@@ -26,6 +26,9 @@ only that group's commands. The three tool paths are required and explicit; the
 runner never searches for a database, SDK or browser. The first failing command
 stops the run with its exit status.
 
+`--jobs N` runs a group's checks in up to N concurrent lanes; see
+[Concurrent lanes](#concurrent-lanes). The default is one, in the checkout itself.
+
 CI runs the same file once per group, as a job matrix:
 
 ```mermaid
@@ -130,6 +133,34 @@ results, and none uses an existing application.
 
 All data is synthetic.
 
+That isolation does not extend to build outputs. Many checks rebuild, run or
+publish `OpenEtrm.Api.Checks` or the worker from the checkout they run in, so
+two checks cannot safely run at once in the same tree.
+
+## Concurrent lanes
+
+With `--jobs N` above one, the runner starts up to N lanes, never more than the
+group has checks. Each lane:
+
+1. Copies the checkout's tracked and unignored files into a temporary directory.
+   Build outputs, `node_modules` and Git history are not copied.
+2. Runs every preparation command there: the locked restores, `npm ci` and
+   builds marked `prepares=True` in `check_all.py`.
+3. Takes the next unstarted check from the group's shared queue, runs it in its
+   own tree, and repeats until the queue is empty.
+
+So each check still runs exactly once, inside a tree where checks run one at a
+time, and lanes share no build output. Within a lane the gate's order is kept;
+across lanes it is not, so a check must not depend on an earlier check having run.
+
+A lane's output is collected and printed whole when the command ends, under its
+usual `CHECK` line with the lane number and duration. A `START` line marks when
+it began. When a command fails, running checks finish, no further check starts,
+and the runner exits with the failure.
+
+A new restore, install or build that later checks rely on must be marked
+`prepares=True`, or only one lane will have it.
+
 ## Rules the runner enforces
 
 [`tests/test_check_all.py`](../tests/test_check_all.py) replays `run_checks` with
@@ -146,6 +177,8 @@ must keep these true:
 - `repository`, `frontend` and `managed` need no PostgreSQL installation.
 - A failed or interrupted group never prints its completion line.
 - Python assertions must be enabled; the runner refuses to start under `-O`.
+- With concurrent lanes, every lane prepares its own checkout first, each check
+  still runs exactly once, and a failure starts no further check.
 
 [`tests/test_ci_impact.py`](../tests/test_ci_impact.py) does the same for path
 selection.
@@ -169,7 +202,9 @@ the PostgreSQL skip conditions in `ci.yml`.
 
 ## Current limits
 
-- Checks inside a group run one after another, so a group's duration is the sum
-  of its checks. Jobs have a 90-minute limit.
+- A single check is not split, so a group cannot finish faster than its longest
+  check plus one lane's preparation. Jobs have a 90-minute limit.
+- Lanes share the runner's processors and memory. Checks with short timeouts can
+  be sensitive to that load.
 - Path selection is conservative: changes under `src/`, `tools/`, SQL, shared
   fixtures and the API and MarketData check projects select every group.

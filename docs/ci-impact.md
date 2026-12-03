@@ -86,6 +86,12 @@ or previous result is shared as test evidence. Lightweight groups skip PostgreSQ
 installation; other jobs preserve pinned verified package acquisition and caches.
 The complete local gate retains every command in the same order.
 
+D516 (local branch) runs each job's checks in up to three concurrent lanes with
+`tools/check_all.py --jobs 3`. Each lane prepares its own copy of the checkout
+with the same locked restores, installs and builds, and each check still runs
+exactly once. Selection, groups and the required aggregate check are unchanged.
+See [the tools guide](../tools/README.md#concurrent-lanes).
+
 Gas qualification runs in three independently prepared jobs: `gas-native` owns
 the 24 native, populated-upgrade and retained-worker helpers; `gas-browser` owns
 the nine application-browser invocations, including the separate provider-only

@@ -11249,3 +11249,35 @@ redirect (which caused missing URLs, `/robots.txt` and `/sitemap.xml` to follow
 redirects into 200 HTML sign-in pages). Hardcoding installation-specific
 marketing page slugs in the public gateway template (D385).
 
+## D521 — Concurrent verification lanes inside a job (local branch)
+
+D405 runs each verification group as one job whose checks run one after another,
+so a job lasts the sum of its checks. D521 lets `tools/check_all.py --jobs N` run
+a group's checks in up to N concurrent lanes on the same runner. It changes no
+check, group or selection rule, and the default remains one sequential run in
+the checkout.
+
+Each lane copies the checkout's tracked and unignored files into a temporary
+directory, runs the group's preparation there (locked restores, `npm ci` and
+builds, marked `prepares` in the gate), and then takes unstarted checks from a
+queue shared by the lanes. Every check runs exactly once, in a tree where checks
+run one at a time. A lane's output is printed whole when its command ends. A
+failure lets running checks finish, starts no further check and fails the group.
+CI passes `--jobs 3`.
+
+Lanes are separate checkouts because disposable databases are not the only
+resource a check uses: many checks rebuild, run or publish the API check project
+or the worker from the tree they run in. See
+[the tools guide](../tools/README.md#concurrent-lanes).
+
+Rejected:
+
+- Running checks concurrently in one checkout. Concurrent builds of one project
+  write the same intermediate and output files.
+- Marking individual checks as safe to share a checkout. The property depends on
+  every helper a check imports, and nothing would detect a later regression.
+- Copying build outputs into each lane instead of preparing there. Restored
+  project state records absolute paths, and a moved build is not a locked build
+  of that tree.
+- More matrix jobs. Each needs its own runner, and jobs of a full run already
+  start late when several runs overlap.
