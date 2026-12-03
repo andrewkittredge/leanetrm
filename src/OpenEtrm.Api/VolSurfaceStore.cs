@@ -444,7 +444,8 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
         var defNode=pinnedDef["definition"]!.AsObject();
         var shockNode=pinnedDef["shockDefault"]!.AsObject();
         var surfaceDefRef=new SurfaceDefinitionRef(defNode["id"]!.GetValue<Guid>(),defNode["version"]!.GetValue<int>(),
-            defNode["code"]!.GetValue<string>(),defNode["name"]!.GetValue<string>());
+            defNode["code"]!.GetValue<string>(),defNode["name"]!.GetValue<string>(),
+            defNode["transportWingRule"]?.GetValue<string>());
         var shockDefaultRef=new SurfaceShockDefaultRef(shockNode["revisionId"]!.GetValue<Guid>(),shockNode["revision"]!.GetValue<int>(),
             shockNode["basis"]!.GetValue<string>(),ExactDecimal.Parse(shockNode["amount"]!.GetValue<string>()));
         if(defNode["model"]?.GetValue<string>()!=model.Id||defNode["solverPolicy"]?.GetValue<string>()!=request["solverPolicy"]?.GetValue<string>())

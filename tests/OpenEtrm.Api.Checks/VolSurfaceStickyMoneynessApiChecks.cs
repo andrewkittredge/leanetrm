@@ -26,10 +26,44 @@ internal static class VolSurfaceStickyMoneynessApiChecks
     internal static void Run()
     {
         DefinitionTransportWingRule();
+        StoredSurfaceDefinitionRefParity();
         RefusalMappings();
         PortfolioRiskWireContract();
         TradingPnlAdmissionAndReceipts();
         Console.WriteLine("Vol surface sticky moneyness API checks passed.");
+    }
+
+    private static void StoredSurfaceDefinitionRefParity()
+    {
+        var defId = Guid.NewGuid();
+        var withWing = new VolSurfaceResult(VolModels.QuadraticLogMoneyness, [], [], [])
+        {
+            SurfaceDefinition = new SurfaceDefinitionRef(defId, 1, "nymex_on_default", "NYMEX Natural Gas Option Surface", VolTransportWingRules.ModelContinuation),
+        };
+        var withWingNode = System.Text.Json.Nodes.JsonNode.Parse(VolSurfaceStore.Encode(withWing))!.AsObject();
+        var defObj = withWingNode["surfaceDefinition"]!.AsObject();
+        if (defObj["transportWingRule"]?.GetValue<string>() != VolTransportWingRules.ModelContinuation)
+            throw new Exception($"Stored surfaceDefinition must echo transportWingRule: {defObj.ToJsonString()}");
+        var decodedWing = VolSurfaceStore.DecodeContent(withWingNode);
+        if (decodedWing.SurfaceDefinition?.TransportWingRule != VolTransportWingRules.ModelContinuation)
+            throw new Exception($"Decoded surfaceDefinition lost transportWingRule: {decodedWing.SurfaceDefinition}");
+
+        var nullWing = withWing with
+        {
+            SurfaceDefinition = new SurfaceDefinitionRef(defId, 1, "on_pre_0473", "ON Pre 0473", null),
+        };
+        var nullWingNode = System.Text.Json.Nodes.JsonNode.Parse(VolSurfaceStore.Encode(nullWing))!.AsObject();
+        if (!nullWingNode["surfaceDefinition"]!.AsObject().ContainsKey("transportWingRule") ||
+            nullWingNode["surfaceDefinition"]!["transportWingRule"] is not null)
+            throw new Exception($"Stored null-wing surfaceDefinition must emit explicit null transportWingRule matching SQL: {nullWingNode["surfaceDefinition"]}");
+
+        // Pre-0473 stored surface JSON omitting transportWingRule must still deserialize cleanly under RespectRequiredConstructorParameters.
+        nullWingNode["surfaceDefinition"]!.AsObject().Remove("transportWingRule");
+        var decodedPre0473 = VolSurfaceStore.DecodeContent(nullWingNode);
+        if (decodedPre0473.SurfaceDefinition?.Id != defId || decodedPre0473.SurfaceDefinition?.TransportWingRule is not null)
+            throw new Exception($"Pre-0473 stored surfaceDefinition without transportWingRule failed to deserialize cleanly: {decodedPre0473.SurfaceDefinition}");
+
+        Console.WriteLine("PASS VolSurfaceStore.Encode/DecodeContent echo transportWingRule and keep pre-0473 stored surfaces readable");
     }
 
     private static void DefinitionTransportWingRule()

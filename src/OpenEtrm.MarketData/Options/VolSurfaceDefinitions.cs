@@ -129,7 +129,7 @@ public sealed record VolSurfaceDefinitionDraft(string? Code, string? Name, strin
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TransportWingRule = null);
 
 /// <summary>Exact published surface definition reference retained on a fitted surface revision.</summary>
-public sealed record SurfaceDefinitionRef(Guid Id, int Version, string Code, string Name);
+public sealed record SurfaceDefinitionRef(Guid Id, int Version, string Code, string Name, string? TransportWingRule = null);
 
 /// <summary>Exact dated shock-default revision retained on a fitted surface revision.</summary>
 public sealed record SurfaceShockDefaultRef(Guid RevisionId, int Revision, string Basis, ExactDecimal Amount);
