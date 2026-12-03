@@ -313,15 +313,14 @@ internal sealed partial class RetainedScheduleStore
     private static async Task<T> ReadArtifact<T>(NpgsqlConnection connection,Func<Task<T>> read,bool recoverMissing,CancellationToken ct)
     {
         const string savepoint="retained_schedule_admission";
-        async Task Savepoint(string sql)
-        {await using var command=ScheduleStore.Command(connection,sql);await command.ExecuteNonQueryAsync(ct);}
+        Task Savepoint(string sql)=>Execute(connection,sql,ct);
         if(recoverMissing)await Savepoint("SAVEPOINT "+savepoint);
         T result;
         try{result=await read();}
         catch(PostgresException error)when(error.SqlState=="P0001"&&PpaBlotterAdmission.NeedsRebooking(error.MessageText))
         {
             if(recoverMissing){await Savepoint("ROLLBACK TO SAVEPOINT "+savepoint);await Savepoint("RELEASE SAVEPOINT "+savepoint);}
-            throw new MarketDataException(error.MessageText,"The booked instrument has no supported complete retained schedule and must be rebooked.");
+            throw Rebooking(error.MessageText);
         }
         catch(MarketDataException error)when(recoverMissing&&PpaBlotterAdmission.NeedsRebooking(error.Code))
         {await Savepoint("RELEASE SAVEPOINT "+savepoint);throw;}
@@ -385,10 +384,9 @@ internal sealed partial class RetainedScheduleStore
         var headers=await WithRead(authorized,(connection,ct)=>ReadRows(connection,
             "SELECT security.read_side_schedule_header($1,$2,$3,$4,$5,$6)::text",
             [Catalog,schedule,(object?)request??DBNull.Value,(object?)instrument??DBNull.Value,(object?)context??DBNull.Value,(object?)asOf??DBNull.Value],ct));
-        if(headers.Length==0)throw new MarketDataException("side_schedule_missing","The retained schedule header is missing and must be rebooked.");
+        if(headers.Length==0)throw MissingHeader();
         if(headers.Length!=1)throw Error("The retained schedule header is ambiguous.");var h=headers[0];
-        if(h.Text("schema_version")!=ScheduleDefinition.CurrentSchema||h.Text("generator_version")!=ScheduleDefinition.CurrentGenerator)
-            throw new MarketDataException("side_schedule_unsupported","The stored schedule uses an unsupported definition and must be rebooked under the current contract.");
+        RequireSupported(h);
         async Task<List<T>> Part<T>(string part,int count,Func<ScheduleFields,T> parse)
         {
             var result=new List<T>(count);
@@ -401,12 +399,38 @@ internal sealed partial class RetainedScheduleStore
             return result;
         }
         var parameters=new Dictionary<string,ImmutableSortedDictionary<string,string>>(StringComparer.Ordinal);
-        var rows=await Part("rows",Integer(h,"row_count")!.Value,row=>ReadRow(row,parameters));
-        var edges=await Part("edges",Integer(h,"edge_count")!.Value,ReadEdge);
-        var bindings=await Part("bindings",Integer(h,"binding_count")!.Value,ReadBinding);
-        var roots=await Part("roots",Integer(h,"root_count")!.Value,ReadRoot);
-        var ports=await Part("ports",Integer(h,"port_count")!.Value,ReadPort);
-        var grids=await Part("grids",Integer(h,"grid_count")!.Value,ReadGrid);
+        return Assemble(side,h,await Part("rows",Integer(h,"row_count")!.Value,row=>ReadRow(row,parameters)),
+            await Part("edges",Integer(h,"edge_count")!.Value,ReadEdge),await Part("bindings",Integer(h,"binding_count")!.Value,ReadBinding),
+            await Part("roots",Integer(h,"root_count")!.Value,ReadRoot),await Part("ports",Integer(h,"port_count")!.Value,ReadPort),
+            await Part("grids",Integer(h,"grid_count")!.Value,ReadGrid));
+    }
+    // One schedule's content document, read with its instrument's programs (migration 0471).
+    private static ScheduleDefinition ReadContent(Guid side,JsonElement document,CancellationToken cancellation)
+    {
+        var h=document.GetProperty("header");
+        if(h.ValueKind==JsonValueKind.Null)throw MissingHeader();
+        RequireSupported(h);
+        List<T> Part<T>(string part,int count,Func<ScheduleFields,T> parse)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var result=document.GetProperty(part).EnumerateArray().Select(row=>parse(new DocumentFields(row))).ToList();
+            return result.Count==count?result:throw Error("The retained schedule is incomplete.");
+        }
+        var parameters=new Dictionary<string,ImmutableSortedDictionary<string,string>>(StringComparer.Ordinal);
+        return Assemble(side,h,Part("rows",Integer(h,"row_count")!.Value,row=>ReadRow(row,parameters)),
+            Part("edges",Integer(h,"edge_count")!.Value,ReadEdge),Part("bindings",Integer(h,"binding_count")!.Value,ReadBinding),
+            Part("roots",Integer(h,"root_count")!.Value,ReadRoot),Part("ports",Integer(h,"port_count")!.Value,ReadPort),
+            Part("grids",Integer(h,"grid_count")!.Value,ReadGrid));
+    }
+    private static MarketDataException MissingHeader()=>new("side_schedule_missing","The retained schedule header is missing and must be rebooked.");
+    private static void RequireSupported(JsonElement header)
+    {
+        if(header.Text("schema_version")!=ScheduleDefinition.CurrentSchema||header.Text("generator_version")!=ScheduleDefinition.CurrentGenerator)
+            throw new MarketDataException("side_schedule_unsupported","The stored schedule uses an unsupported definition and must be rebooked under the current contract.");
+    }
+    private static ScheduleDefinition Assemble(Guid side,JsonElement h,List<ScheduleDefinitionRow> rows,List<ScheduleDefinitionEdge> edges,
+        List<ScheduleDefinitionBinding> bindings,List<ScheduleDefinitionRoot> roots,List<ScheduleDefinitionPort> ports,List<ScheduleDefinitionGrid> grids)
+    {
         var definition=new ScheduleDefinition(side,h.Text("family"),h.Text("economic_identity"),h.Text("pricing_binding_identity"),h.Text("schema_version"),h.Text("generator_version"),rows,edges,bindings,roots,ports,grids);
         if(definition.Manifest!=h.Text("manifest"))throw Error("The retained schedule manifest is inconsistent.");
         return definition;
@@ -421,7 +445,7 @@ internal sealed partial class RetainedScheduleStore
             "roots"=>"read_side_schedule_roots","ports"=>"read_side_schedule_ports",_=>throw Error("Select a supported typed schedule part.")};
         await using var query=ScheduleStore.Command(connection,$"SELECT * FROM security.{function}($1,$2,$3,$4,$5,$6,$7,$8)",
             Catalog,schedule,(object?)request??DBNull.Value,(object?)instrument??DBNull.Value,(object?)context??DBNull.Value,(object?)asOf??DBNull.Value,first,BatchRows);
-        await using var reader=await query.ExecuteReaderAsync(ct);var fields=new ScheduleFields(reader);var result=ImmutableArray.CreateBuilder<T>();
+        await using var reader=await query.ExecuteReaderAsync(ct);var fields=new ReaderFields(reader);var result=ImmutableArray.CreateBuilder<T>();
         while(await reader.ReadAsync(ct)){ct.ThrowIfCancellationRequested();result.Add(parse(fields));}
         return result.ToImmutable();
     }
@@ -453,24 +477,51 @@ internal sealed partial class RetainedScheduleStore
     private static ScheduleDefinitionRoot ReadRoot(ScheduleFields row)=>new(row.Text("name"),row.Integer("row_ordinal"),row.Text("measure"));
     private static ScheduleDefinitionPort ReadPort(ScheduleFields row)=>new(row.Text("name"),row.OptionalText("slot_role") is {} role?
         new((PpaRole)int.Parse(role,CultureInfo.InvariantCulture),row.Integer("slot_ordinal")):null,row.Text("kind"),row.Reference("unit")!.Value,row.Text("shape_identity"));
-    private sealed class ScheduleFields(NpgsqlDataReader reader)
+    // One row of a typed schedule part, by column name.
+    private abstract class ScheduleFields
     {
-        private readonly Dictionary<string,int> fields=Enumerable.Range(0,reader.FieldCount).ToDictionary(reader.GetName,StringComparer.Ordinal);
-        private bool IsNull(string name)=>reader.IsDBNull(fields[name]);
-        internal string Text(string name)=>reader.GetString(fields[name]);
+        protected abstract bool IsNull(string name);
+        internal abstract string Text(string name);
+        internal abstract int Integer(string name);
+        internal abstract long Long(string name);
+        internal abstract ImmutableArray<int> Integers(string name);
+        internal abstract int Small(string name);
+        internal abstract Guid Id(string name);
+        internal abstract DateOnly Day(string name);
+        internal abstract DateTimeOffset Instant(string name);
         internal string? OptionalText(string name)=>IsNull(name)?null:Text(name);
-        internal int Integer(string name)=>reader.GetInt32(fields[name]);
-        internal long Long(string name)=>reader.GetInt64(fields[name]);
-        internal ImmutableArray<int> Integers(string name)=>[..reader.GetFieldValue<int[]>(fields[name])];
-        internal int Small(string name)=>reader.GetInt16(fields[name]);
         internal int? OptionalInteger(string name)=>IsNull(name)?null:Integer(name);
-        internal Guid Id(string name)=>reader.GetGuid(fields[name]);
         internal Guid? OptionalId(string name)=>IsNull(name)?null:Id(name);
-        internal DateOnly Day(string name)=>reader.GetFieldValue<DateOnly>(fields[name]);
         internal DateOnly? OptionalDay(string name)=>IsNull(name)?null:Day(name);
-        internal DateTimeOffset Instant(string name)=>new(reader.GetFieldValue<DateTime>(fields[name]),TimeSpan.Zero);
         internal DateTimeOffset? OptionalInstant(string name)=>IsNull(name)?null:Instant(name);
         internal ReferenceKey? Reference(string prefix)=>OptionalText(prefix+"_code") is {} code?new(new(Id(prefix+"_catalog_id"),Id(prefix+"_revision_id")),code):null;
+    }
+    private sealed class ReaderFields(NpgsqlDataReader reader):ScheduleFields
+    {
+        private readonly Dictionary<string,int> fields=Enumerable.Range(0,reader.FieldCount).ToDictionary(reader.GetName,StringComparer.Ordinal);
+        protected override bool IsNull(string name)=>reader.IsDBNull(fields[name]);
+        internal override string Text(string name)=>reader.GetString(fields[name]);
+        internal override int Integer(string name)=>reader.GetInt32(fields[name]);
+        internal override long Long(string name)=>reader.GetInt64(fields[name]);
+        internal override ImmutableArray<int> Integers(string name)=>[..reader.GetFieldValue<int[]>(fields[name])];
+        internal override int Small(string name)=>reader.GetInt16(fields[name]);
+        internal override Guid Id(string name)=>reader.GetGuid(fields[name]);
+        internal override DateOnly Day(string name)=>reader.GetFieldValue<DateOnly>(fields[name]);
+        internal override DateTimeOffset Instant(string name)=>new(reader.GetFieldValue<DateTime>(fields[name]),TimeSpan.Zero);
+    }
+    // The same columns as one element of a content document (migration 0471): instants in UTC, parameters as jsonb text.
+    private sealed class DocumentFields(JsonElement row):ScheduleFields
+    {
+        private JsonElement Value(string name)=>row.GetProperty(name);
+        protected override bool IsNull(string name)=>Value(name).ValueKind==JsonValueKind.Null;
+        internal override string Text(string name)=>Value(name).GetString()??throw Error("A retained schedule document field is missing.");
+        internal override int Integer(string name)=>Value(name).GetInt32();
+        internal override long Long(string name)=>Value(name).GetInt64();
+        internal override ImmutableArray<int> Integers(string name)=>[..Value(name).EnumerateArray().Select(value=>value.GetInt32())];
+        internal override int Small(string name)=>Value(name).GetInt16();
+        internal override Guid Id(string name)=>Value(name).GetGuid();
+        internal override DateOnly Day(string name)=>DateOnly.ParseExact(Text(name),"yyyy-MM-dd",CultureInfo.InvariantCulture);
+        internal override DateTimeOffset Instant(string name)=>Value(name).GetDateTimeOffset().ToUniversalTime();
     }
     private static async Task<ImmutableArray<JsonElement>> ReadRows(NpgsqlConnection connection,string sql,object[] parameters,CancellationToken ct)
     {
