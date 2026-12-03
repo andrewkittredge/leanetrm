@@ -274,7 +274,7 @@ test('a booked position opens from its facts while values are read, and the valu
  assert.deepEqual(state.log,[['position.booked',other.bindingId]],'its pending state is drawn again in place');
  state.log.length=0;facts=[];state.reads(read);state.controller.sync();
  assert.deepEqual(state.log,[['position.show',2],['grid.select',2],['grid.reveal',2]],'the valued position is shown afresh, not updated over the facts');
- assert.equal(state.controller.shownBooked(),undefined);assert.equal(state.controller.shown(),other);
+ assert.equal(state.controller.shownBooked(),undefined);assert.equal(state.controller.drawsBooked(),false);assert.equal(state.controller.shown(),other);
  state.log.length=0;state.controller.syncBooked();state.controller.sync();
  assert.deepEqual(state.log,[['position.update',2],['grid.select',2]],'later reads update it as any position');
  assert.deepEqual(state.notices,[]);
@@ -294,6 +294,8 @@ test('a booked position stays while the read retrying its booking has neither fa
  assert.deepEqual(state.log.filter(([what])=>what!=='shell.show'),[['position.booked',other.bindingId,'history']]);
  state.log.length=0;facts=[];state.controller.syncBooked();state.controller.sync();
  assert.deepEqual(state.log,[],'nothing is closed or drawn while the retried read has nothing yet');assert.deepEqual(state.notices,[]);
+ assert.equal(state.controller.shownBooked(),undefined);assert.equal(state.controller.drawsBooked(),true,'the panel still draws the booked position, which a newer read must close');
  facts=[fact];state.controller.syncBooked();
  assert.deepEqual(state.log,[['position.booked',other.bindingId]]);
+ state.controller.reset();assert.equal(state.controller.drawsBooked(),false);
 });

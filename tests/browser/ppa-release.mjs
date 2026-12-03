@@ -1,4 +1,4 @@
-import {bookingSession,checkSwapped,noPendingDetails} from './booking-release.mjs';
+import {bookingSession,checkSwapped,headerCutoff,noPendingDetails} from './booking-release.mjs';
 
 // A booking gives the page back before its values (D512). Its pending state belongs to the read that follows it: a second booking's read
 // replaces it, and any other read of the Blotter, a Refresh or an Apply, succeeding or failing, leaves nothing drawn from booked facts.
@@ -26,8 +26,11 @@ export async function run(a){
  await evaluate("document.querySelector('#futures-refresh').click()");await wait(idle,60000);
  await check('a Refresh while a booking is valuing leaves no details or rows drawn from its booked facts',`${noPendingDetails}&&document.querySelector('#futures-page').dataset.pricingState==='complete'&&${valued(refreshed)}`,
   "({details:document.querySelector('#position-details')?.textContent.slice(0,200),pricing:document.querySelector('#futures-page').dataset.pricingState})");
+ const refreshedRead=await evaluate(`({context:document.querySelector('#futures-page').dataset.pricingContext,cutoff:${headerCutoff}.exact})`);
  await settle();
- await check('the superseded booking\'s values, arriving after the Refresh, replace nothing',`${noPendingDetails}&&document.querySelector('#futures-page').dataset.pricingState==='complete'`);
+ await check('the superseded booking\'s values, arriving after the Refresh, replace nothing',
+  `${noPendingDetails}&&document.querySelector('#futures-page').dataset.pricingState==='complete'&&document.querySelector('#futures-page').dataset.pricingContext===${JSON.stringify(refreshedRead.context)}&&${headerCutoff}.exact===${JSON.stringify(refreshedRead.cutoff)}`,
+  `({context:document.querySelector('#futures-page').dataset.pricingContext,cutoff:${headerCutoff}.exact,before:${JSON.stringify(refreshedRead)}})`);
 
  // A Refresh that fails while a booking is valuing leaves the previous read stale, and nothing says it is still being valued.
  await book('Synthetic release booking D');
@@ -38,6 +41,15 @@ export async function run(a){
   "({details:document.querySelector('#position-details')?.textContent.slice(0,200),status:document.querySelector('#blotter-load-text').textContent})");
  await settle();await evaluate("document.querySelector('#blotter-retry').click()");await wait(idle,60000);
  await check('Retry after the failed Refresh reads the Blotter whole',`document.querySelector('#futures-page').dataset.pricingState==='complete'&&${noPendingDetails}`);
+
+ // A Refresh whose booked-facts read fails keeps the grid on screen labelled with the read it came from.
+ const shownRead=await evaluate(headerCutoff);
+ await evaluate("window.__failFacts=true;document.querySelector('#futures-refresh').click()");
+ await wait(`document.querySelector('#futures-page').dataset.pricingState==='failed'&&${notBusy}`,60000);
+ await check('a Refresh whose booked-facts read fails keeps the grid labelled with the read it came from',
+  `${headerCutoff}.exact===${JSON.stringify(shownRead.exact)}&&!document.querySelector('#desk-positions').hidden`,
+  `({header:${headerCutoff},grid:!document.querySelector('#desk-positions').hidden,status:document.querySelector('#blotter-load-text').textContent})`);
+ await evaluate("document.querySelector('#blotter-retry').click()");await wait(idle,60000);
 
  // Apply while a booking is valuing reads the view again, as Refresh does.
  const applied=await book('Synthetic release booking E');

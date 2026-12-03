@@ -59,16 +59,34 @@ export function appendPositionFacts(current:PositionFacts,value:unknown,limit:nu
 
 /** How a read that follows a booking found the booked trade in its facts (D512). */
 export type BookedFacts={state:'shown'|'beyond'|'absent';facts:PositionFacts};
+/** A booking as its durable receipt states it: the trade, its revision, and the bindings that revision holds. */
+export type Booking={tradeId:string;revision:number;bindingIds:readonly string[]};
 /**
- * The facts of a read that follows a booking: further pages after the first while they do not hold the trade, `pages` pages in all at
- * most, read in the facts' order of trade reference. Facts that hold the trade are `shown` whole. Otherwise only the first page is kept, as
- * any first read keeps it (D479): `absent` when the selection ended without the trade, `beyond` when the trade may sort past the pages read.
+ * The facts of a read that follows a booking: further pages after the first while they do not hold every binding the receipt names,
+ * `pages` pages in all at most, read in the facts' order of trade reference. Facts that hold them all are `shown` whole. Otherwise only
+ * the first page is kept, as any first read keeps it (D479): `absent` when the selection ended without them, `beyond` when they may sort
+ * past the pages read.
  */
-export async function followBookedFacts(first:PositionFacts,tradeId:string,pages:number,limit:number,next:(offset:number)=>Promise<unknown>):Promise<BookedFacts>{
+export async function followBookedFacts(first:PositionFacts,booking:Pick<Booking,'tradeId'|'bindingIds'>,pages:number,limit:number,next:(offset:number)=>Promise<unknown>):Promise<BookedFacts>{
  let facts=first;
- const holds=()=>facts.positions.some(p=>p.tradeId===tradeId);
+ const holds=()=>booking.bindingIds.every(id=>facts.positions.some(p=>p.tradeId===booking.tradeId&&p.bindingId===id));
  for(let read=1;!holds()&&facts.nextOffset!==null&&read<pages;read++)facts=appendPositionFacts(facts,await next(facts.nextOffset),limit);
  if(holds())return {state:'shown',facts};
  const state=facts.nextOffset===null?'absent':'beyond';
  return {state,facts:{...facts,positions:facts.positions.slice(0,limit),nextOffset:facts.total>limit?limit:null}};
+}
+/**
+ * What the page does with a booking's trade once its facts are read (D512): opens the one position the receipt names, from its booked
+ * facts, or says why it opens none. The page cannot tell whether a trade it has not found is in the books the view selects: the read of
+ * its values says.
+ */
+export function bookedOpening(booking:Booking,found:BookedFacts,mode:'trades'|'pivot'):{position:PositionFact}|{notice:string}{
+ const rows=found.state==='shown'?found.facts.positions.filter(p=>p.tradeId===booking.tradeId):[];
+ // The trade is named as its booked facts show it, or by its identity when they do not show it.
+ const saved=`Trade ${rows[0]?.tradeReference??booking.tradeId} is saved at revision ${booking.revision}.`;
+ if(!booking.bindingIds.length)return {notice:`${saved} It holds no positions.`};
+ if(found.state!=='shown')return {notice:`${saved} It is not among the rows read so far. If it is in this view's selected books, it appears when the Blotter's values are read.`};
+ if(mode!=='trades')return {notice:`${saved} Its terms open from the Individual trades view.`};
+ const position=booking.bindingIds.length===1?rows.find(p=>p.bindingId===booking.bindingIds[0]):undefined;
+ return position?{position}:{notice:`${saved} It holds ${booking.bindingIds.length} positions: choose one among its booked rows to open its terms.`};
 }

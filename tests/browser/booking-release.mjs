@@ -4,7 +4,7 @@ import {openPpaBookings,startNewTrade} from './new-trade.mjs';
 import {ppaCaptureScript,ppaTicket} from './ppa-ticket.mjs';
 
 // Holds (__holdWorkspace, one read each time it is set) or fails once (__failWorkspace) the next valued Blotter read, a held one as it
-// is released, and records each request path and long task. Held reads are released oldest first (__releaseWorkspace) and counted
+// is released, fails once the next booked-facts read (__failFacts), and records each request path and long task. Held reads are released oldest first (__releaseWorkspace) and counted
 // once their replies are in (__heldSettled). With __factsPage set, each page of booked facts holds at most that many rows, as a smaller page would.
 export const releaseProbeScript=`(()=>{if(window.__releaseProbe)return;window.__releaseProbe=true;window.__releaseRequests=[];window.__longTasks=[];
  const held=[];window.__heldSettled=0;
@@ -14,9 +14,12 @@ export const releaseProbeScript=`(()=>{if(window.__releaseProbe)return;window.__
   const route=String(path).replace(/^.*?\\/api\\//,'');window.__releaseRequests.push(route);
   if(route==='trading/workspace'&&window.__holdWorkspace){
    window.__holdWorkspace=false;await new Promise(resolve=>{held.push(resolve);window.__releaseWorkspace=()=>{held.shift()();if(!held.length)window.__releaseWorkspace=undefined;};});
-   try{return failure()??await send(path,init);}finally{window.__heldSettled++;}
+   // Answered even when the page has given the read up, as a reply already on its way would be.
+   try{return failure()??await send(path,{...init,signal:undefined});}finally{window.__heldSettled++;}
   }
   const failed=route==='trading/workspace'?failure():null;if(failed)return failed;
+  if(route==='trading/positions'&&window.__failFacts){window.__failFacts=false;
+   return new Response(JSON.stringify({code:'synthetic_facts_unavailable',message:'Synthetic facts unavailable'}),{status:422,headers:{'Content-Type':'application/json'}});}
   const response=await send(path,init);
   if(route==='trading/positions'&&response.ok){
    const page=await response.clone().json();window.__factsKnownAt=page.context.knownAt;

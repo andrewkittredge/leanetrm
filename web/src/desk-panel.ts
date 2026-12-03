@@ -142,6 +142,8 @@ export function setupDeskPanel(o:{
     },
     /** The booked position the panel draws from its booked facts, or nothing. */
     shownBooked(){const mode=o.shell.current();return bookedShown&&mode?.kind==="position"?o.booked?.(mode):undefined;},
+    /** Whether the panel draws a booked position from booked facts, whether or not the read on screen holds them now. */
+    drawsBooked(){return bookedShown&&o.shell.current()?.kind==='position';},
     /** The state of the booked position's values changed. */
     syncBooked(){if(bookedShown)draw(false,undefined,false,true);},
     /** The workspace row of the position the panel shows now in the read on screen, or nothing. */
