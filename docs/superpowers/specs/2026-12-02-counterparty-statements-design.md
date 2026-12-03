@@ -3,8 +3,8 @@
 Status: proposed under P46 on 2 December 2026 and revised the same day after an
 independent adversarial review. The owner then selected the eight policies under
 [Selected policies](#selected-policies), each the maintainer's recommendation.
-Phase A's terms, statement read and screens are implemented and merged under D515;
-see [the contract](../../settlement-statements.md). Everything else
+Phase A's terms, statement read and screens are implemented and merged under D515
+(PR #455); see [the contract](../../settlement-statements.md). Everything else
 here is proposed: names in later phases are not
 APIs, and each phase needs its own checks and review before publication.
 

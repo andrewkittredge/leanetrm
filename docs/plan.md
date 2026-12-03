@@ -3625,9 +3625,9 @@ selecting a row opens its lineage, applications, evidence and owning operation.
 The read needs P46's `ReadSettlementStatements` with the reader permissions its
 roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
 `ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. P46 Phase A
-(D515, merged) added that permission, the `settlement_officer` role and the
-Settlements group with its Statements page. S1 adds its read to that group as
-the Cash page. Authority is workspace-wide.
+(D515, merged) adds that permission and the `settlement_officer`
+role, and its screens add the Settlements group with its Statements page. S1 adds
+its read to that group as the Cash page. Authority is workspace-wide.
 
 Rejected. A unified cash ledger that products write to: a second copy can
 disagree with the first, and immutable records would need conversion. A derived
