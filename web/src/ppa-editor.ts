@@ -18,14 +18,16 @@ import {refusalParts} from './request-refusal.js';
 
 type Api=<T>(path:string,body?:unknown,signal?:AbortSignal)=>Promise<T>;
 type Options={api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;actor:()=>string;can:(permission:string)=>boolean;historical:()=>boolean;onBooked?:(receipt:PpaReceipt)=>Promise<boolean>};
-/** A durable PPA write: the trade it saved, that trade's revision, its reference, and the bindings the revision holds. */
+/** A durable PPA write: the trade it saved, that trade's revision, and the bindings the revision holds. */
 export type PpaReceipt={tradeId:string;revision:number;bindingIds:string[]};
 type Reply={tradeId?:unknown;revision?:unknown;bindings?:unknown};
-// Only a reply naming the trade, its revision and the revision's bindings is a durable receipt; any other keeps the retained request
-// for its status check.
-function durableReceipt(value:Reply|null|undefined):PpaReceipt{
+// Only a reply naming the trade the request names (any, for a new booking), its revision and the revision's bindings, each once, is a
+// durable receipt; any other keeps the retained request for its status check.
+function durableReceipt(value:Reply|null|undefined,request:{tradeId?:unknown}):PpaReceipt{
  const bindings=Array.isArray(value?.bindings)?(value.bindings as {bindingId?:unknown}[]).map(b=>b?.bindingId):undefined;
- if(typeof value?.tradeId!=='string'||!value.tradeId||typeof value.revision!=='number'||!Number.isInteger(value.revision)||value.revision<1||!bindings||bindings.some(id=>typeof id!=='string'||!id))
+ if(typeof value?.tradeId!=='string'||!value.tradeId||typeof request.tradeId==='string'&&value.tradeId!==request.tradeId||
+  typeof value.revision!=='number'||!Number.isInteger(value.revision)||value.revision<1||
+  !bindings||bindings.some(id=>typeof id!=='string'||!id)||new Set(bindings).size!==bindings.length)
   throw Object.assign(Error('We could not confirm the saved trade. Check its status before booking again.'),{code:'response_unknown'});
  return {tradeId:value.tradeId,revision:value.revision,bindingIds:bindings as string[]};
 }
@@ -207,7 +209,7 @@ export function setupPpa(options:Options){
   field('ppa-stage').value=q.stage??'';field('ppa-profile-capacity').value=q.capacity??'';field('ppa-profile-energy').value=q.energy??'';field('ppa-hours').value=q.hours?.membership??'';const retainedTou=q.hours?.touProduct?JSON.stringify([q.hours.touProduct,q.hours.touVersion]):'';const tou=field('ppa-tou') as HTMLSelectElement;if(retainedTou&&!Array.from(tou.options).some(o=>o.value===retainedTou)){const retained=new Option('Retained TOU binding',retainedTou);retained.disabled=true;tou.append(retained);}tou.value=retainedTou;coverageFrom.set(b.coverage_from);coverageTo.set(b.coverage_to);field('ppa-reason').value='';field('ppa-memo').value='';quantityControls();get('ppa-mode').textContent='Amend forward coverage';get('ppa-submit').textContent='Submit amendment';get('ppa-preview-scope').textContent='Replacement coverage only; earlier bindings retain their original payments and holdings. Coverage from is the amendment boundary. Coverage to may move later, within the delivery term entered here; an earlier end is a termination.';show('ppa-ticket',true);sync();edited=false;
  }
  function pendingView(){const c=command().command;show('ppa-pending',!!c?.uncertain);get('ppa-pending-body').textContent=c?.uncertain?evidenceText(c,{exactValues:true}):'';}
- async function send(){const holder=command(),c=holder.command;if(!c)throw Error('Review and confirm a request first.');const prior=holder.sending();pendingView();let receipt:PpaReceipt;try{receipt=durableReceipt(await options.api<Reply>(c.path,{...c.body,operationId:c.operationId}));holder.complete();pendingView();}catch(e){holder.failed((e as {code?:string}).code,prior);pendingView();throw e;}await saved(receipt,`Saved trade ${receipt.tradeId} · revision ${receipt.revision}.`);}
+ async function send(){const holder=command(),c=holder.command;if(!c)throw Error('Review and confirm a request first.');const prior=holder.sending();pendingView();let receipt:PpaReceipt;try{receipt=durableReceipt(await options.api<Reply>(c.path,{...c.body,operationId:c.operationId}),c.body);holder.complete();pendingView();}catch(e){holder.failed((e as {code?:string}).code,prior);pendingView();throw e;}await saved(receipt,`Saved trade ${receipt.tradeId} · revision ${receipt.revision}.`);}
  // A saved trade leaves this page's catalog at a cutoff before it, so the page is stale until it reads the catalog again. When the Blotter
  // takes the trade over it shows it at once, and this page reads nothing the Blotter would hide; otherwise the page inspects it (D512).
  async function saved(receipt:PpaReceipt,note:string){show('ppa-ticket',false);show('ppa-termination',false);get('ppa-directory-note').textContent=note;stale=!cutoffChosen;if(await options.onBooked?.(receipt)){changedKnowledge();get('ppa-directory-note').textContent=note;return;}if(catalog)await inspectTrade(receipt.tradeId);}
@@ -248,7 +250,7 @@ export function setupPpa(options:Options){
  function changedTermination(){generation++;command().invalidate();get<HTMLInputElement>('ppa-termination-confirm').checked=false;get('ppa-termination-review').textContent='';sync();}
  for(const id of ['ppa-termination-at','ppa-termination-reason'])field(id).addEventListener('input',changedTermination);
  get('ppa-termination-at').nextElementSibling?.addEventListener('change',changedTermination);
- get('ppa-retry').onclick=()=>act(send);get('ppa-status').onclick=()=>act(async()=>{const c=command().command;if(!c)throw Error('No retained request.');const result=await options.api<Reply&{status?:string}>('ppa/status',{operationId:c.operationId});get('ppa-pending-body').textContent=evidenceText({request:c,status:result},{exactValues:true});if(result.tradeId){const receipt=durableReceipt(result);command().complete();pendingView();await saved(receipt,`Confirmed saved trade ${receipt.tradeId} · revision ${receipt.revision}.`);}});
+ get('ppa-retry').onclick=()=>act(send);get('ppa-status').onclick=()=>act(async()=>{const c=command().command;if(!c)throw Error('No retained request.');const result=await options.api<Reply&{status?:string}>('ppa/status',{operationId:c.operationId});get('ppa-pending-body').textContent=evidenceText({request:c,status:result},{exactValues:true});if(result.tradeId){const receipt=durableReceipt(result,c.body);command().complete();pendingView();await saved(receipt,`Confirmed saved trade ${receipt.tradeId} · revision ${receipt.revision}.`);}});
  // What the page shows, as the assistant reads it: the inspected trade's revision, else the listed book's PPA trades.
  const shown=()=>({trade:detail&&!get('ppa-inspection').hidden?{tradeId:detail.tradeId,revision:detail.head.revision}:null,book:listed??null});
  refresh();return{load,reset,refresh,sync,shown,pending:()=>!!command().command?.uncertain,

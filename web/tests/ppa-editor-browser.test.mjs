@@ -171,13 +171,23 @@ test('a cutoff the person chose before a PPA is saved stays: the saved trade is 
  });
 });
 
-test('a PPA write whose reply names no revision is not a receipt: the request stays for its status check',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
- await fixture(async evaluate=>{
-  await evaluate("window.takeOver=true;window.receipt={tradeId:'trade-a',tradeReference:7,bindings:[{bindingId:'binding-a'}]}");await evaluate(terminate);
-  assert.deepEqual(await evaluate("({receipts,pending:!document.querySelector('#ppa-pending').hidden,status:!document.querySelector('#ppa-status').disabled,unconfirmed:errors.some(e=>e.includes('could not confirm'))})"),
-   {receipts:[],pending:true,status:true,unconfirmed:true});
+// A durable receipt names the trade the request names, an integer revision of at least one, and the revision's bindings, each once.
+const notReceipts={
+ 'names no revision':{tradeId:'trade-a',tradeReference:7,bindings:[{bindingId:'binding-a'}]},
+ 'names no bindings':{tradeId:'trade-a',revision:2,tradeReference:7},
+ 'names bindings that are not a list':{tradeId:'trade-a',revision:2,bindings:{bindingId:'binding-a'}},
+ 'names a binding without its identity':{tradeId:'trade-a',revision:2,bindings:[{bindingId:'binding-a'},{quantity:'1'}]},
+ 'names a binding twice':{tradeId:'trade-a',revision:2,bindings:[{bindingId:'binding-a'},{bindingId:'binding-a'}]},
+ 'names another trade than the request':{tradeId:'trade-b',revision:2,bindings:[{bindingId:'binding-a'}]},
+};
+for(const [what,reply] of Object.entries(notReceipts))
+ test(`a PPA write whose reply ${what} is not a receipt: the request stays for its status check`,{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+  await fixture(async evaluate=>{
+   await evaluate(`window.takeOver=true;window.receipt=${JSON.stringify(reply)}`);await evaluate(terminate);
+   assert.deepEqual(await evaluate("({receipts,pending:!document.querySelector('#ppa-pending').hidden,status:!document.querySelector('#ppa-status').disabled,unconfirmed:errors.some(e=>e.includes('could not confirm'))})"),
+    {receipts:[],pending:true,status:true,unconfirmed:true});
+  });
  });
-});
 
 test('without a Blotter to take it over, a saved PPA reads the catalog again and inspects the trade',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
