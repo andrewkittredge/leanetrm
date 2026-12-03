@@ -306,6 +306,16 @@ public static class FinancialSwapValuation
 
     public static CurrencyDefaultDiscounting CreateDiscounting(FinancialSwapInstrument instrument,MarketSnapshot snapshot,CurrencyDiscountCurve? currencyDefault)=>
         CreateDiscounting(instrument,instrument?.Discounting,snapshot,currencyDefault);
+    public static CurrencyDefaultDiscounting CreateDiscounting(IEnumerable<SidedInstrument> instruments,bool discounting,MarketSnapshot snapshot,CurrencyDiscountCurve? currencyDefault)
+    {
+        if(instruments is null)throw new MarketDataException("swap_context","An explicit instrument set is required.");
+        var list=instruments.ToArray();
+        if(list.Length==0||list.Any(i=>i is null))throw new MarketDataException("swap_context","An explicit instrument is required.");
+        var sides=list.SelectMany(i=>i.Sides.Select(m=>m.Side)).ToArray();
+        if(sides.GroupBy(s=>s.Id).Any(g=>g.Select(DefinitionIdentity.For).Distinct().Count()!=1||g.Select(s=>s.PricingBindingIdentity).Distinct().Count()!=1||g.Select(s=>s.RetainedSchedule?.Manifest).Distinct().Count()!=1))
+            throw new MarketDataException("side_definition","One side identity cannot resolve to conflicting economic terms, pricing bindings or retained schedules.");
+        return new(sides.DistinctBy(s=>s.Id).Select(s=>s.GenerateSchedule()),snapshot,discounting,currencyDefault);
+    }
     private static CurrencyDefaultDiscounting CreateDiscounting(SidedInstrument? instrument,bool? enabled,MarketSnapshot snapshot,CurrencyDiscountCurve? currencyDefault)
     {
         if(instrument is null||enabled is null)throw new MarketDataException("swap_context","An explicit instrument is required.");

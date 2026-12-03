@@ -23,6 +23,17 @@ for(const type of ['operating_right','rec_forward'])test(type+' opens exact reta
  if(type==='operating_right'){assert.equal(request.body.snapshotId,'selected-frame');assert.equal(request.body.bindingId,'native-binding');assert.equal(request.body.revision,2);}
  assert.equal(await evaluate("document.querySelectorAll('button,input,select').length"),0);
 }));
+test('rec_forward accepts a per-trade bindingId distinct from its shared instrumentId and refuses foreign instrumentId',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
+ await evaluate(fixture);
+ await evaluate(`(async()=>{
+  holding.instrumentType='rec_forward';holding.instrumentId='shared-rec-instrument';holding.contractId='shared-rec-instrument';holding.bindingId='trade-rec-binding';
+  detail.instrumentId='shared-rec-instrument';detail.bindingId='trade-rec-binding';
+  detail.sideGroups[0].instrumentId='shared-rec-instrument';detail.sideGroups[0].bindingId='trade-rec-binding';
+  window.opened=await read(api,context,holding);opened.view('America/Chicago').termsContent(document.querySelector('#host'));
+ })()`);
+ assert.equal(await evaluate("document.querySelectorAll('[data-instrument-side-slot]').length"),2);
+ assert.equal(await evaluate(`(async()=>{const bad=structuredClone(detail);bad.instrumentId='other-instrument';try{await read(async()=>bad,context,holding);return false;}catch{return true;}})()`),true);
+}));
 test('foreign source/target or missing composition refuses rather than retrying a current read or valuation',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(fixture);
  for(const mutation of ["candidate.retainedSource.contextId='current-cut'","candidate.retainedSource.snapshotId='other-frame'","candidate.retainedSource.knownAt='2032-01-15T19:00:00Z'","candidate.bindingId='other-binding'",'candidate.revision=3','delete candidate.sideGroups','delete candidate.retainedSource']){

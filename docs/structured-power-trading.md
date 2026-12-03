@@ -191,7 +191,17 @@ undiscounted valuation are required. Payment cannot precede delivery completion.
 
 The physical Side values the specified certificate asset; consideration values
 the agreed payment. Both carry the whole count through a single external unit
-binding. `/rec/trades` provides catalog, preview, book, status, get and valuation;
+binding. Migration `0469_rec_forward_instrument_reuse.sql` (D516) adds canonical
+economic equivalence (`economic_terms`, `economic_hash`) on
+`trading.rec_forward_instruments` and separate per-trade `binding_id` /
+`trade_facts` on `trading.rec_forward_trade_revisions`: certificate forwards
+with identical canonical economic terms (excluding trade quantity, book, trade
+date and parties) and identical retained Side memberships and schedules reuse
+one `instrument_id` across trades while each trade keeps its own `binding_id`
+and its own `trading.rec_deliveries` row for inventory fulfillment.
+`RecPortfolio` validates loaded instruments with `InstrumentIdentityMap.Retain`
+and shares unit valuation across trades in both portfolio risk and the Blotter.
+`/rec/trades` provides catalog, preview, book, status, get and valuation;
 ordinary Blotter, Side inspection and portfolio risk use the same native records.
 Booking creates an exact delivery obligation, not issued inventory. Neither a
 solar forecast nor a battery discharge creates certificate ownership.

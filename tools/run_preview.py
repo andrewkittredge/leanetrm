@@ -1787,6 +1787,10 @@ def main():
                     target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'ppa':ppa_browser_fixture}))
                     browser_process=subprocess.Popen(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--ppa'],cwd=ROOT,env=env,start_new_session=True)
                     if browser_process.wait(timeout=240):raise RuntimeError('Owned PPA browser checks failed')
+                    # Bookings given back before their values (D517), each scenario set in a browser of its own.
+                    for scenario in ('--ppa-release','--ppa-follow'):
+                        browser_process=subprocess.Popen(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),scenario],cwd=ROOT,env=env,start_new_session=True)
+                        if browser_process.wait(timeout=240):raise RuntimeError(f'Owned PPA browser checks {scenario} failed')
                     if evidence:=os.environ.get('OPENETRM_PPA_BROWSER_EVIDENCE'):
                         destination=Path(evidence).resolve();destination.mkdir(parents=True,exist_ok=True)
                         for screenshot in temporary.glob('ppa-*.png'):shutil.copy2(screenshot,destination/screenshot.name)

@@ -702,7 +702,7 @@ class CheckAllTests(unittest.TestCase):
         market = 'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj'
         runs = [c for c in commands if '--project' in c and c[c.index('--project') + 1] == market]
         self.assertEqual([c[c.index('--project') + 2:] for c in runs],
-                         [[], ['--', '--futures-options'], ['--', '--spread-options'], ['--', '--exercise-rights'],
+                         [[], ['--', '--futures-options'], ['--', '--spread-options'], ['--', '--unit-reuse'], ['--', '--exercise-rights'],
                           ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--curve-shock-defaults'], ['--', '--vol-surface-definitions'], ['--', '--vol-surface-valuation'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
                           ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'], ['--', '--execution-commissions'],
                           *[['--', flag] for flag in ('--power-flat', '--power-atc', '--power-product-averages',
@@ -832,7 +832,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertTrue(any('build' in c and 'src/OpenEtrm.Worker/OpenEtrm.Worker.csproj' in c for c in commands))
         self.assertTrue(any('tools/check_database_login_boundaries.py' in c and '--no-build' in c for c in commands))
         self.assertTrue(any('tools/check_automation.py' in c and '--dotnet' in c for c in commands))
-        self.assertIn(['node','--test','tests/browser/owned-browser.test.mjs','tests/browser/recalculations.test.mjs','tests/browser/gas-ticket.test.mjs'],commands)
+        self.assertIn(['node','--test','tests/browser/owned-browser.test.mjs','tests/browser/recalculations.test.mjs','tests/browser/gas-ticket.test.mjs','tests/browser/booking-release.test.mjs'],commands)
         self.assertTrue(any('--draft-check' in c and '--browser-check' in c for c in commands))
         self.assertTrue(any('--execution-check' in c for c in commands))
         self.assertTrue(any('--power-actual-check' in c for c in commands))
@@ -1019,6 +1019,19 @@ class CheckAllTests(unittest.TestCase):
         self.assertIn("          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}\n", impact)
         self.assertEqual(impact.count('github.token'), 1)
         self.assertNotIn('write', impact)
+
+    def test_unit_reuse_managed_and_upgrade_checks_run_in_gate(self):
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                       run=lambda command, **options: commands.append(command))
+            managed = [command for command in commands if '--unit-reuse' in command]
+            self.assertEqual(managed, [['/sdk', 'run', '--no-restore', '--project',
+                'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', '--', '--unit-reuse']]
+                if group in ('all', 'managed') else [], group)
+            upgrade = [command for command in commands if 'tools/check_unit_reuse_upgrade.py' in command]
+            self.assertEqual(upgrade, [[sys.executable, 'tools/check_unit_reuse_upgrade.py', '--pg-bin', '/pg']]
+                if group in ('all', 'database') else [], group)
 
 
 if __name__ == '__main__':

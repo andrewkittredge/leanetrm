@@ -69,7 +69,30 @@ internal sealed class SideValuationContexts
                 key.Retained is null?0:System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.Retained));
         }
     }
+    private sealed record SharedKey(Guid SideId,DefinitionIdentity Economics,DefinitionIdentity? PricingBinding,string? RetainedManifest,
+        ISideDiscounting? Provider,DateTimeOffset CalculationAt,bool IsLifecycleProjection,ValuationMeasure Measure,
+        ContractObservationPricing? ObservationPricing,OpenEtrm.MarketData.Calculation.ConnectedScenario? ObservationScenario);
+    private sealed class SharedKeys:IEqualityComparer<SharedKey>
+    {
+        public bool Equals(SharedKey? a,SharedKey? b)=>ReferenceEquals(a,b)||a is not null&&b is not null&&
+            a.SideId==b.SideId&&a.Economics==b.Economics&&a.PricingBinding==b.PricingBinding&&a.RetainedManifest==b.RetainedManifest&&
+            ReferenceEquals(a.Provider,b.Provider)&&a.CalculationAt==b.CalculationAt&&a.IsLifecycleProjection==b.IsLifecycleProjection&&
+            a.Measure==b.Measure&&ReferenceEquals(a.ObservationPricing,b.ObservationPricing)&&ReferenceEquals(a.ObservationScenario,b.ObservationScenario);
+        public int GetHashCode(SharedKey key)
+        {
+            var h=new HashCode();
+            h.Add(key.SideId);h.Add(key.Economics);h.Add(key.PricingBinding);h.Add(key.RetainedManifest,StringComparer.Ordinal);
+            h.Add(key.Provider is null?0:System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.Provider));
+            h.Add(key.CalculationAt);h.Add(key.IsLifecycleProjection);h.Add(key.Measure);
+            h.Add(key.ObservationPricing is null?0:System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.ObservationPricing));
+            h.Add(key.ObservationScenario is null?0:System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.ObservationScenario));
+            return h.ToHashCode();
+        }
+    }
+    private sealed record SharedEntry(SideValuation Value,ImmutableArray<CurveRequest> PriceDependencies,
+        ImmutableArray<VolatilityInput> VolatilityDependencies,ImmutableArray<DiscountInput> DiscountInputs,ValuationTimeDependency TimeDependency);
     private readonly Dictionary<Key,SideValuationContext> contexts=new(new Keys());
+    private readonly Dictionary<SharedKey,SharedEntry> sharedSides=new(new SharedKeys());
     internal int Calculations=>contexts.Values.Sum(c=>c.EvaluatedSides);
     internal SideValuationContext Get(ISideDiscounting? provider,UnitPricingContract declaration,IBindingValuationState? state,OperatingQuantityInputs? operating,RetainedProgramContext? retained,Func<SideValuationContext> create)
     {
@@ -77,6 +100,35 @@ internal sealed class SideValuationContexts
         if(!contexts.TryGetValue(key,out var context)){context=create();contexts.Add(key,context);}
         return context;
     }
+    internal bool TryGetShared(SideValuationContext caller,Side side,DefinitionIdentity economics,UnitPricingContract declaration,out SideValuation value)
+    {
+        var key=MakeKey(caller,side,economics);
+        if(sharedSides.TryGetValue(key,out var entry)&&
+            caller.Snapshot.HasSameInputs(entry.Value.Context.Snapshot)&&
+            caller.ScenarioId==entry.Value.Context.ScenarioId&&
+            caller.CurveNumericalPolicy==entry.Value.Context.CurveNumericalPolicy&&
+            caller.ArePermitted(entry.PriceDependencies)&&
+            entry.TimeDependency==declaration.Time&&
+            (entry.VolatilityDependencies.IsEmpty||entry.VolatilityDependencies.All(v=>declaration.Volatility.Contains(v)))&&
+            (entry.DiscountInputs.IsEmpty||entry.DiscountInputs.All(d=>declaration.DiscountInputs.Any(o=>o.Payment==d.Payment&&ReferenceEquals(o.Provider,d.Provider)&&d.SameSource(o)))))
+        {
+            value=entry.Value;
+            return true;
+        }
+        value=null!;
+        return false;
+    }
+    internal void RecordShared(SideValuationContext caller,Side side,DefinitionIdentity economics,UnitPricingContract declaration,SideValuation value)
+    {
+        var key=MakeKey(caller,side,economics);
+        var vol=side is FixedSide or FloatingSide?ImmutableArray<VolatilityInput>.Empty:declaration.Volatility;
+        var discounts=side is FixedSide or FloatingSide?ImmutableArray<DiscountInput>.Empty:declaration.DiscountInputs;
+        sharedSides.TryAdd(key,new(value,side.DependenciesAt(caller.Snapshot),vol,discounts,declaration.Time));
+    }
+    private static SharedKey MakeKey(SideValuationContext caller,Side side,DefinitionIdentity economics)=>
+        new(side.Id,economics,side.PricingBindingIdentity,side.RetainedSchedule?.Manifest,
+            caller.DiscountingOrNull,caller.UnitEvaluation.CalculationAt,caller.UnitEvaluation.IsLifecycleProjection,
+            caller.UnitEvaluation.Measure,caller.ObservationPricing,caller.ObservationScenario);
 }
 
 public sealed class UnitValuationContext
@@ -204,7 +256,8 @@ public sealed class UnitValuationContext
             var context=pricing.Context(provider,declaration.Dependencies,cancellation,Inputs).WithBindingState(state)
                 .WithUnitEvaluation(CalculationAt,IsLifecycleProjection,Measure,cancellation);
             if(retained is not null) context = context.WithRetainedPrograms(retained);
-            return operating is null?context:context.WithOperatingQuantities(operating);
+            if(operating is not null) return context.WithOperatingQuantities(operating);
+            return state is null&&retained is null&&Setup.Interval is null?context.WithSharedSides(sideContexts,declaration):context;
         });
     }
 }
@@ -373,6 +426,7 @@ public sealed class ValuationPortfolio
     public ValuationSetup Setup{get;}
     private readonly Dictionary<Guid,int> indexes;
     private readonly Dictionary<(Guid,DeliveryCoverage?,MeasureBinding?,MeasureBinding?),int> scopeIndexes;
+    private readonly Dictionary<MeasureBinding,MeasureBinding> sharedCashBindings;
     public ValuationPortfolio(ImmutableArray<Instrument> instruments,ImmutableArray<RiskPosition> positions,ValuationSetup setup)
     {
         Setup=setup??throw Error("valuation_measure","Choose an explicit valuation measure and its resolved inputs.");
@@ -454,6 +508,25 @@ public sealed class ValuationPortfolio
                 throw Error("settlement_scope","Every valuation state must belong to its exact held owner, binding, book and quantity.");
             Instruments[indexes[position.ValuationId]].ValidateValuationState(state);
         }
+        // Unpaid CashPaymentInstrument bindings with empty allocation history, nonzero holding
+        // quantity, no binding-specific discounting and identical knowledge coverage have
+        // unit outstanding = 1 and no future cash transitions, so they share one unit scope
+        // while keeping every binding's own RecordedCashValuation intact in Setup.BindingStates.
+        sharedCashBindings=[];
+        foreach(var group in Positions
+            .Where(p=>p.Coverage is null&&Instruments[indexes[p.ValuationId]] is CashPaymentInstrument&&
+                Setup.BindingStates.TryGetValue(new(p.Owner,p.BindingId),out var state)&&
+                state is RecordedCashValuation { Allocations.IsEmpty: true } cash&&
+                cash.Quantity.Amount!=default&&
+                !Setup.BindingDiscounting.ContainsKey(new(p.Owner,p.BindingId))&&
+                !Setup.PhysicalOptionValueBindings.ContainsKey(new(p.Owner,p.BindingId))&&
+                !Setup.CashOptionValueBindings.ContainsKey(new(p.Owner,p.BindingId)))
+            .GroupBy(p=>{var cash=(RecordedCashValuation)Setup.BindingStates[new(p.Owner,p.BindingId)];return (p.ValuationId,cash.SourceContextId,cash.KnownThrough);}))
+        {
+            var representative=group.Select(p=>new MeasureBinding(p.Owner,p.BindingId))
+                .OrderBy(b=>b.Owner.Kind).ThenBy(b=>b.Owner.Id).ThenBy(b=>b.BindingId).First();
+            foreach(var p in group)sharedCashBindings[new(p.Owner,p.BindingId)]=representative;
+        }
         Scopes=Positions.Select(ScopeKey).Distinct().OrderBy(s=>s.ValuationId)
             .ThenBy(s=>s.Coverage?.From).ThenBy(s=>s.Coverage?.To)
             .ThenBy(s=>s.BindingState?.Owner.Kind).ThenBy(s=>s.BindingState?.Owner.Id).ThenBy(s=>s.BindingState?.BindingId)
@@ -463,9 +536,13 @@ public sealed class ValuationPortfolio
         Books=Positions.Select((p,n)=>(p,n)).GroupBy(x=>x.p.BookId).OrderBy(g=>g.Key)
             .Select(g=>new Book(g.Key,g.Select(x=>(x.n,scopeIndexes[ScopeKey(x.p)])).ToImmutableArray(),Positions)).ToImmutableArray();
     }
-    private (Guid ValuationId,DeliveryCoverage? Coverage,MeasureBinding? BindingState,MeasureBinding? PricingBinding) ScopeKey(RiskPosition p) =>
-        (p.ValuationId,p.Coverage,Setup.BindingStates.ContainsKey(new(p.Owner,p.BindingId))?new(p.Owner,p.BindingId):null,
-            (Setup.PhysicalOptionValueBindings.ContainsKey(new(p.Owner,p.BindingId))||Setup.CashOptionValueBindings.ContainsKey(new(p.Owner,p.BindingId)))?new(p.Owner,p.BindingId):null);
+    private (Guid ValuationId,DeliveryCoverage? Coverage,MeasureBinding? BindingState,MeasureBinding? PricingBinding) ScopeKey(RiskPosition p)
+    {
+        var binding=new MeasureBinding(p.Owner,p.BindingId);
+        MeasureBinding? stateKey=Setup.BindingStates.ContainsKey(binding)?sharedCashBindings.GetValueOrDefault(binding,binding):null;
+        MeasureBinding? pricingKey=(Setup.PhysicalOptionValueBindings.ContainsKey(binding)||Setup.CashOptionValueBindings.ContainsKey(binding))?binding:null;
+        return (p.ValuationId,p.Coverage,stateKey,pricingKey);
+    }
     // The index of a holding's unit valuation in Scopes and in this portfolio's declarations.
     internal int ScopeIndex(RiskPosition position)=>scopeIndexes[ScopeKey(position)];
     public ImmutableArray<BookRiskFactors> RiskFactors(CurveModel model,MarketSnapshot snapshot,CancellationToken cancellation=default)

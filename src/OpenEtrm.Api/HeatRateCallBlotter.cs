@@ -18,11 +18,14 @@ internal static class HeatRateCallBlotter
         public int Positions=>positions.Length;
         public async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct)
         {
+            if(positions.IsEmpty)yield break;
+            var values=await HeatRateCallPortfolio.Values(connection,database,frame,positions,ct);
             foreach(var position in positions)
             {
                 var row=position.Holding();
-                try{row["presentValue"]=(await HeatRateCallPortfolio.Value(connection,database,frame,position,ct)).ToExactString();}
-                catch(MarketDataException error)when(HeatRateCallPortfolio.Unpriced(error)){row["unavailableReason"]=error.Code;}
+                var (value,reason)=values[(position.Trade,position.Binding)];
+                if(value is not null)row["presentValue"]=value.ToExactString();
+                else row["unavailableReason"]=reason;
                 yield return [row];
             }
         }
