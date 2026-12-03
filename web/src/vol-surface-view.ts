@@ -22,13 +22,13 @@ type Right='call'|'put';
 /** One figure of a series' analytics, or the code of why there is none. */
 export type Measure={value:string|null;missing:string|null};
 /** A series' value and sensitivities per unit of quote, as its fit stored them. */
-export type SeriesAnalytics={value:string;priceBump:string|null;delta:Measure;gamma:Measure;vega:Measure;theta:Measure};
+export type SeriesAnalytics={value:string;priceBump:string|null;delta:Measure;gamma:Measure;vega:Measure;relativeVega?:Measure|null;theta:Measure};
 export type SurfaceSeries={series:{code:string;right:Right;strike:string;expiryAt:string;underlyingCode:string;settlement:string|null;outcome:string;marketVolatility:string|null};
  logMoneyness:string|null;fitted:string|null;richCheap:string|null;fitPoint:boolean;inTheMoney:boolean|null;analytics:SeriesAnalytics|null;axisValue:string|null};
 export type AxisPoint={id:string;value:string;label:string};
 export type AxisPolicy={id:string;label:string;unit:string;preset:{name:string;points:AxisPoint[]};reversed:boolean};
 export type SurfaceDefinitionRef={id:string;version:number;code:string;name:string};
-export type SurfaceShockDefaultRef={revisionId:string;revision:number;basis:'absolute';amount:string;effectiveAt?:string|null};
+export type SurfaceShockDefaultRef={revisionId:string;revision:number;basis:'absolute'|'relative';amount:string;effectiveAt?:string|null};
 export type AxisOffer={definitionRevisionId:string;snapshotId:string;model:string;initialAxis:string;axes:AxisPolicy[];requiresRefit:boolean;canFit:boolean;sensitivities:SensitivityOffer;job:Job|null;
  legacy?:boolean;surfaceDefinition?:SurfaceDefinitionRef|null;shockDefault?:SurfaceShockDefaultRef|null;definitions?:VolSurfaceDefinitionVersion[];selectedDefinition?:VolSurfaceDefinitionVersion|null};
 export type AxisNode={pointId:string;axisValue:string;label:string;logMoneyness:string|null;strike:string|null;fitted:string|null;covered:boolean;reason:{code:string;message:string}|null};
@@ -37,7 +37,7 @@ export type SurfaceProjection={numericalPolicy:string;normalImplementation:strin
 export type SurfaceExpiry={expiryAt:string;underlyingCode:string;futures:string|null;status:string;parameters:{a:string;b:string;c:string}|null;points:number;
  rmsResidual:string|null;maxAbsResidual:string|null;grid:{strike:string;logMoneyness:string;fitted:string}[];atTheMoneyStrike:string|null;daysToExpiry:string|null;yearFraction:string|null;timeLabel:string|null;nodes:AxisNode[]};
 /** The sensitivity selection a surface's analytics were computed under, with the clock and instant of its one day. */
-export type SurfaceSensitivities={policy:string;ticks:number;priceSteps:number|null;volatilityBump:string;clockSource:string|null;clockZone:string|null;dayTo:string|null};
+export type SurfaceSensitivities={policy:string;ticks:number;priceSteps:number|null;volatilityBump:string;volatilityBumpBasis?:'absolute'|'relative'|null;clockSource:string|null;clockZone:string|null;dayTo:string|null};
 export type VolSurfaceResult={modelId:string;strikeAxis:string[];expiries:SurfaceExpiry[];series:SurfaceSeries[];sensitivities:SurfaceSensitivities|null;projection:SurfaceProjection;
  surfaceDefinition?:SurfaceDefinitionRef|null;shockDefault?:SurfaceShockDefaultRef|null};
 type Job={id:string;state:string;errorCode:string|null};
@@ -684,7 +684,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
    status.append(el('span','vol-dot'),`Multiple surfaces calibrated at ${hereName(true)} · choose a published surface definition`);
   }else if(read.state==='fitted'&&revision){
    const defInfo=read.surfaceDefinition?` · ${referenceName(read.surfaceDefinition.name,read.surfaceDefinition.code)} v${read.surfaceDefinition.version}`:'';
-   const shockInfo=read.shockDefault?` · Default shock ${volShockDefaultText({basis:'absolute',amount:read.shockDefault.amount})} (rev ${read.shockDefault.revision})`:'';
+   const shockInfo=read.shockDefault?` · Default shock ${volShockDefaultText({basis:read.shockDefault.basis,amount:read.shockDefault.amount})} (rev ${read.shockDefault.revision})`:'';
    status.append(el('span','vol-dot vol-dot-here'),`Calibrated at ${hereName(true)} · known from ${instant(revision.knownFrom)}${defInfo}${shockInfo}`);
    if(read.legacy)status.append(' ',el('span','vol-chip vol-chip-warn','Legacy surface (pre-definition) · select a published definition to calibrate'));
    if(read.selectedDefinition?.activeShockDefault&&read.shockDefault&&read.selectedDefinition.activeShockDefault.revision>read.shockDefault.revision)
@@ -807,6 +807,10 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   row('Market',s.series.marketVolatility===null?'—':`${points(s.series.marketVolatility)} vol pts`);
   row('Fitted',s.fitted===null?'—':`${points(s.fitted)} vol pts`);
   row('Rich / cheap',s.richCheap===null?'—':`${points(s.richCheap,true)} vol pts`);
+  if(s.analytics){
+   row('Vega (per vol pt)',s.analytics.vega.value??'—');
+   if(s.analytics.relativeVega)row('Relative vega (per 1% vol)',s.analytics.relativeVega.value??'—');
+  }
   // The series' row in its expiry's chain, on Options.
   const chain=button('secondary','Open chain','vol-open-chain');chain.onclick=()=>o.chain(product,s.series.expiryAt,s.series.code,requireDefinition());
   readout.append(list,chain);

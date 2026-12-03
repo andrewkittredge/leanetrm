@@ -463,26 +463,34 @@ statement reconciliation and financial-accounting work for each.
   events never write actual settlements or payments; event-aware parametric risk
   remains open. See [economic horizon risk](docs/lifecycle-delivery.md#economic-horizon)
   and [projection contracts](docs/lifecycle-projection.md).
-- **Volatility fitting, surface definitions, product bindings and option analytics:**
+- **Volatility fitting, surface definitions, product bindings, shocks and option analytics:**
   calibrate each listed series to its settlement; fit a quadratic log-moneyness
   smile per expiry, with fit residuals, term structure, rich/cheap heat maps and
   linked 3D views. Background fit jobs retain inputs, revisions and per-series
-  delta/gamma/vega/theta. In pending PR #441 (`vol-surface-definitions`,
-  [D513](docs/decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
-  Increment 1 of
+  delta/gamma/vega/relative-vega/theta. Under
+  [D513](docs/decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks)
+  and
+  [D514](docs/decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation)
+  (merged on `master`, Increments 1 and 2 of
   [D512](docs/decisions.md#d512--volatility-surfaces-as-priced-market-objects)),
   **Reference Data → Curves → Surface definitions** governs versioned surface
-  definitions and dated `absolute` default volatility shocks in `market_data`
-  without requiring `ReadTrades`, and D408 option analytics consume each
-  definition's pinned active default shock. Also on pending PR #441 (`vol-surface-definitions`,
-  [D514](docs/decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
-  Increment 2, merged from PR #448), **Product bindings** govern
-  certified per-product surface bindings (`SealMarketDefinitions` /
-  `ReadMarketData`, zero `ReadTrades`) and portfolio Risk offers explicit opt-in
-  surface-backed option valuation (`vol_surface_bound_v1` / `surface-bound-v1`)
-  with pinned worker replay and bit-for-bit parity against default
-  `option_implied_volatility_held_v1`. The option strategy view combines legs on
-  one expiry/underlying and accepts an explicit volatility shift. See
+  definitions, dated default volatility shocks and certified per-product surface
+  bindings in `market_data` without requiring `ReadTrades`, D408 option analytics
+  consume each definition's pinned active default shock, and portfolio Risk offers
+  explicit opt-in surface-backed option valuation (`vol_surface_bound_v1` /
+  `surface-bound-v1`) with pinned worker replay and bit-for-bit parity against
+  default `option_implied_volatility_held_v1`. On the local branch
+  `vol-surface-portfolio-vega`
+  ([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+  Increment 4, not yet merged or deployed), surface definitions also support
+  dated `relative` default shocks `(0, 0.5)` alongside `absolute`, D408 option
+  fits/positions/strategies compute both `vega` and `relativeVega` from one
+  parallel surface axis without doubling tree solves, and opt-in
+  `vol_surface_bound_v1` portfolio Risk admits parallel `absolute` (`vega`,
+  `CCY / vol pt`) and `relative` (`relativeVega`, `CCY / 1% vol`) surface shocks
+  and sequential additive/multiplicative volatility stress layers with
+  volatility-layered `PriceSteps` refresh. The option strategy view combines legs
+  on one expiry/underlying and accepts an explicit volatility shift. See
   [volatility surfaces](docs/vol-surfaces.md) and
   [listed options](docs/futures-options.md).
 - **Correlation and stochastic risk modeling:** aligned historical factors feed
@@ -656,16 +664,18 @@ contracts and independent examples; see [NGL coverage](docs/parcel-cargo-account
 are implemented, but FX translation, cross-currency commodity settlement and
 quanto/compo products are not. A CAD-linked index payable in USD needs explicit
 FX terms; a currency label alone selects no payoff. Governed volatility surface
-definitions and dated absolute default shocks driving D408 option analytics are
-pending in PR #441 (`vol-surface-definitions`,
-[D513](docs/decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+definitions, dated default shocks driving D408 option analytics
+([D513](docs/decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks))
 and certified per-product surface bindings with explicit opt-in surface-backed
-option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) are implemented
-on pending PR #441 (`vol-surface-definitions`, merged from PR #448,
-[D514](docs/decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch));
-surface-owned portfolio volatility shocks, scheduled close-triggered fitting,
-skew/smile dynamics and separate volatility, correlation and rate effects in P&L
-explain remain planned increments in
+option valuation (`vol_surface_bound_v1` / `surface-bound-v1`,
+[D514](docs/decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
+are merged on `master`; parallel `absolute`/`relative` surface volatility shocks,
+`relative` defaults and dual `vega`/`relativeVega` analytics are implemented
+locally on branch `vol-surface-portfolio-vega`
+([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+not yet merged or deployed). Scheduled close-triggered fitting, sticky-moneyness
+skew/smile dynamics, model-parameter/per-slice vegas and separate volatility,
+correlation and rate effects in P&L explain remain planned increments in
 [D512](docs/decisions.md#d512--volatility-surfaces-as-priced-market-objects).
 See [currency scope](docs/currency-and-price-units.md),
 [volatility surfaces](docs/vol-surfaces.md) and

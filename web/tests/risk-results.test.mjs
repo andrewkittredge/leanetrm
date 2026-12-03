@@ -148,3 +148,28 @@ test('unassessed cash-out days mark the report as an incomplete subtotal once ac
  assert.equal(shown.state,'incomplete');assert.equal(shown.unassessedDays,2);
  assert.throws(()=>reportPresentation(run([reports[0],{...reports[1],unassessedDays:3}]),'delta'),/coverage/);
 });
+
+test('volatility surface shocks stay strictly separated from curve factors and separate absolute vega from relative vega',()=>{
+ const absVal={base:'1000',up:'1050',down:'950',upPnl:'50',downPnl:'-50',vega:'50',display:{base:'1000',up:'1050',down:'950',upPnl:'50',downPnl:'-50',vega:'50'},currency:'USD',currencyReference:{revision:'r1',code:'usd'},vegaUnit:'USD / vol pt'};
+ const relVal={base:'1000',up:'1090',down:'910',upPnl:'90',downPnl:'-90',relativeVega:'18',display:{base:'1000',up:'1090',down:'910',upPnl:'90',downPnl:'-90',relativeVega:'18'},currency:'USD',currencyReference:{revision:'r1',code:'usd'},relativeVegaUnit:'USD / 1% vol'};
+ const vf=(id,basis,measure,bump,values)=>({id,label:'Synthetic Gas Option (on)',target:{definitionRevisionId:'d1',product:{referenceCatalogId:'c1',referenceRevisionId:'r1',code:'on'}},
+  surfaceRevisionId:'s1',productCode:'on',productName:'Synthetic Gas Option',basis,measure,bump,bumpConvention:basis==='relative'?'parallel_vol_surface_relative_v1':'parallel_vol_surface_absolute_v1',
+  totals:[{bookId:'A',book:'Options book',measure:'futures_option_pv',measureLabel:'Futures option PV',values}],positions:[]});
+ const absFactor=vf('vol:on:absolute','absolute','vega','0.01',absVal);
+ const relFactor=vf('vol:on:relative','relative','relativeVega','0.05',relVal);
+ const presented=reportPresentation(run([report([],[{volatilityFactors:[absFactor,relFactor]}][0])]),'delta');
+ assert.equal(presented.state,'complete');
+ assert.equal(presented.factors.length,0);
+ assert.equal(presented.volatilityFactors.length,2);
+ assert.equal(presented.volatilityCharts.length,2,'absolute vega and relative vega never share a chart axis');
+ assert.equal(presented.volatilityCharts[0].spec.unit,'USD / vol pt');
+ assert.equal(presented.volatilityCharts[0].spec.series[0].points[0].y,'50');
+ assert.equal(presented.volatilityCharts[1].spec.unit,'USD / 1% vol');
+ assert.equal(presented.volatilityCharts[1].spec.series[0].points[0].y,'18');
+ const pnlView=reportPresentation(run([report([],{volatilityFactors:[absFactor,relFactor]})]),'delta',undefined,'upPnl');
+ assert.equal(pnlView.volatilityCharts[0].spec.unit,'USD');
+ assert.equal(pnlView.volatilityCharts[0].spec.series[0].points[0].y,'50');
+ assert.equal(pnlView.volatilityCharts[1].spec.series[0].points[0].y,'90');
+ assert.throws(()=>reportPresentation(run([report([],{volatilityFactors:[vf('bad','relative','vega','0.05',absVal)]})]),'delta'),/inconsistent volatility shock basis/i);
+ assert.throws(()=>reportPresentation(run([report([],{volatilityFactors:[absFactor,absFactor]})]),'delta'),/volatility factor more than once/i);
+});

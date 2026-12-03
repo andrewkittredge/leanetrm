@@ -47,6 +47,7 @@ public sealed partial class PortfolioRiskPreview
             JsonSerializer.Serialize(body.History.PricingPolicy,RiskJobs.Json)!=JsonSerializer.Serialize(outer.PricingPolicy,RiskJobs.Json)||
             outer.Parametric is not null||outer.Joint is not null||outer.MonteCarlo is not null||outer.Detail!="holdings"||outer.Bumps.IsDefault||!outer.Bumps.IsEmpty||
             outer.Stress.IsDefault||!outer.Stress.IsEmpty||
+            outer.VolatilityBumps is {IsDefaultOrEmpty:false}||outer.VolatilityStress is {IsDefaultOrEmpty:false}||
             !body.Factors.IsDefault&&(body.Factors.Length is <1 or >HistoricalRisk.MaximumFactors||body.Factors.Any(f=>f is null))||
             (outer.TradeIds is {} a?string.Join(',',a.Order()):null)!=(body.History.Scope.TradeIds is {} b?string.Join(',',b.Order()):null))
             throw new MarketDataException("risk_historical_scope","Historical simulation requires one complete captured holdings scope, no parent stress or FD bumps, and its own method envelope.");

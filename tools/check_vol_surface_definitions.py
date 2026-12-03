@@ -243,9 +243,10 @@ try:
     check('editor and viewer cannot publish a surface definition',
           as_user_refused('editor', f"PERFORM security.publish_vol_surface_definition('{catalog}',{jlit(pub_payload)})", 'vol_surface_definition_denied', '42501')
           and as_user_refused('viewer', f"PERFORM security.publish_vol_surface_definition('{catalog}',{jlit(pub_payload)})", 'vol_surface_definition_denied', '42501'))
-    check('publish without shock default or with invalid/relative/non-half-divisible shock default is refused',
+    check('publish without shock default or with invalid/out-of-range/non-half-divisible shock default is refused',
           as_user_refused('approver', f"PERFORM security.publish_vol_surface_definition('{catalog}',{jlit(pub_body(str(uuid4()), None))})", 'vol_surface_shock_default_required', '23514')
-          and as_user_refused('approver', f"PERFORM security.publish_vol_surface_definition('{catalog}',{jlit(pub_body(str(uuid4()), {'basis': 'relative', 'amount': '0.01'}))})", 'vol_surface_shock_default_input')
+          and as_user_refused('approver', f"PERFORM security.publish_vol_surface_definition('{catalog}',{jlit(pub_body(str(uuid4()), {'basis': 'relative', 'amount': '0.5'}))})", 'vol_surface_shock_default_input')
+          and as_user_refused('approver', f"PERFORM security.publish_vol_surface_definition('{catalog}',{jlit(pub_body(str(uuid4()), {'basis': 'trading_ticks', 'amount': '0.01'}))})", 'vol_surface_shock_default_input')
           and as_user_refused('approver', f"PERFORM security.publish_vol_surface_definition('{catalog}',{jlit(pub_body(str(uuid4()), {'basis': 'absolute', 'amount': '0'}))})", 'vol_surface_shock_default_input')
           and as_user_refused('approver', f"PERFORM security.publish_vol_surface_definition('{catalog}',{jlit(pub_body(str(uuid4()), {'basis': 'absolute', 'amount': '1'}))})", 'vol_surface_shock_default_input')
           and as_user_refused('approver', f"PERFORM security.publish_vol_surface_definition('{catalog}',{jlit(pub_body(str(uuid4()), {'basis': 'absolute', 'amount': '0.000000000000000001'}))})", 'vol_surface_shock_default_input'))

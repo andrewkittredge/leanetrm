@@ -34,14 +34,31 @@ public sealed partial class PortfolioRiskPreview
     }
 
     internal static void RequireTwoPriceSteps(PortfolioValuation.Prepared portfolio,ImmutableArray<PortfolioCurveBump> bumps,
-        ImmutableArray<PortfolioCurveShift> stress,CancellationToken ct)=>RequireTwoPriceSteps(DeclaredSteps(portfolio,bumps,stress,ct));
+        ImmutableArray<PortfolioCurveShift> stress,CancellationToken ct)=>RequireTwoPriceSteps(portfolio,bumps,stress,[],ct);
+
+    internal static void RequireTwoPriceSteps(PortfolioValuation.Prepared portfolio,ImmutableArray<PortfolioCurveBump> bumps,
+        ImmutableArray<PortfolioCurveShift> stress,ImmutableArray<PortfolioVolSurfaceShift> volStress,CancellationToken ct)=>
+        RequireTwoPriceSteps(DeclaredSteps(portfolio,bumps,stress,volStress,ct));
 
     // Each bump with the price steps that held valuations declare for the quoted prices it moves. A step is declared at
-    // the unstressed price; where nested stresses move that price the step is taken at the stressed one.
+    // the unstressed price; where nested volatility or curve stresses move that lattice, volatility layers re-resolve the
+    // step first and price stresses scale it to the stressed futures price.
     private static IEnumerable<(string Target,ExactDecimal Size,ImmutableArray<DeclaredStep> Declared)> DeclaredSteps(PortfolioValuation.Prepared portfolio,
-        ImmutableArray<PortfolioCurveBump> bumps,ImmutableArray<PortfolioCurveShift> stress,CancellationToken ct)
+        ImmutableArray<PortfolioCurveBump> bumps,ImmutableArray<PortfolioCurveShift> stress,ImmutableArray<PortfolioVolSurfaceShift> volStress,CancellationToken ct)
     {
-        var steps=PortfolioValuation.LargestPriceSteps(portfolio.Markets.SelectMany(market=>market.Connected.DeclaredPriceSteps));
+        IEnumerable<KeyValuePair<InputKey,ExactDecimal>> MarketSteps(PortfolioValuation.MarketPartition market)
+        {
+            var connected=market.Connected;
+            if(!volStress.IsDefaultOrEmpty)
+            {
+                var declared=connected.UnitContracts.SelectMany(c=>c.Volatility).Where(v=>v.SurfaceId is not null).Select(v=>v.SurfaceId!.Value).ToHashSet();
+                foreach(var shift in volStress)
+                    if(shift.Target.DefinitionRevisionId==market.Snapshot.Definitions.RevisionId&&declared.Contains(shift.Target.SurfaceRevisionId))
+                        connected=RiskEngine.WithLayer(connected,[],null,[shift.ToShift()],ct);
+            }
+            return connected.DeclaredPriceSteps;
+        }
+        var steps=PortfolioValuation.LargestPriceSteps(portfolio.Markets.SelectMany(MarketSteps));
         if(steps.Count==0)yield break;
         var factors=portfolio.Factors.Where(factor=>steps.ContainsKey(factor.Input)).ToDictionary(factor=>factor.Input);
         IEnumerable<InputKey> Stepped(PortfolioRiskAxis axis)

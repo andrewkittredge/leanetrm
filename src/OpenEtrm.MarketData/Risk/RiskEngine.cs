@@ -89,10 +89,7 @@ public sealed class PricingInputs
     {
         var declared=contract.Volatility.SingleOrDefault(v=>v.Id==input)??
             throw new MarketDataException("risk_dependency","A volatility read requires its exact declared calibration input.");
-        SignedRatio.TryParse(market.VolatilityOffset(input).ToString(),out var offset);
-        var result=declared.Ratio+offset;
-        if(result.Numerator.Sign<0)throw new MarketDataException("scenario_volatility","A shifted volatility cannot be negative.");
-        return result;
+        return market.Volatility(declared);
     }
     public ImmutableArray<SidePaymentFactor> Discounts(ImmutableArray<SidePaymentKey> payments)
     {
