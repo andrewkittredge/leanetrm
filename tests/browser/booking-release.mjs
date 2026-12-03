@@ -4,18 +4,25 @@ import {openPpaBookings,startNewTrade} from './new-trade.mjs';
 import {ppaCaptureScript,ppaTicket} from './ppa-ticket.mjs';
 
 // Holds (__holdWorkspace, one read each time it is set) or fails once (__failWorkspace) the next valued Blotter read, a held one as it
-// is released, fails once the next booked-facts read (__failFacts), and records each request path and long task. Held reads are released oldest first (__releaseWorkspace) and counted
-// once their replies are in (__heldSettled). With __factsPage set, each page of booked facts holds at most that many rows, as a smaller page would.
+// is answered, fails once the next booked-facts read (__failFacts), and records each request path and long task. Held reads are
+// released oldest first (__releaseWorkspace), which resolves once the released reply is in. With __factsPage set, each page of booked
+// facts holds at most that many rows, as a smaller page would.
 export const releaseProbeScript=`(()=>{if(window.__releaseProbe)return;window.__releaseProbe=true;window.__releaseRequests=[];window.__longTasks=[];
- const held=[];window.__heldSettled=0;
+ const held=[];
  const failure=()=>{if(!window.__failWorkspace)return null;window.__failWorkspace=false;
   return new Response(JSON.stringify({code:'synthetic_valuation_unavailable',message:'Synthetic valuation unavailable'}),{status:422,headers:{'Content-Type':'application/json'}});};
  window.fetch=window.__workspaceProbe(window.fetch,async(path,init,send)=>{
   const route=String(path).replace(/^.*?\\/api\\//,'');window.__releaseRequests.push(route);
   if(route==='trading/workspace'&&window.__holdWorkspace){
-   window.__holdWorkspace=false;await new Promise(resolve=>{held.push(resolve);window.__releaseWorkspace=()=>{held.shift()();if(!held.length)window.__releaseWorkspace=undefined;};});
+   window.__holdWorkspace=false;let release;const turn=new Promise(resolve=>{release=resolve;});
+   // A reply the server has sent for an asynchronous read the page gives up arrives at once: the page waits for it before reading
+   // further on that stream. A fetched reply has no such wait and stays held.
+   if(window.__asyncReadReply(init)){if(init.signal?.aborted)release();else init.signal?.addEventListener('abort',release,{once:true});}
    // Answered even when the page has given the read up, as a reply already on its way would be.
-   try{return failure()??await send(path,{...init,signal:undefined});}finally{window.__heldSettled++;}
+   const answer=turn.then(()=>failure()??send(path,{...init,signal:undefined}));
+   held.push({release,answer});
+   window.__releaseWorkspace=()=>{const next=held.shift();if(!held.length)window.__releaseWorkspace=undefined;next.release();return next.answer.then(()=>undefined,()=>undefined);};
+   return answer;
   }
   const failed=route==='trading/workspace'?failure():null;if(failed)return failed;
   if(route==='trading/positions'&&window.__failFacts){window.__failFacts=false;
@@ -98,7 +105,7 @@ export async function bookingSession(a){
   return evaluate('window.ppaSavedTrade');
  }
  async function settle(){await wait("typeof window.__releaseWorkspace==='function'",60000);
-  const before=await evaluate('window.__heldSettled');await evaluate('window.__releaseWorkspace()');await wait(`window.__heldSettled>${before}`);
+  await evaluate('window.__releaseWorkspace()');
   await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');}
  // Requests of a route since the last booking was submitted.
  const since=route=>`window.__releaseRequests.slice(window.__submittedAt).filter(r=>r===${JSON.stringify(route)}).length`;
