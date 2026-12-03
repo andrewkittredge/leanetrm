@@ -1005,7 +1005,20 @@ class CheckAllTests(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, impact == verification == 'success')
         publish = workflow.split('  publish:\n', 1)[1]
         self.assertIn('    needs: [impact, checks]\n', publish)
-        self.assertIn("needs.impact.outputs.full == 'true'", publish)
+        # Publication follows the selection's own admission: the complete gate, or
+        # a documentation push whose runtime inputs an earlier complete gate verified.
+        self.assertIn("needs.impact.outputs.publish == 'true'", publish)
+        self.assertNotIn('needs.impact.outputs.full', publish)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/master'", publish)
+
+    def test_impact_selection_reads_runs_only_and_passes_its_token_only_on_a_master_push(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        impact = workflow.split('  impact:\n', 1)[1].split('  verification:\n', 1)[0]
+        self.assertIn('    permissions:\n      contents: read\n      actions: read\n', impact)
+        self.assertIn('      publish: ${{ steps.plan.outputs.publish }}\n', impact)
+        self.assertIn("          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}\n", impact)
+        self.assertEqual(impact.count('github.token'), 1)
+        self.assertNotIn('write', impact)
 
     def test_unit_reuse_managed_and_upgrade_checks_run_in_gate(self):
         for group in ('all', *ALL_GROUPS):

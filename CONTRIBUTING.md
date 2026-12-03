@@ -79,6 +79,11 @@ license; signing the core agreement does not change those terms.
 
 ## Development
 
+LeanETRM is built to be maintained primarily by AI, with human customization and
+cleanup welcome. Keep contracts explicit and pair changes with thorough behavior
+tests using independently derived expectations—the specification and verification
+suite are what make future refactoring and model-driven rewrites safe.
+
 Read the [project instructions](AGENTS.md), [architecture](docs/architecture.md)
 and [delivery plan](docs/plan.md). Start new behavior and bug fixes with a
 meaningful failing behavior check, and run the relevant
