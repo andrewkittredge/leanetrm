@@ -78,7 +78,7 @@ explicit. Planned delivery areas include:
   (P46): effective-dated settlement terms per agreement, monthly statements over
   existing native documents, numbered invoices/net statements, statement of account,
   cash application and received-invoice matching. Gas is the first consumer.
-  Phase A (D515, pending on its branch) adds [settlement terms and the gas statement
+  Phase A (D515, merged) adds [settlement terms and the gas statement
   read](settlement-statements.md) with a Settlements → Statements page and a terms
   editor; documents follow.
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
@@ -3625,7 +3625,7 @@ selecting a row opens its lineage, applications, evidence and owning operation.
 The read needs P46's `ReadSettlementStatements` with the reader permissions its
 roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
 `ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. P46 Phase A
-(D515, pending on its branch) adds that permission and the `settlement_officer`
+(D515, merged) adds that permission and the `settlement_officer`
 role, and its screens add the Settlements group with its Statements page. S1 adds
 its read to that group. Authority is workspace-wide.
 
