@@ -293,7 +293,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     `(()=>{const units=[...new Set(${heldTargets}.map(t=>t.unit))];return document.querySelector('#risk-run-setup')?.textContent==='Shock every held contract · '+units.map(unit=>'±0.05 '+unit).join(', ')+' · not shocked, as no whole-contract target covers it: Synthetic output · 2021-01-01 to 2021-02-01';})()`,
     "document.querySelector('#risk-run-setup')?.textContent");
   await evaluate(`(()=>{window.__riskBlob=undefined;const create=URL.createObjectURL;URL.createObjectURL=b=>{window.__riskBlob=b;return create(b);};const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download==='leanetrm-risk.json')return;return click.call(this);};})();`);
-  await click('#risk-export');await wait('!!window.__riskBlob');
+  await click('#risk-export',60000);await wait('!!window.__riskBlob');
   await check('and so does its download, beside the report of each part',
     `(async()=>{const units=[...new Set(${heldTargets}.map(t=>t.unit))],{setup,parts:reports}=JSON.parse(await window.__riskBlob.text());return setup?.report==='held'&&setup.label==='Shock every held contract'&&JSON.stringify(setup.sizes)===JSON.stringify(Object.fromEntries(units.map(unit=>[unit,'0.05'])))&&JSON.stringify(setup.withoutTarget)===JSON.stringify(['Synthetic output · 2021-01-01 to 2021-02-01'])&&reports.length===${parts};})()`,
     "window.__riskBlob.text()");

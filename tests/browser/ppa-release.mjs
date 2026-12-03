@@ -1,6 +1,6 @@
 import {bookingSession,checkSwapped,headerCutoff,noPendingDetails} from './booking-release.mjs';
 
-// A booking gives the page back before its values (D516). Its pending state belongs to the read that follows it: a second booking's read
+// A booking gives the page back before its values (D517). Its pending state belongs to the read that follows it: a second booking's read
 // replaces it, and any other read of the Blotter, a Refresh or an Apply, succeeding or failing, leaves nothing drawn from booked facts.
 export async function run(a){
  const {evaluate,wait,check,idle}=a;

@@ -15,7 +15,7 @@ public sealed partial class RecForwardStore
   if(frame.ContextId is null||trade==Guid.Empty||revision<=0)throw Invalid();
   var positions=await RecPositions.Read(c,database.Manifest,[],[],ct,trade:trade);
   if(positions.Length!=1||int.Parse(positions[0].Head.Text("revision"),CultureInfo.InvariantCulture)!=revision)throw TradePositionSelection.Unavailable();
-  var p=positions[0];var programs=await new RetainedScheduleStore(database).LoadPrograms(c,p.Binding,frame.ContextId,frame.At,ct);
+  var p=positions[0];var programs=await new RetainedScheduleStore(database).LoadPrograms(c,p.InstrumentId,frame.ContextId,frame.At,ct);
   var members=p.Head.GetProperty("members").EnumerateArray().ToArray();
   if(programs.Length!=2||members.Length!=2)throw Invalid();
   var sides=programs.OrderBy(s=>s.Slot).Select(s=>{
@@ -23,7 +23,7 @@ public sealed partial class RecForwardStore
    if(member.Id("sideId")!=s.SideId)throw Invalid();
    return new RecForwardBookedSide(s.Slot,s.SideId,s.ScheduleId,s.Slot==0?"physical_delivery":"consideration",member.Text("coefficient"),s.Program.Document.ScheduleManifest);
   }).ToImmutableArray();
-  return new(p.Trade,revision,p.Binding,p.Book.Id("id"),TradingReference.Trade(p.Head),p.Terms(),sides){SideGroups=[RetainedInstrumentSidePresentation.Rec(p,programs)]};
+  return new(p.Trade,revision,p.InstrumentId,p.Book.Id("id"),TradingReference.Trade(p.Head),p.Terms(),sides){BindingId=p.Binding,SideGroups=[RetainedInstrumentSidePresentation.Rec(p,programs)]};
  }
  public async Task<RecForwardPreviewResult> Value(NpgsqlConnection c,InputFrame frame,Guid trade,int revision,CancellationToken ct)
  {
@@ -37,7 +37,7 @@ public sealed partial class RecForwardStore
  }
  internal async Task<StructuredPowerValuationResult> EvaluatePrograms(NpgsqlConnection c,PreviewData data,InputFrame frame,RecPosition p,CancellationToken ct,Action<int,SideViewInput>? inspect=null,int? selectedSlot=null)
  {
-  var programs=await new RetainedScheduleStore(database).LoadPrograms(c,p.Binding,frame.ContextId,frame.At,ct);
+  var programs=await new RetainedScheduleStore(database).LoadPrograms(c,p.InstrumentId,frame.ContextId,frame.At,ct);
   if(programs.Length!=2)throw Invalid();
   var context=(await new KnowledgeResolver(Catalog).Read(c,frame.ContextId!.Value,ct)).Context;
   var snapshot=MarketSnapshotBinding.Bind(data.Snapshot(frame),frame.ContextId.Value,SchedulePreview.ParseAt(context.KnownAt));

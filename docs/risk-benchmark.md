@@ -94,9 +94,50 @@ holding objects into the book valuation projection. Adding phase medians is not
 an end-to-end latency measurement.
 
 The core report exposes actual unit calls, reused unit/scenario values, repeated
-instrument references and quantity applications. Detailed reports intentionally
-retain holding rows and their arithmetic; book-only mode avoids that matrix.
-Exact quantities/cash remain unrounded until the selected output boundary.
-Cancellation and independent adversarial review cover the common valuation path.
-These results do not qualify options, rate/volatility shocks, futures variation
-margin, settlement PV or production capacity.
+instrument references, unique Side calculations and quantity applications. Detailed
+reports intentionally retain holding rows and their arithmetic; book-only mode
+avoids that matrix. Exact quantities/cash remain unrounded until the selected
+output boundary. Cancellation and independent adversarial review cover the common
+valuation path.
+
+## Unit-instrument and cross-instrument Side reuse workloads (D516, local)
+
+Observation on 2026-12-02 on branch `d516/unit-instrument-reuse`: .NET 10.0.13
+(SDK 10.0.402), Ubuntu 24.04.5 LTS, X64, 2 logical processors, Release,
+sequential single-threaded calculation on an isolated container host. One
+warm-up precedes five samples; each run starts with empty valuation caches.
+All workloads hold **50,000 bindings** across 4 books.
+
+| Workload | Unique unit instruments | Factors / scenarios | Median | Allocations | Unit valuations | Unique Side calls | Quantity applications |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Multi-strike shared-floating swaps, book totals | 504 (24 shared `FloatingSide`s) | 24 / 49 | 1,439.58 ms | 849.60 MiB | 1,512 | 1,584 (vs 3,024 without Side sharing) | 6,048 |
+| Repeated heat-rate call strips (20 exercise days), book totals | 4 | 2 / 5 | 288.76 ms | 122.45 MiB | 20 (vs 250,000 without instrument reuse) | 20 | 80 |
+
+- **Multi-strike shared-floating swaps (`multi_strike_shared_floating_swaps`):**
+  24 monthly Henry Hub `FloatingSide`s paired with 21 distinct fixed strikes per
+  month (`2.00` to `3.00` in `0.05` steps) = 504 unique `FinancialSwapInstrument`s
+  across 4 books (2,016 book/instrument groups). Plan preparation median is
+  `186.16 ms` (`60.73 MiB`). Of 24,696 unit/scenario candidates, 1,512 execute
+  and 23,184 reuse unaffected base values. Cross-instrument immutable `Side`
+  sharing (D516) reduces total `Side` evaluations from **3,024** to **1,584**
+  and cuts `FloatingSide` evaluations from **1,512** to **72** (a **21×**
+  reduction). Validated outside timing against an independent closed-form Henry
+  Hub minus strike book PV and delta oracle.
+- **Repeated heat-rate call strips (`heat_rate_call_repeated_strips`):**
+  4 unique 20-day daily Kirk spread-call strips (distinct heat rates and strikes,
+  explicitly discounted at `0.99`) held across 50,000 signed trades in 4 books
+  (16 book/instrument groups), shocked on power and fuel curves (2 factors, 5
+  scenarios) under `exact_rational_portfolio_repricing_v1`. Plan preparation
+  median is `201.94 ms` (`59.24 MiB`). Unit instrument reuse reduces Kirk strip
+  valuations from **250,000** to **20** (49,996 repeated instrument references).
+  Validated outside timing against an independent 20-day Kirk spread-call book
+  oracle for base, power up/down and fuel up/down shocks.
+- Same-host reference measurements for the earlier workloads on this 2-processor
+  X64 container (`2026-12-02`, Release): repeated `2,241.85 ms` (`609.31 MiB`),
+  shared fan-out `4,468.55 ms` (`1,191.06 MiB`), distinct `4,091.45 ms`
+  (`1,048.25 MiB`), 1-month basis `470.81 ms` (`226.99 MiB`), 24-month basis
+  `10,824.64 ms` (`6,062.57 MiB`), futures `747.91 ms` (`239.33 MiB`).
+
+These managed benchmarks do not measure database throughput, authorization,
+retained-context resolution, serialization, rate/volatility shock grids,
+futures variation margin, settlement PV or production capacity.

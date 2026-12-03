@@ -15,7 +15,9 @@ export async function readRetainedSideTrade(api:Api,context:Record<string,unknow
  const result=await api<Saved>(operating?'physical/power-trades/get':'rec/trades/get',{
   context:requested,tradeId:holding.tradeId,revision,...operating?{snapshotId:context.snapshotId,bindingId:holding.bindingId}:{}});
  const source=result.retainedSource;
- if(result.tradeId!==holding.tradeId||result.instrumentId!==holding.bindingId||operating&&result.bindingId!==holding.bindingId||result.revision!==revision||
+ const expectedInstrument=operating?holding.bindingId:(holding.instrumentId??holding.contractId??holding.bindingId);
+ const responseBinding=result.bindingId??result.instrumentId;
+ if(result.tradeId!==holding.tradeId||result.instrumentId!==expectedInstrument||responseBinding!==holding.bindingId||result.revision!==revision||
   !source||source.snapshotId!==context.snapshotId||typeof source.contextId!=='string'||!source.contextId||source.contextId!==result.context?.contextId||
   source.businessDate!==result.context.effectiveOn||!sameUtcInstant(source.asOf,result.asOf)||!sameUtcInstant(source.knownAt,result.context.knownAt)||
   context.knowledgeMode==='retained'&&source.contextId!==context.contextId)

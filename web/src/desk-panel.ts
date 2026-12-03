@@ -79,7 +79,7 @@ export function bookedPosition(holdings:readonly TradeKey[],receipt:{tradeId?:st
  * The panel's position follows the read the desk has drawn. `shell` and `position` are the panel and the view it draws a position
  * with; `holdings` are the positions of the read on screen in the order of the desk's rows, and `input` what the desk drew for
  * one, or nothing when it draws no positions. `booked` is the booked position a read following a booking holds while its values are
- * read (D516), which the panel draws from its booked facts until the valued read holds it. `grid` marks the open row, brings a row
+ * read (D517), which the panel draws from its booked facts until the valued read holds it. `grid` marks the open row, brings a row
  * opened from elsewhere than the grid into view, and takes focus back to the row when the person collapses the details.
  */
 export function setupDeskPanel(o:{
@@ -133,7 +133,7 @@ export function setupDeskPanel(o:{
       if(!shown)draw(true,tab,reveal);
       return true;
     },
-    /** Opens the booked position a read following a booking holds, before its values (D516); false when the person kept edits. */
+    /** Opens the booked position a read following a booking holds, before its values (D517); false when the person kept edits. */
     async openBooked(fact:PositionFact,tab?:PositionTab):Promise<boolean>{
       const mode=positionMode(fact),shown=sameMode(o.shell.current(),mode);
       if(!await o.shell.show(mode))return false;

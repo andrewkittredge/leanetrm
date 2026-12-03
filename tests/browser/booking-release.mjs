@@ -1,4 +1,4 @@
-// What a booking that gives the page back before its values shows (D516): the probe that holds or fails the valued Blotter read the
+// What a booking that gives the page back before its values shows (D517): the probe that holds or fails the valued Blotter read the
 // booking starts, the checks of the pending state the page is given back in, and a session that books PPAs for those checks.
 import {openPpaBookings,startNewTrade} from './new-trade.mjs';
 import {ppaCaptureScript,ppaTicket} from './ppa-ticket.mjs';

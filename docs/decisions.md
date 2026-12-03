@@ -520,7 +520,7 @@ through the evidence and acceptance criteria in the plan.
 | P43 | Execute D253's booked schedules directly with dynamic inputs under one resolved context | [side-plans.md](side-plans.md): answers D253's row-node question for D258's retained schedules. Rows are retained relationally but are not individual calculation-graph nodes. The owner's 2026-10-29 amendment supersedes compilation per calculation: booking retains the complete executable schedule, and valuation directly reads its price, quantity and discount inputs under one context with explicit per-role cutoffs. Independent authorized source reads run concurrently in bounded batches; source selection and evaluated row states vary with context while the stored instructions do not. Scenarios recompute affected terms and report no per-node amount. No cross-calculation value cache. Accepted for the local implementation trial on 2026-10-28, amended 2026-10-29; direct-execution implementation and qualification remain pending |
 | P44 | Compose typed physical lifecycle and cash objects around trade bindings | Proposed implementation of D303: [ownership, capabilities, lineage, valuation and staged consumers](physical-lifecycle-design.md). Preserve existing crude/swap behavior, prove a selected gas consumer and a distinct power geometry, and extract only matching mechanisms. Proposed ledger/schedule, constraint-assessment and lifecycle types are not current APIs. Qualify native-interval conservation, measured-breach preservation, enforced-plan races and scoped idempotent notifications for the facility consumer; no universal invoice/finality/rounding/title/operating-limit rule or LNG/NGL model is selected. |
 | P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python-terminal execution is a separate in-progress workstream as of 2026-11-30; see the delivery status update above. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
-| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Phase A (settlement terms, the statement read and its screens) is implemented under D515, pending on its branch; later phases have not started |
+| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Phase A (settlement terms, the statement read and its screens) is implemented under D515 and merged (PR #455), not deployed; later phases have not started |
 | P47 | Add one cross-product read of determined obligations and recorded cash to the Settlements group | Proposed implementation of D507 beside P46: [line contract, counting rules, source inventory, phases and acceptance cases](plan.md#settlements-view-d507). It shares P46 Phase C's typed product adapters and adds the sources that design does not list: futures variation margin, listed-option premium, commissions, owned gas and net-settlement cash. External cash and its gross applications are separate measures; superseding payment revisions count once at the knowledge cutoff; each response states its coverage. It adds no table, role or document store of its own. Validate with the plan's independent examples and a stated read workload before widening beyond the first sources |
 
 ### Local proposal — structured power products
@@ -10185,8 +10185,8 @@ time, and a migration would invent all three.
 ## D507 — Settlements shows determined obligations and recorded cash from their native ledgers (requirements agreed; design proposed)
 
 Owner-directed requirements, 2026-12-02. Nothing here is implemented: no table,
-operation, page, permission or role exists for this decision. The proposed
-implementation is P47, and the [plan](plan.md#settlements-view-d507) holds its
+operation or page exists for this decision. The Settlements group, permission
+and role it will use exist through D515. The proposed implementation is P47, and the [plan](plan.md#settlements-view-d507) holds its
 contract, source inventory, delivery sequence and acceptance cases. One
 selection at the end remains the owner's.
 
@@ -10281,6 +10281,10 @@ Selected by the owner, 2026-12-02:
 - First sources of the cross-product read. Futures variation margin,
   listed-option premium and commissions from the shared recorded-cash layer,
   and financial swaps with same-trade and cross-trade net cash.
+- Place of the read. The owner deferred this choice to the maintainer on
+  2026-12-03. The cross-product read is the list of the Settlements group's
+  Cash page. P46 Phase D later adds its recording actions to that page, and
+  Accounts stays the view of one counterparty.
 
 Authority is workspace-wide today ([security](security.md)). Giving Settlements
 readers selected books only would be a separate authorization decision.
@@ -10821,7 +10825,49 @@ Rejected:
   terms. Restating earlier terms after a different revision must make them govern
   again, not return the superseded row.
 
-## D516 — A PPA booking gives the page back once it is saved
+## D516 — Economic equivalence, unit-instrument reuse and cross-instrument Side sharing
+
+Decided by the owner, 2026-12-02. Elevate unit-level instrument reuse and
+external quantity scaling (D11, D20–D21, D145–D147) to an enforced baseline
+contract alongside the bitemporal ledger, the connected dependency graph,
+immutable scenario layers / ephemeral runtime contexts and D417's `Instrument`/`Side`
+composition boundary.
+
+1. **Front-door architectural prominence:** `README.md`, `docs/architecture.md`
+   and `docs/instrument-contracts.md` present the four founding pillars together
+   and define explicit product reuse classes and mandatory acceptance gates for
+   scalable products.
+2. **Additive canonical deduplication (no database reset):** Standardized listed
+   and cash contracts keep deterministic SHA-256-prefix GUIDs (`ContractIdentity`
+   / `security.*_id`). Composed scalable contracts (swaps, PPAs, heat-rate call
+   options and REC forwards) reuse `instrument_id` atomically on booking by
+   economic candidate key or `sha256` digest plus exact canonical equality, with
+   separate per-trade `binding_id`s so repeated trades across books never
+   collide or rewrite existing `instrument_id` rows. Booked physical gas, crude
+   and LNG trades preserve their trade-owned physical delivery schedules while
+   sharing immutable economic `trading.sides` via `economic_digest`.
+3. **Cross-instrument immutable Side sharing:** Within one scenario's
+   `ValuationPortfolio.PV` run, distinct instruments sharing an immutable `Side`
+   without trade-specific binding/operating/retained state (such as OTC swaps
+   with different fixed strikes sharing one `FloatingSide`) reuse that Side's
+   `SideValuation` after verifying the calling instrument's complete declaration
+   fence, exact discount provider, calculation clock and snapshot. Unsettled
+   swaps share per-(currency, discounting) discount providers and deduplicate
+   instrument/Side hydration per authorized read.
+4. **Unpaid cash bindings:** Completely unpaid nonzero-quantity
+   `CashPaymentInstrument` bindings (including unpaid listed-option premiums)
+   with no coverage, binding-specific discounting or option pricing bindings
+   retain their per-trade `RecordedCashValuation` in `Setup.BindingStates`
+   (preserving accounting and lifecycle projections) while sharing one unit
+   scope per `(ValuationId, SourceContextId, KnownThrough)` inside
+   `ValuationPortfolio`; paid, part-paid, zero-quantity and binding-discounted
+   holdings keep isolated per-binding scopes.
+5. **Automated conformance & measurement:** Managed reflection checks, cross-book
+   booking/risk integration checks and before/after synthetic benchmarks enforce
+   the contract across supported scalable products; see
+   [unit instruments and trade bindings](instrument-contracts.md#economic-equivalence-and-unit-reuse-d516).
+
+## D517 — A PPA booking gives the page back once it is saved
 
 Selected by the owner on 2026-12-02. Supersedes D479 for a Blotter read that
 follows a PPA booking, amendment or termination made from the Blotter's panel;

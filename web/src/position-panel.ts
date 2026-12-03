@@ -166,11 +166,11 @@ export const curveNote=(listed:boolean,severalCurves=false)=>severalCurves?'This
  */
 export type PositionInput={holding:Holding;row:DeskRow;formats:HoldingFormats;color:string;risk:PositionRisk};
 /**
- * What a booked position's value is doing while the Blotter values the read that holds it (D516): being valued; read but waiting, with
+ * What a booked position's value is doing while the Blotter values the read that holds it (D517): being valued; read but waiting, with
  * why; or failed, with the reason's code. None is a value, a zero or a final reason a valued position states.
  */
 export type PendingValue={state:'valuing'}|{state:'waiting';reason:string}|{state:'failed';code:string};
-/** A booked position the panel draws before its value (D516): its booked facts, what its value is doing, and its terms read at their cutoff. */
+/** A booked position the panel draws before its value (D517): its booked facts, what its value is doing, and its terms read at their cutoff. */
 export type BookedInput={fact:PositionFact;value:PendingValue;context:string;read:()=>Promise<DetailRead>};
 
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,className?:string,text?:string){
@@ -395,7 +395,7 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
     sync();
     held=keep;refocus();
   }
-  // A booked position, before its value (D516): what its booked facts say, that it is saved, what its value is doing, and its terms.
+  // A booked position, before its value (D517): what its booked facts say, that it is saved, what its value is doing, and its terms.
   function paintBooked(){
     const at=booked!,fact=at.fact,words=instrumentWords(fact.instrumentType),keep=focused()??held;
     const kicker=el('div','side-panel-kicker');
@@ -495,7 +495,7 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
     /** Draws the same position again from a newer read of the desk. */
     update(next:PositionInput){input=next;paint();},
     /**
-     * Shows a booked position from its booked facts while its value is read (D516): on History when that is requested or was last chosen,
+     * Shows a booked position from its booked facts while its value is read (D517): on History when that is requested or was last chosen,
      * and otherwise on Terms. The same position is drawn again in place with what its value is doing now.
      */
     showBooked(next:BookedInput,requested?:PositionTab){
