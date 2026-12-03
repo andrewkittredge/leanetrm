@@ -5,7 +5,7 @@ import {bookingSession,checkSwapped,noPendingDetails} from './booking-release.mj
 export async function run(a){
  const {evaluate,wait,check,idle}=a;
  const {book,settle,notBusy}=await bookingSession(a);
- const rowOf=(id,booked)=>`[...document.querySelectorAll('#blotter-facts-preview tr${booked?'[data-booked]':''}')].some(r=>JSON.parse(r.dataset.position)[0]===${JSON.stringify(id)})`;
+ const rowOf=(id,booked)=>`[...document.querySelectorAll('#blotter-facts-preview tr[data-position]${booked?'[data-booked]':''}')].some(r=>JSON.parse(r.dataset.position)[0]===${JSON.stringify(id)})`;
  const bookedRow=id=>rowOf(id,true);
  const valued=id=>`window.ppaShared.some(h=>h.tradeId===${JSON.stringify(id)})`;
 

@@ -1,5 +1,5 @@
 import {chooseCalendars} from './side-calendars.mjs';
-import {reloadPage} from './reload-page.mjs';
+import {reloadPage,reloadPageLeaving} from './reload-page.mjs';
 import {sideSession} from './side-session.mjs';
 import {openPpaBookings} from './new-trade.mjs';
 import {ppaCaptureScript,ppaTicket} from './ppa-ticket.mjs';
@@ -116,7 +116,9 @@ export async function run({command,evaluate,listen,wait,click,set,persona,check,
  await check('virtual draft exposes server price provenance before booking',`!document.querySelector('#ppa-preview-detail').hidden&&document.querySelector('.ppa-schedule-evidence').textContent.includes('priceComponents')&&${text('ppa-preview-rows')}.includes('MWh')`,text('ppa-error'));await set('#ppa-reason','Synthetic browser virtual booking');await click('#ppa-confirm');
  // Lose only the first successful reply. The operation has committed; its retry must retain identity.
  await evaluate("window.ppaOriginalFetch=window.fetch;window.ppaWrites=[];window.fetch=async(...args)=>{const path=String(args[0]);if(path.endsWith('/ppa/book')){window.ppaWrites.push(JSON.parse(args[1].body));const response=await window.ppaOriginalFetch(...args);if(window.ppaWrites.length===1&&response.ok)throw Error('Synthetic lost reply');return response;}return window.ppaOriginalFetch(...args);}");
- await click('#ppa-submit',60000);await check('uncertain booking keeps the original immutable request',"!document.querySelector('#ppa-pending').hidden&&document.querySelector('#ppa-submit').disabled&&window.ppaWrites.length===1");const sent=await evaluate('window.ppaWrites[0]');await reload();await captureFrames();await openPpaBookings({click,wait,evaluate});await chooseFrame(fixture.baseFrameAt);
+ await click('#ppa-submit',60000);await check('uncertain booking keeps the original immutable request',"!document.querySelector('#ppa-pending').hidden&&document.querySelector('#ppa-submit').disabled&&window.ppaWrites.length===1");const sent=await evaluate('window.ppaWrites[0]');
+ // The panel holds the unconfirmed request, so a page the person has used asks before it unloads; they leave, and the request stays.
+ await reloadPageLeaving({command,evaluate,wait});await wait("document.querySelectorAll('.curve-button').length>0&&"+idle);await captureFrames();await openPpaBookings({click,wait,evaluate});await chooseFrame(fixture.baseFrameAt);
  await check('reload retains only the current actor’s original pending operation',`!document.querySelector('#ppa-pending').hidden&&${text('ppa-pending-body')}.includes('${sent.operationId}')&&document.querySelector('#ppa-new').disabled`);
  await evaluate("window.ppaOriginalFetch=window.fetch;window.ppaWrites=[];window.fetch=async(...args)=>{if(String(args[0]).endsWith('/ppa/book'))window.ppaWrites.push(JSON.parse(args[1].body));return window.ppaOriginalFetch(...args);}");await click('#ppa-retry',60000);await manageSaved();
  await check('retry after reload recovers one operation identity and unchanged economics',`window.ppaWrites.length===1&&JSON.stringify(window.ppaWrites[0])===${JSON.stringify(JSON.stringify(sent))}&&document.querySelector('#ppa-pending').hidden&&document.querySelector('#error').hidden`,text('error'));await evaluate('window.fetch=window.ppaOriginalFetch');
