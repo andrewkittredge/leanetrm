@@ -137,17 +137,19 @@ export async function stopOwnedBrowserGroup(chrome,primaryError,grace=5000){
 
 // One debugger connection, once open: its commands and the page helpers the checks use. A caller that passes a list has
 // every connection report its page's uncaught exceptions into it. No wait is unbounded: opening and each command have a
-// deadline, and a closed connection fails the commands waiting on it and any sent after.
+// deadline, and a closed connection fails the commands waiting on it and any sent after. `listen` hears each event the browser
+// sends, such as a trace's data, until the function it returns is called.
 export async function connect(socket,errors=[]){
   await new Promise((accept,reject)=>{
     const timeout=setTimeout(()=>reject(Error('Browser connection timed out')),5000);
     socket.onopen=()=>{clearTimeout(timeout);accept();};
     socket.onerror=event=>{clearTimeout(timeout);reject(Error('Browser connection failed before it opened.',{cause:event.error}));};
   });
-  let sequence=0,closed=false;const pending=new Map();
+  let sequence=0,closed=false;const pending=new Map(),listeners=new Set();
   socket.onmessage=event=>{
     const message=JSON.parse(event.data);
     if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails.exception?.description??message.params.exceptionDetails.text);
+    if(message.method)for(const listener of listeners)listener(message);
     if(message.id){
       const p=pending.get(message.id);if(!p)return;
       pending.delete(message.id);clearTimeout(p.timeout);
@@ -171,8 +173,9 @@ export async function connect(socket,errors=[]){
   const command=(method,params={})=>send(method,params,result=>result);
   const evaluate=expression=>send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true},
     response=>{if(response.exceptionDetails)throw Error(JSON.stringify(response.exceptionDetails));return response.result.value;});
+  const listen=listener=>{listeners.add(listener);return()=>listeners.delete(listener);};
   const {wait,click,set,submit}=browserPageActions(evaluate);
-  return {command,evaluate,wait,click,set,submit,abandon};
+  return {command,evaluate,listen,wait,click,set,submit,abandon};
 }
 
 // A page can close before its final debugger evaluation is acknowledged. Its
@@ -230,7 +233,7 @@ export async function withOwnedBrowser(targetFile,browserPath,run){
   const errors=[],tabs=[];
   try{
     socket=new WebSocket(await waitForBrowserPage(directory,chrome));
-    const {command,evaluate,wait,click,set,submit,abandon}=await connect(socket,errors);
+    const {command,evaluate,listen,wait,click,set,submit,abandon}=await connect(socket,errors);
     await command('Page.enable');await command('Page.addScriptToEvaluateOnNewDocument',{source:probeScripts});
     // Another tab of this browser, sharing its cookies and storage origin, over a debugger connection of its own.
     async function tab(targetId){
@@ -255,7 +258,7 @@ export async function withOwnedBrowser(targetFile,browserPath,run){
     async function shot(name){if(!/^[a-z-]+$/.test(name))throw Error('Invalid screenshot name');const result=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(root,name+'.png'),Buffer.from(result.data,'base64'));}
     await command('Emulation.setTimezoneOverride',{timezoneId:'UTC'});
     try{
-      await run({command,evaluate,wait,click,set,submit,persona,check,shot,idle,fitsWidth,errors,url:url.origin,provider:target.provider,riskReport:target.riskReport,tab,fixture:target.lifecycle??target.ppa??target.closeOut??target.facility,gasAmendment:target.gasAmendment,lifecycleSwapBooks:target.lifecycleSwapBooks});
+      await run({command,evaluate,listen,wait,click,set,submit,persona,check,shot,idle,fitsWidth,errors,url:url.origin,provider:target.provider,riskReport:target.riskReport,tab,fixture:target.lifecycle??target.ppa??target.closeOut??target.facility,gasAmendment:target.gasAmendment,lifecycleSwapBooks:target.lifecycleSwapBooks});
       if(errors.length)throw Error('Uncaught browser exceptions: '+JSON.stringify(errors));
       return passed;
     }catch(error){

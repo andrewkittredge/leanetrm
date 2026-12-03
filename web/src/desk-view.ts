@@ -123,12 +123,14 @@ const shownOf=(count:number,header:GroupHeader)=>count===header.positions?`${cou
 /** A position group's header: its name, how many of its positions show, and the backend subtotals of all of them. */
 export function groupHeader(header:GroupHeader,count:number,money:Format){
   const element=node('span','desk-group');
+  const filtered=count!==header.positions;
   const totals=node('span','desk-group-totals');totals.title='Totals of every position in this group at this close, before row filters';
   const items=header.subtotals.map(subtotal=>{
     const item=node('span','desk-subtotal');item.append(node('span',undefined,subtotal.measure+' '));
     const figure=node('b',undefined,subtotal.amount===null?'not valued':signedText(subtotal.amount,money));if(subtotal.amount!==null){figure.dataset.sign=signOf(subtotal.amount);figure.title=`${subtotal.amount} ${subtotal.currency}`;}
     item.append(figure,node('span',undefined,' '+subtotal.currency+(subtotal.excluded?` · ${subtotal.excluded} not valued`:'')));return item;
   });
+  if(filtered&&items.length)totals.append(node('span','desk-group-scope',`Group total (all ${header.positions}):`),space());
   totals.append(...items.flatMap((item,index)=>index?[space(),item]:[item]));
   // Row filters may hide some of the group's positions, while its subtotals are of all of them.
   element.append(node('span','desk-group-label',header.label),node('span','desk-group-count',` · ${shownOf(count,header)}`),space(),totals);
@@ -202,7 +204,7 @@ export function deskCells(rows:readonly DeskRow[],colors:ReadonlyMap<string,stri
         figure.title=row.quantity??noteMeaning(row.quantityNote!);
         // The unit and the side or lots sit under the figure, so figures of different units keep their right edges aligned.
         // A side the figure already states (a gas position's note) is not said again under it.
-        const line=node('span','desk-line'),under=node('small','desk-sub'),side=publicText(row.side);line.append(track,figure);under.append(node('span','desk-unit',row.unit),...(side===figure.textContent?[]:[` · ${side}`]));cell.append(line,under);return cell;}
+        const line=node('span','desk-line'),under=node('small','desk-sub'),side=publicText(row.side);line.append(track,figure);under.append(node('span','desk-unit',row.unit),...(side===figure.textContent?[]:[` · ${side}`]));under.title=under.textContent??'';cell.append(line,under);return cell;}
       case 'executionPrice':{
         if(row.price===null&&row.priceNote!==null){cell.title=noteMeaning(row.priceNote);cell.append(node('span','desk-muted',row.priceNote),node('small','desk-sub',[row.priceLabel,row.priceUnit].filter(Boolean).join(' · ')));return cell;}
         if(row.price===null){cell.append(node('span','desk-muted','None'),node('small','desk-sub','No fixed price'));return cell;}

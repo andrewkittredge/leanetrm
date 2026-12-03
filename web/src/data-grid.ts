@@ -238,7 +238,10 @@ export function renderDataGrid(host:HTMLElement,key:string,scope:string,headers:
       };
       return header;
   }
-  let drawnHeight=height();
+  // A grid sized by its rows has a height of its own, so its rows are laid out within it (app.css): Tabulator measures each row it
+  // draws, and each measurement would otherwise lay out the whole page around the grid.
+  const sizeContainer=()=>container.classList.toggle('fixed-height',!options.fill);
+  let drawnHeight=height();sizeContainer();
   const table=new TabulatorFull(container,{
     index:'__key',
     data:rowData(),
@@ -541,7 +544,7 @@ export function renderDataGrid(host:HTMLElement,key:string,scope:string,headers:
     const sort=next.sort.filter(s=>options.keys.includes(s.key)).map(s=>({column:field(options.keys.indexOf(s.key)),dir:s.direction}));
     if(JSON.stringify(sort)!==JSON.stringify(table.getSorters().map(s=>({column:s.field,dir:s.dir}))))table.setSort(sort);
   }
-  function fitHeight(){const next=height();if(next!==drawnHeight){drawnHeight=next;table.setHeight(next);}}
+  function fitHeight(){sizeContainer();const next=height();if(next!==drawnHeight){drawnHeight=next;table.setHeight(next);}}
   async function replaceAll(){fitHeight();await table.replaceData(rowData());}
   // Replaces the rows under the grouping now asked for. A grouping given up is dropped before the rows, whose groups no longer exist; one
   // taken up is applied after them, once they are in its order.
@@ -557,7 +560,7 @@ export function renderDataGrid(host:HTMLElement,key:string,scope:string,headers:
   table.on('tableBuilt',()=>{if(!alive){table.destroy();return;}ready=true;if(options.onMultiSelection)container.setAttribute('aria-multiselectable','true');markBuilt();fit();apply();options.onReady?.();});
   for(const event of ['columnMoved','columnResized','dataSorted'])table.on(event,()=>{if(ready&&!updating&&current())options.onLayout(layout());});
   search.oninput=()=>{if(!current())return;state.query=search.value;apply();};
-  toggle.onclick=()=>{if(!current())return;filterPanel.hidden=!filterPanel.hidden;toggle.setAttribute('aria-expanded',String(!filterPanel.hidden));};
+  toggle.onclick=()=>{if(!current())return;filterPanel.hidden=!filterPanel.hidden;toggle.setAttribute('aria-expanded',String(!filterPanel.hidden));if(ready)requestAnimationFrame(()=>{if(alive&&ready)redraw(false);});};
   function clearFilters(){state.query='';state.columns=state.columns.map(()=>null);search.value='';selects.forEach(s=>{s.value='';if(s instanceof HTMLInputElement){s.setCustomValidity('');s.removeAttribute('aria-invalid');}});apply();}
   clear.onclick=()=>{if(!current())return;clearFilters();};
   // Showing the hidden row clears the filters, and brings the row into view with focus on it once the grid has drawn it.

@@ -33,6 +33,7 @@ public sealed record CashPaymentSide:ValueSide
         var events=((ICashPaymentValuation)context.BindingState!).FutureChanges(context.Snapshot).Where(at=>at>context.CalculationAt).ToList();
         if(needsDiscount)events.Add(PaymentAt);
         return new(Id,CashPaymentInstrument.ModelVersion,[],Currency,Currency){
+            ValueBasis=ValuationValueBasis.CurrentPresentValue,
             Time=events.Count>0?ValuationTimeDependency.Between(context.CalculationAt,events.Min()):ValuationTimeDependency.Independent,
             DiscountInputs=needsDiscount?[new(Payment,context.PaymentDiscounting(Id))]:[]};
     }

@@ -9,7 +9,7 @@ type ClockChoice={code:string;kind:string;fixedOffsetSeconds:number|null;ianaZon
 // The price bump of the opening estimates and the agreement they must reach, as a request states them.
 type BumpSelection={ticks:number;priceSteps:number|null;absoluteTolerance:string;deltaRelativeTolerance:string;gammaRelativeTolerance:string};
 type Bounds={min:number;max:number};
-type Policies={accounting:string;attribution:string;factors:string;factorBump:{offered:BumpSelection;ticks:Bounds;priceSteps:number[]};clockPolicy:string;
+type Policies={accounting:string;attribution:string;factors:string;pricingPolicy?:unknown;factorBump:{offered:BumpSelection;ticks:Bounds;priceSteps:number[]};clockPolicy:string;
  timeModes:{id:string;label:string}[];clocks:ClockChoice[]};
 // A date the person can compare: a recorded close of the header's close convention, named by its business day, or a working
 // snapshot, named by its instant. A working snapshot has no convention.
@@ -20,19 +20,23 @@ type Shown={report:Report;artifact?:string;name?:string;unsaved?:string};
 type Options={api:<T>(path:string,body?:unknown)=>Promise<T>;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;canRun:()=>boolean;identity:()=>string;zone:()=>string;
  convention:()=>string|null;frames:()=>Frame[];selected:()=>string|undefined;scope:()=>{bookIds:string[];portfolioIds:string[];tradeIds:string[]|null};knownAt:()=>string;instant:(at:string)=>string;changed:()=>void};
 const oneDay='one_calendar_day_model_decay_v1';
+const originalKnowledge='original_endpoints_v1',restatedKnowledge='restated_v1';
 // What the server answers when it refuses a save outright. Such a refusal of a first attempt leaves nothing saved.
 const refused=(code:string|undefined)=>!!code&&(code.startsWith('pnl_')||code==='access_denied'||code==='request_format');
 
-/** The trading P&L page: a prior date and a current date, one knowledge cutoff, Run, and an optional Save of the exact result. */
+/** Compare endpoints under original or restated knowledge, then optionally save the exact result. */
 export function setupPnlView(host:HTMLElement,o:Options){
- const title=node('div'),controls=node('div'),convention=node('output'),opening=node('select'),closing=node('select'),known=node('input'),timeMode=node('select'),clock=node('select'),
+ const title=node('div'),controls=node('div'),convention=node('output'),opening=node('select'),closing=node('select'),known=node('input'),priorKnown=node('input'),knowledgeMode=node('select'),timeMode=node('select'),clock=node('select'),
   clockField=node('label','Calendar clock'),run=node('button','Run P&L'),note=node('p');
  // The application's page title names the page; the card says what it does.
  title.className='pnl-intro';title.append(node('p','Compare a prior date with a current date for the selected Risk scope. The result reconciles value and cash, and shows what price Greeks at the prior date explain.'));
  controls.className='pnl-controls';run.type='button';note.setAttribute('role','status');known.type='datetime-local';known.step='1';
  const knownName=()=>'Known as of · '+o.zone(),knownField=node('label',knownName());
+ const priorKnownName=()=>'Prior known as of · '+o.zone(),priorKnownField=node('label',priorKnownName());
+ priorKnown.type='datetime-local';priorKnown.step='1';priorKnownField.hidden=true;
+ knowledgeMode.append(new Option('Restated at one cutoff',restatedKnowledge),new Option('As known at each endpoint',originalKnowledge));
  // The header chooses the close convention. It is stated once here: every recorded close the two pickers list is a business day of it.
- for(const [label,input] of [['Close convention',convention],['Prior date',opening],['Current date',closing],[knownField,known],['Time effect',timeMode],[clockField,clock]] as const){
+ for(const [label,input] of [['Close convention',convention],['Prior date',opening],['Current date',closing],['Knowledge view',knowledgeMode],[priorKnownField,priorKnown],[knownField,known],['Time effect',timeMode],[clockField,clock]] as const){
   const field=typeof label==='string'?node('label',label):label;field.append(input);controls.append(field);
   if(input===opening||input===closing)field.className='pnl-close';else if(input===known)field.className='pnl-known';else if(input===convention)field.className='pnl-convention';
  }
@@ -52,7 +56,7 @@ export function setupPnlView(host:HTMLElement,o:Options){
  advanced.append(selection,node('p','How far each price is moved to estimate delta and gamma, and how closely the estimates at half, full and double that move must agree to be used. '+
   'A pricing model may declare a price step: the smallest price move it resolves.'),bumpFields);
  // The cutoff reads as local time. Untouched, it stays the exact instant it was given; edited, the backend resolves it.
- const knownAt=zonedInput(known,o.zone,o.api);
+ const knownAt=zonedInput(known,o.zone,o.api),priorKnownAt=zonedInput(priorKnown,o.zone,o.api);
  const result=node('div'),library=node('details'),libraryBody=node('div');library.append(node('summary','Saved P&L reports'),libraryBody);library.className='pnl-library';
  host.classList.add('pnl-view');host.replaceChildren(title,controls,advanced,note,result,library);
  let epoch=0,owner=o.identity(),current:Shown|undefined,currency=0,policies:Policies|undefined,chosen=false,bumpChosen=false,listed:Frame[]=[];
@@ -68,7 +72,7 @@ export function setupPnlView(host:HTMLElement,o:Options){
  // The amounts the page shows are shown as the shared amount display formats them; the evidence a report carries is not sent
  // for display. A report whose display cannot be prepared is still drawn, with its exact amounts: formatting never hides a result.
  const prepared=async(report:Report)=>{
-  const shown={totals:report.totals,positions:report.positions,factors:report.factors,time:{totals:report.time.totals}};
+  const shown={totals:report.totals,positions:report.positions,factors:report.factors,time:{totals:report.time.totals},commissions:report.commissions?.rows};
   await prepareAmountDisplay(shown,request=>o.api<string[]>('amounts/display',request)).catch(()=>undefined);return report;
  };
  const action=(text:string,work:()=>void,secondary=false)=>{const control=node('button',text);control.type='button';control.disabled=o.busy();if(secondary)control.className='secondary';control.onclick=work;return control;};
@@ -103,7 +107,7 @@ export function setupPnlView(host:HTMLElement,o:Options){
    empty.append(node('h3','No result yet'),node('p','Choose a prior date and a current date, then run the selected Risk scope. A result stays unsaved until you choose to keep it.'));
    result.append(empty);return;
   }
-  const report=current.report;if(report.version!==reportVersion||!report.totals.length)throw Error('The backend P&L result is incomplete.');
+  const report=current.report;if(report.version!==reportVersion||!report.totals.length&&!report.commissions)throw Error('The backend P&L result is incomplete.');
   // Choosing a currency draws the report again; the keyboard stays on the chooser.
   drawReport(result,report,{instant:o.instant,currency,chooseCurrency:index=>{currency=index;draw();result.querySelector<HTMLElement>('.pnl-hero select')?.focus();}});
   result.append(saveBar(current));
@@ -206,10 +210,12 @@ export function setupPnlView(host:HTMLElement,o:Options){
    if(clockNeeded()&&!calendar)throw Error('Choose the calendar clock. A working snapshot has no close convention to take it from.');
    const factorBump=selectedBump();
    const cutoff=await knownAt.instant();if(!guarded(version))return;
+   if(knowledgeMode.value===originalKnowledge&&!priorKnown.value)throw Error('Choose the prior endpoint knowledge cutoff.');
+   const openingCutoff=knowledgeMode.value===originalKnowledge?await priorKnownAt.instant():cutoff;if(!guarded(version))return;
    const endpoint=(id:string)=>({snapshotId:id,convention:'trading_workspace_v1',knowledgeMode:'at'});
    const response=await o.api<{report:Report;artifact:string|null;saveRefusal:{code:string;message:string}|null}>('portfolio/pnl/run',{...o.scope(),opening:endpoint(opening.value),closing:endpoint(closing.value),
-    knownAt:cutoff,accountingPolicy:policies!.accounting,attributionPolicy:policies!.attribution,factorPolicy:policies!.factors,factorBump,
-    time:{mode:timeMode.value,policy:policies!.clockPolicy,clock:calendar}});
+    knownAt:null,knowledge:{mode:knowledgeMode.value,openingKnownAt:openingCutoff,closingKnownAt:cutoff},accountingPolicy:policies!.accounting,attributionPolicy:policies!.attribution,factorPolicy:policies!.factors,factorBump,
+    pricingPolicy:policies!.pricingPolicy,time:{mode:timeMode.value,policy:policies!.clockPolicy,clock:calendar}});
    if(!guarded(version))return;
    // The result is presented whether or not the backend could keep it for a later Save.
    if(!response.artifact&&!response.saveRefusal)throw Error('The backend P&L result is incomplete.');
@@ -220,12 +226,15 @@ export function setupPnlView(host:HTMLElement,o:Options){
  });
  function inputsChanged(){epoch++;current=undefined;draw();setNote('Inputs changed. Run P&L for this selection.');}
  for(const field of [opening,closing])field.onchange=()=>{chosen=true;askClock();inputsChanged();};
- known.onchange=clock.onchange=inputsChanged;timeMode.onchange=()=>{askClock();inputsChanged();};
+ clock.onchange=inputsChanged;timeMode.onchange=()=>{askClock();inputsChanged();};
+ // A repeated local time adds an offset selector beside its input. Either control changes the retained cutoff.
+ for(const field of [knownField,priorKnownField])field.addEventListener('change',inputsChanged,true);
+ knowledgeMode.onchange=()=>{priorKnownField.hidden=knowledgeMode.value!==originalKnowledge;inputsChanged();};
  for(const field of [basis,steps,ticks,...agreements])field.onchange=()=>{bumpChosen=true;describeBump();inputsChanged();};
  // A selection is one person's: it is dropped for what the backend offers when they ask, and when another person takes over.
  function forgetBump(){bumpChosen=false;if(policies)offerBump();}
  // So is the clock a person chose for a working snapshot: another person is asked again.
- function forgetSelections(){forgetBump();clock.value='';}
+ function forgetSelections(){forgetBump();clock.value='';knowledgeMode.value=restatedKnowledge;priorKnownField.hidden=true;priorKnownAt.clear();}
  offer.onclick=()=>{forgetBump();inputsChanged();};
  describeBump();askClock();
  function refreshFrames(){
@@ -259,10 +268,11 @@ export function setupPnlView(host:HTMLElement,o:Options){
   sync(available:boolean){
    if(owner!==o.identity()){owner=o.identity();epoch++;current=undefined;pending.clear();restore();knownAt.clear();chosen=false;forgetSelections();draw();}
    knownField.firstChild!.textContent=knownName();knownAt.refresh();if(available)followKnowledge();
-   run.disabled=o.busy()||!o.canRun()||!available;for(const field of [opening,closing,known,timeMode,clock,basis,steps,ticks,...agreements,offer])field.disabled=o.busy();
+   priorKnownField.firstChild!.textContent=priorKnownName();priorKnownAt.refresh();
+   run.disabled=o.busy()||!o.canRun()||!available;for(const field of [opening,closing,known,priorKnown,knowledgeMode,timeMode,clock,basis,steps,ticks,...agreements,offer])field.disabled=o.busy();
   },
   // A change of scope or market context. The dates a person chose stay chosen; ones they did not follow the header again.
-  reset(){epoch++;current=undefined;knownAt.clear();setNote('');if(owner!==o.identity()){owner=o.identity();pending.clear();restore();chosen=false;forgetSelections();}draw();},
+  reset(){epoch++;current=undefined;knownAt.clear();priorKnownAt.clear();setNote('');if(owner!==o.identity()){owner=o.identity();pending.clear();restore();chosen=false;forgetSelections();}draw();},
   // The display precision changed: the report on screen is formatted again.
   async refresh(){const version=epoch,shown=current;if(!shown)return;await prepared(shown.report);if(guarded(version)&&current===shown)draw();},
   unconfirmed:()=>!!pending.command};

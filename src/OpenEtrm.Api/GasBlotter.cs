@@ -17,9 +17,11 @@ internal static class GasBlotter
  internal sealed class GasRun(NpgsqlConnection connection,PreviewDatabase database,InputFrame frame,ImmutableArray<GasPosition> positions):IBlotterProductRun
  {
   public int Positions=>positions.Length;
-  public async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct)
+  internal GasPreparationWork? PreparationWork{get;private set;}
+  public IAsyncEnumerable<ImmutableArray<JsonObject>> Units(CancellationToken ct)=>Units(ct,null);
+  internal async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct,int? workers)
   {
-   await foreach(var row in BlotterPricing.Run(Prepare(ct),ct))yield return [row];
+   await foreach(var row in BlotterPricing.Run(Prepare(ct),ct,workers))yield return [row];
   }
   async IAsyncEnumerable<Func<CancellationToken,JsonObject>> Prepare([EnumeratorCancellation]CancellationToken ct)
   {
@@ -30,7 +32,13 @@ internal static class GasBlotter
    // catalog of markets. Active pricing workers keep their own immutable graph.
    var preparationScope=new CustomCurves.PreparationScope(2);
    ScheduleContext? knowledge=null;
-   foreach(var position in positions)
+   foreach(var batch in positions.Chunk(GasCompositionReads.BatchSize))
+   {
+   var reads=await GasCompositionReads.Read(connection,database,frame,[..batch],ct);
+   var composed=batch.Count(p=>p.Head.GetProperty("composition").GetBoolean());
+   var prior=PreparationWork??new(0,0,0,0);
+   PreparationWork=prior with{ComposedBindings=prior.ComposedBindings+composed,HeaderBatches=prior.HeaderBatches+(composed>0?1:0),TermBatches=prior.TermBatches+(composed>0?1:0)};
+   foreach(var position in batch)
    {
     var row=position.Holding();
     Func<CancellationToken,GasCompositionStore.BlotterValue>? calculate=null;
@@ -40,7 +48,7 @@ internal static class GasBlotter
      {source=await PhysicalMarketSelection.Gas.Read(database,connection,frame,ct,position.Trade);sources.Add(position.Definition,source);}
      // A single-point trade is valued as the composition it is, from its own retained programs.
      var execution=position.Head.GetProperty("composition").GetBoolean()
-      ?await composition.Load(connection,source.Data,source.Frame,position,ct)
+      ?await composition.Load(connection,source.Data,source.Frame,position,ct,reads:reads)
       :await composition.LoadSinglePoint(connection,source.Data,source.Frame,position.Trade,ct);
      // The retained programs, not the valuation's outcome, select the measure: a refusing started trade keeps its own.
      // Started compositions admit only their explicit no-discounting selection, which the label states.
@@ -53,6 +61,7 @@ internal static class GasBlotter
      calculate=await composition.PrepareBlotterValue(connection,source.Data,source.Frame,execution,knowledge,savedVersions,preparationScope,ct);
     }
     catch(MarketDataException error)when(Refusal(error)){row["unavailableReason"]=error.Code;}
+    PreparationWork=PreparationWork with{AssignmentReads=prior.AssignmentReads+reads.AssignmentReads};
     yield return cancellation=>
     {
      if(calculate is null)return row;
@@ -70,6 +79,7 @@ internal static class GasBlotter
      catch(MarketDataException error)when(Refusal(error)){row["unavailableReason"]=error.Code;}
      return row;
     };
+   }
    }
   }
   static bool Refusal(MarketDataException error)=>ValuationStatus.PositionSpecific(error)||error.Code is "gas_market_context" or "gas_delivery_lifecycle"||PhysicalLifecycle.TradeRefusal(error.Code);

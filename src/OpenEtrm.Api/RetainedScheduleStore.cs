@@ -404,7 +404,7 @@ internal sealed partial class RetainedScheduleStore
             await Part("roots",Integer(h,"root_count")!.Value,ReadRoot),await Part("ports",Integer(h,"port_count")!.Value,ReadPort),
             await Part("grids",Integer(h,"grid_count")!.Value,ReadGrid));
     }
-    // One schedule's content document, read with its instrument's programs (migration 0460).
+    // One schedule's content document, read with its instrument's programs (migration 0465).
     private static ScheduleDefinition ReadContent(Guid side,JsonElement document,CancellationToken cancellation)
     {
         var h=document.GetProperty("header");
@@ -509,7 +509,7 @@ internal sealed partial class RetainedScheduleStore
         internal override DateOnly Day(string name)=>reader.GetFieldValue<DateOnly>(fields[name]);
         internal override DateTimeOffset Instant(string name)=>new(reader.GetFieldValue<DateTime>(fields[name]),TimeSpan.Zero);
     }
-    // The same columns as one element of a content document (migration 0460): instants in UTC, parameters as jsonb text.
+    // The same columns as one element of a content document (migration 0465): instants in UTC, parameters as jsonb text.
     private sealed class DocumentFields(JsonElement row):ScheduleFields
     {
         private JsonElement Value(string name)=>row.GetProperty(name);

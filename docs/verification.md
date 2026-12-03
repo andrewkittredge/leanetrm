@@ -1,5 +1,111 @@
 # Local verification and continuous integration
 
+## Malformed swing source days on a running amendment (D503 fix, local)
+
+Run on 2 December 2026 on the PR branch, based on master `90ba1f78`, with this
+change as migration 0464 (originally verified as 0459 on `90ba1f78`). The environment was a Linux x86-64 container limited
+to four processors, with .NET SDK 10.0.402, stock PostgreSQL 19.0, Node 22.23.5
+and headless Chrome for Testing 158. All data is synthetic. These are local
+results, not production activation.
+
+Before 0464, the split of a cut swing period cast the swing source's days to
+dates before the composition validated them. A native preview of an amendment
+from 16 January of a coupled January got a 500, with or without stated shares,
+when the source's `deliveryTo` was `2021-02-31` or `soon` or its `deliveryFrom`
+was `2021-01-xx`. A `deliveryTo` of `infinity` was refused as
+`gas_amendment_swing_split` on `keptSwingPeriod`. A new trade with the same
+terms is refused with `calendar_definition`. The new check in
+`tools/check_gas_rights_amendment.py` failed against master with the 500. With
+0464, all four days refuse with the new trade's code and field, with and
+without stated shares. The ticket routes (`tickets/amend-split`,
+`tickets/amend-preview`, `tickets/amend`) already refused these days with
+`calendar_definition` before the split, and native booking does not amend.
+Neither is changed. Shared budgets are not on master and were not
+exercised.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 215 printed checks and 31 browser checks; without 0464 the new check failed with a 500 |
+| `tools/run_preview.py --check --gas-amendments-check --browser-check` | Passed, 126 printed checks, 5 gas amendment and 20 physical gas browser checks |
+| Repository unit checks (`python3 -m unittest discover -s tests`) | 236 passed |
+
+An independent adversarial review found no remaining path that raises on a
+malformed day and no change for well-formed days. It noted that a direct SQL
+call to the writer still casts the days itself, which the API cannot reach.
+Its wording note on the gas contract was applied. The full `check_all.py` gas
+group, the frontend and the managed groups were not run.
+
+After master took shared swing budgets (D508, 0459), CI's gas group failed on
+this branch at `deliveryTo` `2021-02-31`. The budget check of an amendment with
+stated shares, and the restatement check of a shared period, read the physical
+sides' days before the composition. 0464 now also leaves such a day to the
+composition in `trading.gas_swing_amendment_refusal`, and the check covers a
+shared budget as well. Run on 2 December 2026 on this branch merged with master
+`b5d8a4b`, in the same container:
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 186 printed checks; the browser part was not run |
+
+An independent review found the patched function valid and unchanged for
+well-formed days. It noted that a missing (`null`) day still receives the swing
+refusal D508 selected rather than the composition's `gas_input`; that is
+unchanged.
+
+## PPA booking settles without page-wide recalculation (local)
+
+Verified on 2 December 2026 on master `cfd2a0f5` and this change, in a Linux
+x86-64 container limited to four processors, with .NET SDK 10.0.402, Node
+24.22.0, stock PostgreSQL 19.0 and headless Chrome for Testing 158. Each run
+created its own disposable database and synthetic PPA fixture.
+
+This is a browser performance change. Booking a three-side PPA held the page
+busy for seconds, which made the PPA browser check intermittently exceed its
+former 10 s action budget; master now gives PPA booking actions an explicit 60 s
+budget, so that budget no longer shows the cost. The guard for this change is
+the PPA check's two recalculation assertions below. Traces of the booking showed
+two causes on the browser's main thread, while the preview's schedule-row grid
+finished drawing:
+
+- every element added or removed anywhere in the page restyled about 4,000
+  elements, because four rules followed an ancestor's `:has()` test with `>*`,
+  `select`, `label` or `div:first-child`; and
+- Tabulator measures each row it draws, and each measurement laid out the whole
+  page around the grid.
+
+Each full redraw of the schedule grid took 1.1 to 1.5 s, twice per booking,
+with a further 0.6 s when the grid came into view; the Blotter's grid redrew in
+8 to 28 ms. The Blotter's update wait (`/api/trading/changes`) did not start
+until the page was idle and was not involved.
+
+The custom curve graph tab now carries its mode as an attribute, the page
+heading has a class, and a grid of a fixed height contains its rows' layout in
+its scrolling holder. In the PPA check a schedule row now restyles at most 62
+elements and every layout starts within the grid. In instrumented runs each full
+redraw of the schedule grid during booking took 0.23 to 0.33 s, and Submit
+settled in 6.4 s, against 7.9 to 9.7 s in five instrumented master runs.
+
+| Check | Result |
+| --- | --- |
+| New PPA checks, first without the change | Failed: one row restyled 4,063 elements while the page drew 2,881; with only the selector change, none of its 10 layouts started within the grid |
+| PPA bookings, HTTP oracles and browser (`--ppa-bookings-check --browser-check`) | 336 passed, including both new checks |
+| Booking step, from the three-side preview check to the next check, alternating runs | Master: 9.14 to 10.45 s, median 9.90 s over 10 runs. This change: 7.07 to 7.87 s, median 7.55 s over 5 runs |
+| `tools/check_all.py --group ppa` | Passed, 1,290 printed checks |
+| `tools/check_all.py --group repository` | Passed, including 236 repository unit checks and 35 owned-browser and recalculation checks |
+| `tools/check_all.py --group frontend` | 2,708 of 2,718 passed. The 10 failures are the deal-ticket day-quantity Enter/Tab checks, which fail identically on master in this container |
+| Custom curve graphs and editor (`--custom-curves-check --browser-check`) | 334 passed |
+| `tools/check_all.py --group trading` | Passed, 1,953 printed checks |
+
+These runs used master `cfd2a0f5` plus this change. After merging master
+`90ba1f78`, which keeps its 60 s PPA booking budgets beside the new assertions,
+the PPA bookings check (336 passed) and the repository group passed again, and
+the frontend group again failed only the same 10 deal-ticket checks.
+
+The booking step includes the booking, the Blotter's valuation of the new
+position and opening the saved trade. After this change most of it is server
+time: the booking takes 0.8 to 1.5 s and the Blotter's workspace valuation 2.4
+to 3.8 s; neither was changed.
+
 ## Shared swing budgets across a running amendment (D508)
 
 Run on 1 and 2 December 2026 in a Linux container limited to four processors,

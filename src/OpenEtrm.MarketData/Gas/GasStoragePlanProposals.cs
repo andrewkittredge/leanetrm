@@ -18,6 +18,7 @@ public sealed record GasStorageProposal(string Implementation, Quantity Inventor
 public static class GasStoragePlanProposals
 {
     public const string Implementation = "gas_storage_inventory_lattice_search_v1";
+    public const string RangeImplementation = "gas_storage_inventory_range_search_v2";
     public const int MaximumLevels = 4001;
     public const long MaximumWork = 20_000_000;
     // Each admitted move's scaled point quantity is bounded by its ratchet below 10^42,
@@ -25,9 +26,11 @@ public static class GasStoragePlanProposals
     private const int MaximumScoreBits = 300;
 
     public static GasStorageProposal Propose(GasStorageEntitlement entitlement, GasStorageState opening,
-        GasStorageTerminal terminal, ImmutableArray<GasStorageDayPrice> prices, Quantity inventoryStep, string implementation)
+        GasStorageTerminal terminal, ImmutableArray<GasStorageDayPrice> prices, Quantity inventoryStep, string implementation,
+        CancellationToken cancellationToken = default)
     {
-        if (implementation != Implementation)
+        cancellationToken.ThrowIfCancellationRequested();
+        if (implementation is not (Implementation or RangeImplementation))
             throw GasStoragePlans.Error("gas_storage_implementation", "Select the supported plan search explicitly.");
         GasStoragePlans.ValidateEntitlement(entitlement);
         if (prices.IsDefault || prices.Any(p => p is null))
@@ -67,6 +70,7 @@ public static class GasStoragePlanProposals
         long work = 0;
         for (var n = 0; n < levels; n++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var level = start + width * new SignedRatio(n - origin, 1);
             inventory[n] = new(level.Numerator, level.Denominator, unit);
             var ratchet = entitlement.Ratchets[GasStoragePlans.Band(entitlement, inventory[n])];
@@ -75,7 +79,7 @@ public static class GasStoragePlanProposals
             work += up[n] + down[n] + 1;
         }
         work *= prices.Length;
-        if (work > MaximumWork)
+        if (implementation == Implementation && work > MaximumWork)
             throw WorkError();
 
         var low = ExactQuantity.FromQuantity(terminal.MinimumInventory);
@@ -99,9 +103,11 @@ public static class GasStoragePlanProposals
             }
         }
 
-        var proposal = LevelPlanSearch.Search(layers, new(origin, 0), Candidates, _ => 0,
-            state => GasStoragePlans.Compare(inventory[state.Level], low) >= 0 && GasStoragePlans.Compare(inventory[state.Level], high) <= 0,
-            work, new(MaximumLevels, MaximumWork, (long)layers.Length * levels, MaximumScoreBits));
+        bool Terminal(int level) => GasStoragePlans.Compare(inventory[level], low) >= 0 && GasStoragePlans.Compare(inventory[level], high) <= 0;
+        var proposal = implementation == RangeImplementation
+            ? GasStorageRangeSearch.Search(origin, up, down, rewards, Terminal, MaximumScoreBits, cancellationToken)
+            : LevelPlanSearch.Search(layers, new(origin, 0), Candidates, _ => 0,
+                state => Terminal(state.Level), work, new(MaximumLevels, MaximumWork, (long)layers.Length * levels, MaximumScoreBits), cancellationToken);
         if (proposal.Status == LevelPlanStatus.WorkLimit)
             throw WorkError();
         if (proposal.Score is not { } objective)
@@ -110,13 +116,14 @@ public static class GasStoragePlanProposals
         var days = ImmutableArray.CreateBuilder<GasStorageDay>(prices.Length);
         for (var day = 0; day < prices.Length; day++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var move = proposal.Moves[day];
             days.Add(new(prices[day].GasDay, new(ExactDecimal.FromScaled(move > 0 ? injected * move : BigInteger.Zero), unit),
                 new(ExactDecimal.FromScaled(move < 0 ? withdrawn * -move : BigInteger.Zero), unit)));
         }
         // The proposed plan is admitted by the same operation that admits a supplied one.
         var plan = GasStoragePlans.Evaluate(entitlement, opening, terminal, days.MoveToImmutable(), GasStoragePlans.Implementation);
-        return new(Implementation, inventoryStep, plan, new SignedRatio(objective, scale * scale));
+        return new(implementation, inventoryStep, plan, new SignedRatio(objective, scale * scale));
     }
 
     private static MarketDataException WorkError() =>
