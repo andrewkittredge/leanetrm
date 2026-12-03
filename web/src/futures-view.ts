@@ -176,7 +176,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   let loading:Loading|undefined;
   // The durable receipt of a booking the read under way follows (D512): its booked facts are drawn, its row among them, before their
   // values, even over a grid already on screen, and the totals kept from the previous read say which knowledge cutoff they are for.
-  type BookedReceipt={tradeId:string;revision:number;reference:string|null;bindingIds:string[]};
+  type BookedReceipt={tradeId:string;revision:number;bindingIds:string[]};
   // How the read following a booking found its trade: in its facts, past the pages it reads, or absent from the selection.
   let booked:BookedReceipt|undefined,bookedFacts:Promise<BookedFacts|undefined>|undefined;
   // The pages of booked facts a booking is followed through, its first included, before the page is given back without its row.
@@ -2007,8 +2007,9 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     const started=generation,found=await bookedFacts?.catch(()=>undefined);
     if(started!==generation)return;
     if(!found){options.notice('The trade was saved. Refresh the Blotter to inspect its position.');return;}
-    const saved=`Trade ${receipt.reference??receipt.tradeId} is saved at revision ${receipt.revision}.`,shown=panel.current();
-    const rows=found.state==='shown'?found.facts.positions.filter(p=>p.tradeId===receipt.tradeId):[];
+    const rows=found.state==='shown'?found.facts.positions.filter(p=>p.tradeId===receipt.tradeId):[],shown=panel.current();
+    // The trade is named as its booked facts show it, or by its identity when they do not show it.
+    const saved=`Trade ${rows[0]?.tradeReference??receipt.tradeId} is saved at revision ${receipt.revision}.`;
     // A binding the receipt names alone is the position it opens; otherwise the trade's only position in the facts.
     const named=receipt.bindingIds.length===1?rows.find(p=>p.bindingId===receipt.bindingIds[0]):undefined,target=named??(rows.length===1?rows[0]:undefined);
     // Details of an earlier revision of the trade, or of its ticket, show what the booking has replaced.
