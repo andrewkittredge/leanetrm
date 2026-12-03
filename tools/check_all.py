@@ -15,6 +15,8 @@ CHECK_PROJECTS = (
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--gas-swing',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--vol-surface',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--curve-shock-defaults',)),
+    ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--vol-surface-definitions',)),
+    ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--vol-surface-valuation',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--calendar-policy',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--payment-date-policy',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--schedule-pivot',)),
@@ -130,6 +132,8 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
         ('check_gas_storage_contract_storage','native gas storage contract booking and plans')):
         check(label,[sys.executable,f'tools/{helper}.py','--pg-bin',str(pg_bin)],suite='physical')
     check('native volatility-fit admission expiry',[sys.executable,'tools/check_vol_surface_admission_expiry.py','--pg-bin',str(pg_bin)], suite='database')
+    check('native volatility surface definitions and defaults',[sys.executable,'tools/check_vol_surface_definitions.py','--pg-bin',str(pg_bin)], suite='database')
+    check('native volatility surface bindings and worker pinning',[sys.executable,'tools/check_vol_surface_bindings.py','--pg-bin',str(pg_bin)], suite='database')
     check('owned reference metadata database',[sys.executable,'tools/check_reference_editing.py','--pg-bin',str(pg_bin)], suite='database')
     check('price index display authorization',[sys.executable,'tools/check_index_display.py','--pg-bin',str(pg_bin)], suite='database')
     check('populated price index display upgrade',[sys.executable,'tools/check_index_display_upgrade.py','--pg-bin',str(pg_bin)], suite='database')

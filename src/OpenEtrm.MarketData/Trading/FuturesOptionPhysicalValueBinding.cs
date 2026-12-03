@@ -17,6 +17,8 @@ public sealed partial record FuturesOptionInstrument
 {
     private GasPhysicalDeliveryTerms PhysicalTerms(UnitValuationContext context,FuturesOptionMarketBinding reference,FuturesOptionPhysicalValueBinding selected)
     {
+        if(reference.ScenarioPolicy==FuturesOptionPricing.SurfaceBoundScenarioPolicy||reference.Calibration is SurfaceAnchorVolatility||reference.Surface is not null)
+            throw new MarketDataException("option_policy","Physical option value projections require option_implied_volatility_held_v1; vol_surface_bound_v1 is not supported for physical projections.");
         ReferenceFuturesOptionStrategy.RequireQualifiedStyle(Series.Terms);
         PhysicalFuturesOptionModel.RequirePolicy(selected.Policy);
         if(selected.Margin is not{Implementation:FuturesMarginPolicy.DeliveryVersion,Delivery:{} delivery}||

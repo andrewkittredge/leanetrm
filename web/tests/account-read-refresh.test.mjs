@@ -37,9 +37,9 @@ test('permission refresh retires pending reads before temporarily clearing accou
  for(const name of ['recInventory','structuredPower','closeConventionDefaults','lifecycle','physicalOperations','deliverySetup','referenceConsole','curveWorkspace','customCurves',
   'volSurfaces','optionChains','riskJobs','riskViewsNav','facilities','facilityViewsNav','jobs','dashboard','deliveryPrices','intervalSeries','intervalCurves','ppa','gas','crude',
   'lng','gasSetup','crudeSetup','referenceEditor','parties','unitConverter','futures','power','touProducts','schedules','dateEditor','priceSetup',
-  'curveDefinitions','administration','aiSettings','agentGrants','referenceNavigation','marketCalendar','accessPolicy','assistantPolicy','issueReportPolicy','issueReports'])
+  'curveDefinitions','volSurfaceDefinitions','administration','aiSettings','agentGrants','referenceNavigation','marketCalendar','accessPolicy','assistantPolicy','issueReportPolicy','issueReports'])
   context[name]={reset:noop,invalidate:noop,clear:noop};
- for(const name of ['recInventory','structuredPower','optionChains'])context[name]={reset:()=>productResets.push(name)};
+ for(const name of ['recInventory','structuredPower','optionChains','volSurfaceDefinitions'])context[name]={reset:()=>productResets.push(name)};
  let stream,submitted,accessReads=0,denyAccess;
  const heldAccess=new Promise((resolve,reject)=>{denyAccess=reject;});
  context.api=async path=>{assert.equal(path,'access');return ++accessReads===1?{permissions:['ReadMarketData','ReadTrading']}:heldAccess;};
@@ -61,10 +61,11 @@ test('permission refresh retires pending reads before temporarily clearing accou
   assert.equal(locationResets,1);assert.equal(node('gas-locations-page').hidden,true);
   assert.equal(parkLoanResets,1,'the Park and loan ticket must release the previous account draft');
   assert.equal(transportResets,1,'the Transport ticket must release the previous account draft');
-  assert.deepEqual(productResets.sort(),['optionChains','recInventory','structuredPower'],'REC, power and options must each release the prior account state before access returns');
+  assert.deepEqual(productResets.sort(),['optionChains','recInventory','structuredPower','volSurfaceDefinitions'],'REC, power, options and surface definitions must each release the prior account state before access returns');
   assert.equal(node('rec-inventory-page').hidden,true,'the previous account REC view must be hidden while access is pending');
   assert.equal(node('physical-power-page').hidden,true,'the previous account power view must be hidden while access is pending');
   assert.equal(node('options-page').hidden,true,'the previous account option view must be hidden while access is pending');
+  assert.equal(node('vol-surface-definitions-page').hidden,true,'the previous account surface definitions view must be hidden while access is pending');
   assert.equal(markResets,1,'the curve marks view must release the previous account state');
   assert.equal(node('curve-marks-page').hidden,true,'the previous account curve marks view must be hidden while access is pending');
   assert.equal(pointResets,1,'the market publisher must release the previous account view and retain only its actor-bound recovery');

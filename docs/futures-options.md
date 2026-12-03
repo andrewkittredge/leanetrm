@@ -166,15 +166,26 @@ under the same observation role (`daily_settlement`) from the same snapshot. The
 receipt records the volatility, residual, iterations, upper bound, discount, base
 futures price and settlement.
 
-**Scenarios.** Under `option_implied_volatility_held_v1` the solved volatility is held
-while futures factors are shocked, so delta and gamma come from the shared
-base/up/down revaluations rather than from recalibration. The volatility is
-recomputed from the pinned base inputs on every run, never stored as an observation;
-a retained risk job recomputes it and refuses a different result with
-`risk_option_calibration`. The option's declared pricing dependency is its underlying
-only. Its settlement curve is a calibration input read from the base market, not a
-risk factor, so no scenario shocks it; this is intentional. A new settlement revision
-changes the snapshot, and every run recalibrates from its pinned inputs.
+**Scenarios.** Under `option_implied_volatility_held_v1` (the default) the solved
+volatility is held while futures factors are shocked, so delta and gamma come from
+the shared base/up/down revaluations rather than from recalibration. The volatility
+is recomputed from the pinned base inputs on every run, never stored as an
+observation; a retained risk job recomputes it and refuses a different result with
+`risk_option_calibration`. On pending PR #441 (`vol-surface-definitions`,
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
+portfolio Risk also offers explicit opt-in `vol_surface_bound_v1`
+(`surface-bound-v1`), which supplies each listed series' anchor volatility or
+intrinsic-fallback status from the product's certified bound surface revision with
+zero calibration tree solves (`CalibrationTreePrices == 0`), enforcing solver-policy
+parity (`vol_surface_solver_policy`) and freshness (`vol_surface_stale`) while
+producing base PV and sticky-strike shocked values bit-for-bit identical to
+`option_implied_volatility_held_v1`; `FuturesOptionInstrument` stays unaware of
+surfaces and reads volatility only through `PricingInputs.Volatility`. Under both
+policies the option's declared pricing dependency is its underlying only. Its
+settlement curve is a calibration input read from the base market, not a risk
+factor, so no scenario shocks it; this is intentional. A new settlement revision
+changes the snapshot, and every run recalibrates from its pinned inputs (or refuses
+a stale surface under `vol_surface_bound_v1` until refitted).
 
 **Price step.** The rebuilt tree is laid out around each scenario futures price,
 so its value is piecewise linear in that price. It bends where a lattice level
@@ -528,14 +539,30 @@ The sensitivities are the option model's own; Risk reports keep theirs.
 - **Volatility.** Stored volatility surfaces under a versioned vol model, with
   rich/cheap and their graphics, are shipped for viewing as
   [volatility surfaces](vol-surfaces.md) (D304), and each fit stores its series'
-  value, delta, gamma, vega and theta for the Options page (D408). Valuing
-  options from the surface, interpolated values for unsettled series, volatility
-  in Risk and scheduled fitting remain. Strategies on one expiry and their
+  value, delta, gamma, vega and theta for the Options page (D408). Governed
+  surface definitions and dated absolute default volatility shocks driving D408
+  option analytics are pending in PR #441 (`vol-surface-definitions`,
+  [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+  Increment 1 of
+  [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)).
+  Certified per-product surface bindings and explicit opt-in surface-backed
+  option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) with bit-for-bit
+  `option_implied_volatility_held_v1` parity, solver-policy parity, staleness
+  refusal and pinned worker replay are implemented on pending PR #441
+  (`vol-surface-definitions`, merged from PR #448,
+  [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+  Increment 2 of D512; not yet merged or deployed).
+  Surface-owned portfolio volatility shocks, sticky-moneyness dynamics,
+  interpolated values for unsettled series and scheduled close-triggered fitting
+  remain planned increments in
+  [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
+  ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
+  Strategies on one expiry and their
   payoff are analysed and drawn (D409); strategies across expiries, futures
   legs, saved strategies and booking a strategy in one action remain. The shared valuation layer
-  supports held calibrated-series IV and weighted-node shocks with explicit
-  annualized-volatility units; the stored analytical surface is still not a pricing
-  source. See [valuation layers](valuation-context-layers.md).
+  supports held calibrated-series IV, opt-in bound surface anchor IV (D514) and
+  weighted-node shocks with explicit annualized-volatility units. See
+  [valuation layers](valuation-context-layers.md).
 - **Tick-sized risk bumps.** Parametric VaR and the PCA hybrid bump futures by
   trading ticks. On the rebuilt tree a one-tick delta is the slope of one
   straight piece of the option's value, which a parametric report's agreement

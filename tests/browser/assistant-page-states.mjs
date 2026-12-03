@@ -4,6 +4,7 @@ export function assistantPageCases(){
   return [
     ['curves',{page:'market',curve:null,tab:'prices'}],
     ['curve_definitions',{page:'curve-definitions'}],
+    ['vol_surface_definitions',{page:'vol-surface-definitions'}],
     ['power_tous',{page:'power',frame:true}],
     ['schedules',{page:'schedules',scheduleView:'exchange'}],
     ['contract_definitions',{page:'schedules',scheduleView:'contracts'}],

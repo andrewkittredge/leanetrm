@@ -38,6 +38,8 @@ def checks(query,manifest):
     def user(sql):
         token=query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('{issuer}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);")
         return query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;")
+    from seed_vol_surface_definitions import publish_definition
+    surface_def = publish_definition(query, manifest, 'nymex_on', 'nymex_on_fit_authority', 'NYMEX ON Fit Authority')
     seed=manifest['frames'][0];at=seed['at'];day=at[:10]
     context=user(f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);")
     scope=f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{at}','{day}'::date);"
@@ -47,7 +49,9 @@ def checks(query,manifest):
     request=dict(convention='vol_surface_fit_v1',engineVersion='synthetic_fit_authority_v1',businessDate=day,
         futuresConvention=manifest['futuresConvention'],solverPolicy='american_futures_option_crr_v1',model='smile_quadratic_log_moneyness_v1',
         product=dict(referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],code='nymex_on'),
-        sensitivities=dict(policy='synthetic_selection'))
+        sensitivities=dict(policy='synthetic_selection',volatilityBump=surface_def['shockDefault']['amount']),
+        surfaceDefinition=dict(id=surface_def['id'],version=surface_def['version']),
+        shockDefault=surface_def['shockDefault'])
     def submit():return json.loads(user(scope+f"SELECT risk.submit_vol_surface_fit('{catalog}','{uuid4()}','{context}','{manifest['revisionId']}','{at}',{literal(request)},{literal(frame)})::text;"))
     def worker(sql):return query('SET SESSION AUTHORIZATION synthetic_fit_reader;'+sql)
     def claim():return json.loads(worker("SELECT risk.claim(30,'synthetic_fit_authority_v1')::text;"))

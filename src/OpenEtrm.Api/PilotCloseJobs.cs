@@ -108,6 +108,8 @@ public static class PilotCloseJobs
             definition.Generator!=PilotMarkGenerator.Implementation||definition.TickBasis!="clearing_increment"||definition.ParameterPolicy!="carry_exact_anchor_v1"||
             definition.FrozenPolicy!="carry_exact_anchor_frozen_facts_v1"||definition.MembershipPolicy!="retained_live_members_v1"||definition.CalendarPolicy!="every_utc_calendar_day_v1"||definition.ClosePolicy!="utc_due_instant_v1"||
             definition.ValuationPolicy is null)throw Invalid();
+        if(definition.ValuationPolicy.FuturesOptions?.ScenarioPolicy==OpenEtrm.MarketData.Trading.FuturesOptionPricing.SurfaceBoundScenarioPolicy)
+            throw new MarketDataException("option_policy","Pilot close jobs require option_implied_volatility_held_v1.");
         PortfolioValuation.ValidatePolicy(definition.ValuationPolicy);
         await using var command=ScheduleStore.Command(connection,"SELECT automation.create_pilot_close_job($1::jsonb,$2::jsonb)::text",JsonSerializer.Serialize(schedule,Json),JsonSerializer.Serialize(definition,Json));
         using var document=JsonDocument.Parse((string)(await command.ExecuteScalarAsync(ct)??throw Invalid()));

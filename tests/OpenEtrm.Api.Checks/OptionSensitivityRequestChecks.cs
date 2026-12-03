@@ -20,7 +20,8 @@ internal static class OptionSensitivityRequestChecks
         var at=DateTimeOffset.Parse("2026-10-31T21:00:00Z");
         var convention=new CloseConvention("new_york_every_day",2,"New York every day","new_york_all_days",NewYork);
 
-        foreach(var invalid in new[]{Request(Utc) with{Policy="option_sensitivities_unknown_v1"},Request(Utc) with{VolatilityBump="0.02"},
+        foreach(var invalid in new[]{Request(Utc) with{Policy="option_sensitivities_unknown_v1"},Request(Utc) with{VolatilityBump="0"},
+            Request(Utc) with{VolatilityBump="1"},Request(Utc) with{VolatilityBump="0.000000000000000001"},
             Request(Utc) with{Bump=Bump with{PriceSteps=3}},Request(Utc) with{Bump=Bump with{Ticks=0}},Request(Utc) with{Bump=Bump with{DeltaRelativeTolerance="2"}},
             Request(Utc) with{Bump=null!},Request(),Request(new("Sydney","iana",null,"Australia/Sydney",TimeZoneDatabase.Installed().Version()))})
             Reject(()=>OptionSurfaceAnalytics.Pin(invalid,null));
@@ -30,6 +31,8 @@ internal static class OptionSensitivityRequestChecks
         var working=OptionSurfaceAnalytics.Plan(OptionSurfaceAnalytics.Pin(Request(Utc),null),at);
         if(working.Selection!=new OptionSensitivitySelection(new(1,2),new(ExactDecimal.Parse("0.000001"),ExactDecimal.Parse("0.15")),
             new(ExactDecimal.Parse("0.000001"),ExactDecimal.Parse("0.1")),ExactDecimal.Parse("0.01")))throw new Exception("The pinned selection is not the stated one.");
+        var customBump=OptionSurfaceAnalytics.Plan(OptionSurfaceAnalytics.Pin(Request(Utc) with{VolatilityBump="0.02"},null,"0.02"),at);
+        if(customBump.Selection.VolatilityBump!=ExactDecimal.Parse("0.02"))throw new Exception("A valid non-0.01 surface default shock must be preserved.");
         if(working.Day?.At!=at.AddHours(24)||working.Stated is not {ClockSource:"request",ClockZone:"UTC",PriceSteps:2,Ticks:1}||working.Stated.DayTo!=at.AddHours(24)||
             working.Stated.Policy!=FuturesOptionSensitivities.Policy)throw new Exception($"A working snapshot counts its day on the named clock: {working.Stated}.");
         Console.WriteLine("PASS a working snapshot counts one day on the clock its request names");

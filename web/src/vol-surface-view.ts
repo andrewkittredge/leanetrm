@@ -9,6 +9,7 @@ import {surfaceLink,type SurfaceLink} from './vol-surface-link.js';
 import {drawSurface3d,levelRange} from './vol-surface-3d.js';
 import {richCheapColour,richCheapTone,volTheme} from './vol-surface-theme.js';
 import {termPoints,type TermPoint} from './vol-term-structure.js';
+import {parseSurfaceDefinitionValue,surfaceDefinitionKey,volShockDefaultText,volSurfaceDefinitionChoiceLabel,type VolSurfaceDefinitionSelection,type VolSurfaceDefinitionVersion} from './vol-surface-definitions-model.js';
 
 // Vol surfaces (Markets): a library of the option products and the closes each is calibrated at, and the chosen product's stored
 // volatility surface at the selected close, fitted by a job on the risk queue, shown as a rich/cheap heat map, a rotatable 3D
@@ -26,7 +27,10 @@ export type SurfaceSeries={series:{code:string;right:Right;strike:string;expiryA
  logMoneyness:string|null;fitted:string|null;richCheap:string|null;fitPoint:boolean;inTheMoney:boolean|null;analytics:SeriesAnalytics|null;axisValue:string|null};
 export type AxisPoint={id:string;value:string;label:string};
 export type AxisPolicy={id:string;label:string;unit:string;preset:{name:string;points:AxisPoint[]};reversed:boolean};
-export type AxisOffer={definitionRevisionId:string;snapshotId:string;model:string;initialAxis:string;axes:AxisPolicy[];requiresRefit:boolean;canFit:boolean;sensitivities:SensitivityOffer;job:Job|null};
+export type SurfaceDefinitionRef={id:string;version:number;code:string;name:string};
+export type SurfaceShockDefaultRef={revisionId:string;revision:number;basis:'absolute';amount:string;effectiveAt?:string|null};
+export type AxisOffer={definitionRevisionId:string;snapshotId:string;model:string;initialAxis:string;axes:AxisPolicy[];requiresRefit:boolean;canFit:boolean;sensitivities:SensitivityOffer;job:Job|null;
+ legacy?:boolean;surfaceDefinition?:SurfaceDefinitionRef|null;shockDefault?:SurfaceShockDefaultRef|null;definitions?:VolSurfaceDefinitionVersion[];selectedDefinition?:VolSurfaceDefinitionVersion|null};
 export type AxisNode={pointId:string;axisValue:string;label:string;logMoneyness:string|null;strike:string|null;fitted:string|null;covered:boolean;reason:{code:string;message:string}|null};
 type PlotAxis={id:string;label:string;unit:string;ticks:AxisPoint[];reversed:boolean};
 export type SurfaceProjection={numericalPolicy:string;normalImplementation:string;tolerance:string;axes:AxisPolicy[];x:PlotAxis;depth:PlotAxis;height:PlotAxis};
@@ -34,13 +38,15 @@ export type SurfaceExpiry={expiryAt:string;underlyingCode:string;futures:string|
  rmsResidual:string|null;maxAbsResidual:string|null;grid:{strike:string;logMoneyness:string;fitted:string}[];atTheMoneyStrike:string|null;daysToExpiry:string|null;yearFraction:string|null;timeLabel:string|null;nodes:AxisNode[]};
 /** The sensitivity selection a surface's analytics were computed under, with the clock and instant of its one day. */
 export type SurfaceSensitivities={policy:string;ticks:number;priceSteps:number|null;volatilityBump:string;clockSource:string|null;clockZone:string|null;dayTo:string|null};
-export type VolSurfaceResult={modelId:string;strikeAxis:string[];expiries:SurfaceExpiry[];series:SurfaceSeries[];sensitivities:SurfaceSensitivities|null;projection:SurfaceProjection};
+export type VolSurfaceResult={modelId:string;strikeAxis:string[];expiries:SurfaceExpiry[];series:SurfaceSeries[];sensitivities:SurfaceSensitivities|null;projection:SurfaceProjection;
+ surfaceDefinition?:SurfaceDefinitionRef|null;shockDefault?:SurfaceShockDefaultRef|null};
 type Job={id:string;state:string;errorCode:string|null};
 type ClockRule={code:string;kind:string;fixedOffsetSeconds:number|null;ianaZone:string|null;tzdbVersion:string|null};
-/** What a fit may select: the selection the backend offers, sent back unchanged, and the clocks a working snapshot names one of. */
-export type SensitivityOffer={offered:Record<string,unknown>;clocks:ClockRule[];clockRequired:boolean};
-type SurfaceRead={definitionRevisionId:string;snapshotId:string;model:string;state:'fitted'|'notFitted';revision:{id:string;knownFrom:string;inputsRevised:boolean}|null;job:Job|null;canFit:boolean;
- surface:VolSurfaceResult|null;sensitivities:SensitivityOffer};
+/** What a fit may select: the selection the backend offers (only once a published surface definition is selected), and the clocks a working snapshot names one of. */
+export type SensitivityOffer={offered:Record<string,unknown>|null;clocks:ClockRule[];clockRequired:boolean};
+type SurfaceRead={definitionRevisionId:string;snapshotId:string;model:string;state:'fitted'|'notFitted'|'definitionRequired';revision:{id:string;knownFrom:string;inputsRevised:boolean}|null;job:Job|null;canFit:boolean;
+ surface:VolSurfaceResult|null;sensitivities:SensitivityOffer;ambiguous?:boolean;legacy?:boolean;surfaceDefinition?:SurfaceDefinitionRef|null;shockDefault?:SurfaceShockDefaultRef|null;
+ definitions?:VolSurfaceDefinitionVersion[];selectedDefinition?:VolSurfaceDefinitionVersion|null};
 
 const clockText=(clock:ClockRule)=>namedClock({code:clock.code,kind:clock.kind,iana_zone:clock.ianaZone,fixed_offset_seconds:clock.fixedOffsetSeconds});
 
@@ -275,7 +281,7 @@ export type VolSurfaceFrames={
  * to calibrate it there or to open a close that has one, and never shows another close's surface in its place.
  */
 export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;historical:()=>boolean;zone:()=>string;frames:VolSurfaceFrames;
- chain:(product:string,expiryAt:string,series:string,definitionRevisionId:string)=>void}){
+ chain:(product:string,expiryAt:string,series:string,definitionRevisionId:string)=>void;openDefinitions?:()=>void}){
  const root=document.getElementById('vol-surfaces-page')!;root.dataset.ownControls='';
  const link=surfaceLink(),pending=new PendingCommand(definite);
  const button=(className:string,text:string,id?:string)=>{const b=el('button',className,text);b.type='button';if(id)b.id=id;return b;};
@@ -284,7 +290,14 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  const hero=el('header','vol-hero'),hereKind=el('span','vol-eyebrow'),hereTitle=el('h2','vol-here');hereTitle.id='vol-here';
  const heroText=el('div');heroText.append(hereKind,hereTitle);
  const modelChip=el('div','vol-model-chip'),modelValue=el('span','vol-model','Quadratic log-moneyness smile · version 1');modelValue.id='vol-model';
- modelChip.append(el('span',undefined,'Vol model'),modelValue);hero.append(heroText,modelChip);
+ modelChip.append(el('span',undefined,'Vol model'),modelValue);
+ const heroTools=el('div','vol-hero-tools');heroTools.append(modelChip);
+ if(o.openDefinitions){
+  const openDefs=button('secondary','Surface definitions','vol-open-definitions');
+  openDefs.onclick=()=>o.openDefinitions!();
+  heroTools.append(openDefs);
+ }
+ hero.append(heroText,heroTools);
  const error=el('p','vol-error');error.id='vol-surface-error';error.setAttribute('role','alert');error.hidden=true;
 
  // The shelf: one card per option product, saying whether it is calibrated at this close or when it last was.
@@ -308,10 +321,13 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  const failure=el('span','vol-fit-failure');failure.id='vol-fit-failure';
  const retry=button('secondary','Retry the calibration request','vol-fit-retry');
  const note=el('span','vol-fit-note');
+ // Explicit published surface definition version selector (D512): nothing is chosen silently for the person.
+ const defLabel=el('label','vol-fit-clock'),defSelect=el('select');defSelect.id='vol-surface-definition';
+ defLabel.append('Surface definition ',defSelect);defLabel.hidden=true;
  // A working snapshot belongs to no close convention, so its fit names the calendar clock one day of decay is counted on.
  const clockLabel=el('label','vol-fit-clock'),clock=el('select');clock.id='vol-fit-clock';
  clockLabel.append('One day counted on ',clock);clock.onchange=()=>{fitMessage='';if(shown)render();else renderRecovery();};
- actions.append(note,failure,clockLabel,retry,fit);productHead.append(naming,actions);
+ actions.append(note,failure,defLabel,clockLabel,retry,fit);productHead.append(naming,actions);
  const status=el('p','vol-status');status.id='vol-fit-status';status.setAttribute('role','status');
  const closes=el('nav','vol-closes');closes.id='vol-closes';closes.setAttribute('aria-label','Closes this product is calibrated at');
  const missing=el('div','vol-missing');missing.id='vol-missing';
@@ -358,7 +374,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  let products:{code:string;name:string}[]=[],library:LibrarySurface[]=[],libraryComplete=false,canFit=false,product='',definitionRevisionId:string|undefined,publishedDefinition:string|undefined,
   timeline:LibrarySurface[]|undefined,shown:SurfaceRead|undefined,drawn:View[]=[],view3d:{reset():void;dispose():void}|undefined,cells:HeatCell[]=[],
   drawnFor:VolSurfaceResult|undefined,drawnRevision='',here:Here|undefined;
- let axisOffer:AxisOffer|undefined;
+ let axisOffer:AxisOffer|undefined,selectedSurfaceDef:VolSurfaceDefinitionSelection|null=null;
  let generation=0,lifecycle=0,timer:ReturnType<typeof setTimeout>|undefined,submitting=false,completionPending=false,fitMessage='',moveMessage='';
  const day=longDay;
  const shortDay=(date:string)=>new Intl.DateTimeFormat('en',{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'));
@@ -391,7 +407,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   if(!selected)throw Error('Read the option product directory before using its definition.');
   return selected;
  }
- const scopeOf=()=>JSON.stringify([o.context(),product,requireDefinition()]);
+ const scopeOf=()=>JSON.stringify([o.context(),product,requireDefinition(),selectedSurfaceDef]);
 
  // The shelf: a card per product, in the library's order, the chosen one pressed.
  function productLabel(code:string){
@@ -417,6 +433,15 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   if(!entries.length)cards.append(el('p','vol-empty-shelf',productQuery?'No option product matches that search.':'No option products in the reference data at this date.'));
  }
 
+ function syncDefinitions(defs:VolSurfaceDefinitionVersion[]|undefined,running:boolean){
+  const list=defs??[];
+  const chosen=selectedSurfaceDef?surfaceDefinitionKey(selectedSurfaceDef.id,selectedSurfaceDef.version):'';
+  defSelect.replaceChildren(new Option('Choose a surface definition…',''),...list.map(d=>new Option(volSurfaceDefinitionChoiceLabel(d),surfaceDefinitionKey(d.id,d.version))));
+  defSelect.value=list.some(d=>surfaceDefinitionKey(d.id,d.version)===chosen)?chosen:'';
+  if(!defSelect.value)selectedSurfaceDef=null;
+  defLabel.hidden=!product||running||list.length===0;
+ }
+
  // Each read is numbered: an answer to a read that a newer one replaced is dropped. While the read reports a fit job queued or
  // running, one timer reads again, unless the product, context or page changed or the page is hidden.
  async function read(number:number){
@@ -425,7 +450,8 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   completionPending=false;
   const sameView=()=>{try{return number===generation&&!root.hidden&&scopeOf()===scope;}catch{return false;}};
   let answer:SurfaceRead;
-  reading.push(number);try{answer=await o.api<SurfaceRead>('vol-surfaces/read',{context,product,model,definitionRevisionId:definition,axis:axisSelect.value,points:pointEditor.value.split(',').map(p=>p.trim())});}finally{reading.splice(reading.indexOf(number),1);}
+  reading.push(number);try{answer=await o.api<SurfaceRead>('vol-surfaces/read',{context,product,model,definitionRevisionId:definition,
+   ...(selectedSurfaceDef?{surfaceDefinition:selectedSurfaceDef}:{}),axis:axisSelect.value,points:pointEditor.value.split(',').map(p=>p.trim())});}finally{reading.splice(reading.indexOf(number),1);}
   if(number!==generation)return;
   if(answer.definitionRevisionId!==definition||answer.model!==model||answer.snapshotId!==context.snapshotId||(answer.state==='fitted')!==!!answer.surface||answer.surface&&answer.surface.modelId!==model)
    throw Error('The surface read does not match the selected product, model and context. Refresh and try again.');
@@ -447,7 +473,8 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  }
  type LibraryPage={definitionRevisionId:string;snapshotId:string;model:string;product:string|null;offset:number;pageSize:number;surfaces:LibrarySurface[];hasMore:boolean;canFit:boolean};
  async function libraryPage(of?:string){
-  const context=o.context(),definition=requireDefinition(),page=await o.api<LibraryPage>('vol-surfaces/library',{context,model,offset:0,definitionRevisionId:definition,...(of?{product:of}:{})});
+  const context=o.context(),definition=requireDefinition(),page=await o.api<LibraryPage>('vol-surfaces/library',{context,model,offset:0,definitionRevisionId:definition,
+   ...(of?{product:of,...(selectedSurfaceDef?{surfaceDefinition:selectedSurfaceDef}:{})}:{})});
   if(page.definitionRevisionId!==definition||page.model!==model||page.snapshotId!==context.snapshotId||(page.product??undefined)!==of||page.surfaces.some(s=>of!==undefined&&s.product!==of))
    throw Error('The surface library does not match the selected context and model. Refresh and try again.');
   return page;
@@ -462,22 +489,22 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   timeline=page.surfaces;renderTimeline();renderMissing();
  }
  // A newly chosen product or context: what was shown and any read or check-back under way are given up.
- function restart(){stop();generation++;lifecycle++;completionPending=false;axisOffer=undefined;axesForm.hidden=true;moreProducts.disabled=false;pending.clear();fitMessage='';moveMessage='';shown=undefined;timeline=undefined;return generation;}
- async function readProduct(){
-  const number=restart();
+ function restart(keepSurfaceDef=false){stop();generation++;lifecycle++;completionPending=false;axisOffer=undefined;axesForm.hidden=true;moreProducts.disabled=false;pending.clear();fitMessage='';moveMessage='';shown=undefined;timeline=undefined;if(!keepSurfaceDef){selectedSurfaceDef=null;defLabel.hidden=true;}return generation;}
+ async function readProduct(keepSurfaceDef=false){
+  const number=restart(keepSurfaceDef);
   root.dataset.state=product?'loading':'idle';error.hidden=true;
   renderDetail();
   if(!product)return;
   try{
    const context=o.context(),definition=requireDefinition();
-   const offer=await o.api<AxisOffer>('vol-surfaces/axes',{context,product,model,definitionRevisionId:definition});
+   const offer=await o.api<AxisOffer>('vol-surfaces/axes',{context,product,model,definitionRevisionId:definition,...(selectedSurfaceDef?{surfaceDefinition:selectedSurfaceDef}:{})});
    if(number!==generation)return;
    if(offer.definitionRevisionId!==definition||offer.snapshotId!==context.snapshotId||offer.model!==model)throw Error('The axis offer does not match the selected context.');
    axisOffer=offer;axisSelect.replaceChildren(...offer.axes.map(a=>new Option(`${a.label} (${a.unit})`,a.id)));
    axisSelect.value=offer.initialAxis;fillPreset();axesForm.hidden=false;
    if(offer.requiresRefit){
     renderRecovery();
-    if(active(offer.job)&&!document.hidden)timer=setTimeout(()=>void readProduct(),checkBackMs);
+    if(active(offer.job)&&!document.hidden)timer=setTimeout(()=>void readProduct(true),checkBackMs);
     return;
    }
    await Promise.all([read(number),readTimeline(number)]);
@@ -490,6 +517,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   status.textContent=active(offer.job)?'Calibrating retained axis inputs…':'Retained axis inputs unavailable';
   fit.hidden=!offer.canFit||o.historical()||active(offer.job)||submitting||!!pending.command;fit.textContent='Recalibrate with axis inputs';
   retry.hidden=!pending.command||submitting;failure.textContent=publicText(fitMessage);note.textContent=submitting?'Submitting the calibration…':'';
+  syncDefinitions(offer.definitions,active(offer.job));
   clockLabel.hidden=!offer.sensitivities.clockRequired||!offer.canFit||o.historical()||active(offer.job);
   const chosen=clock.value;clock.replaceChildren(new Option('Choose a clock',''),...offer.sensitivities.clocks.map(r=>new Option(clockText(r),r.code)));
   clock.value=offer.sensitivities.clocks.some(r=>r.code===chosen)?chosen:'';
@@ -503,6 +531,12 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   const number=++generation;stop();drawnRevision='';
   void read(number).catch(cause=>{if(number===generation)failed(cause);});
  }
+ defSelect.onchange=()=>{
+  selectedSurfaceDef=parseSurfaceDefinitionValue(defSelect.value);pending.clear();fitMessage='';
+  if(axisOffer?.requiresRefit){void readProduct(true);return;}
+  const number=++generation;stop();drawnRevision='';
+  void Promise.all([read(number),readTimeline(number)]).catch(cause=>{if(number===generation)failed(cause);});
+ };
  axisSelect.onchange=()=>{fillPreset();readPoints();};
  pointEditor.onchange=()=>readPoints();
  axesForm.onsubmit=event=>{event.preventDefault();readPoints();};
@@ -575,12 +609,32 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   if(!timeline?.length||!here)return;
   closes.append(el('span','vol-closes-label','Calibrated at'));
   const list=el('ol','vol-close-list');
+  const slotKey=(s:LibrarySurface)=>`${s.closeId??''}|${s.valuationAt}`;
+  const slotCounts=new Map<string,number>();
+  for(const surface of timeline)slotCounts.set(slotKey(surface),(slotCounts.get(slotKey(surface))??0)+1);
   for(const surface of timeline){
    const how=reach(surface,here,o.frames.offered),chip=button('vol-close-chip','');chip.dataset.reach=how;chip.dataset.at=surface.valuationAt;
    if(surface.closeId)chip.dataset.close=surface.closeId;
    chip.append(el('span','vol-close-date',surface.close?shortDay(surface.close.businessDate):shortInstant(surface.valuationAt)),
     el('span','vol-close-session',surface.close?o.frames.sessionName(surface.close.session):'Working snapshot'));
-   if(how==='current'){chip.setAttribute('aria-current','true');chip.title='The surface shown';}
+   if((slotCounts.get(slotKey(surface))??0)>1){
+    const label=surface.surfaceDefinition?`${referenceName(surface.surfaceDefinition.name,surface.surfaceDefinition.code)} v${surface.surfaceDefinition.version}`:surface.legacy?'Legacy':'';
+    if(label)chip.append(el('span','vol-close-note',label));
+   }
+   const isShownSurface=how==='current'&&shown?.state==='fitted'&&((!surface.surfaceDefinition&&!shown.surface?.surfaceDefinition)||(!!surface.surfaceDefinition&&surface.surfaceDefinition.id===shown.surface?.surfaceDefinition?.id&&surface.surfaceDefinition.version===shown.surface?.surfaceDefinition?.version));
+   if(how==='current'&&isShownSurface){chip.setAttribute('aria-current','true');chip.title='The surface shown';}
+   else if(how==='current'&&surface.surfaceDefinition){
+    const def=surface.surfaceDefinition;
+    chip.title=`Open ${referenceName(def.name,def.code)} v${def.version}`;
+    chip.onclick=()=>{
+     selectedSurfaceDef={id:def.id,version:def.version};
+     defSelect.value=surfaceDefinitionKey(def.id,def.version);
+     pending.clear();fitMessage='';
+     const number=++generation;stop();drawnRevision='';
+     void Promise.all([read(number),readTimeline(number)]).catch(cause=>{if(number===generation)failed(cause);});
+    };
+   }
+   else if(how==='current'){chip.title='Legacy surface at this close';}
    else{chip.title=how==='open'?`Open ${surfaceName(surface)}`:how==='replaced'?'Replaced close: history':how==='otherSession'?'Another session':'Not offered in this view';
     if(how==='replaced')chip.append(el('span','vol-close-note','replaced'));chip.onclick=()=>move(surface);}
    const li=el('li');li.append(chip);list.append(li);
@@ -591,8 +645,15 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  // The selected close has no surface: calibrate it here, or open the newest close this product is calibrated at.
  function renderMissing(){
   missing.replaceChildren();
-  missing.hidden=!product||!shown||shown.state==='fitted'||active(shown.job)||!here;
-  if(missing.hidden)return;
+  if(!product||!shown||shown.state==='fitted'||active(shown.job)||!here){missing.hidden=true;return;}
+  missing.hidden=false;
+  if(shown.state==='definitionRequired'){
+   const text=el('div','vol-missing-text');
+   text.append(el('h4',undefined,`Multiple surfaces calibrated at ${hereName()}`),
+    el('p',undefined,'Choose an explicit published surface definition above to inspect or recalibrate its surface.'));
+   missing.append(el('span','vol-missing-mark'),text);
+   return;
+  }
   // The newest close this view can open, or else the newest other one, which names why it cannot.
   const latest=timeline?.find(s=>reach(s,here!,o.frames.offered)==='open')??timeline?.find(s=>!s.here);
   const text=el('div','vol-missing-text');
@@ -619,19 +680,32 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   const job=read.job,running=active(job),revision=read.revision;
   status.replaceChildren();
   if(running)status.append(el('span','vol-spinner'),`Calibrating at ${hereName(true)} · ${job!.state==='cancellation_requested'?'cancelling':friendly(job!.state)} · checking again every few seconds`);
-  else if(read.state==='fitted'&&revision){
-   status.append(el('span','vol-dot vol-dot-here'),`Calibrated at ${hereName(true)} · known from ${instant(revision.knownFrom)}`);
+  else if(read.state==='definitionRequired'){
+   status.append(el('span','vol-dot'),`Multiple surfaces calibrated at ${hereName(true)} · choose a published surface definition`);
+  }else if(read.state==='fitted'&&revision){
+   const defInfo=read.surfaceDefinition?` · ${referenceName(read.surfaceDefinition.name,read.surfaceDefinition.code)} v${read.surfaceDefinition.version}`:'';
+   const shockInfo=read.shockDefault?` · Default shock ${volShockDefaultText({basis:'absolute',amount:read.shockDefault.amount})} (rev ${read.shockDefault.revision})`:'';
+   status.append(el('span','vol-dot vol-dot-here'),`Calibrated at ${hereName(true)} · known from ${instant(revision.knownFrom)}${defInfo}${shockInfo}`);
+   if(read.legacy)status.append(' ',el('span','vol-chip vol-chip-warn','Legacy surface (pre-definition) · select a published definition to calibrate'));
+   if(read.selectedDefinition?.activeShockDefault&&read.shockDefault&&read.selectedDefinition.activeShockDefault.revision>read.shockDefault.revision)
+    status.append(' ',el('span','vol-chip vol-chip-warn',`Active default shock updated to ${volShockDefaultText(read.selectedDefinition.activeShockDefault.default)}`));
    if(revision.inputsRevised)status.append(' ',el('span','vol-chip vol-chip-warn','Inputs revised after this fit'));
-  }else status.append(el('span','vol-dot'),`Not calibrated at ${hereName(true)}`);
+  }else{
+   const activeShock=read.selectedDefinition?.activeShockDefault?` · Active default shock ${volShockDefaultText(read.selectedDefinition.activeShockDefault.default)} (rev ${read.selectedDefinition.activeShockDefault.revision})`:'';
+   status.append(el('span','vol-dot'),`Not calibrated at ${hereName(true)}${activeShock}`);
+  }
   // Calibrating is offered only to those who may, and only in the current workspace, where a fit is admitted. Before a first
   // fit the panel below offers it; the header offers a refit.
   const historical=o.historical();
+  const hasDefinitions=(read.definitions?.length??0)>0;
   fit.hidden=!read.canFit||historical||running||!!pending.command||read.state!=='fitted';fit.textContent='Recalibrate';fit.classList.toggle('secondary',true);
-  note.textContent=submitting?'Submitting the calibration…':read.state==='fitted'&&!read.canFit?'Calibrating needs Publish market data and Read trades.':read.state==='fitted'&&historical&&!running?'Calibrate in the current workspace':'';
+  note.textContent=submitting?'Submitting the calibration…':read.canFit&&!historical&&!hasDefinitions?'No published surface definition for this product. Publish one in Surface definitions.'
+   :read.state==='fitted'&&!read.canFit?'Calibrating needs Publish market data and Read trades.':read.state==='fitted'&&historical&&!running?'Calibrate in the current workspace':'';
   const ended=!running&&job&&(job.state==='failed'||job.state==='cancelled');
   failure.textContent=fitMessage||(ended?`Last calibration ${job!.state==='failed'?'failed':'was cancelled'}${job!.errorCode?` · ${jobFailures[job!.errorCode]??friendly(job!.errorCode)}`:''}`:'');
   retry.hidden=!pending.command||submitting;
-  // The clocks come from the read; nothing is chosen for the person.
+  // Published surface definitions and clocks come from the read; nothing is chosen for the person.
+  syncDefinitions(read.definitions,running);
   clockLabel.hidden=!read.canFit||historical||running||!read.sensitivities.clockRequired;
   const chosen=clock.value;
   clock.replaceChildren(new Option('Choose a clock',''),...read.sensitivities.clocks.map(rule=>new Option(clockText(rule),rule.code)));
@@ -644,9 +718,11 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
 
  async function submit(){
   if(submitting)return;
+  if(!selectedSurfaceDef){fitMessage='Choose a published surface definition, then calibrate.';if(shown)render();else failure.textContent=fitMessage;return;}
   const offer=shown?.sensitivities??axisOffer?.sensitivities,named=offer?.clocks.find(rule=>rule.code===clock.value)??null;
-  if(!offer||offer.clockRequired&&!named){fitMessage='Choose the clock one day is counted on, then calibrate.';if(shown)render();else failure.textContent=fitMessage;return;}
-  let command;try{const c=o.context();command=pending.begin('vol-surfaces/fit',{snapshotId:c.snapshotId,product,model,
+  if(!offer?.offered){fitMessage='The selected surface definition has no active default volatility shock at this close.';if(shown)render();else failure.textContent=fitMessage;return;}
+  if(offer.clockRequired&&!named){fitMessage='Choose the clock one day is counted on, then calibrate.';if(shown)render();else failure.textContent=fitMessage;return;}
+  let command;try{const c=o.context();command=pending.begin('vol-surfaces/fit',{snapshotId:c.snapshotId,product,model,surfaceDefinition:selectedSurfaceDef,
    sensitivities:{...offer.offered,clock:offer.clockRequired?named:null},definitionRevisionId:requireDefinition()});}catch(cause){fitMessage=messageOf(cause);if(shown)render();else renderRecovery();return;}
   const submittedScope=scopeOf(),submittedLifecycle=lifecycle;submitting=true;fitMessage='';if(shown)render();else renderRecovery();
   const previouslyUncertain=pending.sending();
@@ -661,7 +737,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   if(!sameScope)return;
   const number=generation;
   // The job is read back at once, and checked on until it ends.
-  if(queued&&axisOffer?.requiresRefit)await readProduct();
+  if(queued&&axisOffer?.requiresRefit)await readProduct(true);
   else if(queued)await read(number).catch(cause=>{if(number===generation)failed(cause);});else if(shown)render();else renderRecovery();
  }
  fit.onclick=()=>void submit();retry.onclick=()=>void submit();

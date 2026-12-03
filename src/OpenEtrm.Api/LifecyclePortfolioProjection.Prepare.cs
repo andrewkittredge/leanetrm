@@ -101,6 +101,8 @@ internal static partial class LifecyclePortfolioProjection
                         setup.CashOptionValueBindings.ContainsKey(new(p.Owner,p.BindingId))).Select(p=>p.ValuationId).ToHashSet();
                     var p=opening.Policy.FuturesOptions??throw Error("option_policy","Select the exact option calibration and fallback policy.");
                     p.Validate();
+                    if(p.ScenarioPolicy==FuturesOptionPricing.SurfaceBoundScenarioPolicy)
+                        throw Error("option_policy","Lifecycle projections require option_implied_volatility_held_v1; vol_surface_bound_v1 is not supported for lifecycle projections.");
                     var build=source.Data.Model.Build(source.Snapshot,[..options.SelectMany(o=>{
                         var r=FuturesOptionPricing.Requests(source.Data.Model,o.Series,p.ObservationRole);return new[]{r.Underlying,r.Settlement};}).Distinct()],ct);
                     foreach(var option in options)

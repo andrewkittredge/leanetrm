@@ -29,7 +29,9 @@ internal static class OptionSurfaceAnalytics
     internal const string VolatilityBump="0.01",RequestClock="request",ConventionClock="close_convention";
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
     // The selection a page may send back. It is offered, never filled in: a fit names its selection in full.
-    internal static object Offered=>new{policy=FuturesOptionSensitivities.Policy,bump=TradingPnlReport.Offered,volatilityBump=VolatilityBump};
+    internal static object Offered=>OfferedFor(VolatilityBump);
+    internal static object OfferedFor(string volatilityBump)=>new{policy=FuturesOptionSensitivities.Policy,bump=TradingPnlReport.Offered,
+        volatilityBump=new VolSurfaceShockDefault(VolSurfaceShockDefault.Absolute,volatilityBump).Normalize().Amount!};
 
     private sealed record PinnedClock(string Source,ClockRule Rule,string Zone,string? Session,int? SessionVersion,string? Name,string? Calendar);
     private sealed record Pinned(string Policy,PnlBumpSelection Bump,string VolatilityBump,PinnedClock? Clock);
@@ -37,17 +39,24 @@ internal static class OptionSurfaceAnalytics
     // What admission retains of a request. A recorded close states its convention, whose calendar clock one day is counted
     // on, so its request names none; where that clock cannot be read no day is selected. A working snapshot belongs to no
     // convention, so its request names one of the offered clocks.
-    internal static JsonObject Pin(OptionSensitivityRequest? request,CloseConvention? convention)
+    internal static JsonObject Pin(OptionSensitivityRequest? request,CloseConvention? convention,string? expectedVolatilityBump=null)
     {
         if(request is null)throw Error("State the option sensitivity selection of the fit.");
-        Select(request.Policy,request.Bump,request.VolatilityBump);
+        var selected=Select(request.Policy,request.Bump,request.VolatilityBump);
+        if(expectedVolatilityBump is not null)
+        {
+            var expected=new VolSurfaceShockDefault(VolSurfaceShockDefault.Absolute,expectedVolatilityBump).Size();
+            if(selected.VolatilityBump!=expected)
+                throw new MarketDataException("vol_surface_shock_default_mismatch",
+                    $"The volatility bump '{selected.VolatilityBump}' must match the surface definition's active default shock '{expected}'.");
+        }
         if(convention is not null&&request.Clock is not null)
             throw Error("This fit is at a recorded close: one calendar day is counted on its close convention's calendar clock. Name no clock.");
         if(convention is null&&(request.Clock is null||!TradingPnlReport.Clocks().Contains(request.Clock)))
             throw Error("This fit is at a working snapshot, which has no close convention. Name one of the offered calendar clocks.");
         var clock=convention is null?new PinnedClock(RequestClock,request.Clock!,ReferenceClockJson.Zone(request.Clock!),null,null,null,null):
             convention.Clock is {} rule?new(ConventionClock,rule,ReferenceClockJson.Zone(rule),convention.Session,convention.SessionVersion,convention.Name,convention.Calendar):null;
-        return JsonSerializer.SerializeToNode(new Pinned(request.Policy,request.Bump,request.VolatilityBump,clock),Json)!.AsObject();
+        return JsonSerializer.SerializeToNode(new Pinned(request.Policy,request.Bump,selected.VolatilityBump.ToString(),clock),Json)!.AsObject();
     }
 
     // The plan a fit at this valuation instant runs, from what its admission pinned.
@@ -69,12 +78,15 @@ internal static class OptionSurfaceAnalytics
 
     internal static OptionSensitivitySelection Select(string? policy,PnlBumpSelection? bump,string? volatilityBump)
     {
-        if(policy!=FuturesOptionSensitivities.Policy||volatilityBump!=VolatilityBump)
-            throw Error($"Select the {FuturesOptionSensitivities.Policy} policy and a volatility bump of {VolatilityBump}.");
+        if(policy!=FuturesOptionSensitivities.Policy)
+            throw Error($"Select the {FuturesOptionSensitivities.Policy} policy.");
+        ExactDecimal size;
+        try{size=new VolSurfaceShockDefault(VolSurfaceShockDefault.Absolute,volatilityBump).Size();}
+        catch(MarketDataException e){throw new MarketDataException("option_sensitivity_policy",e.Message,e);}
         try
         {
             var selected=TradingPnlReport.Select(bump);
-            return new(selected.Bump,selected.Delta,selected.Gamma,ExactDecimal.Parse(VolatilityBump));
+            return new(selected.Bump,selected.Delta,selected.Gamma,size);
         }
         catch(MarketDataException e)when(e.Code=="pnl_factor_bump"){throw new MarketDataException("option_sensitivity_policy",e.Message,e);}
     }

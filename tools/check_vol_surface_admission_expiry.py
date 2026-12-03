@@ -82,12 +82,17 @@ try:
         return query("SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                      f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',{ttl});")
 
+    from seed_vol_surface_definitions import publish_definition
+    surface_def = publish_definition(query, manifest, 'nymex_on', 'nymex_on_expiry_check', 'NYMEX ON Expiry Check')
     context = query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token()}');"
                     f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);COMMIT;").splitlines()[-1]
     product = {'referenceCatalogId': manifest['referenceCatalogId'], 'referenceRevisionId': manifest['referenceRevisionId'], 'code': 'nymex_on'}
     request = {'businessDate': day, 'convention': 'vol_surface_fit_v1', 'engineVersion': 'synthetic_expiry_engine_v1',
                'futuresConvention': manifest['futuresConvention'], 'model': 'smile_quadratic_log_moneyness_v1',
-               'product': product, 'sensitivities': {'policy': 'synthetic_selection'}, 'solverPolicy': 'american_futures_option_crr_v1'}
+               'product': product, 'sensitivities': {'policy': 'synthetic_selection', 'volatilityBump': surface_def['shockDefault']['amount']},
+               'solverPolicy': 'american_futures_option_crr_v1',
+               'surfaceDefinition': {'id': surface_def['id'], 'version': surface_def['version']},
+               'shockDefault': surface_def['shockDefault']}
     frame = {'contextId': context, 'id': str(uuid4()), 'at': frame_at, 'observationIds': [pin], 'curveContracts': {}, 'frozenObservationIds': [],
              'businessDate': day, 'sourceInputs': None, 'resolvesLatestCorrection': False,
              'source': {'definitionRevisionId': manifest['revisionId'], 'referenceCatalogId': manifest['referenceCatalogId'],

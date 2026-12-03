@@ -6,7 +6,8 @@
  * and instant. `here` is the backend's word that it is the surface a read at the context's own close, instant and pins returns.
  */
 export type LibrarySurface={revision:string;product:string;productName:string;closeId:string|null;businessDate:string;valuationAt:string;knownFrom:string|null;
- close:{session:string;businessDate:string;inForce:boolean}|null;here:boolean;expiries:number;fittedExpiries:number;series:number};
+ close:{session:string;businessDate:string;inForce:boolean}|null;here:boolean;expiries:number;fittedExpiries:number;series:number;
+ legacy?:boolean;surfaceDefinition?:{id:string;version:number;code:string;name:string}|null};
 /** Where the page reads: a recorded close of a session, or a working snapshot (no close), at its valuation instant. */
 export type Here={closeId:string|null;at:string;close:{session:string;businessDate:string}|null};
 
