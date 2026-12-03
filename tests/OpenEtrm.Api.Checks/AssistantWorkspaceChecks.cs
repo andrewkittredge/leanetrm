@@ -28,10 +28,10 @@ static class AssistantWorkspaceChecks
 
         DiscoveryWork();
         RoutingTableWork().GetAwaiter().GetResult();
-        foreach(var page in new[]{"physical_operations","dashboard","crude_setup","vol_surfaces","options","facility_quantities","facility_outlook","facility_trades","curve_definitions"})
+        foreach(var page in new[]{"physical_operations","dashboard","crude_setup","vol_surfaces","options","facility_quantities","facility_outlook","facility_trades","curve_definitions","vol_surface_definitions"})
         {
             PageReports.Require(JsonSerializer.SerializeToElement(new{page,selection=new{}}));
-            if((page is "dashboard" or "vol_surfaces" or "options" or "facility_outlook" or "facility_trades" or "curve_definitions")&&(PageReports.Dispatch(JsonSerializer.SerializeToElement(new{page,selection=new{}})) is not null||PageReports.Opens(page)))
+            if((page is "dashboard" or "vol_surfaces" or "options" or "facility_outlook" or "facility_trades" or "curve_definitions" or "vol_surface_definitions")&&(PageReports.Dispatch(JsonSerializer.SerializeToElement(new{page,selection=new{}})) is not null||PageReports.Opens(page)))
                 throw new Exception("An identity-only page gained a reader or navigation target.");
             foreach(var invalid in new[]{"{\"value\":\"918273\"}","{}"})
             foreach(var extra in invalid=="{}"?new[]{",\"layout\":{}",",\"view\":{}",",\"focus\":{}"}:new[]{""})

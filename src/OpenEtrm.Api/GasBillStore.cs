@@ -28,14 +28,14 @@ public sealed class GasBillStore(PreviewDatabase database)
     static DateOnly Month(DateOnly day) => new(day.Year, day.Month, 1);
     static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    sealed record Inputs(int Revision, ImmutableHashSet<Guid> Bindings, ImmutableArray<JsonElement> Payments, ImmutableArray<GasBillExpectedDay> Expected,
+    internal sealed record Inputs(int Revision, ImmutableHashSet<Guid> Bindings, ImmutableArray<JsonElement> Payments, ImmutableArray<GasBillExpectedDay> Expected,
         ImmutableArray<JsonElement> Determinations, ImmutableArray<JsonElement> Documents, ImmutableHashSet<DateOnly> LaterMonths);
     sealed record Assessed(GasBillAssessment Assessment, Guid? PreviousId, string? Hash, string? Digest, Guid ContextId);
     // What a request reviewed, whatever session reviewed it: the document's determination identities in line order.
     static string Digest(GasBillDocument document) =>
         Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join(',', document.Lines.Select(l => l.DeterminationId.ToString("D"))))));
 
-    async Task<Inputs> Load(NpgsqlConnection c, Guid trade, Guid context, DateTimeOffset at, CancellationToken ct)
+    internal async Task<Inputs> Load(NpgsqlConnection c, Guid trade, Guid context, DateTimeOffset at, CancellationToken ct)
     {
         var data = await LifecycleNative.Read(c, "SELECT security.read_gas_bill_inputs($1,$2,$3,$4)::text", ct, database.Manifest.CatalogId, trade, context, at);
         ImmutableArray<JsonElement> Rows(string name) => [.. data.GetProperty(name).EnumerateArray()];
@@ -59,6 +59,13 @@ public sealed class GasBillStore(PreviewDatabase database)
             inputs.Documents.Any(b => DateWorkspace.Date(b.Text("month")) == month));
     }
 
+    // A month's bill state as every read reports it: an assessment, or `refused` with the bill refusal's code.
+    internal static (string State, string? Refusal, ImmutableArray<GasBillExpectedDay> Missing) MonthState(Inputs inputs, DateOnly month)
+    {
+        try { var assessed = Assess(inputs, month); return (assessed.State, null, assessed.Missing); }
+        catch (MarketDataException error) when (error.Code.StartsWith("gas_bill_", StringComparison.Ordinal)) { return ("refused", error.Code, []); }
+    }
+
     static object DocumentView(GasBillDocument document, Inputs inputs) => new
     {
         kind = document.Kind,
@@ -77,9 +84,7 @@ public sealed class GasBillStore(PreviewDatabase database)
         var months = inputs.Expected.Select(e => Month(e.Day)).Concat(inputs.Determinations.Select(d => Month(DateWorkspace.Date(d.Text("day")))))
             .Concat(inputs.Documents.Select(b => DateWorkspace.Date(b.Text("month")))).Concat(inputs.LaterMonths).Distinct().Order().Select(month =>
         {
-            string state; string? refusal = null; ImmutableArray<GasBillExpectedDay> missing = [];
-            try { var assessed = Assess(inputs, month); state = assessed.State; missing = assessed.Missing; }
-            catch (MarketDataException error) when (error.Code.StartsWith("gas_bill_", StringComparison.Ordinal)) { state = "refused"; refusal = error.Code; }
+            var (state, refusal, missing) = MonthState(inputs, month);
             return new
             {
                 month = Iso(month), state, refusal, missing = missing.Select(m => new { cashSlot = m.CashSlot, day = Iso(m.Day) }),

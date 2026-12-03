@@ -23,6 +23,7 @@ test('the groups and their pages keep the sidebar order',()=>{
   ['markets','Markets',['market','delivery','interval-series','curve-marks','vol-surfaces','interval-curves']],
   ['risk','Risk',['risk','risk-pnl','risk-scenarios','risk-var','risk-runs']],
   ['scheduling','Scheduling',['facilities-position','physical-operations','facilities-transport','facilities','facilities-crude','rec-inventory']],
+  ['settlements','Settlements',['settlement-statements']],
   ['reference','Reference Data',['reference']],
   ['administration','Administration',['jobs','admin','ai']]]);
 });
@@ -151,11 +152,11 @@ test('physical work has its own sidebar workspace under Scheduling',()=>{
 });
 
 test('every setup page belongs to Reference Data',()=>{
- for(const page of ['custom-curves','configuration','schedules','power','parties','gas-setup','crude-setup','curve-definitions'])assert.equal(pageGroup(page),'Reference Data');
+ for(const page of ['custom-curves','configuration','schedules','power','parties','gas-setup','crude-setup','curve-definitions','vol-surface-definitions'])assert.equal(pageGroup(page),'Reference Data');
 });
 test('console and sidebar pages expose only their authorized native readers',()=>{
- const reach=permissions=>[...allPages,'custom-curves','configuration','schedules','power','parties','gas-setup','crude-setup','curve-definitions'].filter(page=>pageAvailable(page,permissions)).sort();
- const market=['dashboard','market','delivery','interval-series','curve-marks','interval-curves','reference','jobs','custom-curves','configuration','schedules','power','gas-setup','crude-setup','curve-definitions'];
+ const reach=permissions=>[...allPages,'custom-curves','configuration','schedules','power','parties','gas-setup','crude-setup','curve-definitions','vol-surface-definitions'].filter(page=>pageAvailable(page,permissions)).sort();
+ const market=['dashboard','market','delivery','interval-series','curve-marks','interval-curves','reference','jobs','custom-curves','configuration','schedules','power','gas-setup','crude-setup','curve-definitions','vol-surface-definitions'];
  assert.deepEqual(reach(['ReadMarketData']),[...market].sort());
  assert.deepEqual(reach(['ReadMarketData','ReadTrades']),[...market,'lifecycle','physical-operations','facilities','facilities-crude','new-trade','futures','options','vol-surfaces','rec-inventory'].sort());
  assert.deepEqual(reach(['ReadMarketData','ReadTradeParties']),[...market,'parties'].sort());
@@ -189,4 +190,12 @@ test('New trade is listed for the accounts the Blotter is listed for, which stil
  assert.equal(pageAvailable('new-trade',['ReadMarketData','ReadTrades']),true);
  for(const permissions of [[],['ReadMarketData'],['ReadTrades']])assert.equal(pageAvailable('new-trade',permissions),false);
  assert.equal(firstPage(['ReadMarketData','ReadTrades']),'futures');
+});
+
+test('Settlements lists statements only for a reader of settlement statements, trades and parties',()=>{
+ assert.equal(pageGroup('settlement-statements'),'Settlements');
+ const reader=['ReadMarketData','ReadTrades','ReadTradeParties','ReadSettlementStatements'];
+ assert.equal(pageAvailable('settlement-statements',reader),true);
+ for(const missing of ['ReadMarketData','ReadTrades','ReadTradeParties','ReadSettlementStatements'])
+  assert.equal(pageAvailable('settlement-statements',reader.filter(p=>p!==missing)),false,missing);
 });

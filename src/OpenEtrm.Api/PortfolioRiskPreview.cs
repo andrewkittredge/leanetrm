@@ -102,9 +102,10 @@ public sealed partial class PortfolioRiskPreview(PreviewDatabase database)
         new(context,bookIds,[],[..bumps.Select(b=>new CurveBumpRequest(b.Factor,b.Size.ToString(),ConnectedRiskBump.Convention))],
             Convention,RiskEngine.ExactNumericalPolicy,PricingPolicy,Stress:[]);
 
-    // A queued run retains its connected graphs and the positions its submission left out (D220), and
-    // prepares exactly the positions its submission prepared.
-    internal readonly record struct RetainedRun(ImmutableArray<ConnectedMarketEvidence> Graphs,ImmutableArray<ExcludedPosition> Excluded);
+    // A queued run retains its connected graphs, the positions its submission left out (D220), and any pinned volatility surfaces,
+    // preparing exactly the positions and revisions its submission admitted.
+    internal readonly record struct RetainedRun(ImmutableArray<ConnectedMarketEvidence> Graphs,ImmutableArray<ExcludedPosition> Excluded,
+        ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? WorkerVolSurfaces=null);
     private async Task<(PortfolioValuation.Prepared Portfolio,ImmutableArray<Guid> BookIds,ImmutableArray<JsonElement> Books)> PreparePortfolio(
         NpgsqlConnection connection,PreviewData data,InputFrame frame,ImmutableArray<Guid> bookIds,ImmutableArray<Guid> portfolioIds,
         PortfolioValuationPolicy policy,CancellationToken ct,ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental=default,RetainedRun? retained=null,
@@ -121,7 +122,7 @@ public sealed partial class PortfolioRiskPreview(PreviewDatabase database)
         var trades=await RiskTradeScope.Resolve(connection,database.Manifest.CatalogId,selected,tradeIds,ct);
         var valuation=new PortfolioValuation(database);var snapshot=data.Snapshot(frame);
         var portfolio=retained is {} run?
-            await valuation.Prepare(connection,data,frame,snapshot,context,selected,policy,supplemental,run.Excluded,ct,run.Graphs,selection:trades):
+            await valuation.Prepare(connection,data,frame,snapshot,context,selected,policy,supplemental,run.Excluded,ct,run.Graphs,selection:trades,workerVolSurfaces:run.WorkerVolSurfaces):
             await valuation.PrepareValued(connection,data,frame,snapshot,context,selected,policy,supplemental,ct,trades);
         return (portfolio,selected,books);
     }
@@ -235,7 +236,8 @@ public sealed partial class PortfolioRiskPreview(PreviewDatabase database)
             Bumps=bumps.Select(b=>new CurveBumpRequest(b.Axis.Request,b.Size.ToString(),ConnectedRiskBump.Convention)).ToImmutableArray(),
             Stress=stress.Select(s=>new CurveShiftRequest(s.Axis.Request,s.Size.ToString(),CurveShift.ParentAdditive)).ToImmutableArray(),Joint=body.Historical is null&&body.MonteCarlo is null?joint?.Request:null};
         return new(canonical,detail,bookIds,books,portfolio,bumps,stress,
-            portfolio.Markets.Where(m=>m.Data.DefinitionRevision!=data.DefinitionRevision).Select(m=>(m.Data,m.Frame)).ToImmutableArray())
+            portfolio.Markets.Select(m=>(m.Data,m.Frame)).Concat(portfolio.OptionSourceMarkets)
+                .Where(m=>m.Data.DefinitionRevision!=data.DefinitionRevision).ToImmutableArray())
             {Joint=joint,History=history,Simulation=generation,HistoricalAxes=historicalAxes,HistoricalComparisonBumps=comparisonBumps,RetainedReport=retainedReport};
     }
 

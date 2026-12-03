@@ -39,7 +39,7 @@ static class PageReports
         ["blotter_new_transport"]=Unsupported("New Transport agreement"),
         ["facility_definitions"]=Unsupported("Facility definitions"),["facility_activity"]=Unsupported("Physical facility activity"),["transport_capacity"]=Unsupported("Transport capacity"),["transport_route_plans"]=Unsupported("Transport route plans"),
         ["delivery_workbench_gas"]=Unsupported("Gas delivery workbench"),["delivery_workbench_crude"]=Unsupported("Crude delivery workbench"),
-        ["facility_outlook"]=Unsupported("Gas day position"),["facility_trades"]=Unsupported("Trades and volumes"),["curve_definitions"]=Unsupported("Curve definitions"),
+        ["facility_outlook"]=Unsupported("Gas day position"),["facility_trades"]=Unsupported("Trades and volumes"),["curve_definitions"]=Unsupported("Curve definitions"),["vol_surface_definitions"]=Unsupported("Surface definitions"),
         ["lifecycle"]=Workspace("Lifecycle"),["physical_operations"]=Workspace("Physical operations"),["facility_quantities"]=new("read_workspace_page",["workspace.page_v1"],"Facilities",false),["gas_setup"]=Workspace("Gas delivery setup"),["crude_setup"]=Workspace("Crude delivery setup"),["physical_gas"]=Unsupported("Physical gas bookings"),["physical_crude"]=Unsupported("Physical crude bookings"),["risk_jobs"]=Workspace("Risk"),["delivery_prices"]=Workspace("Delivery prices"),["interval_series"]=Workspace("Interval data"),
         ["interval_curves"]=Workspace("Hourly / sub-hourly curves"),["users_access"]=Workspace("Users & access"),["settings_ai"]=Workspace("AI settings")
     }.ToImmutableDictionary(StringComparer.Ordinal);

@@ -143,6 +143,13 @@ are included in the implemented inventory.
   keep their own schedules. See
   [daily billing](docs/gas-cash-billing.md), [monthly bills](docs/gas-monthly-bills.md)
   and [charge contracts](docs/physical-gas-side.md#independent-gas-charges-d450).
+- **Settlement terms and counterparty statements:** an explicit settlement
+  terms election per agreement (procedure, due grouping, tax treatment), and a
+  monthly statement per legal entity, counterparty and agreement over issued gas
+  trade bills, with receive/pay totals per due group, net only where elected, and
+  each blocking trade named, in a new **Settlements → Statements** page; terms are
+  recorded under Reference Data → Parties. No document is issued yet. See
+  [settlement statements](docs/settlement-statements.md).
 - **Gas delivery desk:** before-flow, intraday and retro nominations, separate
   counterparty/pipeline acknowledgments, reviewed schedule adoption, statement
   balances and after-flow imbalance transfers. Two-location confirmations and
@@ -420,13 +427,28 @@ statement reconciliation and financial-accounting work for each.
   events never write actual settlements or payments; event-aware parametric risk
   remains open. See [economic horizon risk](docs/lifecycle-delivery.md#economic-horizon)
   and [projection contracts](docs/lifecycle-projection.md).
-- **Volatility fitting and option analytics:** calibrate each listed series to
-  its settlement; fit a quadratic log-moneyness smile per expiry, with fit residuals,
-  term structure, rich/cheap heat maps and linked 3D views. Background fit jobs
-  retain inputs, revisions and per-series delta/gamma/vega/theta. The option strategy
-  view combines legs on one expiry/underlying and accepts an explicit volatility
-  shift. Fitted surfaces are analytical, not the source for booked-option PV.
-  See [volatility surfaces](docs/vol-surfaces.md) and [listed options](docs/futures-options.md).
+- **Volatility fitting, surface definitions, product bindings and option analytics:**
+  calibrate each listed series to its settlement; fit a quadratic log-moneyness
+  smile per expiry, with fit residuals, term structure, rich/cheap heat maps and
+  linked 3D views. Background fit jobs retain inputs, revisions and per-series
+  delta/gamma/vega/theta. In pending PR #441 (`vol-surface-definitions`,
+  [D513](docs/decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+  Increment 1 of
+  [D512](docs/decisions.md#d512--volatility-surfaces-as-priced-market-objects)),
+  **Reference Data → Curves → Surface definitions** governs versioned surface
+  definitions and dated `absolute` default volatility shocks in `market_data`
+  without requiring `ReadTrades`, and D408 option analytics consume each
+  definition's pinned active default shock. Also on pending PR #441 (`vol-surface-definitions`,
+  [D514](docs/decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+  Increment 2, merged from PR #448), **Product bindings** govern
+  certified per-product surface bindings (`SealMarketDefinitions` /
+  `ReadMarketData`, zero `ReadTrades`) and portfolio Risk offers explicit opt-in
+  surface-backed option valuation (`vol_surface_bound_v1` / `surface-bound-v1`)
+  with pinned worker replay and bit-for-bit parity against default
+  `option_implied_volatility_held_v1`. The option strategy view combines legs on
+  one expiry/underlying and accepts an explicit volatility shift. See
+  [volatility surfaces](docs/vol-surfaces.md) and
+  [listed options](docs/futures-options.md).
 - **Correlation and stochastic risk modeling:** aligned historical factors feed
   explicit sample covariance/correlation estimation, parametric risk, correlated
   Gaussian Monte Carlo and PCA/loadings/residual diagnostics. Separately authored
@@ -595,9 +617,20 @@ contracts and independent examples; see [NGL coverage](docs/parcel-cargo-account
 **FX-linked products and fuller P&L attribution:** currency-specific yield curves
 are implemented, but FX translation, cross-currency commodity settlement and
 quanto/compo products are not. A CAD-linked index payable in USD needs explicit
-FX terms; a currency label alone selects no payoff. Skew/smile dynamics and
-separate volatility, correlation and rate effects in P&L explain remain open.
-See [currency scope](docs/currency-and-price-units.md) and
+FX terms; a currency label alone selects no payoff. Governed volatility surface
+definitions and dated absolute default shocks driving D408 option analytics are
+pending in PR #441 (`vol-surface-definitions`,
+[D513](docs/decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+and certified per-product surface bindings with explicit opt-in surface-backed
+option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) are implemented
+on pending PR #441 (`vol-surface-definitions`, merged from PR #448,
+[D514](docs/decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch));
+surface-owned portfolio volatility shocks, scheduled close-triggered fitting,
+skew/smile dynamics and separate volatility, correlation and rate effects in P&L
+explain remain planned increments in
+[D512](docs/decisions.md#d512--volatility-surfaces-as-priced-market-objects).
+See [currency scope](docs/currency-and-price-units.md),
+[volatility surfaces](docs/vol-surfaces.md) and
 [P&L scope](docs/trading-pnl.md#current-explain-and-volatility-policy).
 
 **Cross-margining remains planned in separate bilateral and cleared phases.**

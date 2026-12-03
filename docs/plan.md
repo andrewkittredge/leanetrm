@@ -77,7 +77,10 @@ explicit. Planned delivery areas include:
 - [Counterparty statements and invoices](superpowers/specs/2026-12-02-counterparty-statements-design.md)
   (P46): effective-dated settlement terms per agreement, monthly statements over
   existing native documents, numbered invoices/net statements, statement of account,
-  cash application and received-invoice matching. Gas is the proposed first consumer.
+  cash application and received-invoice matching. Gas is the first consumer.
+  Phase A (D515, pending on its branch) adds [settlement terms and the gas statement
+  read](settlement-statements.md) with a Settlements → Statements page and a terms
+  editor; documents follow.
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
@@ -126,9 +129,20 @@ Currency-specific yield curves and discounted USD/GBP/EUR/CAD synthetic examples
 are implemented. FX translation, cross-currency settlement, quanto/compo products
 and an AECO consumer remain open. Volatility smiles, option calibration/Greeks,
 monthly vol/correlation marking, historical covariance and PCA are implemented
-within their separate contracts. Surface-driven booked valuation, automatic smile
-resampling under curve shocks and full skew/volatility/rate/correlation P&L explain
-are not. See [currency scope](currency-and-price-units.md),
+within their separate contracts; governed volatility surface definitions with
+dated absolute default shocks driving D408 option analytics are pending in
+PR #441 (`vol-surface-definitions`,
+[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+and certified per-product surface bindings with explicit opt-in surface-backed
+option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) are combined into pending
+PR #441 (`vol-surface-definitions`, merged from PR #448,
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)).
+Surface-owned portfolio volatility shocks, scheduled close-triggered fitting,
+smooth-model sticky-moneyness resampling and full skew/volatility/rate/correlation
+P&L explain remain planned work in
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
+See [currency scope](currency-and-price-units.md),
 [volatility scope](vol-surfaces.md) and [P&L scope](trading-pnl.md).
 
 ## Documentation and current delivery inventory
@@ -3192,7 +3206,7 @@ Merged (D502): a curve owns the default size of its price shock
 ([risk engine](risk-engine.md#curve-shock-defaults-d502)). Futures and forward curve
 definitions and custom curves are published with one, seeded curves receive one by
 dated revision, the risk catalog states each target's default, and the Risk view's
-presets can run with them. Implemented on the PR branch, not merged (D506):
+presets can run with them. Merged (D506):
 existing-close risk jobs can size each factor by its curves' default, refusing a
 job that has a factor without one, and one operation, used by the Risk view and
 `tools/curve_shock_backfill.py`, records first defaults in trading ticks for held
@@ -3201,11 +3215,53 @@ curves that have none. Remaining, each its own increment with its own checks:
 1. **Generated pilot closes.** Pin each factor's resolved default between the
    preflight and the report, then admit `curve_default` there too.
 
-2. **Volatility defaults.** Absolute volatility points, and relative bumps for
-   volatility only, on curves that carry volatility marks and on listed option
-   products, with a relative-volatility sensitivity axis. The option analytics'
-   fixed volatility bump is the first consumer. Portfolio volatility Greeks and
-   parallel rate risk are separate increments that would consume these defaults.
+2. **Volatility surfaces as priced market objects and volatility defaults
+   (D512; Increments 1 and 2 pending in PR #441 under D513 and D514).**
+   Approved in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
+   ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
+   [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md);
+   [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md)).
+   Delivery sequence:
+   - **Increment 1 (pending in PR #441 `vol-surface-definitions`,
+     [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+     migration `0465_vol_surface_definitions.sql`; not yet merged or deployed):**
+     versioned surface definitions and dated `absolute` default shocks in
+     `market_data` (`ReadMarketData` / `WriteMarketDefinitions` /
+     `SealMarketDefinitions` without `ReadTrades`), D408 option analytics
+     consuming the pinned default shock, worker attempt fencing, D238 fit retry
+     across shock revisions, explicit multi-definition ambiguity refusal, and
+     **Reference Data → Curves → Surface definitions**.
+   - **Increment 2 (pending in PR #441 `vol-surface-definitions`,
+     merged from PR #448,
+     [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+     migration `0466_vol_surface_bindings.sql`; not yet merged or deployed):**
+     certified per-product surface bindings (`ReadMarketData` /
+     `SealMarketDefinitions`, zero `ReadTrades`, zero fabricated bindings),
+     explicit opt-in `vol_surface_bound_v1` (`surface-bound-v1`) valuation with
+     exact `option_implied_volatility_held_v1` parity and `CalibrationTreePrices == 0`,
+     solver-policy parity (`vol_surface_solver_policy`), staleness refusal
+     (`vol_surface_stale`), lifecycle/pilot-close refusal (`option_policy`),
+     immutable risk-job pinning (`risk.job_vol_surfaces`) and attempt-fenced
+     worker replay (`risk.read_job_vol_surfaces`), and **Product bindings** on
+     **Surface definitions**.
+   - **Increment 4 (planned):** parallel `absolute` and `relative`
+     surface shocks (`relative_annualized_volatility_parent_multiplicative_v1`),
+     portfolio `vega` and `relativeVega`, D408 `relative` defaults and
+     `PriceSteps` refresh under volatility layers.
+   - **Scheduled close-triggered fitting (planned):** close-sweep
+     fitting per session and enrolled product/definition (D493 pattern) before
+     books adopt surface-backed valuation by default.
+   - **Increment 3 (planned):** smooth-model sticky moneyness
+     (`sticky_moneyness_model_v1`), wing rule and dynamics-named Greeks.
+   - **Increments 5–8 (planned):** model-parameter and per-slice
+     vegas; SVI with discrete and continuous butterfly checks and
+     same-underlying calendar checks; over-the-counter coordinates with
+     same-underlying time interpolation; and curve volatility marks plus
+     explicit structured-transaction extrinsic bindings (gas exercise/swing,
+     heat-rate calls, storage and toll extrinsic) sharing
+     `PricingInputs.Volatility` so structured extrinsic positions and
+     listed-option hedges reprice together under one surface shock.
+   Parallel rate risk remains a separate increment.
 3. **Other consumers.** Saved risk run definitions, the trading P&L report's
    opening Greeks and the joint-risk editor's derivative axes keep request-level
    sizes until they read defaults explicitly.
@@ -3568,9 +3624,10 @@ counterparty. Records are shown in the shared filterable tables with paging;
 selecting a row opens its lineage, applications, evidence and owning operation.
 The read needs P46's `ReadSettlementStatements` with the reader permissions its
 roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
-`ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. Whichever of P46
-Phase A and S1 is implemented first adds the group and that permission as P46
-specifies them. Authority is workspace-wide.
+`ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. P46 Phase A
+(D515, pending on its branch) adds that permission and the `settlement_officer`
+role, and its screens add the Settlements group with its Statements page. S1 adds
+its read to that group. Authority is workspace-wide.
 
 Rejected. A unified cash ledger that products write to: a second copy can
 disagree with the first, and immutable records would need conversion. A derived

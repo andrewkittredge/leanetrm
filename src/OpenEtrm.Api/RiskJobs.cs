@@ -80,6 +80,8 @@ public static class RiskJobs
         pinnedFrame["excludedPositions"]=JsonSerializer.SerializeToNode(prepared.Portfolio.Excluded,Json);
         // Option calibrations are recomputed from the pinned inputs on replay, which must reproduce these receipts exactly.
         pinnedFrame["optionCalibrations"]=JsonSerializer.SerializeToNode(prepared.Portfolio.OptionCalibrations,Json);
+        if(prepared.Portfolio.Policy.FuturesOptions?.ScenarioPolicy==OpenEtrm.MarketData.Trading.FuturesOptionPricing.SurfaceBoundScenarioPolicy)
+            pinnedFrame["volSurfaceBindings"]=JsonSerializer.SerializeToNode(prepared.Portfolio.VolSurfaceBindings,Json);
         if(prepared.Economic is {} economic)
             pinnedFrame["economicLifecycle"]=EconomicFrame(economic);
         var ppaSources=prepared.Portfolio.Ppas.SelectMany(p=>p.ReadContexts).Distinct().Order().ToImmutableArray();
@@ -119,6 +121,19 @@ public static class RiskJobs
     {
         if(retained is not JsonArray||!JsonNode.DeepEquals(retained,JsonSerializer.SerializeToNode(replayed,Json)))
             throw new MarketDataException("risk_option_calibration","The replayed option calibrations differ from the receipts the job retained.");
+    }
+
+    // A vol_surface_bound_v1 retained job must replay exactly the pinned binding and stored surface revisions it admitted.
+    internal static void RequireVolSurfaceBindings(bool surfaceBound,JsonNode? retained,ImmutableArray<RetainedVolSurfaceBinding> replayed)
+    {
+        if(!surfaceBound)
+        {
+            if(retained is not null||!replayed.IsEmpty)
+                throw new MarketDataException("risk_job_input","Only a vol_surface_bound_v1 risk job may retain volatility surface pins.");
+            return;
+        }
+        if(retained is not JsonArray||!JsonNode.DeepEquals(retained,JsonSerializer.SerializeToNode(replayed,Json)))
+            throw new MarketDataException("risk_job_input","The replayed volatility surface pins differ from the revisions the job retained.");
     }
 
     internal static void RequireEconomicFrame(JsonNode? retained,PreparedLifecyclePortfolio? prepared)
@@ -239,6 +254,11 @@ public static class RiskJobs
             "risk_job_authority_changed"=>"Authority changed after submission. Review current access before submitting a new run.",
             "risk_pca_hybrid_qualification"=>"The hybrid model failed qualification and full-PV fallback was not selected. Review the model settings or explicitly allow full-PV fallback for a new run.",
             "price_domain"=>"A stressed or bumped quote is outside its permitted price range. Review the explicit shifts and bump sizes.",
+            "vol_surface_shock_default_stale"=>"The surface definition's active default volatility shock changed before the fit completed. Reload and submit a new fit.",
+            "vol_surface_shock_default_mismatch"=>"The fit's volatility bump did not match the surface definition's active default shock.",
+            "vol_surface_shock_default_context"=>"The surface definition or its default volatility shock was not known at the fit's knowledge cutoff.",
+            "vol_surface_definition_source" or "vol_surface_definition_denied"=>"The selected volatility surface definition is unavailable at the fit's context.",
+            string c when VolSurfaceBindingStore.RefusalCode(c)=>VolSurfaceBindingStore.Refusal(c),
             _=>"The risk job could not complete under its retained inputs and current authority."
         };
         value["error"]=code is null?null:JsonSerializer.SerializeToNode(new {code,message},Json);

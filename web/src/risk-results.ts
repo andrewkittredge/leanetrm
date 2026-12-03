@@ -91,8 +91,16 @@ export function optionValuation(run:RunView):string[]{
   // A policy may also name the model of European series. Where it does, that member is stated in full or the policy is not recorded.
   if(!stated(numericalPolicy,scenarioPolicy,calibrationFallback,observationRole)||european!=null&&!stated(european.numericalPolicy,european.calibrationFallback))
    return ['Option valuation policy not recorded'];
+  const surfaces=(report.optionCalibrations??[]).flatMap(entry=>{
+   if(!entry||typeof entry!=='object'||!('surface' in entry))return [];
+   const s=(entry as {surface?:unknown}).surface;
+   return s&&typeof s==='object'&&typeof (s as {surfaceRevisionId?:unknown}).surfaceRevisionId==='string'
+    ?[(s as {surfaceRevisionId:string}).surfaceRevisionId]:[];
+  });
+  const surfaceNote=scenarioPolicy==='vol_surface_bound_v1'&&surfaces.length
+   ?` · bound surface: ${surfaces.length} series across ${new Set(surfaces).size} surface revision${new Set(surfaces).size===1?'':'s'}`:'';
   return [`Option valuation · numerical policy ${numericalPolicy} · scenario policy ${scenarioPolicy} · calibration fallback ${calibrationFallback} · observation role ${observationRole}`+
-   (european==null?'':` · European series: numerical policy ${european.numericalPolicy} · calibration fallback ${european.calibrationFallback}`)];
+   (european==null?'':` · European series: numerical policy ${european.numericalPolicy} · calibration fallback ${european.calibrationFallback}`)+surfaceNote];
  }))];
 }
 

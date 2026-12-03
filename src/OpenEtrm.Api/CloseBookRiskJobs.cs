@@ -34,6 +34,10 @@ public static class CloseBookRiskJobs
             definition.KnownAtPolicy!="valuation_instant_v1"||definition.PendingActuals is not("require_actuals_v1" or "estimate_until_actual_v1")||
             definition.CoveragePolicy!="ppa_coverage_v1"||definition.RevisionPolicy!="exact_bundle_whole_operation_v1"||definition.PpaImplementation!=PpaCapabilities.Version)
             throw new MarketDataException("pilot_close_inputs","Select an existing close, complete books and every explicit PPA policy.");
+        if(definition.ValuationPolicy is null)
+            throw new MarketDataException("pilot_close_inputs","Select every supported valuation and symmetric bump policy explicitly.");
+        if(definition.ValuationPolicy.FuturesOptions?.ScenarioPolicy==FuturesOptionPricing.SurfaceBoundScenarioPolicy)
+            throw new MarketDataException("option_policy","Existing-close automation jobs require option_implied_volatility_held_v1.");
         try{PortfolioValuation.ValidatePolicy(definition.ValuationPolicy,curveDefaults:true);}
         catch(MarketDataException){throw new MarketDataException("pilot_close_inputs","Select every supported valuation and symmetric bump policy explicitly.");}
     }

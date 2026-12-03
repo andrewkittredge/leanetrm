@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using OpenEtrm.MarketData.Options;
 using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Risk;
@@ -60,10 +61,11 @@ public sealed partial record FuturesOptionInstrument : Instrument
         var binding = Binding(context);
         if(context.PhysicalOptionValue() is {} physical)return DeclarePhysical(context,binding,physical);
         if(context.CashOptionValue() is {} cash)return DeclareCash(context,binding,cash);
-        return new(Id, binding.Policy.Id, [binding.Underlying], UnitQuantity.Specification, Currency) { Time = binding.Calibration is SolvedVolatility?
+        var heldVolatility = binding.Calibration.AnchorVolatility;
+        return new(Id, binding.Policy.Id, [binding.Underlying], UnitQuantity.Specification, Currency) { Time = heldVolatility is not null?
             ValuationTimeDependency.Between(context.CalculationAt,IntervalEnd(context.CalculationAt)):ValuationTimeDependency.Pinned,
             DiscountInputs=[new(new(Id,0,Series.Terms.ExpiryAt,Currency){Timing=ValueTimingKind.Instant},binding.Discounting)],
-            Volatility=binding.Calibration is SolvedVolatility solved?[new(binding.Id,solved.Volatility.ToString(),VolatilityInput.Annualized)]:[],
+            Volatility=heldVolatility is {} sigma?[new(binding.Id,sigma.ToString(),VolatilityInput.Annualized)]:[],
             // The tree's value repeats its pattern once per price step of the underlying. A tree centred on the strike has
             // none at a unit discount, the formula has none, and an option valued at intrinsic has no model.
             PriceSteps=PriceSteps(binding,binding.DiscountToExpiry,context.CalculationAt) };
@@ -76,10 +78,10 @@ public sealed partial record FuturesOptionInstrument : Instrument
     {
         if(context.PhysicalOptionValue() is not null||context.CashOptionValue() is not null)return [];
         var binding=Binding(context);
-        return binding.Calibration is SolvedVolatility?PriceSteps(binding,LatticeDecimal.From(Discount(context,binding).DiscountFactor),context.CalculationAt):[];
+        return binding.Calibration.AnchorVolatility is not null?PriceSteps(binding,LatticeDecimal.From(Discount(context,binding).DiscountFactor),context.CalculationAt):[];
     }
     private static ImmutableArray<DeclaredPriceStep> PriceSteps(FuturesOptionMarketBinding binding,LatticeDecimal factor,DateTimeOffset at)=>
-        binding.Calibration is SolvedVolatility held&&FuturesOptionModels.PriceStep(binding.Instrument.Series.Terms,binding.BaseFutures,held.Volatility,
+        binding.Calibration.AnchorVolatility is {} held&&FuturesOptionModels.PriceStep(binding.Instrument.Series.Terms,binding.BaseFutures,held,
             factor,at,binding.Policy) is {} step?[new(binding.Underlying,step.ToExact())]:[];
 
     // The unit price at the scenario futures price is rounded once, half-even, to
@@ -97,7 +99,7 @@ public sealed partial record FuturesOptionInstrument : Instrument
         context.Market!.Model.RequireFuturesOptionDefinition(Series, binding.Underlying, binding.Settlement);
         var futures = LatticeDecimal.From(inputs.ExactPrice(binding.Underlying).ToUnitPriceExact().Value);
         var discount=Discount(context,binding);
-        var volatility=binding.Calibration is SolvedVolatility?LatticeDecimal.Parse(inputs.Volatility(binding.Id).Format(30,MidpointRounding.ToEven)):(LatticeDecimal?)null;
+        var volatility=binding.Calibration.AnchorVolatility is not null?LatticeDecimal.Parse(inputs.Volatility(binding.Id).Format(30,MidpointRounding.ToEven)):(LatticeDecimal?)null;
         var unit = binding.UnitPrice(futures, inputs.ValuationAt, context.Cancellation,LatticeDecimal.From(discount.DiscountFactor),volatility).ToExact();
         return new(context, ExactMoney.FromMoney(new Money(unit, Currency)).Scale(Series.Multiplier), UnitQuantity.Specification);
     }
@@ -146,6 +148,8 @@ public sealed record FuturesOptionMarketBinding(Guid Id, FuturesOptionInstrument
     LatticeDecimal BaseSettlement, LatticeDecimal DiscountToExpiry, OptionNumericalPolicy Policy, Guid SnapshotId)
 {
     public required ISideDiscounting Discounting {get;init;}
+    public string ScenarioPolicy { get; init; } = FuturesOptionPricing.ScenarioPolicy;
+    public VolSurfaceAnchorRef? Surface { get; init; }
     public Guid Id { get; } = Id != Guid.Empty ? Id : throw FuturesOptionInstrument.Error("valuation_binding", "A binding needs an exact identity.");
     public FuturesOptionInstrument Instrument { get; } = Instrument ?? throw FuturesOptionInstrument.Error("valuation_binding", "A binding needs its option.");
     public string ObservationRole { get; } = ObservationRole == FuturesOptionPricing.DailySettlement ? ObservationRole
@@ -163,7 +167,8 @@ public sealed record FuturesOptionMarketBinding(Guid Id, FuturesOptionInstrument
     {
         switch (Calibration)
         {
-            case SolvedVolatility solved:
+            case SolvedVolatility:
+            case SurfaceAnchorVolatility:
                 if (Policy.Lattice != OptionLattice.ClosedForm) RecordTreePrice();
                 return FuturesOptionModels.UnitPrice(Instrument.Series.Terms, futures, volatility??throw FuturesOptionInstrument.Error("risk_dependency","Solved option pricing requires its declared volatility input."), discount, valuationAt, Policy, ct);
             case IntrinsicFallback fallback:
@@ -181,28 +186,34 @@ public sealed record FuturesOptionMarketBinding(Guid Id, FuturesOptionInstrument
 
     public FuturesOptionCalibrationReceipt Receipt => Calibration switch
     {
-        SolvedVolatility s => Record(FuturesOptionPricing.SolvedMode, s.Volatility.ToString(), s.Residual, s.Iterations, s.UpperBound.ToString(), null),
-        IntrinsicFallback f => Record(ImpliedVolatility.FallbackModeFor(Instrument.Series.Terms), null, f.Residual, null, null, f.Intrinsic.ToString()),
+        SolvedVolatility s => Record(FuturesOptionPricing.SolvedMode, s.Volatility.ToString(), s.Residual.ToString(), s.Iterations, s.UpperBound.ToString(), null, null),
+        SurfaceAnchorVolatility a => Record(FuturesOptionPricing.SolvedMode, a.Volatility.ToString(), null, null, null, null, a.Source),
+        IntrinsicFallback f => Record(ImpliedVolatility.FallbackModeFor(Instrument.Series.Terms), null, f.Residual.ToString(), null, null, f.Intrinsic.ToString(), Surface),
         _ => throw FuturesOptionInstrument.Error("valuation_binding", "Unsupported calibration mode."),
     };
 
-    private FuturesOptionCalibrationReceipt Record(string mode, string? volatility, LatticeDecimal residual, int? iterations,
-        string? upperBound, string? intrinsic) =>
-        new(Instrument.Id, Instrument.SeriesKey, Policy.Id, FuturesOptionPricing.ScenarioPolicy, BaseFutures.ToString(), BaseSettlement.ToString(),
-            DiscountToExpiry.ToString(), mode, volatility, residual.ToString(), iterations, upperBound, intrinsic);
+    private FuturesOptionCalibrationReceipt Record(string mode, string? volatility, string? residual, int? iterations,
+        string? upperBound, string? intrinsic, VolSurfaceAnchorRef? surface) =>
+        new(Instrument.Id, Instrument.SeriesKey, Policy.Id, ScenarioPolicy, BaseFutures.ToString(), BaseSettlement.ToString(),
+            DiscountToExpiry.ToString(), mode, volatility, residual, iterations, upperBound, intrinsic) { Surface = surface };
 }
 
 // What a run records per option series: its calibration inputs and policies, the
 // mode, and the solved volatility or the fallback's zero-volatility value at the base
 // price (intrinsic, discounted for a European series), with lattice values as exact
-// decimal strings.
+// decimal strings. Surface-backed anchors record Surface and leave bisection fields null.
 public sealed record FuturesOptionCalibrationReceipt(Guid InstrumentId, ReferenceKey Series, string NumericalPolicy, string ScenarioPolicy,
     string BaseFutures, string Settlement, string DiscountToExpiry, string Mode,
-    string? Volatility, string Residual, int? Iterations, string? UpperBound, string? Intrinsic);
+    string? Volatility, string? Residual, int? Iterations, string? UpperBound, string? Intrinsic)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public VolSurfaceAnchorRef? Surface { get; init; }
+}
 
 public static class FuturesOptionPricing
 {
     public const string ScenarioPolicy = "option_implied_volatility_held_v1";
+    public const string SurfaceBoundScenarioPolicy = "vol_surface_bound_v1";
     public const string SolvedMode = "solved";
     public const string DailySettlement = "daily_settlement";
 
@@ -224,7 +235,7 @@ public static class FuturesOptionPricing
         var built = basis.Values.ToDictionary(v => v.Request);
         var (underlying, settlement) = Requests(model, built.Keys, series, role, label);
         model.RequireFuturesOptionDefinition(series, underlying, settlement);
-        var discount = DiscountToExpiry(option, discounting, snapshot, label);
+        var discount = LatticeDecimal.From(DiscountFactorToExpiry(option, discounting, snapshot, label).DiscountFactor);
         var futures = LatticeDecimal.From(built[underlying].Price.Value);
         var optionPrice = LatticeDecimal.From(built[settlement].Price.Value);
         OptionCalibration calibration;
@@ -238,6 +249,105 @@ public static class FuturesOptionPricing
         var id = ContractIdentity.FromCanonical($"futures_option_binding_v1:{option.Id:D}:{snapshot.Id:D}:{underlying.Curve.Code}:{underlying.Contract.Id:D}:" +
             $"{settlement.Curve.Code}:{settlement.Contract.Id:D}:{observationRole}:{policy.Id}:{fallbackDeclared}:{discount}");
         return new(id, option, underlying, settlement, observationRole, calibration, futures, optionPrice, discount, policy, snapshot.Id){Discounting=discounting};
+    }
+
+    // Prepares one option from its product's bound stored volatility surface revision (D512 Increment 2).
+    // Validates solver-policy parity, input freshness (inputsRevised, valuation instant, pinned settlements and
+    // discount pillar observations, exact futures/settlement values) and reads anchor volatilities without re-solving.
+    public static FuturesOptionMarketBinding PrepareFromSurface(FuturesOptionInstrument option, CurveBuild basis, MarketSnapshot snapshot,
+        ISideDiscounting discounting, string observationRole, OptionNumericalPolicy policy, bool fallbackDeclared, BoundVolSurface surface, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (option is null || basis is null || snapshot is null || discounting is null || policy is null || surface is null)
+            throw FuturesOptionInstrument.Error("option_context", "Supply the option, its base build, snapshot, discounting, numerical policy and bound volatility surface.");
+        if (!basis.Snapshot.HasSameInputs(snapshot) || !basis.Scenario.IsBase)
+            throw FuturesOptionInstrument.Error("option_context", "Prepare surface-backed options from the unshocked base build of this exact snapshot.");
+        var role = Role(observationRole);
+        var series = option.Series;
+        var label = $"Option series {series.Key.Code}";
+        RequireLive(series, snapshot, label);
+        var model = basis.Model;
+        var built = basis.Values.ToDictionary(v => v.Request);
+        var (underlying, settlement) = Requests(model, built.Keys, series, role, label);
+        model.RequireFuturesOptionDefinition(series, underlying, settlement);
+        var expiryFactor = DiscountFactorToExpiry(option, discounting, snapshot, label);
+        var discount = LatticeDecimal.From(expiryFactor.DiscountFactor);
+        var futuresValue = built[underlying];
+        var settlementValue = built[settlement];
+        var futures = LatticeDecimal.From(futuresValue.Price.Value);
+        var optionPrice = LatticeDecimal.From(settlementValue.Price.Value);
+
+        try { FuturesOptionModels.RequireStyle(series.Terms, policy); }
+        catch (MarketDataException error) { throw new MarketDataException(error.Code, $"{label}: {error.Message}", error); }
+
+        if (surface.SolverPolicy != policy.Id || surface.Result.PlotInputs?.OptionPolicy is { } plotPolicy && plotPolicy != policy.Id)
+            throw FuturesOptionInstrument.Error("vol_surface_solver_policy",
+                $"{label}: bound surface uses solver policy '{surface.SolverPolicy}', which does not match valuation policy '{policy.Id}'.");
+
+        if (surface.InputsRevised || surface.ValuationAt != snapshot.ValuationAt || surface.ProductCode != series.Product.Code)
+            throw FuturesOptionInstrument.Error("vol_surface_stale",
+                $"{label}: the bound volatility surface revision is stale for this close or valuation instant.");
+
+        var requiredObs = futuresValue.Lineage.Select(o => o.Id)
+            .Concat(settlementValue.Lineage.Select(o => o.Id))
+            .Concat(expiryFactor.RateDefinition?.Pillars.Select(p => p.Observation.Key.Id) ?? []);
+        if (requiredObs.Any(id => !surface.InputObservationIds.Contains(id)))
+            throw FuturesOptionInstrument.Error("vol_surface_stale",
+                $"{label}: the bound volatility surface was fitted on different settlement or discount observations than this valuation.");
+
+        var matchingExpiries = surface.Result.Expiries.Where(e =>
+            e.ExpiryAt == series.Terms.ExpiryAt && e.UnderlyingCode == series.UnderlyingSeries.Code).Take(2).ToArray();
+        if (matchingExpiries.Length != 1 || matchingExpiries[0].Futures is not { } surfaceFutures || surfaceFutures != futures)
+            throw FuturesOptionInstrument.Error("vol_surface_stale",
+                $"{label}: the bound volatility surface's underlying futures settlement differs from this valuation.");
+        var surfaceExpiry = matchingExpiries[0];
+        if (surfaceExpiry.DiscountToExpiry is not { } surfaceDiscount || surfaceDiscount != discount)
+            throw FuturesOptionInstrument.Error("vol_surface_stale",
+                $"{label}: the bound volatility surface's expiry discount factor differs from this valuation.");
+
+        var matchingSeries = surface.Result.Series.Where(s =>
+            s.Series.Code == series.Key.Code && s.Series.Right == series.Terms.Right &&
+            s.Series.Strike == series.Terms.Strike && s.Series.ExpiryAt == series.Terms.ExpiryAt &&
+            s.Series.UnderlyingCode == series.UnderlyingSeries.Code).Take(2).ToArray();
+        if (matchingSeries.Length != 1 || matchingSeries[0].Series.Settlement is not { } surfaceSettlement || surfaceSettlement != settlementValue.Price.Value)
+            throw FuturesOptionInstrument.Error("vol_surface_stale",
+                $"{label}: the bound volatility surface does not contain this series' current settlement.");
+        var surfaceEntry = matchingSeries[0];
+
+        OptionCalibration calibration;
+        var outcome = surfaceEntry.Series.Outcome;
+        if (outcome == SolvedMode)
+        {
+            if (surfaceEntry.Series.MarketVolatility is not { } vol || vol.CompareTo(LatticeDecimal.Parse("0")) <= 0)
+                throw FuturesOptionInstrument.Error("vol_surface_stale",
+                    $"{label}: the bound volatility surface records a solved anchor without a positive volatility.");
+            calibration = new SurfaceAnchorVolatility(vol, surface.Source);
+        }
+        else if (outcome == "at_intrinsic")
+        {
+            var floor = FuturesOptionModels.Floor(series.Terms, futures, discount);
+            var least = FuturesOptionModels.LeastSettlement(series.Terms, futures, discount, LatticeDecimal.From(series.ClearingIncrement), policy);
+            if (optionPrice.CompareTo(least) < 0)
+                throw FuturesOptionInstrument.Error("option_settlement_below_intrinsic", $"{label}: settlement {optionPrice} is below the model floor {least}.");
+            if (!fallbackDeclared)
+                throw FuturesOptionInstrument.Error("option_calibration_fallback_undeclared",
+                    $"{label}: settlement is at intrinsic on the bound surface and the valuation policy does not declare {ImpliedVolatility.FallbackModeFor(series.Terms)}.");
+            calibration = new IntrinsicFallback(floor, optionPrice - floor);
+        }
+        else
+        {
+            throw FuturesOptionInstrument.Error(outcome, $"{label}: the bound volatility surface records '{outcome}' for this series.");
+        }
+
+        var id = ContractIdentity.FromCanonical($"futures_option_binding_v1:{SurfaceBoundScenarioPolicy}:{surface.Source.SurfaceRevisionId:D}:" +
+            $"{option.Id:D}:{snapshot.Id:D}:{underlying.Curve.Code}:{underlying.Contract.Id:D}:" +
+            $"{settlement.Curve.Code}:{settlement.Contract.Id:D}:{observationRole}:{policy.Id}:{fallbackDeclared}:{discount}");
+        return new(id, option, underlying, settlement, observationRole, calibration, futures, optionPrice, discount, policy, snapshot.Id)
+        {
+            Discounting = discounting,
+            ScenarioPolicy = SurfaceBoundScenarioPolicy,
+            Surface = surface.Source,
+        };
     }
 
     // FuturesRisk.Calculate's contract plus the option inputs. Each distinct option
@@ -322,12 +432,12 @@ public static class FuturesOptionPricing
         };
     }
 
-    private static LatticeDecimal DiscountToExpiry(FuturesOptionInstrument option, ISideDiscounting discounting, MarketSnapshot snapshot, string label)
+    private static SidePaymentFactor DiscountFactorToExpiry(FuturesOptionInstrument option, ISideDiscounting discounting, MarketSnapshot snapshot, string label)
     {
         var expiry = new SidePaymentKey(option.Id, 0, option.Series.Terms.ExpiryAt, option.Series.Currency){Timing=ValueTimingKind.Instant};
         var factors = discounting.Resolve([expiry], snapshot);
         if (factors.IsDefault || factors.Length != 1 || factors[0] is null || factors[0].Payment != expiry)
             throw FuturesOptionInstrument.Error("option_discount", $"{label}: the selected discounting supplies no factor to expiry.");
-        return LatticeDecimal.From(factors[0].DiscountFactor);
+        return factors[0];
     }
 }

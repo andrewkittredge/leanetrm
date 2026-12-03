@@ -409,6 +409,7 @@ test('facility subviews and curve definitions never impersonate a different data
   assert.match(lookingAt(report,{mode:'current',frameId:null,frameLabel:null},{curve:String,table:String}).shows,/does not read this page/);
  }
  assert.deepEqual(pageReport({page:'curve-definitions'}),{page:'curve_definitions',selection:{}});
+ assert.deepEqual(pageReport({page:'vol-surface-definitions'}),{page:'vol_surface_definitions',selection:{}});
 });
 
 test('Date rules uses its own reader while Date schedules reads the schedule library',()=>{

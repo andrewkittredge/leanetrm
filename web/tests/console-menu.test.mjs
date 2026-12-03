@@ -10,13 +10,13 @@ const names=id=>full.find(g=>g.id===id).entries.map(e=>e.name);
 test('seven areas in order hold every setup screen',()=>{
  assert.deepEqual(full.map(g=>g.name),['Curves','Pricing','Exchanges & conventions','Calendars','Commodities & units','Locations & delivery','Legal entities']);
  assert.deepEqual(consoleAreas.map(a=>a.id),['curves','pricing','products','time','units','physical','entities']);
- assert.equal(full.flatMap(g=>g.entries).length,29);
+ assert.equal(full.flatMap(g=>g.entries).length,30);
 });
 test('contract pricing and publications each stand on their own under Pricing',()=>{
  assert.deepEqual(names('pricing'),['Contract pricing','Publications','Data sources']);
 });
 test('curve setup leads with its editors',()=>{
- assert.deepEqual(names('curves'),['Curve definitions','Curve builder','Interest rates']);
+ assert.deepEqual(names('curves'),['Curve definitions','Surface definitions','Curve builder','Interest rates']);
 });
 test('setup that depends on time sits together, date rules beside the date schedules they refer to',()=>{
  assert.deepEqual(names('time'),['Calendars','Calendar dates','Market clocks','Date schedules','Date rules','Power TOUs']);
@@ -43,7 +43,7 @@ test('an entry that is one view of a page is found by that view',()=>{
 test('an unavailable page or table disappears and an emptied area is hidden',()=>{
  const menu=consoleMenu({pageAvailable:page=>page!=='parties',tables:allTables});
  assert.equal(menu.some(g=>g.name==='Legal entities'),false);
- assert.equal(menu.flatMap(g=>g.entries).length,28);
+ assert.equal(menu.flatMap(g=>g.entries).length,29);
  const noLocations=consoleMenu({pageAvailable:()=>true,tables:allTables.filter(t=>t!=='locations')});
  assert.equal(noLocations.flatMap(g=>g.entries).some(e=>e.table==='locations'),false);
  const noPriceSetup=consoleMenu({pageAvailable:page=>page!=='configuration',tables:allTables});
