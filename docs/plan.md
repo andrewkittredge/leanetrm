@@ -2508,6 +2508,14 @@ Blotter reads choose visible latest heads before book scope and term hydration;
 checks refuse hidden required instruments, preserve historical book membership
 and avoid obsolete or unselected terms. Editor history remains complete.
 Full application latency remains a separate measurement.
+The PPA report now reads its instruments' retained programs and schedules in
+batches (migration 0468), evaluating each membership's authority three times per
+read instead of once for every schedule part. The remaining retained-read cost is
+those evaluations: in the measured book each `require_side_schedule_read` took
+about 6 ms on average, most of it in about 95 `has_permission` calls, and one
+part read's time rose from about 2 ms to 10 ms across the instruments of one
+read, a cause not yet isolated. Making one evaluation cheaper is open work for the security
+functions themselves; see [verification](verification.md#blotter-retained-program-batches).
 Base connected valuation compiles the declared dependency closure; available quotes
 are additional roots only for explicit scenario discovery and retained risk replay.
 Qualification compares independently calculated prices, missing-input refusals,

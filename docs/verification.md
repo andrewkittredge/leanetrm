@@ -1,5 +1,95 @@
 # Local verification and continuous integration
 
+## Blotter retained program batches (local)
+
+Measured on 2 December 2026 on the branch's commits over master `d5cca9de`. The
+change is migration 0468. Runs used a Linux x86-64 container with four processors
+shared with other work, .NET SDK 10.0.402, stock PostgreSQL 19.0 and headless
+Chrome for Testing. Debug builds, synthetic data and isolated disposable
+databases only.
+
+Where a Blotter read's time went, measured with the statement log and function
+statistics on one book of 25 to 28 synthetic PPA trades: before the change SQL
+was about 90% of the read (4.60 s of 5.16 s for 38 positions in 770
+statements), valuation about 0.3 to 0.5 s. Retained schedule reads were most of
+the SQL: every membership's authority (`require_side_schedule_read`, about 6 ms
+each, most of it in about 95 `has_permission` calls) was evaluated 7.6 times on
+average, once for every schedule part. Valuation was not tuned.
+
+| Measure, alternating master and branch APIs on one database, 6 runs each | Master median | Branch median |
+| --- | --- | --- |
+| Workspace read, PPA book, 38 positions on 27 instruments | 4,977 ms | 2,349 ms |
+| Workspace read, all books (futures, swaps, heat-rate calls, PPAs) | 7,593 ms | 4,956 ms |
+| PPA booking request | 378 ms | 380 ms |
+| SQL statements in the PPA book read | 770 | 310 |
+| Retained authority evaluations, 50 memberships | 381 | 150 |
+
+The remaining retained cost is the three evaluations each membership still needs:
+1.49 s of the branch read's 2.04 s of SQL.
+
+Identical results. Master and branch APIs ran against the same owned database and
+read the same requests; each pair of responses was compared whole, after replacing
+only the snapshot identity each session issues and, for current-knowledge reads,
+the context that read resolved at its own instant:
+
+- 53 responses on the mixed demo book with 25 extra PPAs, a 132-month PPA whose
+  schedule exceeds one typed page, an unpriced PPA amended to two bindings, two
+  PPAs that need rebooking (a missing mapping and an unsupported format), a
+  corrupt schedule (422, the same instrument's bindings) and an instrument whose
+  retained source the reader may not see (403), alone and combined; current,
+  pinned-current and earlier knowledge; trades, pivots with summaries, and the stream.
+- 32 responses on the gas cash-out fixture, with 25 unassessed days, for trader and
+  risk readers across four frames under current and pinned knowledge, on the first
+  commit; the gas position reader has since returned to master's.
+
+New and changed checks:
+
+- `tools/check_blotter_read_work.py`, in the trading group. At the demo book's
+  PPA-only point, a read evaluates exactly three authority checks for each
+  membership, reads booking facts and the book directory once, and reads no
+  position facts for an operating, certificate forward, heat-rate or storage
+  scope that is empty. On master: 381 evaluations for 50 memberships, 25
+  booking-fact and 15 directory reads, and those four fact reads.
+- The same file's batch checks run after every other check and browser suite of
+  `--demo-instruments-check`, because they book a 132-month PPA in their own book.
+  They compare each response with the same request forced instrument by
+  instrument (a synthetic error in the batch): healthy, a trade needing rebooking,
+  that trade with a corrupt program, and with corrupt content of a carried and of
+  a paged schedule. Only schedules beyond one page are read by typed parts; content
+  is carried at 1,024 rows in a part and not at 1,025; and the carried content of
+  every retained schedule equals its typed part and header reads. An unseen source
+  still refuses with `access_denied`; that case cannot exercise the batch, which
+  hands such a read to the instrument reads.
+- `tools/check_gas_amendments.py`: a gas head revision held in another book, with
+  its instrument hidden, refuses the Blotter of the book holding the earlier
+  revisions with `position_facts`, although that book's authorized gas scope is
+  empty.
+
+Red then green. Each check passes on the branch and fails on master or under the
+stated mutation, each run against the same owned database:
+
+| Change | Failing assertion |
+| --- | --- |
+| Master | 381 authority evaluations for 50 memberships; 25 booking-fact and 15 directory reads; four empty-scope fact reads |
+| No recheck after decoding | Two evaluations for two memberships instead of six |
+| A rebooking refusal treated as a hard failure | The needs-rebooking read refuses with 422 |
+| The batch falls back only on authority and raised refusals | The forced per-instrument read fails with 500 |
+| Content carried at 1,024 rows or more (`>=`) | Not carried at 1,024 |
+| No page bound on carried content | The schedules beyond one page are no longer read by their parts |
+| The gas heads read skipped on an empty scope | The hidden-head Blotter returns 200 with no rows instead of `position_facts` |
+
+Independent adversarial review of the first commit found that skipping the gas
+heads read on an empty scope could turn a `position_facts` refusal into an empty
+result, that the fallback did not cover every database error, and that a booking
+within the supported limits could exceed PostgreSQL's value limit in the batch.
+All three are fixed, as are its notes on the check's strength, the content
+projection's drift and the migration guard. Its race-only observations are
+documented in [booked side programs](booked-side-programs.md#report-batches).
+A second review of the fixes found the paged-read assertion counted the forced
+read, missing gas, page-boundary and corrupt-content cases, a fallback on lost
+sessions and statement timeouts, and the long booking affecting later checks of
+the same preview; each is fixed as described above.
+
 ## Certified product surface bindings and opt-in surface-backed option valuation (D514, local)
 
 Verified on 2 December 2026 on local branch `vol-surface-valuation` (stacked on
