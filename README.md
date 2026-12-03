@@ -873,6 +873,14 @@ what was verified on leanetrm.com; committed features can be newer than that rel
 
 ## Development
 
+LeanETRM is built to be maintained primarily by AI, with human customization and
+contributions welcome. Explicit contracts, schema invariants and thorough behavior
+tests are the durable assets. We prioritize correct behavior, speed and exhaustive
+verification ahead of stylistic polish; internal code is meant to be improved or
+replaced, not treated as precious. Unit tests with independently derived
+expectations, backed by integration and end-to-end checks, let stronger models
+refactor or rewrite internals over time without breaking documented behavior.
+
 Read the [project instructions](AGENTS.md), [architecture](docs/architecture.md) and
 [delivery plan](docs/plan.md) before changing the application.
 
