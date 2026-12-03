@@ -1,4 +1,4 @@
--- Scheduled close-triggered volatility surface fitting sweeps (D512 Phase B / D518).
+-- Scheduled close-triggered volatility surface fitting sweeps (D512 Phase B / D519).
 -- An explicit per-session enrollment watches one close session within a bounded business-day
 -- window and dispatches standard vol_surface_fit_v1 jobs into risk.jobs for each enrolled
 -- published surface definition whenever a close in force is recorded or superseded by a

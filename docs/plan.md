@@ -155,12 +155,15 @@ option valuation (`vol_surface_bound_v1` / `surface-bound-v1`,
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
 are **merged on `master`**. Parallel `absolute`/`relative` portfolio volatility
 surface shocks, `relative` defaults, dual `vega`/`relativeVega` analytics and
-volatility-layered `PriceSteps` refresh are implemented locally on branch
+volatility-layered `PriceSteps` refresh are pending in PR #461 on branch
 `vol-surface-portfolio-vega`
 ([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-not yet merged or deployed). Scheduled close-triggered fitting, smooth-model
-sticky-moneyness resampling, model-parameter/per-slice vegas and full
-skew/volatility/rate/correlation P&L explain remain planned work in
+not yet merged or deployed). Scheduled close-triggered fitting (Phase B) is
+implemented locally on branch `vol-surface-close-sweep`
+([D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+stacked on PR #461, not yet merged or deployed). Smooth-model sticky-moneyness
+resampling, model-parameter/per-slice vegas and full skew/volatility/rate/correlation
+P&L explain remain planned work in
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
 See [currency scope](currency-and-price-units.md),
@@ -3238,12 +3241,14 @@ curves that have none. Remaining, each its own increment with its own checks:
 
 2. **Volatility surfaces as priced market objects and volatility defaults
    (D512; Increments 1 and 2 merged on `master` under D513 and D514;
-   Increment 4 local on branch `vol-surface-portfolio-vega` under D518).**
+   Increment 4 pending in PR #461 under D518; Phase B scheduled close-triggered
+   fitting local on branch `vol-surface-close-sweep` under D519).**
    Approved in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
    ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
    [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md);
    [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md);
-   [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md)).
+   [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md);
+   [Phase B close-sweep plan](superpowers/plans/2026-12-03-vol-surface-close-sweep.md)).
    Delivery sequence:
    - **Increment 1 (merged on `master`, PR #441,
      [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks),
@@ -3266,7 +3271,7 @@ curves that have none. Remaining, each its own increment with its own checks:
      immutable risk-job pinning (`risk.job_vol_surfaces`) and attempt-fenced
      worker replay (`risk.read_job_vol_surfaces`), and **Product bindings** on
      **Surface definitions**.
-   - **Increment 4 (implemented locally on branch `vol-surface-portfolio-vega`,
+   - **Increment 4 (pending in PR #461 on branch `vol-surface-portfolio-vega`,
      [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
      migration `0470_vol_surface_shocks.sql`; not yet merged or deployed):**
      parallel `absolute` (`vega`, `CCY / vol pt`) and `relative`
@@ -3280,9 +3285,20 @@ curves that have none. Remaining, each its own increment with its own checks:
      single-axis dual `vega` and `relativeVega` D408 analytics without doubling
      tree solves, `PriceSteps` refresh under volatility layers, and Workbench
      UI controls and separate `Vega` / `Relative vega` displays.
-   - **Scheduled close-triggered fitting (planned):** close-sweep
-     fitting per session and enrolled product/definition (D493 pattern) before
-     books adopt surface-backed valuation by default.
+   - **Phase B — Scheduled close-triggered fitting (implemented locally on
+     branch `vol-surface-close-sweep`, stacked on PR #461,
+     [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+     migration `0471_vol_surface_close_sweeps.sql`; not yet merged or deployed):**
+     dedicated `vol_surface_close_sweep_v1` close-sweep enrollments per session
+     and exact-version published surface definition list under minimal
+     surface-fitting authority (`RunJobs`, `ReadMarketData`, `ReadTrades`,
+     `PublishMarketData`; no `AmendTrade`/`BookTrade`; no agents),
+     statement-level non-fit write guards and deferred `risk.jobs` sealing,
+     live owner-authority wrapping on `risk.authorized(risk.jobs)`,
+     unconfigured-session no-op, replacement-close refit, standard
+     `vol_surface_fit_v1` execution by `openetrm_risk_worker`, and **Jobs →
+     Volatility surface close sweep** UI. Hosted scheduler provisioning and
+     default cutover to `vol_surface_bound_v1` remain separate release steps.
    - **Increment 3 (planned):** smooth-model sticky moneyness
      (`sticky_moneyness_model_v1`), wing rule and dynamics-named Greeks.
    - **Increments 5–8 (planned):** model-parameter and per-slice

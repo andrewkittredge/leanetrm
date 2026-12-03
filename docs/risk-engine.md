@@ -92,9 +92,9 @@ volatility (calibrated per series under default `option_implied_volatility_held_
 or supplied from the product's bound fitted surface under explicit opt-in
 `vol_surface_bound_v1`, merged on `master` under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
-and do not resample an analytical smile. On the local branch
-`vol-surface-portfolio-vega`
-([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+and do not resample an analytical smile. On pending PR #461
+(`vol-surface-portfolio-vega`,
+[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 Increment 4 of
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects), not yet
 merged or deployed), `vol_surface_bound_v1` portfolio Risk admits explicit
@@ -104,8 +104,7 @@ additive/multiplicative volatility stress layers (`volatilityStress`), re-resolv
 declared `PriceSteps` under volatility stress layers before curve bump validation
 and refusing surface volatility shocks under `option_implied_volatility_held_v1`
 (`vol_surface_shock_policy`). Correlation shocks, sticky-moneyness smile
-resampling, model-parameter/per-slice vegas and scheduled close-triggered fitting
-remain planned increments in
+resampling and model-parameter/per-slice vegas remain planned increments in
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
 Increment 1 surface definitions and dated default shocks are merged on `master`
@@ -114,8 +113,10 @@ under
 Increment 2 bindings and opt-in `vol_surface_bound_v1` valuation are merged on
 `master` under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
-Increment 4 is local under D518, and scheduled fitting / Increment 3 /
-Increments 5–8 remain planned).
+Increment 4 is pending in PR #461 under D518, Phase B scheduled close-triggered
+fitting is local on `vol-surface-close-sweep` under
+[D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+and Increment 3 / Increments 5–8 remain planned).
 A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be
 implemented as an arbitrary date property override.

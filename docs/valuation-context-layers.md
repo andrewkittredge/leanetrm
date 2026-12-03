@@ -408,9 +408,9 @@ and
 [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks)
 (merged on `master`), explicit opt-in `vol_surface_bound_v1` supplies listed
 option anchor volatilities through the same `PricingInputs.Volatility` boundary
-from a certified bound surface revision. On the local branch
-`vol-surface-portfolio-vega`
-([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+from a certified bound surface revision. On pending PR #461
+(`vol-surface-portfolio-vega`,
+[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 Increment 4 of
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)),
 `ConnectedScenario` folds sequential root-to-leaf additive
@@ -418,9 +418,12 @@ Increment 4 of
 (`relative_annualized_volatility_parent_multiplicative_v1`) parallel surface
 shifts in exact `SignedRatio`, `RiskEngine.WithLayer` refreshes declared
 `PriceSteps` under volatility layers, and portfolio Risk reports separate
-`vega` (`CCY / vol pt`) and `relativeVega` (`CCY / 1% vol`). Smooth-model
-sticky-moneyness transport, scheduled close-triggered fitting and
-model-parameter/per-slice vegas remain planned increments in D512
+`vega` (`CCY / vol pt`) and `relativeVega` (`CCY / 1% vol`). Scheduled
+close-triggered fitting (Phase B) is implemented locally on branch
+`vol-surface-close-sweep`
+([D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+stacked on PR #461, not yet merged or deployed). Smooth-model sticky-moneyness
+transport and model-parameter/per-slice vegas remain planned increments in D512
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
 Recalibration from shocked market quotes is another explicit
 dependency path with its own cost and failure policy; it must not silently replace

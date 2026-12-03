@@ -10494,8 +10494,9 @@ Additional source day-roll rules require another supported policy.
 Approved design contract, decided by the owner on 2026-12-01. See the
 [design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md), the
 [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md),
-the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md) and
-the [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md).
+the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md),
+the [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md) and
+the [Phase B close-sweep plan](superpowers/plans/2026-12-03-vol-surface-close-sweep.md).
 Increment 1 (surface definitions, dated absolute default shocks and D408 option
 analytics consumption,
 [D513](#d513--volatility-surface-definitions-and-dated-absolute-default-shocks))
@@ -10505,12 +10506,14 @@ surface-backed option valuation,
 are **merged on `master`** (PR #441, with PR #448 integrated). Increment 4
 (parallel `absolute`/`relative` portfolio volatility surface shocks, `relative`
 default shocks, dual `vega`/`relativeVega` analytics and volatility-layered
-`PriceSteps` refresh) is **implemented locally on branch
-`vol-surface-portfolio-vega`** under
-[D518](#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
-(not yet merged or deployed). `option_implied_volatility_held_v1`
-(`base`) remains the default shipped pricing policy; scheduled close-triggered
-fitting, Increment 3 and Increments 5–8 remain planned work.
+`PriceSteps` refresh) is **pending in PR #461** (`vol-surface-portfolio-vega`,
+[D518](#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+not yet merged or deployed). Scheduled close-triggered fitting (Phase B) is
+**implemented locally on branch `vol-surface-close-sweep`** under
+[D519](#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+(stacked on PR #461; not yet merged or deployed). `option_implied_volatility_held_v1`
+(`base`) remains the default shipped pricing policy; Increment 3 and Increments
+5–8 remain planned work.
 
 A volatility surface becomes a versioned market object for one exact futures option
 product at one close, in the same sense as a price curve:
@@ -10565,9 +10568,10 @@ product at one close, in the same sense as a price curve:
   `option_implied_volatility_held_v1` parity, solver-policy parity and
   `inputsRevised` staleness refusal — merged on `master`, D514) → Increment 4
   (parallel absolute and relative surface shocks, portfolio vega/relative vega,
-  D408 relative default and `PriceSteps` refresh — local on branch
+  D408 relative default and `PriceSteps` refresh — pending in PR #461 on branch
   `vol-surface-portfolio-vega`, D518) → scheduled close-triggered fitting (reusing the D493
-  close-sweep pattern before books adopt surface-backed valuation by default) →
+  close-sweep pattern — implemented locally on branch `vol-surface-close-sweep`, D519,
+  before books adopt surface-backed valuation by default) →
   Increment 3 (sticky moneyness) → Increment 5 (model-parameter and per-slice
   vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC coordinates
   and same-underlying time interpolation) → Increment 8 (curve volatility marks
@@ -11077,3 +11081,88 @@ against unstressed base-volatility tree steps after volatility stress layers
 enlarged the lattice spacing. Auto-submitting active default shocks without an
 explicit user action, or silently admitting volatility surface shocks under
 `option_implied_volatility_held_v1`.
+
+## D519 — Scheduled close-triggered volatility surface fitting sweeps
+
+Status: **implemented locally on branch `vol-surface-close-sweep` (2026-12-03)**;
+stacked on pending PR #461 (`vol-surface-portfolio-vega`, D518); not yet merged
+or deployed. Implements Phase B ("Scheduled close-triggered fitting") of
+[D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
+`0471_vol_surface_close_sweeps.sql`.
+
+Decided and implemented:
+
+- **Dedicated `vol_surface_close_sweep_v1` operation with minimal authority and
+  no trade mutation.** Reuses the D493 close-sweep pattern on a dedicated
+  operation rather than `lifecycle_action_v1`, requiring strictly
+  `RunJobs`, `ReadMarketData`, `ReadTrades` and `PublishMarketData` on both the
+  enrolling/owning human principal and the executing scoped service principal
+  (never `AmendTrade`, `BookTrade` or gas holdings permissions). Both
+  `kind = 'agent'` and `delegation_id IS NOT NULL` are refused at choices,
+  enrollment, scheduling, context issuance, report reads and commit triggers.
+  `security.has_permission` and `security.authority_until` are wrapped (guarded
+  by exact SHA-256 upgrade checks alongside `automation.*` and
+  `risk.authorized(risk.jobs)`) so a sweep run context exposes only those four
+  permissions even if the service principal holds wider grants.
+- **Strict write-scope and deferred-seal boundaries.** Inside a sweep run
+  context, statement-level `BEFORE INSERT` triggers block non-fit
+  `PublishMarketData` writes (`market_data.market_closes`,
+  `market_data.observations`, `trading.vol_surface_revisions`),
+  `save_vol_surface_sweep_enrollment` refuses self-enrollment
+  (`vol_surface_sweep_enrollment_scope`), `vol_surface_sweep_fit_guard`
+  (`BEFORE INSERT ON risk.jobs`) enforces that any submitted job is
+  `vol_surface_fit_v1` for the waiting close, enrolled exact-version target and
+  exact profile sensitivity policy/bump settings, and the deferred commit
+  trigger `vol_surface_sweep_fit_sealed` requires every inserted `risk.jobs` row
+  to be paired with a sealed `vol_surface_sweep_children` +
+  `vol_surface_sweep_scan_results` receipt in the same transaction.
+  `risk.authorized(risk.jobs)` is wrapped so any queued child fit in
+  `vol_surface_sweep_children` stays bound to live human enrollment owner
+  authority and non-cancelled sweep state.
+- **Explicit exact-version enrollment and D493 close cursor.**
+  `automation.vol_surface_sweep_profiles`, `vol_surface_sweep_enrollments`,
+  `vol_surface_sweep_targets` (exact-version FK to
+  `market_data.vol_surface_definition_versions(catalog_id, definition_id, version)`),
+  `vol_surface_sweep_progress`, `vol_surface_sweep_scan_results`,
+  `vol_surface_sweep_dispatches`, `vol_surface_sweep_children`,
+  `vol_surface_sweep_admissions` and `vol_surface_sweep_commands` (all owned by
+  `openetrm_security_owner` with forced RLS and immutability triggers except
+  cursor progress) persist explicit session, `[from_day, to_day)` (`≤ 366` days),
+  targets (`1..64` published definitions), sensitivity policy
+  (`option_sensitivities_layers_v1`) and bump parameters, `page_limit` (`1..8`),
+  `dispatch_limit` (`1..page_limit`) and polling interval (`60..3600` seconds).
+  Enrollment saves are D238-idempotent with catalog-scoped payload replay and
+  `job_conflict` on changed payloads; generic `automation.update_job` is refused
+  via `edit_reason`; same-session revisions preserve `swept_order` while
+  changing sessions resets it to `0`.
+- **Unconfigured sessions fit nothing; replacement closes refit; standard
+  `risk.jobs` execution.** `automation.vol_surface_sweep_close(profile)` selects
+  current committed in-force closes for the enrolled session and window with
+  `publication_order > swept_order` (without being blinded by a single-day bound
+  `market_context_id` when chaining across business days). Unconfigured
+  sessions never match; superseding a close with a replacement close mints a
+  higher `publication_order` in force and triggers fresh `vol_surface_fit_v1`
+  dispatches into `risk.jobs`, executed by the existing `openetrm_risk_worker`.
+  Per-target savepoints record deterministic target refusals (for example
+  `vol_surface_shock_default_required`) as `refused` without blocking sibling
+  targets, while failed or cancelled child risk jobs expose
+  `priorFailedAttempts` so subsequent pages retry cleanly with a new
+  deterministic D238 request id. Mid-flight job pause raises `job_paused` and
+  preserves `state = 'paused'` on `finish_run`.
+- **API and Workbench presentation.** `GET /api/vol-surfaces/sweeps/choices`,
+  `POST /api/vol-surfaces/sweeps/enroll` (D238 `503 job_outcome_unknown` on
+  uncertain attempts) and `GET /api/jobs/vol-surface-sweeps/{id}` back
+  **Jobs → Volatility surface close sweep** (`web/src/vol-surface-sweep.ts`,
+  `web/src/vol-surface-sweep-report.ts`), with blank initial inputs (zero silent
+  defaults), explicit published definition selection, retained uncertain-request
+  reconciliation, and shared filterable tables (`regular-table.ts`) for swept
+  closes and dispatched `vol_surface_fit_v1` jobs.
+
+Rejected. Running volatility surface sweeps through `lifecycle_action_v1` (which
+couples fitting to `AmendTrade` / `BookTrade`). Allowing `kind = 'agent'` or
+delegated contexts to enroll or read surface sweeps. Fitting unconfigured
+sessions or silently selecting default sessions, surface definitions or shock
+defaults. Letting a sweep run context write arbitrary `PublishMarketData`
+observations, closes or surface revisions directly instead of submitting
+target-checked, commit-sealed `vol_surface_fit_v1` jobs into `risk.jobs`.
+Decoupling queued child `risk.jobs` from human enrollment owner revocation.

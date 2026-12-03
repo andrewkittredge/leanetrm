@@ -1,5 +1,73 @@
 # Local verification and continuous integration
 
+## Scheduled close-triggered volatility surface sweeps (D519, local)
+
+Verified on 3 December 2026 on local branch `vol-surface-close-sweep`
+(stacked on PR #461 `vol-surface-portfolio-vega`, migration
+`0471_vol_surface_close_sweeps.sql`, decision
+[D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Google Chrome. All database, worker and
+browser checks ran against isolated disposable PostgreSQL clusters and synthetic
+examples after all 16 adversarial-review fixes were applied.
+
+| Check | Result |
+| --- | --- |
+| Debug & Release builds (`dotnet build src/OpenEtrm.Worker`, `dotnet build -c Release src/OpenEtrm.Worker`, `dotnet build -c Release src/OpenEtrm.Api`) | Passed, 0 warnings, 0 errors |
+| Managed API checks (`OpenEtrm.Api.Checks -c Release --vol-surface-close-sweeps`) | Passed (canonical enrollment target sorting & tolerance normalization, deterministic D238 request id with `priorFailedAttempts`, sensitivity/window/limit validation, `occurrence_` failure code classification) |
+| Native PostgreSQL 19 + live managed worker & risk-worker suite (`python3 tools/check_vol_surface_close_sweeps.py --pg-bin /usr/lib/postgresql/19/bin`) | **55 passed (exit 0)**: all 9 wrapped helper SHA-256 upgrade guards (including `risk.authorized(risk.jobs)`) and both `automation.jobs` CHECK guards; minimal authority (`RunJobs`, `ReadMarketData`, `ReadTrades`, `PublishMarketData` without `AmendTrade`/`BookTrade`; sweep run context denies `AmendTrade` even when service principal holds it); agent/delegation refusal on choices, enroll and job result; enrollment input/window/target/sensitivity/interval rejections; D238 exact replay, catalog-scoped alias replay, `job_conflict`, `edit_reason` update refusal and deferred commit trigger expiry refusal; unconfigured session fits nothing; backpressure paging (`dispatchLimit=1`) & `existing_job` reuse; same-session revision preserving `swept_order` vs session change resetting to `0`; replacement close triggering fresh refit; adversarial hardening regressions (human owner revocation & sweep cancellation denying `risk.authorized` on queued child fit, non-fit write triggers, `vol_surface_sweep_fit_guard` rejecting mismatched sensitivity ticks, deferred `vol_surface_sweep_fit_sealed` rejecting unsealed `risk.jobs` commit, self-enrollment refusal inside sweep context, mid-flight pause preserving `paused`, failed child retry exposing `priorFailedAttempts=1` without `23505`, Day 1 bound market context detecting waiting Day 2 close with `more=true`); and live end-to-end `OpenEtrm.Worker --once` + `OpenEtrm.Api --risk-worker once` calibrating and publishing a real fitted surface for close C3, ignoring an unconfigured session close, and refitting replacement close C4 |
+| D493 close-sweep regression (`DOTNET=$HOME/.dotnet/dotnet python3 tools/check_close_sweeps.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed all 4 full PG19 + real worker passes (exit 0) with `0471_vol_surface_close_sweeps.sql` applied |
+| Stock database schema & `0470` shocks regressions (`check_reference_schema.py --market --security`, `check_vol_surface_shocks.py` on PG19) | 173 combined-schema checks passed; 17 volatility surface shock checks passed |
+| Repository Python unit tests & standalone boundary (`python3 -m unittest discover -s tests -p 'test_*.py'`, `python3 tools/check_standalone.py`) | Passed (`test_migration_identity.py` with `0471_vol_surface_close_sweeps.sql` and `test_check_all.py` with `test_vol_surface_close_sweep_checks_run_in_gate`) |
+| Frontend build, Node tests & headless Chrome browser checks (`npm run build --prefix web`, `npm test --prefix web`, `CHROME_BIN=/usr/bin/google-chrome node --test --test-concurrency=1 web/tests/vol-surface-sweep-browser.test.mjs web/tests/close-sweep-browser.test.mjs`) | Build passed; 1,892 Node unit tests passed, 0 failed; 5/5 headless Chrome checks passed (zero silent defaults, enrollment save/revise & D238 retry/discard, post-mutate actor-switch stale guard, retry-scheduled empty scan label, D493 close-sweep regression) |
+
+Independent adversarial review inspected the migration, SQL authority/scope
+triggers, scheduler/worker processor, HTTP routes and TypeScript workbench,
+surfacing 16 findings (2 Critical, 6 High, 5 Medium, 3 Low). Every finding was
+resolved and regression-tested above:
+
+- **Retry-safe child tracking & multi-enrollment deduplication (F1):** Keyed
+  `automation.vol_surface_sweep_children` by `(run_id, definition_id, definition_version)`
+  with `UNIQUE(profile_id, risk_job_id)` and `priorFailedAttempts` in
+  `capture_vol_surface_sweep_source()` / `DeterministicRequestId` so failed or
+  cancelled child fits retry without `23505` collisions and concurrent
+  enrollments never collide on deduplicated `risk.jobs` rows.
+- **Write-scope triggers, deferred fit sealing & full dispatch verification (F2):**
+  Added `automation.vol_surface_sweep_context()`, statement-level `BEFORE INSERT`
+  guards blocking non-fit `PublishMarketData` writes (`market_closes`,
+  `observations`, `vol_surface_revisions`), `vol_surface_sweep_fit_guard`
+  (`BEFORE INSERT ON risk.jobs`), deferred `vol_surface_sweep_fit_sealed`
+  commit trigger on `risk.jobs`, and tightened `publish_vol_surface_sweep_result`
+  checks (`actor_id`, `delegation_id IS NULL`, `valuation_at`, `revision_id`,
+  `businessDate`, exact profile sensitivities, monotonic `deferred` with
+  `dispatch_limit`, refusal allowlist, `requested_more = has_more_targets`).
+- **Multi-day close chaining, owner revocation & finish-run locking (F3, F6, F7, F14):**
+  Queried current committed in-force closes directly in `vol_surface_sweep_close`
+  so Day 1's bound `market_context_id` never blinds Day 2 close discovery;
+  wrapped `risk.authorized(risk.jobs)` (guarded by exact SHA-256) so queued
+  child fits stay bound to live human owner authority and non-cancelled sweep
+  state; re-checked service authority after `finish_run` row locks; and
+  preserved `state = 'paused'` on mid-flight `job_paused`.
+- **Scope/oracle hardening, D238 canonicalization & UI/API polish (F4, F5, F8–F13, F15–F16):**
+  Restricted `42501` target refusal capture strictly to
+  `vol_surface_shock_default_source`; tightened `(tenant_id, workspace_id, owner_id)`
+  enrollment scoping, `jsonb_typeof` guards and catalog-scoped D238 payload
+  replay with canonical target sorting and decimal tolerance normalization;
+  refused agent/delegated reads in `require_vol_surface_sweep_result`, filtered
+  historical dispatches by `vol_surface_definition_visible` and bounded
+  `authorityUntil`; relaxed `admit_occurrence_inputs` retry check for shifted
+  business days; wired `automation_attempted` (`503 job_outcome_unknown`) and
+  `42501` mappings in `Program.cs`; removed unused `closeDatabase`; added
+  post-mutate stale-async guards, all missing target refusal labels, retry
+  status differentiation and the readable `Volatility surface close sweep` label
+  in `jobs-view.ts`.
+
+Not run locally on this 2-vCPU VM: full live preview HTTP browser run of the
+new sweep panel through `tools/run_preview.py` (component and live worker
+coverage ran via `vol-surface-sweep-browser.test.mjs` and
+`check_vol_surface_close_sweeps.py`), and hosted Compose/Swarm scheduler
+installation (remains separate from this branch).
+
 ## Parallel volatility surface shocks and relative defaults (D518, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-portfolio-vega`

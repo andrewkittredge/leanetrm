@@ -137,7 +137,7 @@ with PR #448 integrated; not yet deployed):
   (`risk.job_vol_surfaces`) and attempt-fenced worker reads
   (`risk.read_job_vol_surfaces`), strict solver-policy parity and staleness
   refusal, and lifecycle/pilot-close refusal (`option_policy`).
-- Increment 4 (**implemented locally on branch `vol-surface-portfolio-vega`**,
+- Increment 4 (**pending in PR #461 on branch `vol-surface-portfolio-vega`**,
   [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
   migration `0470_vol_surface_shocks.sql`, not yet merged or deployed):
   `relative` `(0, 0.5)` half-divisible default shocks on
@@ -151,10 +151,23 @@ with PR #448 integrated; not yet deployed):
   `option_implied_volatility_held_v1` with `vol_surface_shock_policy`), and
   `RiskEngine.WithLayer` / `PortfolioRiskPreview.RequireTwoPriceSteps`
   refreshing declared `PriceSteps` under volatility stress layers.
+- Phase B — scheduled close-triggered fitting (**implemented locally on branch
+  `vol-surface-close-sweep`**, stacked on PR #461,
+  [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  migration `0471_vol_surface_close_sweeps.sql`, not yet merged or deployed):
+  dedicated `vol_surface_close_sweep_v1` operation reusing the D493 close-sweep
+  pattern under minimal surface-fitting authority (`RunJobs`, `ReadMarketData`,
+  `ReadTrades`, `PublishMarketData`; no `AmendTrade`/`BookTrade`; no agents),
+  exact-version surface definition enrollments, statement-level non-fit write
+  guards and deferred `risk.jobs` commit sealing, live owner-authority wrapping
+  of `risk.authorized(risk.jobs)` for queued child fits, unconfigured-session
+  no-op, replacement-close refit, and standard `vol_surface_fit_v1` execution by
+  `openetrm_risk_worker`.
 Default booked-option valuation remains `option_implied_volatility_held_v1`;
-scheduled close-triggered fitting, Increment 3 and Increments 5–8 remain planned
-work. See [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
-and [volatility surfaces](vol-surfaces.md).
+Increment 3 and Increments 5–8 remain planned work. See
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects),
+[volatility surfaces](vol-surfaces.md) and
+[automation](automation.md#close-triggered-volatility-surface-sweeps-d519).
 
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
 states: per currency, unpaid and paid commission beside gross execution P&L or

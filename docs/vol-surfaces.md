@@ -12,25 +12,34 @@ under
 valuation (`vol_surface_bound_v1` / `surface-bound-v1`) through certified
 per-product surface bindings, matching `option_implied_volatility_held_v1`
 bit-for-bit on base PV and sticky-strike shocks without recalibrating option
-trees. On the local branch `vol-surface-portfolio-vega`
-([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+trees. On pending PR #461 (`vol-surface-portfolio-vega`,
+[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 Increment 4, not yet merged or deployed), surface definitions also support dated
 `relative` default shocks `(0, 0.5)`, D408 option analytics compute both `vega`
 and `relativeVega` from one parallel surface axis, and `vol_surface_bound_v1`
 portfolio Risk admits parallel `absolute`/`relative` surface shocks (`vega` and
 `relativeVega`) and sequential additive/multiplicative volatility stress layers.
+On the local branch `vol-surface-close-sweep`
+([D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+Phase B, stacked on PR #461, not yet merged or deployed),
+**Jobs → Volatility surface close sweep** (`vol_surface_close_sweep_v1`) adds
+explicit per-session recurring enrollments that dispatch standard
+`vol_surface_fit_v1` jobs into `risk.jobs` whenever a close in force is recorded
+or superseded by a replacement close, while unconfigured sessions fit nothing.
 
 A price shock under `option_implied_volatility_held_v1` or `vol_surface_bound_v1`
 keeps the anchor volatility. It does not re-sample the fitted smile at changed
 moneyness, refit the surface or select sticky-delta dynamics. An explicit Options
-strategy volatility shift is a different operation. Scheduled close-triggered
-fitting, sticky-moneyness smile dynamics, model-parameter/per-slice vegas and
-skew attribution remain open. See [scenario policy](futures-options.md)
-and [P&L explain](trading-pnl.md#current-explain-and-volatility-policy).
+strategy volatility shift is a different operation. Sticky-moneyness smile
+dynamics, model-parameter/per-slice vegas and skew attribution remain open. See
+[scenario policy](futures-options.md) and
+[P&L explain](trading-pnl.md#current-explain-and-volatility-policy).
 
 Status: Increments 1 and 2 are merged on `master` (not yet deployed); Increment 4
-is implemented locally on branch `vol-surface-portfolio-vega`, verified as
-recorded in
+is pending in PR #461 (`vol-surface-portfolio-vega`, D518); Phase B scheduled
+close-triggered fitting is implemented locally on branch
+`vol-surface-close-sweep` (stacked on PR #461), verified as recorded in
+[D519 verification](verification.md#scheduled-close-triggered-volatility-surface-sweeps-d519-local),
 [D518 verification](verification.md#parallel-volatility-surface-shocks-and-relative-defaults-d518-local),
 [D514 verification](verification.md#certified-product-surface-bindings-and-opt-in-surface-backed-option-valuation-d514),
 [D513 verification](verification.md#volatility-surface-definitions-and-dated-absolute-default-shocks-d513)
@@ -48,9 +57,12 @@ default-shock consumption;
 certified per-product surface bindings, opt-in `vol_surface_bound_v1` option
 valuation and immutable worker-fenced surface pinning on retained risk jobs;
 [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
-(local branch `vol-surface-portfolio-vega`, Increment 4 of D512) adds `relative`
-default shocks, dual `vega`/`relativeVega` analytics, parallel portfolio surface
-shocks/stress and volatility-layered `PriceSteps` refresh.
+(pending PR #461, Increment 4 of D512) adds `relative` default shocks, dual
+`vega`/`relativeVega` analytics, parallel portfolio surface shocks/stress and
+volatility-layered `PriceSteps` refresh;
+[D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+(local branch `vol-surface-close-sweep`, Phase B of D512) adds scheduled
+close-triggered fitting sweeps (`vol_surface_close_sweep_v1`).
 
 A volatility surface shows, for one listed futures option product at one close, the
 implied volatility of every series, a fitted smile per expiry, and how far
@@ -668,14 +680,47 @@ the fit inside the risk worker took 15.9 to 20.9 s across runs. These are local
 observations, not a performance qualification; see
 [verification](verification.md#volatility-surfaces-d304).
 
+## Scheduled close-triggered fitting (D519)
+
+On local branch `vol-surface-close-sweep` (stacked on pending PR #461; not yet
+merged or deployed), **Jobs → Volatility surface close sweep** enrolls one close
+session, a business-day window (`[from, to)`, at most 366 days), an explicit
+list of 1–64 published exact-version surface definitions
+(`market_data.vol_surface_definition_versions`), explicit D408 sensitivity
+settings (`option_sensitivities_layers_v1` plus bump ticks, price steps and
+tolerances), page/dispatch limits (`1..8`), and a polling interval (`60..3600`
+seconds). Nothing is preselected or defaulted.
+
+- **Unconfigured sessions fit nothing.** Only sessions named by an active
+  `vol_surface_close_sweep_v1` enrollment within its business-day window are
+  swept.
+- **Minimal authority and no agent access.** Requires `RunJobs`,
+  `ReadMarketData`, `ReadTrades` and `PublishMarketData` on both the enrolling
+  human owner and the executing service principal—never `AmendTrade` or
+  `BookTrade`. Both `kind = 'agent'` and delegated contexts are refused at
+  choices, enrollment, execution and report reads. Statement-level write guards
+  block non-fit `PublishMarketData` writes inside sweep run contexts, and
+  `risk.authorized(risk.jobs)` keeps queued child fits bound to live human
+  enrollment owner authority and non-cancelled sweep state.
+- **Replacement closes refit through `risk.jobs`.** Each waiting close in force
+  with `publication_order > swept_order` dispatches standard
+  `vol_surface_fit_v1` jobs into `risk.jobs` (executed by the existing
+  `openetrm_risk_worker`), using each definition's active dated default shock at
+  the close instant (`vol_surface_shock_default_required` is recorded as a
+  per-target refusal without blocking sibling targets). Superseding a close
+  with a replacement close mints a higher `publication_order` in force and
+  triggers fresh refits. See
+  [close-triggered volatility surface sweeps](automation.md#close-triggered-volatility-surface-sweeps-d519).
+
 ## Remaining work
 
 The approved roadmap for promoting surfaces to priced market objects is recorded
 in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects),
 its [design specification](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md),
 the [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md),
-the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md)
-and the [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md).
+the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md),
+the [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md) and
+the [Phase B close-sweep plan](superpowers/plans/2026-12-03-vol-surface-close-sweep.md).
 **Increment 1** (governed surface definitions, dated default shocks and D408
 default consumption,
 [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks))
@@ -688,25 +733,28 @@ are **merged on `master`** (PR #441 with PR #448 integrated; not yet deployed).
 `vega` and `relativeVega` reporting, sequential additive/multiplicative
 volatility stress layers, `relative` `(0, 0.5)` default shocks, D408 dual
 `vega`/`relativeVega` analytics without doubling tree solves, and
-volatility-layered `PriceSteps` refresh) is **implemented locally on branch
-`vol-surface-portfolio-vega`** under
+volatility-layered `PriceSteps` refresh) is **pending in PR #461** on branch
+`vol-surface-portfolio-vega` under
 [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
-(not yet merged or deployed). Default Risk, close automation and lifecycle
-projections continue to use `option_implied_volatility_held_v1`; scheduled
-close-triggered fitting, Increment 3 and Increments 5–8 remain planned work:
+(not yet merged or deployed). **Phase B scheduled close-triggered fitting** is
+**implemented locally on branch `vol-surface-close-sweep`** under
+[D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+(stacked on PR #461; not yet merged or deployed). Default Risk, close
+automation and lifecycle projections continue to use
+`option_implied_volatility_held_v1`; Increment 3 and Increments 5–8 remain
+planned work:
 
 - **Broader volatility risk (Increments 3 and 5, planned).** Parallel surface
   shocks (`vega` and `relativeVega`) and explicit additive/multiplicative
-  volatility stress layers are implemented locally under D518 for opt-in
+  volatility stress layers are pending in PR #461 under D518 for opt-in
   `vol_surface_bound_v1`. Ordinary price shocks hold anchor volatilities.
   Sticky-moneyness dynamics, model-parameter and per-slice vegas,
   volatility-history VaR and separate volatility/skew P&L attribution remain
   open.
-- **Scheduled fitting (planned, after Increment 4)** after each close: a fit
-  triggered by a close being recorded, for an explicitly configured, versioned
-  list of products and surface definitions per session, run as a named service
-  principal (reusing the D493 close-sweep pattern). A session with nothing
-  configured fits nothing.
+- **Default adoption of surface-backed valuation (planned, after D519 merges
+  and hosted scheduler provisioning).** Switching books and close reports from
+  `option_implied_volatility_held_v1` to `vol_surface_bound_v1` by default
+  awaits hosted scheduler installation and explicit cutover qualification.
 - **Reusing a surface at another close.** Not supported: carrying a smile to another
   day or session needs an explicit sticky-strike or sticky-moneyness policy and
   time decay, and rich/cheap against another day's smile measures the market's move,
@@ -716,6 +764,7 @@ close-triggered fitting, Increment 3 and Increments 5–8 remain planned work:
   checks, unlisted strike/expiry interpolation, curve volatility marks and
   explicit structured-transaction bindings, and later SABR, local or
   stochastic volatility.
-- **Agent fit access.** Agents cannot submit fits or record product bindings, and
-  the assistant does not read **Vol surfaces**.
+- **Agent fit access.** Agents cannot submit fits, enroll/read surface close
+  sweeps or record product bindings, and the assistant does not read
+  **Vol surfaces**.
 - **Settlement ingestion.** Option settlements remain synthetic example rows.

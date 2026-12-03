@@ -555,22 +555,26 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   Increment 1) and certified per-product surface bindings with explicit opt-in
   surface-backed option valuation (`vol_surface_bound_v1` / `surface-bound-v1`,
   [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
-  Increment 2) are **merged on `master`**. On the local branch
-  `vol-surface-portfolio-vega`
-  ([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+  Increment 2) are **merged on `master`**. On pending PR #461
+  (`vol-surface-portfolio-vega`,
+  [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
   Increment 4, not yet merged or deployed), `relative` default shocks `(0, 0.5)`,
   single-axis dual `vega` and `relativeVega` analytics, parallel portfolio
   surface shocks (`vega` and `relativeVega`), additive/multiplicative volatility
   stress layers and volatility-layered `PriceSteps` refresh are implemented.
-  Scheduled close-triggered fitting, sticky-moneyness dynamics, model-parameter
-  vegas and interpolated values for unsettled series remain planned increments in
+  Scheduled close-triggered fitting (Phase B) is implemented locally on branch
+  `vol-surface-close-sweep`
+  ([D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  stacked on PR #461, not yet merged or deployed). Sticky-moneyness dynamics,
+  model-parameter vegas and interpolated values for unsettled series remain
+  planned increments in
   [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
   ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
   Strategies on one expiry and their
   payoff are analysed and drawn (D409); strategies across expiries, futures
   legs, saved strategies and booking a strategy in one action remain. The shared valuation layer
   supports held calibrated-series IV, opt-in bound surface anchor IV (D514),
-  parallel additive/multiplicative surface shocks (D518, local) and
+  parallel additive/multiplicative surface shocks (D518, pending PR #461) and
   weighted-node shocks with explicit annualized-volatility units. See
   [valuation layers](valuation-context-layers.md).
 - **Tick-sized risk bumps.** Parametric VaR and the PCA hybrid bump futures by
