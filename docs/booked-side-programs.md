@@ -80,7 +80,7 @@ read; this loader does not replace book scope or trade selection.
 
 The Blotter's PPA report reads the programs and schedules of all its instruments
 together, at most 64 a call, through `security.read_instruments_side_programs`
-(migration 0470). The function reads each instrument through the unchanged
+(migration 0471). The function reads each instrument through the unchanged
 `read_instrument_side_programs`, so authority is evaluated once for each
 membership under the read's own context and as-of. For each schedule whose every
 part fits one page of the typed part reads (1,024 rows) it also returns the

@@ -240,6 +240,13 @@ test('a run states how many shocks it ran, and only how many are known while a p
  assert.deepEqual(shockCount(partial),{known:1,total:65});
  assert.equal(shocksText(shockCount(partial)),'1 shock known of 65');
  assert.ok(runBar(partial,{zone:'UTC',knowledge:'current knowledge',results:{state:'none'}}).detail.startsWith('65 held contracts · '));
+ // M6: Volatility surface shocks count in shockCount for both vol-only and mixed runs.
+ const volOnly=run({factors:2,parts:[{report:{...report([]),volatilityFactors:[{id:'vol:on:absolute'},{id:'vol:on:relative'}]},unknown:false}]});
+ assert.deepEqual(shockCount(volOnly),{known:2,total:2});
+ assert.equal(shocksText(shockCount(volOnly)),'2 shocks');
+ const mixed=run({factors:3,parts:[{report:{...report([jan]),volatilityFactors:[{id:'vol:on:absolute'},{id:'vol:on:relative'}]},unknown:false}]});
+ assert.deepEqual(shockCount(mixed),{known:3,total:3});
+ assert.equal(shocksText(shockCount(mixed)),'3 shocks');
 });
 
 

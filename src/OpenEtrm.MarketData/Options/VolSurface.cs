@@ -50,7 +50,11 @@ public sealed record SurfaceExpiry(DateTimeOffset ExpiryAt, string UnderlyingCod
 // The sensitivity selection a fit computed its series' analytics under, every member as stated, with the calendar clock
 // one day was counted on and the instant that day runs to. The clock is absent where none could be read.
 public sealed record SurfaceSensitivities(string Policy, int Ticks, int? PriceSteps, string AbsoluteTolerance, string DeltaRelativeTolerance,
-    string GammaRelativeTolerance, ExactDecimal VolatilityBump, string? ClockSource, string? ClockZone, DateTimeOffset? DayTo);
+    string GammaRelativeTolerance, ExactDecimal VolatilityBump, string? ClockSource, string? ClockZone, DateTimeOffset? DayTo)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? VolatilityBumpBasis { get; init; }
+}
 
 // StrikeAxis lists the strikes of the series of every expiry that has not expired.
 public sealed record VolSurfaceResult(string ModelId, ImmutableArray<ExactDecimal> StrikeAxis, ImmutableArray<SurfaceExpiry> Expiries, ImmutableArray<SurfaceSeriesResult> Series)

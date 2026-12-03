@@ -637,7 +637,7 @@ public sealed class ValuationPortfolio
             contract.Time.Require(market.LifecycleAt,market.CalculationAt);
             var affected=baseMarket is null||
                 contract.Time.Use!=ValuationTimeDependency.TimeUse.Independent&&market.CalculationAt!=baseMarket.CalculationAt||
-                contract.Volatility.Any(v=>market.VolatilityOffset(v.Id)!=baseMarket!.VolatilityOffset(v.Id))||
+                contract.Volatility.Any(v=>market.Volatility(v)!=baseMarket!.Volatility(v))||
                 !market.Unchanged(baseMarket,contract.Dependencies,ct);
             var scope=Scopes[n];
             var unitContext=context.For(contract,scope.Coverage,scope.BindingState is {} binding?Setup.BindingStates[binding]:null,scope.PricingBinding);

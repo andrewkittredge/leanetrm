@@ -334,7 +334,7 @@ internal sealed class VolSurfaceBindingStore(PreviewDatabase database)
     }
 
     internal static bool RefusalCode(string code) => code.StartsWith("vol_surface_binding", StringComparison.Ordinal)
-        || code is "vol_surface_missing" or "vol_surface_solver_policy" or "vol_surface_stale";
+        || code is "vol_surface_missing" or "vol_surface_solver_policy" or "vol_surface_stale" or "vol_surface_shock_policy";
 
     internal static string Refusal(string code) => code switch
     {
@@ -349,6 +349,7 @@ internal sealed class VolSurfaceBindingStore(PreviewDatabase database)
         "vol_surface_missing" => "No fitted volatility surface exists for a held option product's bound definition at this close.",
         "vol_surface_solver_policy" => "The bound volatility surface's solver policy does not match the selected option valuation policy.",
         "vol_surface_stale" => "The bound volatility surface is stale because its market inputs were revised or differ from this close.",
+        "vol_surface_shock_policy" => "Volatility surface shocks and stresses require the vol_surface_bound_v1 futures-option scenario policy.",
         _ => "State the exact listed option product, published volatility surface definition version, expected revision, effective instant and reason."
     };
 }

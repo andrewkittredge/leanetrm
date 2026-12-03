@@ -107,8 +107,8 @@ internal static class VolSurfaceStore
     {
         if(selection is null||!byKey.TryGetValue((selection.Id,selection.Version),out var found))
             return(null,null);
-        var offered=found.ActiveShock?.Default.Amount is {} amount
-            ?JsonSerializer.SerializeToNode(OptionSurfaceAnalytics.OfferedFor(amount),RiskJobs.Json):null;
+        var offered=found.ActiveShock?.Default is {Basis:{} basis,Amount:{} amount}
+            ?JsonSerializer.SerializeToNode(OptionSurfaceAnalytics.OfferedFor(amount,basis),RiskJobs.Json):null;
         return(found.Summary.DeepClone(),offered);
     }
 
@@ -148,12 +148,13 @@ internal static class VolSurfaceStore
             if(await replayCmd.ExecuteScalarAsync(ct) is string rawReplay)replay=JsonNode.Parse(rawReplay);
         }
         JsonObject shockDefaultNode;
-        string expectedBump;
+        string expectedBump,expectedBasis;
         if(replay is not null)
         {
             var priorShock=replay["request"]?["shockDefault"]?.AsObject()
                 ??throw new MarketDataException("risk_job_conflict","This request identity already belongs to different risk inputs.");
             expectedBump=priorShock["amount"]!.GetValue<string>();
+            expectedBasis=priorShock["basis"]!.GetValue<string>();
             shockDefaultNode=(JsonObject)priorShock.DeepClone();
         }
         else
@@ -163,12 +164,13 @@ internal static class VolSurfaceStore
             var activeShock=shockStates.SingleOrDefault()?.Selected
                 ??throw new MarketDataException("vol_surface_shock_default_required",VolSurfaceShockDefaultStore.Refusal("vol_surface_shock_default_required"));
             expectedBump=activeShock.Default.Amount!;
+            expectedBasis=activeShock.Default.Basis!;
             shockDefaultNode=new JsonObject{["id"]=activeShock.Id,["revision"]=activeShock.Revision,["basis"]=activeShock.Default.Basis,["amount"]=activeShock.Default.Amount};
         }
-        // The sensitivity selection (whose volatility bump must match the active — or originally admitted replay — shock default)
+        // The sensitivity selection (whose volatility bump and basis must match the active — or originally admitted replay — shock default)
         // and the clock its one calendar day is counted on are pinned here, with the fit's other inputs.
         JsonNode sensitivities;
-        try{sensitivities=OptionSurfaceAnalytics.Pin(body.Sensitivities,closeConvention,expectedBump);}
+        try{sensitivities=OptionSurfaceAnalytics.Pin(body.Sensitivities,closeConvention,expectedBump,expectedBasis);}
         catch(MarketDataException ex) when(replay is not null&&ex.Code=="vol_surface_shock_default_mismatch")
         {throw new MarketDataException("risk_job_conflict","This request identity already belongs to different risk inputs.");}
         var request=new JsonObject{["convention"]=Convention,["engineVersion"]=RiskJobs.EngineVersion,["product"]=Product(manifest,body.Product),
@@ -448,7 +450,7 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
         if(data.ReferenceRows("futures_option_products","code",product["code"]!.GetValue<string>()).ToArray() is [var listedProduct])
             RequireSolverPolicy(request["solverPolicy"]?.GetValue<string>(),listedProduct.Text("exercise_style"));
         var plan=OptionSurfaceAnalytics.Plan(request["sensitivities"],frame.At);
-        if(plan.Selection.VolatilityBump!=shockDefaultRef.Amount)
+        if(plan.Selection.VolatilityBump!=shockDefaultRef.Amount||plan.Selection.VolatilityBumpBasis!=shockDefaultRef.Basis)
             throw new MarketDataException("vol_surface_shock_default_mismatch",VolSurfaceShockDefaultStore.Refusal("vol_surface_shock_default_mismatch"));
         // Calibration and analytics value under the job's one certified context, as a portfolio valuation does.
         var context=PinnedContext.Exact((await new KnowledgeResolver(catalog).Read(connection,frame.ContextId!.Value,ct)).Context);

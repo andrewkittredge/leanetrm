@@ -11,25 +11,25 @@ const setup=`
  const fixtureFormat=r=>{let [w,f]=decimalText(r.value,{places:r.decimalPlaces}).split('.');if(r.trimTrailingZeros)f=f?.replace(/0+$/,'');return w.replace(/\\B(?=(\\d{3})+$)/g,',')+(f?'.'+f:'');};
  const expiry='2027-01-26T19:30:00+00:00',model='smile_quadratic_log_moneyness_v1';
  const measure=(value,missing=null)=>({value,missing});
- const analytics=delta=>({value:'0.167',priceBump:'0.012',delta:measure(delta),gamma:measure('1.987955334753591876'),vega:measure('0.001634163476493991'),theta:measure('-0.00412')});
+ const analytics=delta=>({value:'0.167',priceBump:'0.012',delta:measure(delta),gamma:measure('1.987955334753591876'),vega:measure('0.001634163476493991'),relativeVega:measure('0.000737334560594089'),theta:measure('-0.00412')});
  const series=(code,right,strike,inTheMoney,extra={})=>({series:{code,right,strike,expiryAt:expiry,underlyingCode:'ng_f27',settlement:'0.1670',outcome:'solved',marketVolatility:'0.4512'},
   logMoneyness:'0',fitted:'0.45',richCheap:'0.0012',fitPoint:true,inTheMoney,analytics:analytics(right==='call'?'0.523':'-0.477'),...extra});
  const surface={modelId:model,strikeAxis:['3','3.25'],
-  sensitivities:{policy:'option_sensitivities_layers_v1',ticks:1,priceSteps:2,volatilityBump:'0.01',clockSource:'request',clockZone:'UTC',dayTo:'2026-10-17T17:00:00+00:00'},
+  sensitivities:{policy:'option_sensitivities_layers_v1',ticks:1,priceSteps:2,volatilityBump:'0.01',volatilityBumpBasis:'absolute',clockSource:'request',clockZone:'UTC',dayTo:'2026-10-17T17:00:00+00:00'},
   expiries:[{expiryAt:expiry,underlyingCode:'ng_f27',futures:'3.01',status:'fitted',parameters:{a:'0.45',b:'-0.1',c:'0.8'},points:5,rmsResidual:'0.001',maxAbsResidual:'0.002',grid:[],atTheMoneyStrike:'3',daysToExpiry:'102.104'}],
-  series:[series('c3','call','3',false),series('p3','put','3',false),series('c325','call','3.25',false,{analytics:{...analytics('0.3'),vega:measure(null,'sensitivity_unstable')}}),series('p325','put','3.25',true)]};
+  series:[series('c3','call','3',false),series('p3','put','3',false),series('c325','call','3.25',false,{analytics:{...analytics('0.3'),vega:measure(null,'sensitivity_unstable'),relativeVega:measure(null,'sensitivity_unstable')}}),series('p325','put','3.25',true)]};
  const figure=(amount,missing=null)=>({amount,missing});
  const reference={catalogId:'synthetic',revisionId:'r'};
  const positions={model,held:[{series:'c3',seriesReference:{revision:reference,code:'c3'},openLots:'2'},{series:'c3',seriesReference:{revision:{...reference,revisionId:'other'},code:'c3'},openLots:'99'}],totals:[{currency:'USD',value:figure('4000.000000000000000000'),theta:figure(null,'theta_days_differ')}],
   groups:[{underlyingName:'Gas future',deliveryFrom:'2027-01-01',deliveryTo:'2027-02-01',underlyingSeries:'ng_f27',expiryAt:expiry,product:'synthetic_on',productName:'Synthetic gas options',definitionRevisionId:'definition-held',currency:'USD',priceUnit:'USD/MMBtu',quantityUnit:'MMBtu',
     sensitivities:surface.sensitivities,
     rows:[{tradeId:'t1',bindingId:'b1',tradeReference:'TR-000001',bookId:'bk',book:'Synthetic options',series:'c3',right:'call',strike:'3',openLots:'2',state:'analysed',reason:null,
-      value:figure('3340.000000000000000000'),delta:figure('10460.000000000000000000'),gamma:figure('39759.106695071837520000'),vega:figure('32.6833269529879820000'),theta:figure('-82.4000000000000000000')}],
-    subtotal:{value:figure('3340.000000000000000000'),delta:figure('10460.000000000000000000'),gamma:figure('39759.106695071837520000'),vega:figure('32.6833269529879820000'),theta:figure('-82.4000000000000000000')}},
+      value:figure('3340.000000000000000000'),delta:figure('10460.000000000000000000'),gamma:figure('39759.106695071837520000'),vega:figure('32.6833269529879820000'),relativeVega:figure('14.746691211881780000'),theta:figure('-82.4000000000000000000')}],
+    subtotal:{value:figure('3340.000000000000000000'),delta:figure('10460.000000000000000000'),gamma:figure('39759.106695071837520000'),vega:figure('32.6833269529879820000'),relativeVega:figure('14.746691211881780000'),theta:figure('-82.4000000000000000000')}},
    {underlyingSeries:'cl_g27',expiryAt:'2027-02-23T19:30:00+00:00',product:'synthetic_lo',productName:'Synthetic crude options',definitionRevisionId:'definition-other',currency:'USD',priceUnit:'USD/MMBtu',quantityUnit:'bbl',sensitivities:null,
     rows:[{tradeId:'t2',bindingId:'b2',tradeReference:'TR-000002',bookId:'bk',book:'Synthetic options',series:'lo70',right:'call',strike:'70',openLots:'4',state:'notCalibrated',reason:'not_calibrated',
-      value:figure(null,'not_calibrated'),delta:figure(null,'not_calibrated'),gamma:figure(null,'not_calibrated'),vega:figure(null,'not_calibrated'),theta:figure(null,'not_calibrated')}],
-    subtotal:{value:figure(null,'incomplete'),delta:figure(null,'incomplete'),gamma:figure(null,'incomplete'),vega:figure(null,'incomplete'),theta:figure(null,'incomplete')}}]};
+      value:figure(null,'not_calibrated'),delta:figure(null,'not_calibrated'),gamma:figure(null,'not_calibrated'),vega:figure(null,'not_calibrated'),relativeVega:figure(null,'not_calibrated'),theta:figure(null,'not_calibrated')}],
+    subtotal:{value:figure(null,'incomplete'),delta:figure(null,'incomplete'),gamma:figure(null,'incomplete'),vega:figure(null,'incomplete'),relativeVega:figure(null,'incomplete'),theta:figure(null,'incomplete')}}]};
  // What a strategy on the expiry may be built from, and an analysis that answers the legs and scenario it is sent.
  const at='2026-10-16T17:00:00+00:00',nextDay='2026-10-17T17:00:00+00:00',limits={legs:4,points:41,curves:3,lots:100000,volatilityShiftPoints:100};
  const offered={prices:{lower:'2.6',upper:'3.4',points:21},pointCounts:[11,21,41],instants:[at,nextDay],instantsComplete:true,selectedInstants:[at],volatilityShiftPoints:'0',
@@ -119,7 +119,7 @@ browser('a chosen series can be booked or opened on its surface, and a product w
  fitted=false;await options.refresh();await tick();
  const panel={state:state(),shown:!$('#options-missing').hidden&&/No calibrated analytics at this close/.test($('#options-missing').textContent),chain:!!$('#options-listed-chain')&&!$('.options-chain-view').hidden};
  $('#options-calibrate').click();
- return {readout:/Put 3.25/.test(readout)&&/Delta-0.477/.test(readout),selected,booked,opened,panel};
+ return {readout:/Put 3.25/.test(readout)&&/Delta-0.477/.test(readout)&&/Relative vega0.000737334560594089/.test(readout),selected,booked,opened,panel};
 `,{readout:true,selected:7,booked:[['p325','definition-a']],opened:[['synthetic_on','definition-a','p325'],['synthetic_on','definition-a',null]],panel:{state:'notFitted',shown:true,chain:true}});
 
 browser('positions list the rows, subtotals and totals the backend states with their units, and a product with no surface links to its own definition',`
@@ -132,8 +132,8 @@ browser('positions list the rows, subtotals and totals the backend states with t
   uncalibrated:[crude.querySelector('tr[data-series=lo70]').dataset.state,...text(crude.querySelector('tr[data-series=lo70]')).slice(3)],
   total:text($('#options-position-table .options-position-total')),totalWhy:$('#options-position-table .options-position-total td.options-missing-figure').title,opened};
 `,{state:'positions',products:true,note:'Gas future · Jan 2027Synthetic gas options · expires Jan 26, 2027, 7:30 PM · money in USD, delta and gamma in MMBtu · theta for the day to Oct 17, 2026, 5:00 PM',
- row:['TR-000001','Synthetic options','Call 3','2','3,340.000','10,460','39,759.107','32.683','-82.400'],subtotal:['Subtotal · Gas future · Jan 2027','3,340.000','10,460','39,759.107','32.683','-82.400'],
- uncalibrated:['notCalibrated','4','—','—','—','—','—'],total:['Total · USD','4,000.000','','','','—'],totalWhy:'These thetas run to different days, so they are not one sum',
+ row:['TR-000001','Synthetic options','Call 3','2','3,340.000','10,460','39,759.107','32.683','14.747','-82.400'],subtotal:['Subtotal · Gas future · Jan 2027','3,340.000','10,460','39,759.107','32.683','14.747','-82.400'],
+ uncalibrated:['notCalibrated','4','—','—','—','—','—','—'],total:['Total · USD','4,000.000','','','','','—'],totalWhy:'These thetas run to different days, so they are not one sum',
  opened:[['synthetic_lo','definition-other',null]]});
 
 browser('a read that fails is said, and stays said while the person changes view, until a read succeeds',`

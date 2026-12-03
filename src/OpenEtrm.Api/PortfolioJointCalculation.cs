@@ -24,7 +24,8 @@ internal static class PortfolioJointCalculation
         RiskValuationAdmission.Require([RiskValuationAdmission.Work(portfolio,[..portfolio.Markets.Select(_=>1+joint.ChildCount)],detail)],joint.Factors.DistinctBy(a=>a.Id).Count());
     }
     internal static PortfolioJointRun Calculate(PortfolioValuation.Prepared portfolio,PortfolioJointRisk.Resolved joint,
-        ImmutableArray<PortfolioCurveShift> stress,RiskDetail detail,CancellationToken ct,string? statisticalMethod=null)
+        ImmutableArray<PortfolioCurveShift> stress,RiskDetail detail,CancellationToken ct,string? statisticalMethod=null,
+        ImmutableArray<PortfolioVolSurfaceShift> volStress=default)
     {
         RequireWork(portfolio,joint,detail);ct.ThrowIfCancellationRequested();
         if(!joint.Scenarios)RiskEngine.RequireStaticDerivatives(portfolio.Markets.SelectMany(m=>m.Connected.UnitContracts));
@@ -35,6 +36,13 @@ internal static class PortfolioJointCalculation
             foreach(var layer in stress)
                 if(CurveRiskAxes.InMarket(layer.Axis,market,ct) is {} axis)
                     parent=RiskEngine.WithShifts(parent,[new(axis.Coordinate,axis.Target,axis.Unit,layer.Size,CurveShift.ParentAdditive)],ct);
+            if(!volStress.IsDefaultOrEmpty)
+            {
+                var declared=parent.UnitContracts.SelectMany(c=>c.Volatility).Where(v=>v.SurfaceId is not null).Select(v=>v.SurfaceId!.Value).ToHashSet();
+                foreach(var layer in volStress)
+                    if(layer.Target.DefinitionRevisionId==market.Snapshot.Definitions.RevisionId&&declared.Contains(layer.Target.SurfaceRevisionId))
+                        parent=RiskEngine.WithLayer(parent,[],null,[layer.ToShift()],ct);
+            }
             if(joint.Scenarios)
             {
                 var volatilityIds=parent.UnitContracts.SelectMany(c=>c.Volatility).Select(v=>v.Id).ToHashSet();

@@ -72,7 +72,9 @@ internal static class PortfolioJointRisk
                 set.Scenarios.Length>MaxScenarios||set.Scenarios.Any(s=>s is null||!Name(s.Id)||string.IsNullOrWhiteSpace(s.Label)||s.Label.Length>160||
                     s.Shifts.IsDefault||s.Shifts.Length+(s.Volatility.IsDefault?0:s.Volatility.Length) is <1 or >MaxShifts)||set.Scenarios.Select(s=>s.Id).Distinct(StringComparer.Ordinal).Count()!=set.Scenarios.Length)throw Invalid();
             foreach(var sample in set.Scenarios.Where(s=>!s.Volatility.IsDefault))
-                if(sample.Volatility.Any(v=>v is null||v.InputId==Guid.Empty||v.Convention!=VolatilityShift.ParentAdditive||Number(v.Size)==default)||
+                if(sample.Volatility.Any(v=>v is null||v.InputId==Guid.Empty||Number(v.Size)==default||
+                    v.Convention is not(VolatilityShift.ParentAdditive or VolatilityShift.ParentMultiplicative)||
+                    v.Convention==VolatilityShift.ParentMultiplicative&&Number(v.Size).CompareTo(ExactDecimal.Parse("-1"))<=0)||
                     sample.Volatility.DistinctBy(v=>v.InputId).Count()!=sample.Volatility.Length)throw Invalid();
             foreach(var shift in set.Scenarios.SelectMany(s=>s.Shifts))
                 if(shift?.Factor?.Target is null||shift.Convention!=CurveShift.ParentAdditive||Number(shift.Size)==default)throw Invalid();
@@ -106,7 +108,8 @@ internal static class PortfolioJointRisk
             }
         }
     }
-    internal static Resolved Resolve(PortfolioValuation.Prepared portfolio,PortfolioJointRiskRequest request,CancellationToken ct)
+    internal static Resolved Resolve(PortfolioValuation.Prepared portfolio,PortfolioJointRiskRequest request,CancellationToken ct,
+        ImmutableArray<PortfolioVolSurfaceShift> volatilityStress=default)
     {
         Validate(request);
         PortfolioCurveShift Shift(CurveShiftRequest shift)=>new(CurveRiskAxes.Resolve(portfolio,shift.Factor,ct),Number(shift.Size));
@@ -114,13 +117,29 @@ internal static class PortfolioJointRisk
         RiskToleranceRequest Wire(FiniteDifferenceTolerance tolerance)=>new(tolerance.Absolute.ToString(),tolerance.Relative.ToString());
         if(request.Scenarios is {} set)
         {
-            var inputs=portfolio.Markets.SelectMany(m=>m.Connected.UnitContracts).SelectMany(c=>c.Volatility).ToLookup(v=>v.Id);
+            var inputs=portfolio.Markets.SelectMany(m=>m.Connected.UnitContracts.SelectMany(c=>c.Volatility.Select(v=>(Market:m,Input:v)))).ToLookup(x=>x.Input.Id);
+            var parentScenarios=volatilityStress.IsDefaultOrEmpty?null:portfolio.Markets.ToDictionary(m=>m.Snapshot.Definitions,m=>
+            {
+                var scenario=m.Connected.Scenario;
+                foreach(var layer in volatilityStress)
+                {
+                    if(layer.Target.DefinitionRevisionId!=m.Snapshot.Definitions.RevisionId)continue;
+                    scenario=scenario.WithLayer([],null,[layer.ToShift()],ct);
+                }
+                return scenario;
+            });
             var samples=set.Scenarios.Select(s=>new Sample(s.Id,s.Label,[..s.Shifts.Select(Shift)])
                 {Volatility=s.Volatility.IsDefault?[]:[..s.Volatility.Select(v=>new VolatilityShift(v.InputId,Number(v.Size),v.Convention))]}).ToImmutableArray();
             foreach(var shift in samples.SelectMany(s=>s.Volatility))
             {
-                if(inputs[shift.InputId].Distinct().ToArray() is not [var declared])throw Invalid();
-                declared.RequireOffset(shift.Size);
+                if(inputs[shift.InputId].Distinct().ToArray() is not [var found])throw Invalid();
+                if(parentScenarios is not null)
+                {
+                    var parent=parentScenarios[found.Market.Snapshot.Definitions];
+                    var child=parent.WithLayer([],null,[shift],ct);
+                    _=child.ApplyVolatility(found.Input);
+                }
+                else found.Input.RequireShift(shift.Size,shift.Convention);
             }
             foreach(var sample in samples)RequireDisjoint(portfolio,sample.Shifts.Select(x=>x.Axis));
             var canonical=set with{Scenarios=[..samples.Select(s=>new PortfolioScenarioRequest(s.Id,s.Label,

@@ -90,19 +90,32 @@ support explicit shifts for qualified consumers including listed options, gas
 exercise rights and heat-rate calls. Listed-option portfolio price shocks hold their base
 volatility (calibrated per series under default `option_implied_volatility_held_v1`,
 or supplied from the product's bound fitted surface under explicit opt-in
-`vol_surface_bound_v1` on pending PR #441 `vol-surface-definitions`) and do not resample
-an analytical smile. Correlation shocks and general surface-driven portfolio risk
-remain unsupported; the approved roadmap for surface-owned volatility shocks,
-defaults and sticky-moneyness dynamics is recorded in
+`vol_surface_bound_v1`, merged on `master` under
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
+and do not resample an analytical smile. On the local branch
+`vol-surface-portfolio-vega`
+([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+Increment 4 of
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects), not yet
+merged or deployed), `vol_surface_bound_v1` portfolio Risk admits explicit
+parallel `absolute` (`vega`, `CCY / vol pt`) and `relative` (`relativeVega`,
+`CCY / 1% vol`) volatility surface shocks (`volatilityBumps`) and sequential
+additive/multiplicative volatility stress layers (`volatilityStress`), re-resolving
+declared `PriceSteps` under volatility stress layers before curve bump validation
+and refusing surface volatility shocks under `option_implied_volatility_held_v1`
+(`vol_surface_shock_policy`). Correlation shocks, sticky-moneyness smile
+resampling, model-parameter/per-slice vegas and scheduled close-triggered fitting
+remain planned increments in
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
-Increment 1 surface definitions and dated absolute default shocks for D408 option
-analytics are pending in PR #441 `vol-surface-definitions` under
-[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
-Increment 2 certified per-product bindings and opt-in `vol_surface_bound_v1`
-valuation are implemented on pending PR #441 (`vol-surface-definitions`, merged from PR #448) under
-[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
-and portfolio surface shocks / Increments 3–8 remain planned).
+Increment 1 surface definitions and dated default shocks are merged on `master`
+under
+[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks),
+Increment 2 bindings and opt-in `vol_surface_bound_v1` valuation are merged on
+`master` under
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
+Increment 4 is local under D518, and scheduled fitting / Increment 3 /
+Increments 5–8 remain planned).
 A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be
 implemented as an arbitrary date property override.
@@ -303,22 +316,30 @@ curve-default table reviews and records the curves its targets are priced from
 that state none, and `tools/curve_shock_backfill.py` calls it against a preview.
 
 Saved run definitions keep their saved sizes, and the trading P&L report keeps
-its request-level bumps. In pending PR #441 (`vol-surface-definitions`), option
-surface sensitivities consume each published surface definition's dated
-`absolute` default volatility shock
-([D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
-Increment 1 of
-[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)). On pending PR #441
-(`vol-surface-definitions`,
-[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
-Increment 2), portfolio Risk adds explicit opt-in pricing policy
-`surface-bound-v1` (`vol_surface_bound_v1`) reading certified bound surfaces and
-pinning exact revisions on retained risk jobs (`risk.job_vol_surfaces`), while
-`base` (`option_implied_volatility_held_v1`) remains the default and generated
-pilot closes / lifecycle projections refuse `vol_surface_bound_v1`.
-Portfolio surface volatility shocks and relative defaults remain planned
-([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)),
-and moving the remaining consumers is later work
+its request-level bumps. Option surface sensitivities consume each published
+surface definition's dated default volatility shock
+([D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks),
+merged on `master`, Increment 1 of
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)), and
+portfolio Risk offers explicit opt-in pricing policy `surface-bound-v1`
+(`vol_surface_bound_v1`) reading certified bound surfaces and pinning exact
+revisions on retained risk jobs (`risk.job_vol_surfaces`,
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
+merged on `master`, Increment 2), while `base`
+(`option_implied_volatility_held_v1`) remains the default and generated pilot
+closes / lifecycle projections refuse `vol_surface_bound_v1`. On the local
+branch `vol-surface-portfolio-vega`
+([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+Increment 4, not yet merged or deployed), `market_data.vol_surface_shock_defaults`
+also admits `relative` defaults `(0, 0.5)`, the Risk catalog exposes bound
+`volSurfaceTargets` with their active default shocks (offered for explicit
+opt-in, never auto-submitted), `portfolio/risk` and queued `risk.jobs` admit
+parallel `absolute` (`vega`, `CCY / vol pt`) and `relative` (`relativeVega`,
+`CCY / 1% vol`) `volatilityBumps` and sequential additive/multiplicative
+`volatilityStress` layers under `vol_surface_bound_v1` (re-resolving declared
+`PriceSteps` before curve bump checks and refusing surface shocks under
+`option_implied_volatility_held_v1` with `vol_surface_shock_policy`), and moving
+the remaining curve consumers is later work
 ([plan](plan.md#curve-owned-shock-defaults-d502)).
 
 Both holding detail and book summaries retain rational base/up/down values,

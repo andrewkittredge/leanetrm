@@ -402,15 +402,25 @@ is one volatility percentage point. Backend output retains both native derivativ
 units and any explicitly selected per-point display conversion.
 
 Under the default pricing policy (`option_implied_volatility_held_v1`), the stored
-analytical surface is not an option-pricing source. On pending PR #441
-(`vol-surface-definitions`, merged from PR #448,
-[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch) and
-[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
-explicit opt-in `vol_surface_bound_v1` supplies listed option anchor volatilities
-through the same `PricingInputs.Volatility` boundary from a certified bound surface
-revision; parent-multiplicative relative volatility shifts, surface-owned portfolio
-shocks and smooth-model sticky-moneyness transport remain planned increments in
-[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
+analytical surface is not an option-pricing source. Under
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation)
+and
+[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks)
+(merged on `master`), explicit opt-in `vol_surface_bound_v1` supplies listed
+option anchor volatilities through the same `PricingInputs.Volatility` boundary
+from a certified bound surface revision. On the local branch
+`vol-surface-portfolio-vega`
+([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+Increment 4 of
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)),
+`ConnectedScenario` folds sequential root-to-leaf additive
+(`annualized_volatility_parent_additive_v1`) and parent-multiplicative
+(`relative_annualized_volatility_parent_multiplicative_v1`) parallel surface
+shifts in exact `SignedRatio`, `RiskEngine.WithLayer` refreshes declared
+`PriceSteps` under volatility layers, and portfolio Risk reports separate
+`vega` (`CCY / vol pt`) and `relativeVega` (`CCY / 1% vol`). Smooth-model
+sticky-moneyness transport, scheduled close-triggered fitting and
+model-parameter/per-slice vegas remain planned increments in D512
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
 Recalibration from shocked market quotes is another explicit
 dependency path with its own cost and failure policy; it must not silently replace

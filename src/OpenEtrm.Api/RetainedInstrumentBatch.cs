@@ -9,7 +9,7 @@ namespace OpenEtrm.Api;
 
 internal sealed partial class RetainedScheduleStore
 {
-    // The retained programs and schedules of a report's instruments, read together (migration 0470): each membership's
+    // The retained programs and schedules of a report's instruments, read together (migration 0471): each membership's
     // authority is evaluated once by the read and once by RequireAuthority, never once for every schedule part. Null when
     // the set read fails, as for an instrument the reader may not see: the caller then reads each instrument on its own,
     // as before, so the same instrument's refusal is the one it reports.

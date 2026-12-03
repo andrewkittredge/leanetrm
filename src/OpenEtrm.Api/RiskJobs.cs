@@ -254,6 +254,7 @@ public static class RiskJobs
             "risk_job_authority_changed"=>"Authority changed after submission. Review current access before submitting a new run.",
             "risk_pca_hybrid_qualification"=>"The hybrid model failed qualification and full-PV fallback was not selected. Review the model settings or explicitly allow full-PV fallback for a new run.",
             "price_domain"=>"A stressed or bumped quote is outside its permitted price range. Review the explicit shifts and bump sizes.",
+            "scenario_volatility"=>"A stressed or bumped volatility is outside its permitted strictly positive range. Review the explicit volatility shifts and bump sizes.",
             "vol_surface_shock_default_stale"=>"The surface definition's active default volatility shock changed before the fit completed. Reload and submit a new fit.",
             "vol_surface_shock_default_mismatch"=>"The fit's volatility bump did not match the surface definition's active default shock.",
             "vol_surface_shock_default_context"=>"The surface definition or its default volatility shock was not known at the fit's knowledge cutoff.",

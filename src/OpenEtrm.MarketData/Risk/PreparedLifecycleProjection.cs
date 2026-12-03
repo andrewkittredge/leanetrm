@@ -368,8 +368,9 @@ public sealed class PreparedLifecycleProjection
         internal override CurveBuild? Authority=>source.Authority;
         internal override CurveBuild? NativeIntervalScenario=>source.NativeIntervalScenario;
         internal override CurveBuild? NativeProgramBasis=>source.NativeProgramBasis;
-        internal override ExactDecimal VolatilityOffset(Guid input)=>source.VolatilityOffset(input);
+        internal override OpenEtrm.Shared.Numerics.SignedRatio Volatility(VolatilityInput input)=>source.Volatility(input);
         internal override ImmutableHashSet<Guid> ShiftedVolatilityInputs=>source.ShiftedVolatilityInputs;
+        internal override ImmutableHashSet<Guid> ShiftedVolatilitySurfaces=>source.ShiftedVolatilitySurfaces;
         internal override ExactUnitPrice Price(CurveRequest request,CancellationToken cancellation)=>source.Price(request,cancellation);
         internal override void RequirePriceSource(CapturedPriceSource selected,CancellationToken cancellation)=>source.RequirePriceSource(selected,cancellation);
         internal override ImmutableHashSet<ObservationKey> Lineage(CurveRequest request,CancellationToken cancellation)=>source.Lineage(request,cancellation);
