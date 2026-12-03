@@ -91,6 +91,36 @@ instead of a number of trading ticks. A job with a factor that has no single
 default is refused, naming each such factor; nothing falls back to ticks.
 Generated pilot closes keep ticks until they pin sizes across their phases. See [close sizing](risk-engine.md#curve-shock-defaults-d502).
 
+D512 records the approved design contract for
+[volatility surfaces as priced market objects](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md):
+versioned surface definitions and dated default shocks in `market_data`, certified
+per-product bindings, attempt-fenced worker verification, parent-multiplicative
+relative shifts, smooth-model sticky-moneyness transport and same-underlying
+calendar/time bounds. Increment 1 is pending in PR #441 (`vol-surface-definitions`)
+under [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+(migration `0465_vol_surface_definitions.sql`): governed surface definitions and
+dated absolute default volatility shocks in `market_data` (`ReadMarketData` /
+`WriteMarketDefinitions` / `SealMarketDefinitions` without `ReadTrades`), D408
+option analytics consuming the pinned active default shock, attempt-fenced worker
+verification, D238 fit retry across shock revisions, and explicit
+`vol_surface_definition_ambiguous` / `definitionRequired` refusal when multiple
+definitions share a close. Increment 2 is combined into pending PR #441
+(`vol-surface-definitions`, merged from PR #448) under
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+(migration `0466_vol_surface_bindings.sql`; not yet merged or deployed):
+certified per-product surface bindings in `market_data` (`ReadMarketData` /
+`SealMarketDefinitions`, zero `ReadTrades`, zero fabricated bindings), explicit
+opt-in `vol_surface_bound_v1` (`surface-bound-v1`) option valuation keeping
+`FuturesOptionInstrument` surface-unaware and matching
+`option_implied_volatility_held_v1` bit-for-bit with `CalibrationTreePrices == 0`,
+immutable risk-job surface pinning (`risk.job_vol_surfaces`) and attempt-fenced
+worker reads (`risk.read_job_vol_surfaces`), strict solver-policy parity and
+staleness refusal, and lifecycle/pilot-close refusal (`option_policy`). Default
+booked-option valuation remains `option_implied_volatility_held_v1`; Increments
+3–8 and scheduled close-triggered fitting remain planned work. See
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects) and
+[volatility surfaces](vol-surfaces.md).
+
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
 states: per currency, unpaid and paid commission beside gross execution P&L or
 option value, never added to them. A fee or its reversal counts from its
@@ -2837,7 +2867,7 @@ replaced by the complete validated financial report. Refreshes retain the prior
 complete report marked stale. Neither preview rows nor streamed partial values
 enter financial actions, grouping, risk or export.
 
-D512 gives the page back once a PPA write from the Blotter's panel is durably
+D516 gives the page back once a PPA write from the Blotter's panel is durably
 saved. The Blotter draws the booked facts that hold the trade, over a grid
 already on screen, with `Valuing…` value cells, and opens the trade's terms
 from them; the totals kept from the previous read are labelled with that read's

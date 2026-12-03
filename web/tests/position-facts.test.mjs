@@ -72,7 +72,7 @@ test('custody keeps its retained subtype and custody quantity in mixed fact page
  assert.deepEqual(readPositionFacts(page([custody],1,null),1).positions,[custody]);
 });
 
-// D512: a read that follows a booking reads at most a bounded number of pages for its trade, and never keeps the selection whole.
+// D516: a read that follows a booking reads at most a bounded number of pages for its trade, and never keeps the selection whole.
 const traded=(trade,binding)=>({...fact(binding),tradeId:trade});
 // The selection's positions in pages of `size`, the booked trade's bindings at the positions `at` names.
 const pages=(total,size,trade,...at)=>Array.from({length:Math.ceil(total/size)},(_,p)=>{
@@ -107,7 +107,7 @@ test('a booked trade is followed until every binding its receipt names is read, 
  assert.equal(cut.state,'beyond','a binding past the bounded pages leaves the trade not followed');assert.deepEqual(cut.asked,[]);
 });
 
-// D512: what the page does with the booked trade once its facts are read.
+// D516: what the page does with the booked trade once its facts are read.
 const receipt=(...bindingIds)=>({tradeId:'synthetic-trade',revision:2,bindingIds});
 const shown=(...bindings)=>({state:'shown',facts:page([traded('another-trade','other'),...bindings.map(b=>fact(b,2))],bindings.length+1,null)});
 const notRead='Trade synthetic-trade is saved at revision 2. It is not among the rows read so far. If it is in this view\'s selected books, it appears when the Blotter\'s values are read.';

@@ -14,6 +14,7 @@ internal sealed record RiskPricingSetup(ImmutableArray<RiskPricingPolicyChoice> 
 internal static class RiskPricingPolicies
 {
     internal static PortfolioValuationPolicy Base=>PortfolioRiskPreview.AccountingPricingPolicy;
+    internal static PortfolioValuationPolicy SurfaceBound=>Base with{FuturesOptions=FuturesOptionValuationPolicy.SurfaceBound};
     internal static PortfolioValuationPolicy NativeGas=>Base with{GasOwned=new(GasOwnedValuationPolicy.Version,
         GasOwnedValuationPolicy.WholeBooks,GasOwnedValuationPolicy.CurrencyDefault,RateDiscountTiming.Version)};
 
@@ -21,6 +22,7 @@ internal static class RiskPricingPolicies
     {
         var result=ImmutableArray.CreateBuilder<RiskPricingPolicyChoice>();
         result.Add(new("base","Contractual positions",Base,false));
+        result.Add(new("surface-bound-v1","Contractual positions (surface-backed option volatility)",SurfaceBound,false));
         if(canReadGas&&wholeBooks)result.Add(new("native-gas-v1","Contractual positions and independent gas holdings",NativeGas,true));
         return result.ToImmutable();
     }
@@ -31,6 +33,7 @@ internal static class RiskPricingPolicies
     internal static PortfolioValuationPolicy Resolve(PortfolioValuationPolicy? selected,bool canReadGas,ImmutableArray<Guid>? trades)
     {
         if(selected is null||Same(selected,Base))return Base;
+        if(Same(selected,SurfaceBound))return SurfaceBound;
         if(!Same(selected,NativeGas))
             throw new MarketDataException("risk_pricing_policy","Select one exact pricing policy offered by ordinary Risk setup.");
         if(trades is not null)

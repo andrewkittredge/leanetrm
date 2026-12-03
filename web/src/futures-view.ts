@@ -172,10 +172,10 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   const factPageSize=64;
   // Rows and totals wait for the complete valuation. Streamed batches update progress only; a failed read has Retry:
   // the valuation, or the count of the positions read beside it.
-  // A booking's read whose values are ready waits, its rows pending, while the person edits or a request is unconfirmed (D512).
+  // A booking's read whose values are ready waits, its rows pending, while the person edits or a request is unconfirmed (D516).
   type Loading={state:'reading'}|{state:'valuing';total:number;completed?:number}|{state:'waiting';reason:string}|{state:'failed';read:'count'|'valuation';reason:string;code:string|null};
   let loading:Loading|undefined;
-  // The durable receipt of a booking the read under way follows (D512): its booked facts are drawn, its row among them, before their
+  // The durable receipt of a booking the read under way follows (D516): its booked facts are drawn, its row among them, before their
   // values, even over a grid already on screen, and the totals kept from the previous read say which knowledge cutoff they are for.
   // How the read following a booking found its trade: in its facts, past the pages it reads, or absent from the selection.
   let booked:Booking|undefined,bookedFacts:Promise<BookedFacts|undefined>|undefined;
@@ -184,7 +184,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   const factsPreview=document.createElement('div');factsPreview.id='blotter-facts-preview';factsPreview.hidden=true;
   get('desk-positions').before(get('blotter-progress'),get('blotter-load-status'),factsPreview);
   function clearFactsPreview(){factsPreview.replaceChildren();factsPreview.hidden=true;delete factsPreview.dataset.context;get('desk-positions').hidden=false;}
-  // What a value of a booking's pending rows says (D512): never blank or zero, and never a final reason a valued position states.
+  // What a value of a booking's pending rows says (D516): never blank or zero, and never a final reason a valued position states.
   function pendingValue():PendingValue{
     if(loading?.state==='failed')return {state:'failed',code:loading.code??loading.reason};
     return loading?.state==='waiting'?{state:'waiting',reason:loading.reason}:{state:'valuing'};
@@ -476,7 +476,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   const panelHoldings=()=>holdings?.holdings;
   // The header names the position the details show by its trade and market.
   const titled=(at:PositionInput)=>detailsPane.title(`${at.holding.tradeReference} · ${at.row.market}`);
-  // A booked position's terms are read at its facts' cutoff, by the product's own reader where it has one for booked facts (D512).
+  // A booked position's terms are read at its facts' cutoff, by the product's own reader where it has one for booked facts (D516).
   function bookedRead(fact:PositionFact,read:PositionFacts){
     if(fact.instrumentType!=='ppa')return Promise.reject(Error('This position’s terms open once the Blotter has valued it.'));
     return readBookedPpaView(api,readContext(),fact,read.context.knownAt,()=>void manage('ppa',fact.tradeId));
@@ -1185,7 +1185,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   const staleNote=(id:string,host:HTMLElement)=>{const note=document.createElement('p');note.id=id;note.className='table-stale-note';note.setAttribute('role','status');note.hidden=true;host.prepend(note);return note;};
   const staleNotes=[staleNote('desk-stale-note',get('desk')),staleNote('charts-stale-note',get('blotter-pane-charts')),staleNote('details-stale-note',get('blotter-pane-details'))];
   // Why what the previous read drew is kept on screen. While a booking's positions are valued, its totals, summaries, pivots and charts
-  // say the knowledge cutoff they are for, so that none is read as current beside the new row (D512).
+  // say the knowledge cutoff they are for, so that none is read as current beside the new row (D516).
   function keptReason(){
     const failed=loading?.state==='failed'?loading.read:undefined;
     if(!booked||!kept?.context)return failed?failedStale[failed]:staleReason;
@@ -1545,7 +1545,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
           let read=readPositionFacts(page,factPageSize);
           if(read.context.contextId!==directory.context.contextId||read.context.effectiveOn!==directory.context.effectiveOn||read.context.knownAt!==directory.context.knownAt||read.asOf!==directory.asOf)throw Error('The position facts returned a different directory context. Refresh the Blotter.');
           // A booked trade can sort past the first page: its trade rows read on, a bounded number of pages, for every binding its receipt
-          // names (D512). Without them the booked rows are not drawn, nor details from them, and the read goes on as any other. A trade
+          // names (D516). Without them the booked rows are not drawn, nor details from them, and the read goes on as any other. A trade
           // left with no positions is looked for nowhere.
           if(follow&&view.mode==='trades'&&follow.bindingIds.length){
             found=await followBookedFacts(read,follow,followedPages,factPageSize,async offset=>{const next=await api<unknown>('trading/positions',{...query,offset,limit:factPageSize});requireCurrentRead(started,scope);return next;});
@@ -1612,7 +1612,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
         if(facts)requirePricedFacts(facts,combined.blotter,!!source.context);
         if(serverVersion&&valuesHeld())throw new ValueUpdateDeferred();
         // A booking's values are drawn once the page the booking holds has been given back. They then wait, the rows pending and saying
-        // why, until nothing holds them; a newer read makes them moot (D512).
+        // why, until nothing holds them; a newer read makes them moot (D516).
         if(follow){
           const current=()=>started===generation&&whereAmI()===scope&&!get('futures-page').hidden;
           await until(()=>!busy(),current);
@@ -1994,14 +1994,14 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // while its form is open, which can be an earlier one.
   function shownTrade():TradeShown|null{
     const h=deskPanel.shown();
-    // A booked position the panel shows before its value is reported as the revision its booked facts hold (D512).
+    // A booked position the panel shows before its value is reported as the revision its booked facts hold (D516).
     const fact=h?undefined:deskPanel.shownBooked();
     if(fact)return {tradeId:fact.tradeId,instrumentType:fact.instrumentType as TradeShown['instrumentType'],revision:fact.revision,reference:fact.tradeReference};
     if(!h)return null;
     const form=editor.displayedRevision()??swapEditor.displayedRevision();
     return {tradeId:h.tradeId,instrumentType:h.instrumentType as TradeShown['instrumentType'],revision:form??Number(h.revision),reference:h.tradeReference};
   }
-  // Draws the booked facts of a booking's receipt and opens the trade's terms from them; its values are read in the background (D512).
+  // Draws the booked facts of a booking's receipt and opens the trade's terms from them; its values are read in the background (D516).
   async function showBooked(receipt:Booking){
     try{await load('directory',false,true,false,undefined,receipt);}
     catch(error){options.notice('The trade was saved. Refresh the Blotter to inspect its position.');options.failed(error);return;}
@@ -2138,7 +2138,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
       signal?.throwIfAborted();if(product==='futures')booking.presentationBlank();
     },
     /**
-     * A booking a product ticket made, by its durable receipt (D512). The page is given back once the Blotter has drawn the booked facts
+     * A booking a product ticket made, by its durable receipt (D516). The page is given back once the Blotter has drawn the booked facts
      * that hold the trade and opened its terms from them; its values are read in the background, and the valued read takes the place of
      * the facts, grid and context label together.
      */

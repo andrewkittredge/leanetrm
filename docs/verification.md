@@ -1,6 +1,6 @@
 # Local verification and continuous integration
 
-## A PPA booking gives the page back once saved (D512, local)
+## A PPA booking gives the page back once saved (D516, local)
 
 Verified on 2 December 2026 on this change and its base `54ed4388`, in a Linux
 x86-64 container limited to four processors and shared with other jobs, with
@@ -46,6 +46,145 @@ The timing runs used `c37fca3c`; the later commits add only an attribute
 holding the header's exact cutoff and the checks that read it. The groups ran
 on `03b57743`, before the base branch's later merge of master. The trading and
 standard groups, and the groups after that merge, are still to be run.
+
+## Certified product surface bindings and opt-in surface-backed option valuation (D514, local)
+
+Verified on 2 December 2026 on local branch `vol-surface-valuation` (stacked on
+pending PR #441 `vol-surface-definitions` at `e13ad92`, with migration
+`0466_vol_surface_bindings.sql` and decision
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Google Chrome. All database and browser
+scenarios ran against isolated disposable PostgreSQL clusters and synthetic
+examples after all adversarial-review fixes were applied.
+
+| Check | Result |
+| --- | --- |
+| Release builds (`dotnet build src/OpenEtrm.Api -c Release`, `OpenEtrm.Api.Checks`, `OpenEtrm.MarketData.Checks`) | Passed, 0 warnings, 0 errors |
+| Standalone dependency boundaries (`python3 tools/check_standalone.py`) | Passed |
+| Managed market-data checks (`OpenEtrm.MarketData.Checks -c Release` for `--vol-surface-valuation`, `--vol-surface-definitions`, `--vol-surface`, `--futures-options`, `--european-options`, `--physical-option-binding`, `--cash-option-binding`) | All 7 suites passed (including bit-for-bit American CRR and European Black-76 parity against `option_implied_volatility_held_v1`, gap-expiry anchors, `at_intrinsic` fallback parity, `DiscountToExpiry` and duplicate-series staleness checks, solver-policy mismatch refusal, and physical/cash binding refusal) |
+| Managed API checks (`OpenEtrm.Api.Checks -c Release` for `--vol-surface-bindings`, `--vol-surface-definitions`, `--risk-pricing-policy`, `--option-policy`, `--european-options`, `--option-sensitivity-request`, `--option-strategy-request`, `--physical-option-policy`, `--cash-option-value-policy`, `--economic-risk-contract`, `--close-risk`) | All 11 suites passed (including opt-in `surface-bound-v1` vs default `base`, `CalibrationTreePrices == 0`, binding command normalization, and physical/cash/close-automation refusal) |
+| Repository Python unit tests (`python3 -m unittest discover -s tests`) | 236 passed (including `test_migration_identity.py` with `0466_vol_surface_bindings.sql` and `test_check_all.py`) |
+| Stock database schema (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173 combined-schema checks passed with migrations through `0466_vol_surface_bindings.sql` |
+| Native product surface bindings, freshness, job pinning and worker fencing (`python3 tools/check_vol_surface_bindings.py --pg-bin /usr/lib/postgresql/19/bin`) | 33 passed: zero fabricated bindings, zero new `xid8` columns, `ReadMarketData`/`SealMarketDefinitions` without `ReadTrades`, agent write denial, short-lived `granted_to` deferred commit-trigger refusal, `NULL`/historical write refusal, D238 replay/conflict/head-based same-fact no-op, D375 cutoffs and monotonic `effective_at`, `vol_surface_location_visible` pin validation, SQL solver-policy parity, `automation.guard_pilot_close_vol_surface` trigger, table ownership under `openetrm_security_owner`, and attempt-fenced `risk.read_job_vol_surfaces` returning exact pinned rev 1 and S1 after post-submit binding/refit/observation changes |
+| Native surface definitions regression (`python3 tools/check_vol_surface_definitions.py --pg-bin /usr/lib/postgresql/19/bin`) | 44 passed with `0466_vol_surface_bindings.sql` applied |
+| Live Release HTTP API + `--risk-worker once` valuation parity and refusal suite (`tools/check_vol_surface_valuation_api.py` against disposable PostgreSQL 19) | 13 passed: viewer/editor/approver binding governance without `ReadTrades`, `base` default vs explicit `surface-bound-v1`, `vol_surface_binding_missing`, `vol_surface_missing`, `option_policy` economic lifecycle refusal, `vol_surface_solver_policy` Leisen-Reimer refusal, interactive and queued worker `vol_surface_bound_v1` matching `option_implied_volatility_held_v1` bit-for-bit with `CalibrationTreePrices == 0`, pinned worker replay of rev 1 and S1 after binding switched to rev 2, and `vol_surface_stale` after input observation revision |
+| Frontend build and Node unit checks (`npm run build --prefix web` and `npm test --prefix web`) | Build passed; 1,866 unit tests passed, 0 failed (860 browser-only tests skipped when `CHROME_BIN` is unset) |
+| Isolated headless Chrome component checks (`CHROME_BIN=/usr/bin/google-chrome node --test web/tests/vol-surface-definitions.test.mjs web/tests/risk-results.test.mjs`) | 19 passed (shared Tabulator `Product bindings` and history tables, blank target refusal, `No close selected` state, 10-page product truncation notice, stale-load/form-reset guards, and Risk `bound surface:` provenance summary) |
+| Live end-to-end Chrome browser suite (`tests/browser/vol-surfaces.mjs` against disposable PostgreSQL 19, Release `OpenEtrm.Api` and live `--risk-worker serve`) | **76 vol surfaces browser checks passed** (exit 0): 16 `Surface definitions` + `Product bindings` checks (`viewer`, `editor`, `approver` without `ReadTrades`, history grid, and 375 px phone-width fit with zero horizontal scroll) plus 60 `Vol surfaces` checks |
+
+Independent adversarial review inspected the migration, SQL security boundary,
+domain parity logic, API stores, worker fencing and frontend modules, surfacing
+13 findings (1 Critical, 4 High, 4 Medium, 4 Low). Every finding was fixed and
+re-verified above:
+
+- **Authority & deferred commit enforcement (C1):** `security.vol_surface_binding_authority`
+  now enforces `security.authority_until`, `security.market_access`,
+  `security.current_write_context()`, `writing IS NULL` refusal, `openetrm_risk_worker`
+  and agent write denial, with a `DEFERRABLE INITIALLY DEFERRED` commit trigger
+  (`vol_surface_binding_commit`) verifying live authority and `granted_to` deadlines at `COMMIT`.
+- **Pin attestation, discount drift, SQL worker verification and supplemental option markets (H1–H4):**
+  `security.read_bound_vol_surface` validates close and pins via
+  `security.vol_surface_location_visible`; `SurfaceExpiry.DiscountToExpiry` is
+  recorded at fit time and verified against the valuation discount factor (`vol_surface_stale`
+  on drift or absence); `risk.retain_vol_surfaces` and `risk.read_job_vol_surfaces`
+  enforce `effective_on` and SQL-level solver-policy parity plus `security.coordinates_from_inputs`
+  cutoffs using `MATERIALIZED` candidate CTEs over `trading.vol_surface_inputs` and
+  `observations_history`; and `PortfolioValuation.Prepared.OptionSourceMarkets`
+  keeps excluded-only supplemental option markets pinned in `supplementalMarkets`.
+- **Idempotency, pilot-close refusal, ownership, canonicalization and UI hygiene (M1–M4, L1–L4):**
+  D238 same-fact binding no-ops compare against the current `head` revision before
+  `expectedRevision` staleness (preserving `vol_surface_binding_time` monotonicity);
+  `PilotCloseProcessor` and trigger `automation.guard_pilot_close_vol_surface`
+  refuse `vol_surface_bound_v1` (`option_policy`); new tables are owned by
+  `openetrm_security_owner` without unused runtime policies; command JSON
+  canonicalizes UUIDs and pins `UTC`; duplicate surface series entries fail with
+  `vol_surface_stale`; and the frontend resets binding form inputs before async
+  loads, guards `load`/`reset`/`contextChanged` with `loadSeq`, distinguishes
+  `No close selected` from `Unbound`, surfaces 10-page product truncation, and
+  labels Risk surface provenance as `bound surface:`.
+
+Re-verified on 2 December 2026 on combined PR #441 (`vol-surface-definitions`,
+after PR #448 merged into PR #441 and merging `origin/master` `eb769d9`, which
+added migrations `0459`–`0464` and decisions `D508`–`D511`, shifting these
+migrations to `0465_vol_surface_definitions.sql` / `0466_vol_surface_bindings.sql`
+and decisions to `D512`–`D514`, and fixing `Synthetic verification (exchange)` by
+scoping temporary `market_data_editor` `ReadTrades`/`ReadGasOwnedHoldings` grants
+inside `LifecycleOptionClient.enroll`): Release builds (`OpenEtrm.Api`,
+`OpenEtrm.Api.Checks`, `OpenEtrm.MarketData.Checks`: 0 warnings, 0 errors),
+`OpenEtrm.MarketData.Checks --vol-surface-valuation`, `OpenEtrm.Api.Checks`
+(`--vol-surface-bindings`, `--vol-surface-definitions`, `--risk-pricing-policy`,
+`--option-policy`, `--european-options`, `--assistant-prompts`, `--close-risk`),
+`check_standalone.py`, `unittest discover -s tests` (236/236),
+`check_reference_schema.py --market --security` (173/173 through `0466`),
+`check_vol_surface_definitions.py` (44/44), `check_vol_surface_bindings.py`
+(33/33), `npm run build --prefix web`, `npm test --prefix web` (1,874/1,874),
+live Release HTTP + `--risk-worker once` `check_vol_surface_valuation_api`
+(13/13), and live Release HTTP + worker `seed_exchange_positions` →
+`check_futures_option_lifecycle` → `check_futures_option_portfolio` confirming
+zero leaked `ReadTrades`/`ReadGasOwnedHoldings` on `market_data_editor`.
+
+Not run locally on this 2-vCPU VM after the final edits: single-command
+`tools/run_preview.py --exchange-check` (staged across the isolated Release HTTP,
+worker and live Chrome suites above), `tests/browser/options.mjs`, and unrelated
+CI browser groups.
+
+## Volatility surface definitions and dated absolute default shocks (D513, local)
+
+Verified on 2 December 2026 on PR #441 branch `vol-surface-definitions` (branched
+from `cfd2a0f`, with migration `0465_vol_surface_definitions.sql` and decision
+[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Google Chrome. All database and browser
+scenarios ran against isolated disposable PostgreSQL clusters and synthetic
+examples.
+
+| Check | Result |
+| --- | --- |
+| Release build (`dotnet build src/OpenEtrm.Api -c Release`, `OpenEtrm.Api.Checks`, `OpenEtrm.MarketData.Checks`) | Passed, 0 warnings, 0 errors |
+| Standalone dependency boundaries (`python3 tools/check_standalone.py`) | Passed |
+| Managed market-data checks (`dotnet run --no-build --project tests/OpenEtrm.MarketData.Checks -c Release -- --vol-surface-definitions`) | Passed |
+| Managed API checks (`dotnet run --no-build --project tests/OpenEtrm.Api.Checks -c Release --` for `--vol-surface-definitions`, `--option-sensitivity-request`, `--option-strategy-request`, `--option-position-analytics`, `--assistant-workspace`) | All passed |
+| Repository Python unit tests (`python3 -m unittest discover -s tests`) | 236 passed (including migration identity with `0465_vol_surface_definitions.sql` and `tests/test_check_all.py`) |
+| Stock database schema (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173 combined-schema checks passed with migrations through `0465_vol_surface_definitions.sql` |
+| Native surface definitions, dated defaults, worker fencing and populated upgrade (`python3 tools/check_vol_surface_definitions.py --pg-bin /usr/lib/postgresql/19/bin`) | 44 passed: pre-0465 legacy continuity with zero fabricated definitions/defaults, `ReadMarketData`/`WriteMarketDefinitions`/`SealMarketDefinitions` without `ReadTrades`, atomic publish with required absolute default, D238 save/publish/shock-default/fit replay and conflict, D375 cutoffs and paged history, worker lease/actor fencing, unconditional `volatilityBump` checks, and `vol_surface_definition_ambiguous` refusal |
+| Native admission expiry (`python3 tools/check_vol_surface_admission_expiry.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed (3/3) |
+| Native fit authority and migration guard (`python3 tools/check_risk_fit_authority.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed (25/25) |
+| End-to-end storage + Release HTTP API + live `--risk-worker once` definitions suite (`check_vol_surface_storage` plus live editor/approver/trader HTTP and worker checks against disposable PostgreSQL 19) | Passed: all 54 `check_vol_surface_storage` checks plus editor/approver without `ReadTrades`, dated `0.02` shock default revision and D375 cutoff, D238 fit retry across a newer `0.03` shock revision (`409 risk_job_conflict` on payload mismatch), real risk worker calibrating `nymex_on` with `0.02` D408 analytics, `SAVEPOINT`-protected `definitionRequired` ambiguity over HTTP, and revoked-authority job failure |
+| Frontend build and Node unit checks (`npm run build --prefix web` and `npm test --prefix web`) | Build passed; 1,865 unit tests passed, 0 failed (860 browser-only tests skipped when `CHROME_BIN` is unset) |
+| Isolated headless Chrome component checks (`CHROME_BIN=/usr/bin/google-chrome node --test web/tests/vol-surface-definitions.test.mjs web/tests/vol-surface-browser.test.mjs`) | All 4 `vol-surface-definitions` checks passed (shared Tabulator grid, blank publish shock refusal, dated revision, synchronous `refresh()`, pending `Published` label); all 15 `vol-surface-browser` checks passed across focused runs (explicit definition selector, `requiresRefit` recovery exit, legacy notice, `definitionRequired` ambiguity, 3D singleton, zero raw IDs; occasional 20 s cold-start CDP `Runtime.evaluate` stalls occurred under sequential multi-process launches on the 2-vCPU VM) |
+| Live end-to-end Chrome browser suite (`tests/browser/vol-surfaces.mjs` against disposable PostgreSQL 19, Release `OpenEtrm.Api` and live `--risk-worker serve` with 480 s worker/wait budget on 2 vCPUs) | **71 vol surfaces browser checks passed** (exit 0): 11 `Surface definitions` checks (`viewer`, `editor`, `approver` without `ReadTrades`) plus 60 `Vol surfaces` checks through live `nymex_lo` calibration, 3D light/dark themes, quick-delta axes, `inputsRevised`, unsettled expiry gaps, 375 px phone-width fit (zero horizontal scroll), unlisted product refusal and historical read-only view |
+
+Independent adversarial review inspected the migration, SQL security boundary,
+API stores, D408 analytics, worker fencing and frontend modules. Findings fixed
+and verified with regression checks:
+
+- Omitting `surfaceDefinition` when multiple definitions (including legacy) exist
+  at a close now raises `vol_surface_definition_ambiguous` in SQL (`security.read_vol_surface`,
+  `risk.vol_surface_fit_job`), propagates HTTP 422 on option chain/strategy reads,
+  and returns explicit `state: "definitionRequired"` (`ambiguous: true`) via a
+  PostgreSQL `SAVEPOINT` on `VolSurfaceStore.Read` / `Axes` rather than picking
+  arbitrarily or leaving the transaction aborted (`25P02`).
+- D238 fit retries now resolve `risk.vol_surface_fit_replay` before checking
+  current active-shock freshness so retrying an unconfirmed fit after a newer
+  shock-default revision still returns its originally admitted job while
+  conflicting payloads return `409 risk_job_conflict`.
+- `volatilityBump` equality against the pinned shock default is now enforced
+  unconditionally at submission (`submit_vol_surface_fit`), worker verification
+  (`read_vol_surface_fit_definition`) and revision recording
+  (`record_vol_surface_revision`), removing `? 'volatilityBump'` bypasses.
+- Frontend fixes: selecting a published definition exits `requiresRefit`
+  recovery; missing product `exercise_style` no longer falls back silently to
+  `'american'`; row-open and reload actions route through `run(...)` with
+  stale-request guards and a synchronous zero-network `refresh()`; newly published
+  definitions with null `knownFrom` render `Published · pending knowledge certification`;
+  duplicate close chips disambiguate definitions/legacy; and `.vol-fit-clock select`
+  constrains width to fit 375 px mobile viewports with zero horizontal scroll.
+
+Not run locally on this 2-vCPU VM: full single-command `tools/run_preview.py --exchange-check`
+(staged instead across the isolated storage, HTTP/worker and full live Chrome
+`vol-surfaces.mjs` runs above to stay inside per-command wall-clock limits),
+`tests/browser/options.mjs`, and unrelated CI browser groups.
 
 ## Malformed swing source days on a running amendment (D503 fix, local)
 
@@ -10126,3 +10265,47 @@ assignment; a payment recorded on a kept charge row after the amendment, at a
 frame after delivery has started; and the ticket's preview, which, as for
 `gas_amendment_term`, does not run the check on the stated terms; recording the
 amendment does.
+
+## Settlement terms and counterparty statements (D515)
+
+Run on 2 December 2026 in a Linux container, with .NET SDK 10.0.402,
+PostgreSQL 19.0 from the PostgreSQL apt repository (the locked bundle's
+`libicu74` package is no longer on the Ubuntu archive), Node 24.22 and an
+unprivileged check user. All data is synthetic. These are local results on the
+feature branch, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --counterparty-statement` | Passed: the design's worked example by hand-summed totals, governing terms, due grouping by instant and local date, every refusal and exception |
+| The same check against three deliberately broken implementations | Each failed: a net shown under the gross procedure, a revision tie ignored (after the check was corrected to present revisions in both orders), and terms that do not cover gas accepted |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks` | Passed: 815 managed core checks |
+| `tools/run_preview.py --check --settlement-statements-check` | Passed: six printed statement checks through the native operations, after the physical gas preview checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed: 152 printed checks, the same as on unmodified master in this container, after the monthly bill store shared its month assessment |
+| `tools/check_all.py --group repository` | Passed |
+| After merging master (its D507, D508 and migration 0459), with this migration renumbered 0460 | The statement integration check, the `--counterparty-statement` domain check and the repository unit tests passed again |
+| After merging master `eb769d9` (migrations 0460 to 0464 and D509 to D511), with this migration renumbered 0465 and the decision D512 | The statement integration check (103 printed checks), the `--counterparty-statement` domain check, the 236 repository unit tests and the 34 Settlements web tests passed again |
+| In the batch 2 consolidation on master `eb769d9`, after #441's migrations 0465 and 0466 and decisions D512 to D514, with this migration renumbered 0467 and the decision D515 | The statement integration check (103 printed checks), the `--counterparty-statement` domain check, the 244 repository unit tests and the 34 Settlements web tests passed |
+| `web/tests/navigation-groups`, `settlement-statements-browser`, `settlement-terms-browser` | Passed: 34 tests. The navigation and Statements tests failed before their implementation existed |
+| Full web suite (`node --test tests/*.test.mjs`) | 2,716 of 2,729 passed. Three failures were fixtures that did not yet know the new page (the parties mock and the account-refresh module list); both were updated and pass. The other ten are `deal-ticket-browser.test.mjs` typed day-quantity tests, which fail identically on unmodified master in this container (17 passed, 10 failed) |
+| Statements view and terms editor at 1280 px and 390 px (synthetic data, headless Chromium) | No console errors and no page-level horizontal overflow. Short tables clipped their last row until the grid was given the app's 41 px row height |
+
+The integration check found two defects before it passed, both fixed:
+
+- Terms were saved with the save's wall-clock time as their business time, so
+  any view with an earlier business time could not see them. Terms are now
+  selected by knowledge alone.
+- The statement read's `month` parameter was ambiguous with the gas bill column
+  of the same name.
+
+An independent review found seven defects, all fixed in the branch:
+
+- the business-time defect above;
+- party filters applied before each trade's head revision was chosen;
+- a trade limit that counted inactive trades;
+- statement authorities not rechecked before publication;
+- a raw-text request fingerprint;
+- unvalidated null policies;
+- a clock coverage gap that failed the whole read.
+
+Not run: a benchmark, a browser check (there is no screen yet), and the other CI
+groups.

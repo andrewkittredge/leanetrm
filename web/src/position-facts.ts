@@ -57,7 +57,7 @@ export function appendPositionFacts(current:PositionFacts,value:unknown,limit:nu
  return{...current,positions,nextOffset:next.nextOffset};
 }
 
-/** How a read that follows a booking found the booked trade in its facts (D512). */
+/** How a read that follows a booking found the booked trade in its facts (D516). */
 export type BookedFacts={state:'shown'|'beyond'|'absent';facts:PositionFacts};
 /** A booking as its durable receipt states it: the trade, its revision, and the bindings that revision holds. */
 export type Booking={tradeId:string;revision:number;bindingIds:readonly string[]};
@@ -76,7 +76,7 @@ export async function followBookedFacts(first:PositionFacts,booking:Pick<Booking
  return {state,facts:{...facts,positions:facts.positions.slice(0,limit),nextOffset:facts.total>limit?limit:null}};
 }
 /**
- * What the page does with a booking's trade once its facts are read (D512): opens the one position the receipt names, from its booked
+ * What the page does with a booking's trade once its facts are read (D516): opens the one position the receipt names, from its booked
  * facts, or says why it opens none. The page cannot tell whether a trade it has not found is in the books the view selects: the read of
  * its values says.
  */

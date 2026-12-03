@@ -282,7 +282,6 @@ def run_lifecycle_checks(url, query, manifest):
                'counterpartyId': catalog['counterparties'][-1]['id'], 'counterpartyRevision': catalog['counterparties'][-1]['revision']}
     book = catalog['books'][-1]['id']
     query("INSERT INTO security.role_permissions SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY['ReadGasOwnedHoldings','RecordGasOwnedHoldings','ConfigureGasOwnedHoldings'])p WHERE permission='AmendTrade' ON CONFLICT DO NOTHING;")
-    query("INSERT INTO security.role_permissions SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY['ReadTrades','ReadGasOwnedHoldings'])p WHERE permission='WriteMarketDefinitions' ON CONFLICT DO NOTHING;")
     from lifecycle_option_client import LifecycleOptionClient
     c=LifecycleOptionClient(c,query,manifest,issuer='https://exchange-preview.invalid',context=context,as_of=frame['at'],business_date='2026-10-16',
         from_at='2026-10-01T00:00:00Z',until_at='2030-01-01T00:00:00Z',mark_curve='nymex_ng',carrying='currency_curve_v1')

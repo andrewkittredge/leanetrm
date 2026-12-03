@@ -13,28 +13,33 @@ using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 
-/// <summary>A fit of one option product's surface at a working frame, under an explicit vol model and option sensitivity selection.</summary>
+/// <summary>Exact published volatility surface definition version selected for a read or fit (D512).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record VolSurfaceFitRequest(Guid RequestId,Guid SnapshotId,string Product,string Model,OptionSensitivityRequest Sensitivities,Guid? DefinitionRevisionId=null);
+public sealed record VolSurfaceDefinitionSelection([property:JsonRequired]Guid Id,[property:JsonRequired]int Version);
 
-/// <summary>A read of one option product's stored surface at a trading context, under an explicit vol model.</summary>
+/// <summary>A fit of one option product's surface at a working frame, under an explicit published surface definition, vol model and option sensitivity selection.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record VolSurfaceReadRequest(FuturesReadRequest Context,string Product,string Model,Guid? DefinitionRevisionId=null,string? Axis=null,JsonElement Points=default);
+public sealed record VolSurfaceFitRequest(Guid RequestId,Guid SnapshotId,string Product,string Model,OptionSensitivityRequest Sensitivities,Guid? DefinitionRevisionId=null,VolSurfaceDefinitionSelection? SurfaceDefinition=null);
+
+/// <summary>A read of one option product's stored surface at a trading context, under an explicit vol model and optional surface definition version.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record VolSurfaceReadRequest(FuturesReadRequest Context,string Product,string Model,Guid? DefinitionRevisionId=null,string? Axis=null,JsonElement Points=default,VolSurfaceDefinitionSelection? SurfaceDefinition=null);
 
 /// <summary>Axis metadata for explicit client selection; computes no surface coordinates.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record VolSurfaceAxesRequest(FuturesReadRequest Context,string Product,string Model,Guid? DefinitionRevisionId=null);
+public sealed record VolSurfaceAxesRequest(FuturesReadRequest Context,string Product,string Model,Guid? DefinitionRevisionId=null,VolSurfaceDefinitionSelection? SurfaceDefinition=null);
 
 /// <summary>A page of the surfaces stored at or before a trading context, under an explicit vol model.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record VolSurfaceLibraryRequest(FuturesReadRequest Context,string Model,int Offset,string? Product=null,Guid? DefinitionRevisionId=null);
+public sealed record VolSurfaceLibraryRequest(FuturesReadRequest Context,string Model,int Offset,string? Product=null,Guid? DefinitionRevisionId=null,VolSurfaceDefinitionSelection? SurfaceDefinition=null);
 
 // A fitted surface as its job's completion records it: the pinned inputs, the canonical bytes and their digest, and the work done:
 // the fit's series, solves and time, then the analytics' tree prices and time.
 internal sealed record VolSurfaceFitOutcome(ImmutableArray<Guid> Inputs,string Surface,string Digest,int Series,int Solves,long ElapsedMs,int AnalyticsTreePrices,long AnalyticsMs);
 
 // Volatility surfaces are fitted by jobs of kind vol_surface_fit_v1 on the retained risk-job queue and read from their stored,
-// bitemporal revisions. Admission pins the frame, product, business date, model and actor; the risk worker fits and records.
+// bitemporal revisions. Admission pins the frame, product, business date, model, surface definition, active shock default and actor;
+// the risk worker fits and records.
 internal static class VolSurfaceStore
 {
     internal const string Convention="vol_surface_fit_v1";
@@ -64,22 +69,114 @@ internal static class VolSurfaceStore
         return rows.Length==1?rows[0].Text("exercise_style"):throw new MarketDataException("vol_surface_product","Select a listed option product.");
     }
 
+    private sealed record PublishedSurfaceDefinition(JsonObject Summary,VolSurfaceShockDefaultRevision? ActiveShock);
+
+    // The published surface definitions visible at contextId for one exact (product, model) with each definition's active
+    // default volatility shock at (contextId, asOf). Drafts are excluded; missing shock defaults stay explicit as null.
+    private static async Task<(JsonArray Definitions,ImmutableDictionary<(Guid Id,int Version),PublishedSurfaceDefinition> ByKey)>
+        ProductDefinitions(NpgsqlConnection connection,PreviewManifest manifest,Guid contextId,DateTimeOffset asOf,string product,string model,CancellationToken ct)
+    {
+        var raw=await LifecycleNative.Read(connection,"SELECT security.read_vol_surface_definitions($1,$2::uuid)::text",ct,manifest.CatalogId,contextId);
+        var matched=new List<(Guid Id,int Version,JsonElement Row)>();
+        foreach(var item in raw.EnumerateArray())
+        {
+            if(item.Text("state")!="published"||item.Text("model")!=model)continue;
+            var p=item.GetProperty("product");
+            if(p.Id("referenceCatalogId")!=manifest.ReferenceCatalogId||p.Id("referenceRevisionId")!=manifest.ReferenceRevisionId||p.Text("code")!=product)continue;
+            matched.Add((item.Id("id"),item.GetProperty("version").GetInt32(),item));
+        }
+        var owners=matched.Select(m=>new VolSurfaceShockOwner(manifest.CatalogId,m.Id,m.Version)).ToImmutableArray();
+        var states=owners.IsEmpty?ImmutableArray<VolSurfaceShockDefaultState>.Empty
+            :await VolSurfaceShockDefaultStore.ReadActive(connection,manifest.CatalogId,contextId,asOf,owners,ct);
+        var byOwner=states.ToDictionary(s=>(s.Owner.DefinitionId,s.Owner.Version),s=>s.Selected);
+        var list=new JsonArray();
+        var map=ImmutableDictionary.CreateBuilder<(Guid Id,int Version),PublishedSurfaceDefinition>();
+        foreach(var (id,version,row) in matched)
+        {
+            byOwner.TryGetValue((id,version),out var active);
+            var summary=JsonNode.Parse(row.GetRawText())!.AsObject();
+            summary["activeShockDefault"]=active is null?null:JsonSerializer.SerializeToNode(active,VolSurfaceShockDefaultStore.Json);
+            list.Add(summary);
+            map[(id,version)]=new(summary,active);
+        }
+        return(list,map.ToImmutable());
+    }
+
+    private static (JsonNode? SelectedDefinition,JsonNode? Offered) OfferedSelection(
+        VolSurfaceDefinitionSelection? selection,ImmutableDictionary<(Guid Id,int Version),PublishedSurfaceDefinition> byKey)
+    {
+        if(selection is null||!byKey.TryGetValue((selection.Id,selection.Version),out var found))
+            return(null,null);
+        var offered=found.ActiveShock?.Default.Amount is {} amount
+            ?JsonSerializer.SerializeToNode(OptionSurfaceAnalytics.OfferedFor(amount),RiskJobs.Json):null;
+        return(found.Summary.DeepClone(),offered);
+    }
+
     // Admits a fit job at the view's context, captured from current knowledge over the working frame.
     internal static async Task<object> Submit(NpgsqlConnection connection,PreviewDatabase database,TradingView view,VolSurfaceFitRequest body,CancellationToken ct)
     {
         if(body.RequestId==Guid.Empty)throw new MarketDataException("vol_surface_input","Supply a stable request identity for the fit.");
         VolModels.Require(body.Model);
+        if(body.SurfaceDefinition is not {Id:var defId,Version:var defVersion}||defId==Guid.Empty||defVersion is <1 or >VolSurfaceDefinitions.MaxVersion)
+            throw new MarketDataException("vol_surface_definition_required",VolSurfaceDefinitionStore.Refusal("vol_surface_definition_required"));
         var selected=await SelectedInputs(connection,database,view.CalculationFrame,ct,body.DefinitionRevisionId);
         var manifest=selected.Source.Apply(database.Manifest);
         var contextId=view.Context.ContextId??throw new MarketDataException("vol_surface_context","The fit requires its captured trading context.");
-        // A fit is new work: at a recorded close it requires the close in force for its session and business day (D334).
+        // A fit is new work: at a recorded close it requires the close in force for its session and business day (D334/D375).
         if(view.Frame.OriginCloseId is {} close)await SelectedClose.RequireInForce(connection,manifest.CatalogId,close,ct);
-        // The sensitivity selection and the clock its one calendar day is counted on are pinned here, with the fit's other inputs.
-        var sensitivities=OptionSurfaceAnalytics.Pin(body.Sensitivities,view.Frame.Close is {} recorded?await CloseConventions.Read(connection,manifest.CatalogId,recorded,ct):null);
+        var solverPolicy=SolverPolicy(await ExerciseStyle(connection,manifest,body.Product,ct));
+        // Verify exact published surface definition version visible at contextId and matching product/model/solver.
+        var allVisible=await LifecycleNative.Read(connection,"SELECT security.read_vol_surface_definitions($1,$2::uuid)::text",ct,manifest.CatalogId,contextId);
+        JsonElement? matchedDef=null;
+        foreach(var item in allVisible.EnumerateArray())
+        {
+            if(item.Text("state")=="published"&&item.Id("id")==defId&&item.GetProperty("version").GetInt32()==defVersion)
+            {matchedDef=item;break;}
+        }
+        if(matchedDef is not {} defRow)
+            throw new MarketDataException("vol_surface_definition_source",VolSurfaceDefinitionStore.Refusal("vol_surface_definition_source"));
+        var defProd=defRow.GetProperty("product");
+        if(defProd.Id("referenceCatalogId")!=manifest.ReferenceCatalogId||defProd.Id("referenceRevisionId")!=manifest.ReferenceRevisionId||
+            defProd.Text("code")!=body.Product||defRow.Text("model")!=body.Model||defRow.Text("solverPolicy")!=solverPolicy)
+            throw new MarketDataException("vol_surface_definition_mismatch",VolSurfaceDefinitionStore.Refusal("vol_surface_definition_mismatch"));
+        var closeConvention=view.Frame.Close is {} recorded?await CloseConventions.Read(connection,manifest.CatalogId,recorded,ct):null;
+        // D238: check whether this request identity already admitted a fit job BEFORE resolving current active shock defaults,
+        // so retrying an unconfirmed submission still receives its original job even if a newer shock revision was recorded meanwhile.
+        JsonNode? replay=null;
+        await using(var replayCmd=ScheduleStore.Command(connection,"SELECT risk.vol_surface_fit_replay($1,$2)::text",manifest.CatalogId,body.RequestId))
+        {
+            if(await replayCmd.ExecuteScalarAsync(ct) is string rawReplay)replay=JsonNode.Parse(rawReplay);
+        }
+        JsonObject shockDefaultNode;
+        string expectedBump;
+        if(replay is not null)
+        {
+            var priorShock=replay["request"]?["shockDefault"]?.AsObject()
+                ??throw new MarketDataException("risk_job_conflict","This request identity already belongs to different risk inputs.");
+            expectedBump=priorShock["amount"]!.GetValue<string>();
+            shockDefaultNode=(JsonObject)priorShock.DeepClone();
+        }
+        else
+        {
+            var shockStates=await VolSurfaceShockDefaultStore.ReadActive(connection,manifest.CatalogId,contextId,view.Frame.At,
+                [new VolSurfaceShockOwner(manifest.CatalogId,defId,defVersion)],ct);
+            var activeShock=shockStates.SingleOrDefault()?.Selected
+                ??throw new MarketDataException("vol_surface_shock_default_required",VolSurfaceShockDefaultStore.Refusal("vol_surface_shock_default_required"));
+            expectedBump=activeShock.Default.Amount!;
+            shockDefaultNode=new JsonObject{["id"]=activeShock.Id,["revision"]=activeShock.Revision,["basis"]=activeShock.Default.Basis,["amount"]=activeShock.Default.Amount};
+        }
+        // The sensitivity selection (whose volatility bump must match the active — or originally admitted replay — shock default)
+        // and the clock its one calendar day is counted on are pinned here, with the fit's other inputs.
+        JsonNode sensitivities;
+        try{sensitivities=OptionSurfaceAnalytics.Pin(body.Sensitivities,closeConvention,expectedBump);}
+        catch(MarketDataException ex) when(replay is not null&&ex.Code=="vol_surface_shock_default_mismatch")
+        {throw new MarketDataException("risk_job_conflict","This request identity already belongs to different risk inputs.");}
         var request=new JsonObject{["convention"]=Convention,["engineVersion"]=RiskJobs.EngineVersion,["product"]=Product(manifest,body.Product),
-            ["businessDate"]=BusinessDate(view),["model"]=body.Model,["solverPolicy"]=SolverPolicy(await ExerciseStyle(connection,manifest,body.Product,ct)),
+            ["businessDate"]=BusinessDate(view),["model"]=body.Model,["solverPolicy"]=solverPolicy,
             ["futuresConvention"]=manifest.FuturesConvention,
-            ["sensitivities"]=sensitivities};
+            ["sensitivities"]=sensitivities,
+            ["surfaceDefinition"]=new JsonObject{["id"]=defId,["version"]=defVersion},
+            ["shockDefault"]=shockDefaultNode};
         var frame=RetainedFrames.Record(selected.Frame with{SwapMarketSelections=null});
         await using var command=ScheduleStore.Command(connection,"SELECT risk.submit_vol_surface_fit($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb)::text",
             manifest.CatalogId,body.RequestId,contextId,manifest.RevisionId,view.Frame.At,request.ToJsonString(),frame.ToJsonString(RiskJobs.Json));
@@ -93,9 +190,13 @@ internal static class VolSurfaceStore
     {
         var selection=AxisSelection(body);
         SurfaceAxes.Points(selection);
-        var (manifest,key)=await Locate(connection,database,view,body.Product,body.Model,body.DefinitionRevisionId,ct);
-        var stored=await Value(connection,StoredSurface,key,ct);
-        var job=await Value(connection,"SELECT risk.vol_surface_fit_job($1,$2,$3::jsonb,$4,$5,$6::uuid,$7,$8)::text",key,ct);
+        var (manifest,key)=await Locate(connection,database,view,body.Product,body.Model,body.DefinitionRevisionId,body.SurfaceDefinition,ct);
+        var (stored,surfaceAmbiguous)=await ValueOrAmbiguous(connection,StoredSurface,key,body.SurfaceDefinition is null,ct);
+        var (job,jobAmbiguous)=await ValueOrAmbiguous(connection,StoredFitJob,key,body.SurfaceDefinition is null,ct);
+        var ambiguous=surfaceAmbiguous||jobAmbiguous;
+        if(ambiguous){stored=null;job=null;}
+        var (definitions,byKey)=await ProductDefinitions(connection,manifest,view.Context.ContextId!.Value,view.Frame.At,body.Product,body.Model,ct);
+        var (selectedDef,offered)=OfferedSelection(body.SurfaceDefinition,byKey);
         JsonObject? revision=null;
         if(stored is not null)
         {
@@ -116,10 +217,17 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
         return new JsonObject{["snapshotId"]=view.Frame.Id,["definitionRevisionId"]=manifest.RevisionId,["model"]=body.Model,
             ["referenceRevision"]=JsonSerializer.SerializeToNode(reference,Json),["priceUnit"]=labels.Price(priceUnit),
             ["priceUnitReference"]=JsonSerializer.SerializeToNode(new{priceUnit.Currency,priceUnit.Quantity,multiplier=priceUnit.Multiplier.ToString()},Json),
-            ["solverPolicy"]=stored?["solverPolicy"]?.DeepClone()??SolverPolicy(await ExerciseStyle(connection,manifest,body.Product,ct)),["state"]=stored is null?"notFitted":"fitted",
+            ["solverPolicy"]=stored?["solverPolicy"]?.DeepClone()??SolverPolicy(await ExerciseStyle(connection,manifest,body.Product,ct)),
+            ["state"]=ambiguous?"definitionRequired":stored is null?"notFitted":"fitted",
+            ["ambiguous"]=ambiguous,
+            ["legacy"]=stored?["legacy"]?.GetValue<bool>()??false,
+            ["surfaceDefinition"]=stored?["surfaceDefinition"]?.DeepClone(),
+            ["shockDefault"]=stored?["shockDefault"]?.DeepClone(),
+            ["definitions"]=definitions,
+            ["selectedDefinition"]=selectedDef,
             ["revision"]=revision,["job"]=job,["canFit"]=canFit,["surface"]=stored is null?null:ProjectContent(stored["content"],selection),
-            // What a fit may select: offered for the page to send back, with the clocks a working snapshot may name.
-            ["sensitivities"]=new JsonObject{["offered"]=JsonSerializer.SerializeToNode(OptionSurfaceAnalytics.Offered,RiskJobs.Json),
+            // What a fit may select: offered only when an explicit published surface definition with an active shock default is selected.
+            ["sensitivities"]=new JsonObject{["offered"]=offered,
                 ["clocks"]=JsonSerializer.SerializeToNode(TradingPnlReport.Clocks(),RiskJobs.Json),["clockRequired"]=view.Frame.Close is null}};
     }
 
@@ -131,6 +239,18 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
     }
 
     internal static string Encode(VolSurfaceResult surface)=>JsonSerializer.Serialize(surface,Json);
+    internal static VolSurfaceResult DecodeContent(JsonNode content)
+    {
+        try
+        {
+            return content.Deserialize<VolSurfaceResult>(ProjectionJson)
+                ?? throw new MarketDataException("vol_surface_stale", "Stored volatility surface content is empty.");
+        }
+        catch (JsonException error)
+        {
+            throw new MarketDataException("vol_surface_stale", "Stored volatility surface content is incomplete or malformed.", error);
+        }
+    }
     private static VolSurfaceResult? DecodeProjectionInputs(JsonNode? content)
     {
         try{return content?.Deserialize<VolSurfaceResult>(ProjectionJson);}
@@ -143,8 +263,11 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
 
     internal static async Task<object> Axes(NpgsqlConnection connection,PreviewDatabase database,TradingView view,VolSurfaceAxesRequest body,CancellationToken ct)
     {
-        var (manifest,key)=await Locate(connection,database,view,body.Product,body.Model,body.DefinitionRevisionId,ct);
-        var stored=await Value(connection,StoredSurface,key,ct);
+        var (manifest,key)=await Locate(connection,database,view,body.Product,body.Model,body.DefinitionRevisionId,body.SurfaceDefinition,ct);
+        var (stored,surfaceAmbiguous)=await ValueOrAmbiguous(connection,StoredSurface,key,body.SurfaceDefinition is null,ct);
+        var (job,jobAmbiguous)=await ValueOrAmbiguous(connection,StoredFitJob,key,body.SurfaceDefinition is null,ct);
+        var ambiguous=surfaceAmbiguous||jobAmbiguous;
+        if(ambiguous){stored=null;job=null;}
         var surface=DecodeProjectionInputs(stored?["content"]);
         var declared=SurfaceAxes.TryDeclare(surface,out var axes);
         var requiresRefit=stored is not null && !declared;
@@ -157,35 +280,64 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
             var listed=data.ReferenceRows("futures_option_products","code",body.Product).Single();
             axes=SurfaceAxes.Declare(new(body.Model,[],[],[]){PlotInputs=new(VolSurfaceFit.StrikeUnit(data,listed),SolverPolicy(listed.Text("exercise_style")),SurfaceAxes.NumericalPolicy,NormalDistribution.ImplementationId)});
         }
-        var job=await Value(connection,"SELECT risk.vol_surface_fit_job($1,$2,$3::jsonb,$4,$5,$6::uuid,$7,$8)::text",key,ct);
-        return new{snapshotId=view.Frame.Id,definitionRevisionId=manifest.RevisionId,model=body.Model,
-            initialAxis=SurfaceAxes.LogMoneyness,axes=JsonSerializer.SerializeToNode(axes,Json),requiresRefit,job,
-            canFit=await PreviewDatabase.HasPermission(connection,"PublishMarketData",ct)&&await PreviewDatabase.HasPermission(connection,"ReadTrades",ct),
-            sensitivities=new{offered=OptionSurfaceAnalytics.Offered,clocks=TradingPnlReport.Clocks(),clockRequired=view.Frame.Close is null}};
+        var (definitions,byKey)=await ProductDefinitions(connection,manifest,view.Context.ContextId!.Value,view.Frame.At,body.Product,body.Model,ct);
+        var (selectedDef,offered)=OfferedSelection(body.SurfaceDefinition,byKey);
+        return new JsonObject{["snapshotId"]=view.Frame.Id,["definitionRevisionId"]=manifest.RevisionId,["model"]=body.Model,
+            ["initialAxis"]=SurfaceAxes.LogMoneyness,["axes"]=JsonSerializer.SerializeToNode(axes,Json),["requiresRefit"]=requiresRefit,["ambiguous"]=ambiguous,["job"]=job,
+            ["legacy"]=stored?["legacy"]?.GetValue<bool>()??false,
+            ["surfaceDefinition"]=stored?["surfaceDefinition"]?.DeepClone(),
+            ["shockDefault"]=stored?["shockDefault"]?.DeepClone(),
+            ["definitions"]=definitions,
+            ["selectedDefinition"]=selectedDef,
+            ["canFit"]=await PreviewDatabase.HasPermission(connection,"PublishMarketData",ct)&&await PreviewDatabase.HasPermission(connection,"ReadTrades",ct),
+            ["sensitivities"]=new JsonObject{["offered"]=offered,
+                ["clocks"]=JsonSerializer.SerializeToNode(TradingPnlReport.Clocks(),RiskJobs.Json),["clockRequired"]=view.Frame.Close is null}};
     }
 
     // The stored surface itself for a product at the view's location, or none: what another read scales or draws from.
+    // Multiple definitions calibrated at the same close raise vol_surface_definition_ambiguous (HTTP 422) rather than choosing arbitrarily.
     internal static async Task<VolSurfaceResult?> Surface(NpgsqlConnection connection,PreviewDatabase database,TradingView view,string product,string model,
         Guid? definitionRevisionId,CancellationToken ct)=>
-        (await Value(connection,StoredSurface,(await Locate(connection,database,view,product,model,definitionRevisionId,ct)).Key,ct))?["content"].Deserialize<VolSurfaceResult>(Json);
+        (await Value(connection,StoredSurface,(await Locate(connection,database,view,product,model,definitionRevisionId,null,ct)).Key,ct))?["content"].Deserialize<VolSurfaceResult>(Json);
 
-    private const string StoredSurface="SELECT security.read_vol_surface($1,$2,$3::jsonb,$4,$5,$6::uuid,$7,$8)::text";
+    private const string StoredSurface="SELECT security.read_vol_surface($1,$2,$3::jsonb,$4,$5,$6::uuid,$7,$8,$9::uuid,$10::integer)::text";
+    private const string StoredFitJob="SELECT risk.vol_surface_fit_job($1,$2,$3::jsonb,$4,$5,$6::uuid,$7,$8,$9::uuid,$10::integer)::text";
     // The key a product's surface and its fit job are read by at a view: the exact product version, the business date and the
-    // model, at the close the frame is (or none), its valuation instant and its pins.
+    // model, at the close the frame is (or none), its valuation instant and its pins, plus optional exact surface definition.
     private static async Task<(PreviewManifest Manifest,object[] Key)> Locate(NpgsqlConnection connection,PreviewDatabase database,TradingView view,string product,string model,
-        Guid? definitionRevisionId,CancellationToken ct)
+        Guid? definitionRevisionId,VolSurfaceDefinitionSelection? surfaceDefinition,CancellationToken ct)
     {
         VolModels.Require(model);
+        if(surfaceDefinition is not null&&(surfaceDefinition.Id==Guid.Empty||surfaceDefinition.Version is <1 or >VolSurfaceDefinitions.MaxVersion))
+            throw new MarketDataException("vol_surface_definition_required",VolSurfaceDefinitionStore.Refusal("vol_surface_definition_required"));
         var selected=await SelectedInputs(connection,database,view.CalculationFrame,ct,definitionRevisionId);
         var manifest=selected.Source.Apply(database.Manifest);
         var (close,at,pins)=Location(selected.Frame);
         return(manifest,[manifest.CatalogId,manifest.RevisionId,Product(manifest,product).ToJsonString(),
-            DateOnly.ParseExact(BusinessDate(view),"yyyy-MM-dd",CultureInfo.InvariantCulture),model,close,at,pins]);
+            DateOnly.ParseExact(BusinessDate(view),"yyyy-MM-dd",CultureInfo.InvariantCulture),model,close,at,pins,
+            (object?)surfaceDefinition?.Id??DBNull.Value,(object?)surfaceDefinition?.Version??DBNull.Value]);
     }
     private static async Task<JsonNode?> Value(NpgsqlConnection connection,string sql,object[] arguments,CancellationToken ct)
     {
         await using var command=ScheduleStore.Command(connection,sql,arguments);
-        return await command.ExecuteScalarAsync(ct) is string text?JsonNode.Parse(text):null;
+        return await command.ExecuteScalarAsync(ct) is string raw?JsonNode.Parse(raw):null;
+    }
+    private static async Task<(JsonNode? Value,bool Ambiguous)> ValueOrAmbiguous(NpgsqlConnection connection,string sql,object[] arguments,bool allowAmbiguous,CancellationToken ct)
+    {
+        if(!allowAmbiguous)return(await Value(connection,sql,arguments,ct),false);
+        await using(var save=ScheduleStore.Command(connection,"SAVEPOINT vol_surface_ambiguous_probe"))await save.ExecuteNonQueryAsync(ct);
+        try
+        {
+            var value=await Value(connection,sql,arguments,ct);
+            await using(var release=ScheduleStore.Command(connection,"RELEASE SAVEPOINT vol_surface_ambiguous_probe"))await release.ExecuteNonQueryAsync(ct);
+            return(value,false);
+        }
+        catch(PostgresException ex) when(ex.SqlState=="P0001"&&ex.MessageText=="vol_surface_definition_ambiguous")
+        {
+            await using(var rollback=ScheduleStore.Command(connection,"ROLLBACK TO SAVEPOINT vol_surface_ambiguous_probe;RELEASE SAVEPOINT vol_surface_ambiguous_probe"))
+                await rollback.ExecuteNonQueryAsync(CancellationToken.None);
+            return(null,true);
+        }
     }
 
     // The surfaces stored at or before the view's bound context, the view's own first and then newest business date first, each
@@ -193,6 +345,8 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
     internal static async Task<object> Library(NpgsqlConnection connection,PreviewDatabase database,TradingView view,VolSurfaceLibraryRequest body,CancellationToken ct)
     {
         VolModels.Require(body.Model);
+        if(body.SurfaceDefinition is not null&&(body.SurfaceDefinition.Id==Guid.Empty||body.SurfaceDefinition.Version is <1 or >VolSurfaceDefinitions.MaxVersion))
+            throw new MarketDataException("vol_surface_definition_required",VolSurfaceDefinitionStore.Refusal("vol_surface_definition_required"));
         var source=await ProductSource(connection,database,view.CalculationFrame,ct,body.DefinitionRevisionId);
         var manifest=source.Apply(database.Manifest);
         var (close,at,pins)=Location(view.CalculationFrame);
@@ -206,8 +360,9 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
             // has no inputs for this source. No fit can match an empty pin set.
             pins=[];
         }
-        await using var command=ScheduleStore.Command(connection,"SELECT security.vol_surface_library($1,$2,$3,$4,$5::text,$6,$7::uuid,$8,$9,$10,$11)::text",
-            manifest.CatalogId,manifest.RevisionId,manifest.ReferenceCatalogId,manifest.ReferenceRevisionId,(object?)body.Product??DBNull.Value,body.Model,close,at,pins,body.Offset,LibraryPage);
+        await using var command=ScheduleStore.Command(connection,"SELECT security.vol_surface_library($1,$2,$3,$4,$5::text,$6,$7::uuid,$8,$9,$10,$11,$12::uuid,$13::integer)::text",
+            manifest.CatalogId,manifest.RevisionId,manifest.ReferenceCatalogId,manifest.ReferenceRevisionId,(object?)body.Product??DBNull.Value,body.Model,close,at,pins,body.Offset,LibraryPage,
+            (object?)body.SurfaceDefinition?.Id??DBNull.Value,(object?)body.SurfaceDefinition?.Version??DBNull.Value);
         var page=JsonNode.Parse((string)(await command.ExecuteScalarAsync(ct))!)!.AsObject();
         var canFit=await PreviewDatabase.HasPermission(connection,"PublishMarketData",ct)&&await PreviewDatabase.HasPermission(connection,"ReadTrades",ct);
         return new JsonObject{["snapshotId"]=view.Frame.Id,["definitionRevisionId"]=manifest.RevisionId,["model"]=body.Model,["product"]=body.Product,["offset"]=body.Offset,["pageSize"]=LibraryPage,
@@ -266,6 +421,26 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
         await using var connection=await source.OpenConnectionAsync(ct);
         await using var transaction=await connection.BeginTransactionAsync(ct);
         await using(var bind=ScheduleStore.Command(connection,"SELECT risk.bind($1,$2)",id,lease))await bind.ExecuteScalarAsync(ct);
+        JsonObject pinnedDef;
+        try
+        {
+            await using var readDef=ScheduleStore.Command(connection,"SELECT risk.read_vol_surface_fit_definition($1,$2)::text",id,lease);
+            pinnedDef=JsonNode.Parse((string)(await readDef.ExecuteScalarAsync(ct))!)!.AsObject();
+        }
+        catch(PostgresException p) when(p.SqlState=="P0001"&&Refusal(p.MessageText))
+        {
+            throw new MarketDataException(p.MessageText,
+                p.MessageText.StartsWith("vol_surface_shock_default",StringComparison.Ordinal)
+                    ?VolSurfaceShockDefaultStore.Refusal(p.MessageText):VolSurfaceDefinitionStore.Refusal(p.MessageText),p);
+        }
+        var defNode=pinnedDef["definition"]!.AsObject();
+        var shockNode=pinnedDef["shockDefault"]!.AsObject();
+        var surfaceDefRef=new SurfaceDefinitionRef(defNode["id"]!.GetValue<Guid>(),defNode["version"]!.GetValue<int>(),
+            defNode["code"]!.GetValue<string>(),defNode["name"]!.GetValue<string>());
+        var shockDefaultRef=new SurfaceShockDefaultRef(shockNode["revisionId"]!.GetValue<Guid>(),shockNode["revision"]!.GetValue<int>(),
+            shockNode["basis"]!.GetValue<string>(),ExactDecimal.Parse(shockNode["amount"]!.GetValue<string>()));
+        if(defNode["model"]?.GetValue<string>()!=model.Id||defNode["solverPolicy"]?.GetValue<string>()!=request["solverPolicy"]?.GetValue<string>())
+            throw new MarketDataException("risk_job_input","The retained fit's surface definition does not match its model and solver policy.");
         await using var database=new PreviewDatabase(manifest,source);
         using var admissions=database.OwnReadTransaction(connection,transaction);
         var data=await RetainedFrames.ReadBoundJobInputs(database,connection,frame,revision,ReferenceReadScope.DefinitionClosure,ct);
@@ -273,6 +448,8 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
         if(data.ReferenceRows("futures_option_products","code",product["code"]!.GetValue<string>()).ToArray() is [var listedProduct])
             RequireSolverPolicy(request["solverPolicy"]?.GetValue<string>(),listedProduct.Text("exercise_style"));
         var plan=OptionSurfaceAnalytics.Plan(request["sensitivities"],frame.At);
+        if(plan.Selection.VolatilityBump!=shockDefaultRef.Amount)
+            throw new MarketDataException("vol_surface_shock_default_mismatch",VolSurfaceShockDefaultStore.Refusal("vol_surface_shock_default_mismatch"));
         // Calibration and analytics value under the job's one certified context, as a portfolio valuation does.
         var context=PinnedContext.Exact((await new KnowledgeResolver(catalog).Read(connection,frame.ContextId!.Value,ct)).Context);
         var snapshot=MarketSnapshotBinding.Bind(data.Snapshot(frame),frame.ContextId.Value,SchedulePreview.ParseAt(context.KnownAt));
@@ -283,7 +460,7 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
         var analysed=await OptionSurfaceAnalytics.Attach(connection,database,data,frame,snapshot,context,fitted,plan,ct);
         analysing.Stop();
         await admissions.Commit(ct);
-        var surface=Encode(analysed.Surface);
+        var surface=Encode(analysed.Surface with{SurfaceDefinition=surfaceDefRef,ShockDefault=shockDefaultRef});
         return new(analysed.ObservationIds,surface,Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(surface))),
             fitted.Result.Series.Length,fitted.Result.Series.Count(s=>s.Series.Outcome==FuturesOptionPricing.SolvedMode),elapsed.ElapsedMilliseconds,
             analysed.TreePrices,analysing.ElapsedMilliseconds);
@@ -302,7 +479,9 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
 
     // The deterministic refusals a fit job's completion can meet: each fails the job with its own code instead of being retried.
     internal static bool Refusal(string code)=>code is "vol_surface_nondeterministic" or "vol_surface_input" or "vol_surface_product" or "vol_model_unknown"
-        or "historical_read_only" or "risk_job_input" or "risk_result_limit";
+        or "historical_read_only" or "risk_job_input" or "risk_result_limit"
+        or "vol_surface_definition_required" or "vol_surface_definition_source" or "vol_surface_definition_mismatch" or "vol_surface_definition_denied"
+        or "vol_surface_shock_default_source" or "vol_surface_shock_default_context" or "vol_surface_shock_default_stale" or "vol_surface_shock_default_mismatch";
 
     internal static bool Fits(JsonObject job)=>job["request"]?["convention"]?.GetValue<string>()==Convention;
 

@@ -60,7 +60,7 @@ internal static class GasParkLoanNativeChecks
             var calculator=new PortfolioRiskPreview(database);
             var catalogScope=new PortfolioRiskCatalogRequest(new(frame.Id,TradingBlotter.Convention,"retained",context),[book],[],PricingPolicy:RiskPricingPolicies.NativeGas);
             var setup=JsonSerializer.SerializeToElement(await calculator.Setup(connection,frame,catalogScope,ct),RiskJobs.Json);
-            if(setup.GetProperty("pricingPolicies").GetArrayLength()!=2||setup.Text("selectedPricingPolicyId")!="native-gas-v1")
+            if(setup.GetProperty("pricingPolicies").GetArrayLength()!=3||setup.Text("selectedPricingPolicyId")!="native-gas-v1")
                 throw new Exception("Authorized whole-book Risk setup must expose its explicitly selected independent-gas policy without first pricing the base policy.");
             var catalog=JsonSerializer.SerializeToElement(await calculator.Catalog(connection,data,frame,catalogScope,ct),RiskJobs.Json);
             if(!RiskPricingPolicies.Same(catalog.GetProperty("pricingPolicy").Deserialize<PortfolioValuationPolicy>(RiskJobs.Json)!,RiskPricingPolicies.NativeGas))
@@ -91,7 +91,7 @@ internal static class GasParkLoanNativeChecks
                 await PinnedContext.BindExact(other,manifest.CatalogId,source,token);
                 await TradingContext.Bind(other,manifest.CatalogId,source,at,token);
                 var available=JsonSerializer.SerializeToElement(await calculator.Setup(other,frame,catalogScope with{PricingPolicy=null},token),RiskJobs.Json);
-                if(available.GetProperty("pricingPolicies").GetArrayLength()!=1||available.Text("selectedPricingPolicyId")!="base")
+                if(available.GetProperty("pricingPolicies").GetArrayLength()!=2||available.Text("selectedPricingPolicyId")!="base")
                     throw new Exception("A Risk reader without current gas authority was offered independent gas ownership.");
                 try
                 {

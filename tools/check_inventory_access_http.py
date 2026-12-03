@@ -180,7 +180,7 @@ def run_checks(url, query, manifest):
         pricing = dict(context=positions(frame)['context'], bookIds=[book], portfolioIds=[])
         if 'gas_pricing' in may:
             check(role + ' is offered the pricing policy that includes independent gas holdings',
-                  {c['id'] for c in client.call('portfolio/risk/setup', pricing)['pricingPolicies']} == {'base', 'native-gas-v1'})
+                  {c['id'] for c in client.call('portfolio/risk/setup', pricing)['pricingPolicies']} == {'base', 'surface-bound-v1', 'native-gas-v1'})
         else:
             # Only Risk analyst holds RunScenario in this run.
             check(role + ' selects no pricing policy', refused('portfolio/risk/setup', pricing))

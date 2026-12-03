@@ -271,7 +271,7 @@ positions and native booking operations remain in the common Blotter.
   and booked quantity. It has no prices, totals, filters, grouping or row actions,
   and does not automatically fetch more pages. The same facts cross-check the
   final valuation scope. Opening a position waits for the complete report.
-- D512: a PPA write from the Blotter's panel gives the page back once its
+- D516: a PPA write from the Blotter's panel gives the page back once its
   durable receipt names the trade, its revision and the revision's bindings.
   The booked facts that hold those bindings replace the rows on screen at
   once, with `Valuing…` Mark and Value cells and `Saved · revision N` on the
@@ -443,7 +443,7 @@ D272 (grid and details pane), D273 (saved layout), D274 (pop-out), D275
   trade terms.
 - First load shows booked facts and completion progress; financial rows wait
   until the full result is ready (D479). A PPA booking shows its booked rows,
-  pending, at once, over a grid already on screen (D512).
+  pending, at once, over a grid already on screen (D516).
 
 ## Verification
 

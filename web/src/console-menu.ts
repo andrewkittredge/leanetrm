@@ -10,7 +10,7 @@ type PageEntry=Omit<ConsoleEntry,'table'|'alsoTables'>;
 const page=(id:string,name:string):PageEntry=>({id,name,page:id});
 const view=(id:string,name:string,of:string,shown:string):PageEntry=>({id,name,page:of,view:shown});
 const layout:readonly {id:string;name:string;before?:readonly PageEntry[];after?:readonly PageEntry[]}[]=[
- {id:'curves',name:'Curves',before:[page('curve-definitions','Curve definitions'),page('custom-curves','Curve builder')]},
+ {id:'curves',name:'Curves',before:[page('curve-definitions','Curve definitions'),page('vol-surface-definitions','Surface definitions'),page('custom-curves','Curve builder')]},
  {id:'pricing',name:'Pricing',before:[view('configuration','Contract pricing','configuration','contracts'),view('publications','Publications','configuration','publications')]},
  {id:'products',name:'Exchanges & conventions'},
  {id:'time',name:'Calendars',after:[view('schedules','Date schedules','schedules','exchange'),view('date-rules','Date rules','schedules','contracts'),page('power','Power TOUs')]},

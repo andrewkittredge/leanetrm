@@ -13,6 +13,8 @@ public sealed partial record FuturesOptionInstrument
 {
     private void RequireCashBinding(UnitValuationContext context,FuturesOptionMarketBinding reference,FuturesOptionCashValueBinding selected)
     {
+        if(reference.ScenarioPolicy==FuturesOptionPricing.SurfaceBoundScenarioPolicy||reference.Calibration is SurfaceAnchorVolatility||reference.Surface is not null)
+            throw new MarketDataException("option_policy","Cash option funding projections require option_implied_volatility_held_v1; vol_surface_bound_v1 is not supported for cash projections.");
         ReferenceFuturesOptionStrategy.RequireQualifiedStyle(Series.Terms);
         CashFuturesOptionModel.RequirePolicy(selected.Policy);
         if(selected.Margin is not{Implementation:FuturesMarginPolicy.Version or FuturesMarginPolicy.DeliveryVersion,Delivery:null}||selected.Margin.Contract!=reference.Underlying.Contract||

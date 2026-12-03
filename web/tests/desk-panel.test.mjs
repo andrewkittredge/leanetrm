@@ -263,7 +263,7 @@ test('a ladder row\'s Contract mode is the same mode only for the same shocked f
  assert.equal(modeLabel(jan),'Contract');
 });
 
-// D512: a booking's position is drawn from its booked facts before its values, and the valued read takes its place.
+// D516: a booking's position is drawn from its booked facts before its values, and the valued read takes its place.
 test('a booked position opens from its facts while values are read, and the valued read replaces it, brought into view',async()=>{
  const fact={tradeId:other.tradeId,bindingId:other.bindingId,revision:Number(other.revision),tradeReference:other.tradeReference,instrumentType:other.instrumentType};
  let facts=[fact];const state=desk({holdings:null,booked:()=>facts});

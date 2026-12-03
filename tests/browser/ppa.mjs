@@ -55,7 +55,7 @@ export async function run({command,evaluate,listen,wait,click,set,persona,check,
  await evaluate('window.fetch=window.ppaPricingFetch');await click('#ppa-preview');
  await evaluate("document.querySelector('#ppa-ticket').scrollIntoView()");await shot('ppa-guided-review');await set('#ppa-reason','Synthetic browser physical booking');await click('#ppa-confirm');
  // An identical double activation is serialized and never starts a second operation. The first booking since the page loaded gives
- // the page back before its values, whose read is held here until the pending state it leaves has been checked (D512).
+ // the page back before its values, whose read is held here until the pending state it leaves has been checked (D516).
  await evaluate(releaseProbeScript);await evaluate(watchColumnsScript);const priorCutoff=await evaluate(headerCutoff);
  await evaluate("window.__holdWorkspace=true;document.querySelector('#ppa-submit').click();document.querySelector('#ppa-submit').click()");
  await wait("typeof window.__releaseWorkspace==='function'&&document.body.getAttribute('aria-busy')==='false'",60000);
@@ -86,7 +86,7 @@ export async function run({command,evaluate,listen,wait,click,set,persona,check,
  await check('ambiguous amendment time requires an explicit offset',`${text('error')}.includes('occurs twice')&&!document.querySelector('#ppa-coverage-from + select').hidden`,text('error'));
  await set('#ppa-coverage-from + select',await evaluate(`[...document.querySelector('#ppa-coverage-from + select').options].find(o=>o.value&&new Date(o.value).toISOString()==='2031-11-02T06:00:00.000Z').value`));await click('#ppa-preview');
  await check('amendment preview is explicitly replacement coverage, not a whole trade total',`${text('ppa-result-scope')}.includes('Replacement coverage')&&document.querySelector('#error').hidden`,text('error'));
- // An amendment that leaves two positions lists both, saved and pending, and each opens its own terms, by keyboard or pointer (D512).
+ // An amendment that leaves two positions lists both, saved and pending, and each opens its own terms, by keyboard or pointer (D516).
  await evaluate(releaseProbeScript);
  await set('#ppa-reason','Synthetic forward amendment');await click('#ppa-confirm');
  await evaluate("window.__holdWorkspace=true;window.__noticeBefore=document.querySelector('#notice').textContent;document.querySelector('#ppa-submit').click()");
@@ -101,7 +101,7 @@ export async function run({command,evaluate,listen,wait,click,set,persona,check,
  await check('Enter on a booked row opens that position, and its row is marked open',`${amendedRows}[1].getAttribute('aria-current')==='true'&&!${amendedRows}[0].hasAttribute('aria-current')`);
  await evaluate(`${amendedRows}[0].cells[2].click()`);await wait(`${amendedRows}[0].getAttribute('aria-current')==='true'&&document.body.getAttribute('aria-busy')==='false'`);
  await checkBookedTerms({check,wait});
- // A booking whose valuation fails stays saved, its rows not valued with the reason's code, and Retry values them (D512).
+ // A booking whose valuation fails stays saved, its rows not valued with the reason's code, and Retry values them (D516).
  await evaluate("window.__failWorkspace=true;window.__releaseWorkspace()");await wait(idle,60000);
  await check('a failed valuation keeps the saved rows apart from their unvalued cells, with the reason code and Retry',
   "(()=>{const rows=[...document.querySelectorAll('#blotter-facts-preview tr[data-booked]')],cells=rows.flatMap(r=>[...r.querySelectorAll('td[data-pending]')]);return rows.length>0&&rows.every(r=>r.cells[0].textContent.includes('Saved · revision 2'))&&cells.length===rows.length*2&&cells.every(c=>c.dataset.pending==='failed'&&c.textContent==='Valuation failed · synthetic_valuation_unavailable')&&!document.querySelector('#blotter-retry').hidden&&document.querySelector('#blotter-load-text').textContent.includes('(synthetic_valuation_unavailable)')&&document.querySelector('#desk-stale-note').textContent.startsWith('Totals at the previous knowledge cutoff')&&document.querySelector('#desk-stale-note').textContent.endsWith('the positions could not be valued.');})()",
@@ -132,7 +132,7 @@ export async function run({command,evaluate,listen,wait,click,set,persona,check,
  await chooseCalendars({evaluate,set,wait},'#ppa-components [data-role=fixed_charge]','synthetic_eastern_holidays');await click('#ppa-preview');
  await check('three-side PPA preview deducts the independent 500 charge from 2500',"[...document.querySelectorAll('#ppa-measures tbody tr')].slice(0,2).every(r=>r.lastElementChild.textContent==='2,000.000')&&document.querySelector('#error').hidden",text('error'));
  await evaluate("document.querySelector('#ppa-components').scrollIntoView({block:'start'})");await shot('ppa-three-side-entry');
- // Values that arrive while a dialog is open wait, the booked row pending and saying why, until it closes (D512).
+ // Values that arrive while a dialog is open wait, the booked row pending and saying why, until it closes (D516).
  await evaluate(releaseProbeScript);const threeSidePrior=await evaluate(headerCutoff);
  await set('#ppa-reason','Synthetic three-side PPA booking');await click('#ppa-confirm');
  await evaluate("window.__holdWorkspace=true;document.querySelector('#ppa-submit').click()");

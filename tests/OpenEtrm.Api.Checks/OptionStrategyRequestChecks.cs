@@ -45,9 +45,11 @@ internal static class OptionStrategyRequestChecks
             // The policy offered before European series were admitted is no longer the offered one.
             ("option_policy",request with{Valuation=FuturesOptionValuationPolicy.Release1}),
             ("strategy_expiry_rule",request with{ExpiryRule="synthetic_other_rule"}),("option_sensitivity_policy",request with{Sensitivities=null!}),
-            ("option_sensitivity_policy",request with{Sensitivities=request.Sensitivities with{VolatilityBump="0.02"}}),
+            ("option_sensitivity_policy",request with{Sensitivities=request.Sensitivities with{VolatilityBump="0"}}),
+            ("option_sensitivity_policy",request with{Sensitivities=request.Sensitivities with{VolatilityBump="1"}}),
             ("option_sensitivity_policy",request with{Sensitivities=request.Sensitivities with{Bump=TradingPnlReport.Offered with{Ticks=0}}})
         })Reject(code,()=>OptionStrategyRead.Validate(invalid));
+        OptionStrategyRead.Validate(request with{Sensitivities=request.Sensitivities with{VolatilityBump="0.02"}});
         Console.WriteLine("PASS a request missing a member, or naming another policy, rule, side or range, is refused with its code");
 
         var atLimits=request with{Legs=[..Enumerable.Range(0,OptionStrategyRead.MaxLegs).Select(n=>Leg($"c{n}"))],Prices=new(D("2"),D("4"),OptionStrategyRead.MaxPoints),
@@ -117,6 +119,10 @@ internal static class OptionStrategyRequestChecks
             offered["valuation"].Deserialize<FuturesOptionValuationPolicy>(AsyncReadContract.Json)!,offered["sensitivities"].Deserialize<OptionSensitivityRequest>(AsyncReadContract.Json)!,offered["expiryRule"]!.GetValue<string>());
         OptionStrategyRead.Validate(sent);
         OptionSurfaceAnalytics.Pin(sent.Sensitivities,null);
+        var surface02=Surface() with{Sensitivities=new(FuturesOptionSensitivities.Policy,1,2,"0.000001","0.15","0.1",D("0.02"),"request","UTC",At.AddDays(1))};
+        var offer02=OptionStrategyRead.Offer(surface02,Expiry,At,Expiry,Utc,Utc,OptionStrategyRead.SurfaceClock);
+        if(offer02["offered"]!["sensitivities"]!["volatilityBump"]!.GetValue<string>()!="0.02")
+            throw new Exception($"Strategy offer must echo the surface's volatility bump: {offer02["offered"]!["sensitivities"]}.");
         Console.WriteLine("PASS setup offers each template's legs at their settlements, a range about the money, the days to expiry and the policies an analysis accepts back");
 
         // A recorded close counts days on its convention's clock and its analysis names none.

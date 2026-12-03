@@ -29,7 +29,7 @@ test('unpriced PPA saved memberships remain visible from the pure retained edito
  assert.equal(holding.unavailableReason,'Missing market observation');assert.equal(calls.length,1);
 });
 
-// D512: a booked PPA's terms open from its booked facts before the Blotter has valued it.
+// D516: a booked PPA's terms open from its booked facts before the Blotter has valued it.
 test('a booked PPA reads its retained terms at its facts cutoff and states no valuation rows',async()=>{
  const calls=[],terms={delivery:{from:'2032-03-01',to:'2032-04-01'},memberships:[]};
  const fact={tradeId:'trade',bindingId:'binding',revision:1,tradeReference:'SYN-PPA-1',bookId:'book',book:'Synthetic book',instrumentType:'ppa',marketLabel:null,deliveryFrom:null,deliveryTo:null,bookedQuantity:'80',bookedUnit:'MW'};

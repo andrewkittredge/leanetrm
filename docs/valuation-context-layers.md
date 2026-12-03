@@ -401,12 +401,20 @@ extrapolation and domain policies. A move of 0.01 in annualized decimal volatili
 is one volatility percentage point. Backend output retains both native derivative
 units and any explicitly selected per-point display conversion.
 
-The stored analytical surface is currently not an option-pricing source. A later
-executable surface provider must bind it explicitly through the same input
-contract before a “surface shock” can affect PV. Recalibration from shocked market
-quotes is another explicit dependency path with its own cost and failure policy;
-it must not silently replace held-IV risk. Neither path requires an option branch
-in the risk engine.
+Under the default pricing policy (`option_implied_volatility_held_v1`), the stored
+analytical surface is not an option-pricing source. On pending PR #441
+(`vol-surface-definitions`, merged from PR #448,
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch) and
+[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+explicit opt-in `vol_surface_bound_v1` supplies listed option anchor volatilities
+through the same `PricingInputs.Volatility` boundary from a certified bound surface
+revision; parent-multiplicative relative volatility shifts, surface-owned portfolio
+shocks and smooth-model sticky-moneyness transport remain planned increments in
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
+Recalibration from shocked market quotes is another explicit
+dependency path with its own cost and failure policy; it must not silently replace
+held-IV risk. Neither path requires an option branch in the risk engine.
 
 ## 8. Theta and event crossings
 

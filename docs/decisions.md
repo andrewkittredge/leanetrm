@@ -520,7 +520,7 @@ through the evidence and acceptance criteria in the plan.
 | P43 | Execute D253's booked schedules directly with dynamic inputs under one resolved context | [side-plans.md](side-plans.md): answers D253's row-node question for D258's retained schedules. Rows are retained relationally but are not individual calculation-graph nodes. The owner's 2026-10-29 amendment supersedes compilation per calculation: booking retains the complete executable schedule, and valuation directly reads its price, quantity and discount inputs under one context with explicit per-role cutoffs. Independent authorized source reads run concurrently in bounded batches; source selection and evaluated row states vary with context while the stored instructions do not. Scenarios recompute affected terms and report no per-node amount. No cross-calculation value cache. Accepted for the local implementation trial on 2026-10-28, amended 2026-10-29; direct-execution implementation and qualification remain pending |
 | P44 | Compose typed physical lifecycle and cash objects around trade bindings | Proposed implementation of D303: [ownership, capabilities, lineage, valuation and staged consumers](physical-lifecycle-design.md). Preserve existing crude/swap behavior, prove a selected gas consumer and a distinct power geometry, and extract only matching mechanisms. Proposed ledger/schedule, constraint-assessment and lifecycle types are not current APIs. Qualify native-interval conservation, measured-breach preservation, enforced-plan races and scoped idempotent notifications for the facility consumer; no universal invoice/finality/rounding/title/operating-limit rule or LNG/NGL model is selected. |
 | P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python-terminal execution is a separate in-progress workstream as of 2026-11-30; see the delivery status update above. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
-| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Implementation has not started |
+| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Phase A (settlement terms, the statement read and its screens) is implemented under D515, pending on its branch; later phases have not started |
 | P47 | Add one cross-product read of determined obligations and recorded cash to the Settlements group | Proposed implementation of D507 beside P46: [line contract, counting rules, source inventory, phases and acceptance cases](plan.md#settlements-view-d507). It shares P46 Phase C's typed product adapters and adds the sources that design does not list: futures variation margin, listed-option premium, commissions, owned gas and net-settlement cash. External cash and its gross applications are separate measures; superseding payment revisions count once at the knowledge cutoff; each response states its coverage. It adds no table, role or document store of its own. Validate with the plan's independent examples and a stated read workload before widening beyond the first sources |
 
 ### Local proposal — structured power products
@@ -5706,6 +5706,30 @@ resources. The full gate keeps every existing command in order, and its matrix
 requires every behavior command exactly once. The job limit and stable aggregate
 failure rules remain unchanged; hosted qualification covers the new partitioning.
 
+The 2026-12-02 amendment, owner-directed, changes the pull-request comparison
+and supersedes "Compare the PR common ancestor with its tested merge result"
+above. The comparison runs from the first parent of the tested merge result to
+that result, which is exactly what the pull request changes in it. A pull request
+that is behind its target no longer selects the groups of target changes it did
+not make: a documentation change behind a runtime change selected every group.
+The event's reported base is not the comparison point, because it stays at the
+common ancestor once the target moves on. Those target changes remain subject to
+their own pull request's selection and to the full gate of their master push.
+A checkout that is not the two-parent merge of the reported head onto a target
+containing the reported base selects everything, as does a pull request to any
+branch other than the default one, since a change of target runs no CI. The
+settlement reference model under `specs/settlement/` now selects the PPA group,
+whose previews import it. Master pushes, manual runs, publication and the stable
+required check are unchanged.
+
+Rejected in this amendment. Comparing with the event's reported base: it equals
+the common ancestor for a pull request that is behind, so it changed nothing, and
+where it differs from the merge's first parent it can hide a change the merge
+makes. Narrowing a documentation-only master push: the pull operator admits only
+the current head's release, so a head without one would strand the runtime
+change before it. That needs its own decision on publishing a
+documentation-only head from an earlier complete gate.
+
 ## D406 · Bookable Park and Loan with independent native owners
 
 **Status:** implemented with disposable local qualification; aggregate CI and release qualification remain open.
@@ -10461,7 +10485,343 @@ uses its explicitly captured source clock's anchor date without a next-day roll;
 the settlement clock/time are required inputs (`fx_source_local_date_explicit_spot_time_v1`).
 Additional source day-roll rules require another supported policy.
 
-## D512 — A PPA booking gives the page back once it is saved
+## D512 — Volatility surfaces as priced market objects
+
+Approved design contract, decided by the owner on 2026-12-01. See the
+[design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md), the
+[Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md) and
+the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md).
+Increment 1 (surface definitions, dated absolute default shocks and D408 option
+analytics consumption) is pending in PR #441 (`vol-surface-definitions`) under
+[D513](#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+(not yet merged or deployed). Increment 2 (certified per-product surface
+bindings and opt-in surface-backed option valuation) is combined into pending PR #441 (`vol-surface-definitions`, merged from PR #448) under
+[D514](#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+(not yet merged or deployed). `option_implied_volatility_held_v1`
+(`base`) remains the default shipped pricing policy; Increments 3–8 and
+scheduled close-triggered fitting remain planned work.
+
+A volatility surface becomes a versioned market object for one exact futures option
+product at one close, in the same sense as a price curve:
+
+- **Valuation boundary.** Instruments remain unaware of surface construction,
+  models and shocks, reading volatility through `PricingInputs.Volatility`. Every
+  listed call and put with a settlement is its own anchor priced at its own
+  settlement-implied volatility; the node for off-anchor coordinates is the
+  out-of-the-money anchor (`Put` for K < F, `Call` for K ≥ F, matching `OtmRight`,
+  with no averaging at K = F and no ITM substitution when the OTM right failed to
+  solve).
+- **Surface definitions and dated shock defaults.** Surface definitions live in
+  `market_data` (`ReadMarketData` to read published versions,
+  `WriteMarketDefinitions` for drafts, `SealMarketDefinitions` to publish and
+  record default-shock revisions, with no `ReadTrades`). Publishing a version
+  requires its first default shock atomically; subsequent changes are dated
+  revisions in `market_data.vol_surface_shock_defaults` (D502 pattern) rather than
+  new definition versions. Settings enter only with their consumer: Increment 1
+  ([D513](#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch))
+  introduces `model`, `solverPolicy` and `absolute` default shocks and switches
+  D408 option analytics from the hardcoded 0.01 to that pinned default.
+  Pre-definition stored surfaces remain immutable legacy history; migrations
+  fabricate no definitions or defaults.
+- **Per-product binding and worker fencing.** Each product resolves its surface
+  definition through a certified, revisioned per-product binding in `market_data`
+  (`SealMarketDefinitions` / `ReadMarketData`, pinning an exact immutable
+  `(definition_id, definition_version)`). Valuation policies select the volatility
+  source convention explicitly rather than repeating a per-product map. Because
+  `openetrm_risk_worker` executes both `vol_surface_fit_v1` jobs and portfolio
+  risk jobs, admission pins exact definition, shock-default, binding and surface
+  revision identities and the worker verifies them through attempt-fenced SQL
+  readers under current actor authority and a live lease (rather than inheriting
+  `curve_shock_default_authority`'s blanket worker denial).
+- **Shocks, dynamics and commodity arbitrage boundaries.** Parallel relative
+  volatility shocks use `relative_annualized_volatility_parent_multiplicative_v1`
+  (exact in `SignedRatio`, rounded once half-even to 30 places at
+  `LatticeDecimal`); `vega` and `relativeVega` remain separate measures with
+  distinct `ScenarioFactorUnit`s. `RiskEngine.WithLayer` re-resolves declared
+  price steps when volatility shifts are applied. Sticky moneyness
+  (`sticky_moneyness_model_v1`) transports along the smooth fitted model `σ̂`
+  (`σ′ = σ_base + σ̂(k′) − σ̂(k)`, scaling to
+  `(σ_base + σ̂(k′) − σ̂(k)) · (1 + h)` under a combined relative shock) so
+  half/nominal/double finite-difference gamma does not diverge on `C⁰` node
+  corners; P&L explain uses fixed-moneyness volatility changes under sticky
+  moneyness to avoid double-counting skew. Calendar arbitrage checks and time
+  interpolation apply strictly between slices sharing one underlying futures
+  contract, never across seasonal delivery months; arbitrage checks require an
+  explicit `report` or `refuse` choice on the definition.
+- **Delivery sequence.** Increment 1 (definitions, absolute defaults and D408
+  analytics — pending PR #441 `vol-surface-definitions`, D513) →
+  Increment 2 (per-product binding and opt-in surface-backed valuation with exact
+  `option_implied_volatility_held_v1` parity, solver-policy parity and
+  `inputsRevised` staleness refusal — pending PR #441
+  `vol-surface-definitions`, merged from PR #448, D514) → Increment 4 (parallel absolute and
+  relative surface shocks, portfolio vega/relative vega, D408 relative default
+  and `PriceSteps` refresh) → scheduled close-triggered fitting (reusing the D493
+  close-sweep pattern before books adopt surface-backed valuation by default) →
+  Increment 3 (sticky moneyness) → Increment 5 (model-parameter and per-slice
+  vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC coordinates
+  and same-underlying time interpolation) → Increment 8 (curve volatility marks
+  and explicit structured-transaction extrinsic bindings—gas exercise/swing,
+  heat-rate calls, storage and toll extrinsic—sharing `PricingInputs.Volatility`
+  so structured extrinsic positions and listed-option hedges reprice together
+  under one surface shock; inter-month correlations and mean-reversion parameters
+  remain separate explicit inputs).
+
+Rejected. Baking the default shock into the immutable surface definition version
+(changing a bump would break definition identity for consumers, matching D502's
+rejection). Feeding piecewise-linear residual or total-variance `C⁰` corners at
+nodes into finite-difference sticky-moneyness gamma (central gamma diverges as
+`O(1/h)` and fails half/nominal/double stability). Checking calendar arbitrage or
+interpolating total variance in time across slices with different underlying
+futures delivery months. Repeating a per-product definition map on every valuation
+policy instead of using a certified per-product binding. Adding unused
+interpolation or arbitrage settings before their consumers exist, or backfilling
+authored definitions and defaults in a migration. Skipping Increment 2's
+valuation parity gate before dynamics or portfolio shocks, or bundling scheduled
+fitting into Increment 2.
+
+## D513 — Volatility surface definitions and dated absolute default shocks (local branch)
+
+Status: **pending in PR #441 (`vol-surface-definitions`, 2026-12-02)**;
+not yet merged or deployed. Implements Increment 1 of
+[D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
+`0465_vol_surface_definitions.sql`.
+
+Decided and implemented:
+
+- **Versioned surface definitions and dated defaults in `market_data`.**
+  `market_data.vol_surface_definitions`, `vol_surface_definition_versions`,
+  `vol_surface_definition_requests`, `vol_surface_shock_defaults` and
+  `vol_surface_shock_default_commands` store immutable identity, versioned drafts
+  and published definitions (`model_id`, `solver_policy` matching the exact
+  referenced `futures_option_products.exercise_style`), and dated `absolute`
+  default volatility shocks (positive decimals, at most 18 fractional digits,
+  exact half-step divisibility, canonicalized). Draft authoring requires
+  `WriteMarketDefinitions`; atomic publication with a required revision-1 default
+  shock and subsequent dated default revisions require `SealMarketDefinitions`;
+  reading published definitions and shock defaults requires `ReadMarketData`.
+  None of these operations requires `ReadTrades`.
+- **Populated upgrade continuity without fabricated definitions.** Migration
+  `0465_vol_surface_definitions.sql` adds nullable
+  `(surface_definition_id, surface_definition_version, shock_default_id)` columns
+  with all-null-or-all-non-null integrity to `trading.vol_surface_revisions`.
+  Existing pre-0465 revisions stay intact and immutable as explicitly labeled
+  legacy surfaces; migrations create no synthetic definitions or defaults (preview
+  seeding publishes explicit synthetic demo definitions separately).
+- **D408 option analytics consumption and worker fencing.** `POST /api/vol-surfaces/fit`
+  requires an explicit published `surfaceDefinition: {id, version}`, resolves the
+  active shock default revision at `(valuation_at, context)` and pins both
+  identities in the job request. `sensitivities.volatilityBump` must match the
+  pinned active default unconditionally at admission and at worker completion
+  (`vol_surface_shock_default_mismatch` / `vol_surface_input`), removing D408's
+  hardcoded `0.01` restriction. In the worker, `risk.read_vol_surface_fit_definition`
+  verifies the pinned definition and shock default under an active attempt lease
+  and current actor authority; `openetrm_risk_worker` holds no direct table grants
+  or runtime reader grants on the new `market_data` tables. Changing the dated
+  shock default produces a distinct `trading.vol_surface_revisions` row on refit
+  while earlier cutoffs retain the earlier default and surface.
+- **D238 fit retry across shock-default revisions.** `risk.vol_surface_fit_replay`
+  and `risk.submit_vol_surface_fit` check exact request-id replay before current
+  active-shock freshness so retrying an unconfirmed fit after a newer shock
+  revision still returns its original job; mismatched replay payloads refuse with
+  `409 risk_job_conflict`, while fresh submissions naming a superseded shock
+  refuse with `vol_surface_shock_default_stale`.
+- **Explicit multi-definition ambiguity refusal.** When `surfaceDefinition` is
+  omitted and more than one distinct definition identity (including legacy) has a
+  stored surface or fit job at the same close/instant, `security.read_vol_surface`
+  and `risk.vol_surface_fit_job` raise `vol_surface_definition_ambiguous` rather
+  than picking arbitrarily. Option chain/strategy consumers (`VolSurfaceStore.Surface`)
+  propagate HTTP 422; `VolSurfaceStore.Read` and `VolSurfaceStore.Axes` probe
+  inside a PostgreSQL `SAVEPOINT` and return `state: "definitionRequired"`,
+  `ambiguous: true` with `definitions` populated so the caller selects an explicit
+  definition.
+- **Workbench presentation.** **Reference Data → Curves → Surface definitions**
+  renders definitions and shock revision history in the shared filterable table
+  (`data-grid.ts`) with readable names (no raw model or solver identifiers) and
+  no `ReadTrades` gate. **Vol surfaces** adds an explicit published definition
+  selector (never auto-selected), displays definition/shock/legacy/ambiguity
+  notices, and passes the selected definition and offered active shock default on
+  calibration.
+
+Rejected. Letting `VolSurfaceStore.Read` silently pick the newest or sole
+calibrated definition when multiple definitions exist at the same close. Checking
+current active shock freshness before D238 replay (which broke retries whenever a
+shock revision landed between admission and retry). Catching PostgreSQL ambiguity
+exceptions inside `ReadBound` without a `SAVEPOINT` (which left the transaction
+aborted with `25P02`). Falling back silently to `'american'` exercise style in
+frontend helpers when catalog metadata omits `exercise_style`.
+
+## D514 — Certified per-product volatility surface bindings and opt-in surface-backed option valuation (local branch)
+
+Status: **pending in PR #441 (`vol-surface-definitions`, 2026-12-02, with PR #448 merged into PR #441)**;
+not yet merged or deployed. Implements Increment 2 of
+[D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
+`0466_vol_surface_bindings.sql`.
+
+Decided and implemented:
+
+- **Certified per-product bindings in `market_data`.**
+  `market_data.vol_surface_bindings` and `market_data.vol_surface_binding_commands`
+  record revisioned bindings from one exact `ref_data.futures_option_products` row
+  to one exact published `(definition_id, definition_version)` of the same option
+  product. Bindings ride `trading.publications` / `trading.knowledge_receipts`
+  (adding zero new `xid8` columns) and enforce D238 request-id replay/conflict,
+  head-based same-fact idempotency (`changed: false`), D375 knowledge cutoffs and
+  monotonic `effective_at` revisions. Reading bindings and paged history requires
+  `ReadMarketData`; recording revisions requires `SealMarketDefinitions` in a
+  current human write context (no `ReadTrades`, agents and `openetrm_risk_worker`
+  denied, with a `DEFERRABLE INITIALLY DEFERRED` commit trigger enforcing live
+  authority and grant deadlines at `COMMIT`). Migration
+  `0466_vol_surface_bindings.sql` fabricates zero synthetic bindings.
+- **Explicit opt-in surface-backed option valuation (`vol_surface_bound_v1`).**
+  `option_implied_volatility_held_v1` (`base`) remains the default option valuation
+  policy with no automatic switch. Selecting `vol_surface_bound_v1`
+  (`surface-bound-v1` on Risk) resolves each held option product's active certified
+  binding at `(context, valuationAt)`, loads its stored surface revision through
+  `security.read_bound_vol_surface`, and prepares `FuturesOptionMarketBinding` from
+  `SurfaceAnchorVolatility` (with `CalibrationTreePrices == 0`) or
+  `IntrinsicFallback` while keeping `FuturesOptionInstrument` completely unaware of
+  surfaces, definitions or shocks (`OptionCalibration.AnchorVolatility` /
+  `PricingInputs.Volatility` boundary). Surface-backed receipts record
+  `surface: { bindingId, definitionId, definitionVersion, surfaceRevisionId }` and
+  omit `iterations`, `upperBound` and `residual`.
+- **Exact refusal contracts and freshness verification.**
+  - Unbound option product: `vol_surface_binding_missing`.
+  - No fitted surface for the bound definition at the close: `vol_surface_missing`.
+  - Valuation numerical policy differs from the bound surface's `solverPolicy`
+    (for example Leisen-Reimer against a CRR surface, or American vs European
+    mismatch): `vol_surface_solver_policy` (enforced in both SQL admission/worker
+    reads and managed valuation).
+  - Revised inputs (`inputsRevised`), valuation instant mismatch, observation pin
+    drift, duplicate series entries, or futures/settlement/discount drift
+    (including `SurfaceExpiry.DiscountToExpiry` recorded at fit time and compared
+    against the valuation discount factor): `vol_surface_stale`.
+  - Lifecycle, physical-delivery, cash-funding, economic projections, and
+    close-automation / generated pilot-close profiles (`CloseBookRiskJobs`,
+    `PilotCloseJobs`, `PilotCloseProcessor`, and SQL trigger
+    `automation.guard_pilot_close_vol_surface` on `automation.pilot_close_profiles`):
+    refused with `option_policy`.
+- **Bit-for-bit parity gate.** Base PV and every sticky-strike shocked value
+  (up/down P&L, delta, gamma) on listed American (CRR) and European (Black-76)
+  option books under `vol_surface_bound_v1` equal `option_implied_volatility_held_v1`
+  bit-for-bit, including gap-expiry anchors and `at_intrinsic` fallback series,
+  with `CalibrationTreePrices == 0`.
+- **Immutable risk-job surface pinning and attempt-fenced worker replay.**
+  Retained portfolio `risk.jobs` under `vol_surface_bound_v1` pin exact
+  `(definition_revision_id, reference_catalog_id, reference_revision_id, product_code, binding_id, definition_id, definition_version, surface_revision_id)`
+  rows in `risk.job_vol_surfaces` via `AFTER INSERT` trigger
+  `risk.retain_vol_surfaces()` (including supplemental option markets on excluded
+  positions). `openetrm_risk_worker` holds zero direct table `SELECT` grants on
+  `vol_surface_bindings`, `vol_surface_binding_commands`, `job_vol_surfaces` or
+  `vol_surface_revisions`, and reads only those exact pinned revisions through
+  `risk.read_job_vol_surfaces(job_id, token)` under live lease and current actor
+  authority — never reading latest bindings or refits. Freshness lookups use
+  `MATERIALIZED` candidate CTEs over `trading.vol_surface_inputs` and
+  `observations_history` for deterministic sub-millisecond execution at the job's
+  exact `security.coordinates_from_inputs` cutoffs.
+- **Workbench presentation.** **Reference Data → Curves → Surface definitions**
+  adds a **Product bindings** section (`vol-surface-definitions.ts`,
+  `vol-surface-definitions-model.ts`) listing option products and their active
+  bound surface definition in the shared filterable table (`data-grid.ts`), opening
+  each product's binding history table and `SealMarketDefinitions` record form
+  without `ReadTrades` (leaving target definition blank until explicitly chosen,
+  and showing `No close selected` when no `As of` snapshot is active). Risk option
+  valuation summaries (`risk-results.ts`) display bound surface revision counts
+  when `scenarioPolicy === 'vol_surface_bound_v1'`.
+
+Rejected. Automatically switching booked option valuation or generated pilot closes
+from `option_implied_volatility_held_v1` to `vol_surface_bound_v1` before scheduled
+close-triggered fitting exists. Letting `openetrm_risk_worker` resolve the latest
+product binding or latest fitted surface at execution time instead of pinning exact
+revisions at job admission. Accepting a stored surface whose discount factor or
+observation pins drifted since fitting, or matching D238 same-fact idempotency
+against superseded historical binding revisions instead of the current head.
+
+## D515 — Settlement terms per agreement and the counterparty statement read
+
+Implements Phase A of P46 for physical gas, in the Settlements workspace D507 shares
+with P46. It adds the `ReadSettlementStatements` permission and the role D507 leaves
+to P46; D507's cross-product view (P47) remains a later read in the same workspace. Settlement terms are their own record,
+revisioned by agreement code. Each revision pins, as evidence, the agreement's
+current revision, and states five things:
+
+- the procedure: each payee invoices, or one named party issues a net statement;
+- `agreement_delivery_month_v1` as the scope policy;
+- `physical_gas` as the only product;
+- the due grouping: by native due instant, or by local due date under one exact
+  published clock capture;
+- `no_tax_lines_v1` as the tax treatment.
+
+**Which revision governs.** Terms take effect by delivery month. A month is
+governed by the revision with the latest effective month at or before it, then the
+highest revision, among those known at the knowledge cutoff.
+
+**Saving.** Saving needs `ManageAgreements` on working data.
+
+- A retried operation returns its first outcome.
+- Terms identical to the current head return that head.
+- Any other save is a new revision against the expected head.
+
+**The statement read.** `POST /api/settlements/statements/read` returns, for one
+delivery month, one statement per legal entity, counterparty and agreement. It is
+built from the gas monthly bills and adjustment notes already issued, and assesses
+each trade's month exactly as its bill read does.
+
+- A trade belongs to the agreement its latest visible revision was admitted under.
+- A documented determination belongs to the agreement its own trade revision was
+  admitted under. Matching parties never place a trade.
+- Each line is one trade document, booked direction and due instant.
+- Due rows total receive and signed pay amounts per currency and due group. A net
+  appears only under a netting procedure. Nothing is rounded again.
+
+**Refusals and exceptions.**
+
+- A statement is refused, in this order, when:
+  - a trade of the parties has no admission (`agreement_unresolved`);
+  - a bill's determinations resolve to another agreement (`bill_spans_agreements`);
+  - no terms govern the month for gas (`settlement_terms_required`);
+  - one currency code appears under two reference revisions
+    (`currency_revision_mismatch`);
+  - a due instant falls outside the governing clock's captured coverage
+    (`settlement_clock_coverage`).
+- A statement is incomplete while a trade's monthly bill is not issued.
+- Determinations awaiting a trade adjustment note are named but do not block.
+- Payments monthly bills do not cover are listed with their reason.
+- The read is bounded to 256 gas trades active in the month, matched on each
+  trade's latest visible revision. Terms revisions are selected by knowledge
+  alone, since their effective month carries their business meaning.
+
+**Screens.** A Settlements sidebar group lists a Statements page that reads a
+chosen month in the header's context and shows each statement, its due rows,
+lines, exceptions and uncovered payments as the backend returned them. The
+Parties page records terms revisions through an explicit form with no preselected
+choice.
+
+**Authority.** Migration 0467 adds `ReadSettlementStatements` and an opt-in
+`settlement_officer` role. The role carries the D501 trade-reader prerequisites
+and `ReadTradeParties`, and no principal receives it automatically.
+
+**Departures from the P46 draft.** These were decided while building and are
+recorded in the design and in the [contract](settlement-statements.md):
+
+- terms take effect by month rather than by instant over gas-day intervals;
+- a statement is per agreement and month, with currencies as sections;
+- membership comes from admissions, not per-binding coverage;
+- one bounded read replaces the proposed list and preview.
+
+Rejected:
+
+- Resolving terms at each gas day's instant. It needs every trade's gas-day clock
+  and a refusal for a change inside a month, while settlement terms change from a
+  delivery month in practice.
+- Placing an unadmitted trade under an agreement by matching its parties. Several
+  agreements can cover the same parties.
+- Inferring a due grouping zone from the agreement or the user's profile. The zone
+  is an exact published clock or nothing.
+- Keeping the agreement table's `UNIQUE(code, fact_hash)` acknowledgement for
+  terms. Restating earlier terms after a different revision must make them govern
+  again, not return the superseded row.
+
+## D516 — A PPA booking gives the page back once it is saved
 
 Selected by the owner on 2026-12-02. Supersedes D479 for a Blotter read that
 follows a PPA booking, amendment or termination made from the Blotter's panel;
