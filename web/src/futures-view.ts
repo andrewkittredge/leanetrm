@@ -1534,7 +1534,8 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
         if(directory.kind!=='directory'||Object.hasOwn(directory,'contracts')||!directory.context?.contextId||!Array.isArray(directory.books)||
           source.context&&directory.context.contextId!==source.context.contextId)throw Error('The trading directory returned an inconsistent context. Refresh the Blotter.');
         catalog=directory;viewControls();
-        if(follow){booked={...follow};markKept();}
+        // A revision that leaves the trade no positions has no booked rows to draw: the grid on screen stays, stale, with its own label.
+        if(follow?.bindingIds.length){booked={...follow};markKept();}
         let found:BookedFacts|undefined;
         // The count of booked positions is read beside the valuation, which waits for it only to check the bindings it values.
         factsRead=(async()=>{
@@ -1554,11 +1555,8 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
           facts=read;factsRequest=query;if(get('futures-page').hidden||holdings)return read;
           if(loading?.state==='reading')showLoad({state:'valuing',total:read.total});
           // The booked facts drawn over a kept grid are labelled with their own cutoff, as the grid and its label are swapped together;
-          // a kept grid with no booked facts over it keeps its own label.
-          get('desk').hidden=false;drawStrip();drawFactsPreview();
-          if(!keep||booked&&view.mode==='trades')options.onReadContext(read.asOf,read.context.knownAt);
-          else if(kept?.context&&kept.asOf)options.onReadContext(kept.asOf,kept.context.knownAt);
-          syncBooked();markKept();sync();
+          // a kept grid with no booked facts over it keeps the label it was given when the read began.
+          get('desk').hidden=false;drawStrip();drawFactsPreview();if(!keep||booked&&view.mode==='trades')options.onReadContext(read.asOf,read.context.knownAt);syncBooked();markKept();sync();
           return read;
         })().catch(error=>{countFailed=error;throw error;});
         if(follow)bookedFacts=factsRead.then(()=>found);

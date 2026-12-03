@@ -272,18 +272,20 @@ positions and native booking operations remain in the common Blotter.
   and does not automatically fetch more pages. The same facts cross-check the
   final valuation scope. Opening a position waits for the complete report.
 - D512: a PPA write from the Blotter's panel gives the page back once its
-  durable receipt names the trade, its revision and the revision's bindings. The
-  booked facts that hold those bindings replace the rows on screen at once, with `Valuing…` Mark and Value cells
-  and `Saved · revision N` on the trade, and the details open its terms from
-  them. The kept totals, pivots and charts say the previous knowledge cutoff they
-  are for. The valued read replaces rows, totals and header label together. A
-  failed valuation keeps the rows saved with `Valuation failed · <code>` and
-  Retry; values that arrive while an edit or dialog is open wait, saying why.
-  The trade's bindings are looked for in three pages of facts at most, and the
-  page says so when they are not among them, keeping the grid on screen with
-  its own label; a trade left with no positions is looked for nowhere. A trade
-  with several positions opens the one chosen from its booked rows. Any other
-  read, a newer booking's among them, closes details drawn from booked facts.
+  durable receipt names the trade, its revision and the revision's bindings.
+  The booked facts that hold those bindings replace the rows on screen at
+  once, with `Valuing…` Mark and Value cells and `Saved · revision N` on the
+  trade, and the details open its terms from them. The kept totals, pivots and
+  charts say the previous knowledge cutoff they are for. The valued read
+  replaces rows, totals and header label together. A failed valuation keeps
+  the rows saved with `Valuation failed · <code>` and Retry; values that
+  arrive while an edit or dialog is open wait, saying why. The trade's
+  bindings are looked for in three pages of facts at most, and the page says
+  so when they are not among them, keeping the grid on screen with its own
+  label; a trade left with no positions is looked for nowhere, and the grid on
+  screen stays as it is, with its own label. A trade with several positions
+  opens the one chosen from its booked rows. Any other read, a newer booking's
+  among them, closes details drawn from booked facts.
 - The first load of a trade view consumes `trading/workspace/stream`. Its
   completed-position count updates progress while valued rows remain private
   until the terminal complete frame and its context are validated. The grid,

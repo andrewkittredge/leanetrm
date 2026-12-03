@@ -122,7 +122,9 @@ test('a booking whose trade is not among the facts read, or is in a pivot, says 
  for(const state of ['beyond','absent'])assert.deepEqual(bookedOpening(receipt('named'),{state,facts:page([traded('another-trade','other')],1,null)},'trades'),{notice:notRead});
  assert.deepEqual(bookedOpening(receipt('named'),shown('named'),'pivot'),{notice:'Trade Synthetic trade is saved at revision 2. Its terms open from the Individual trades view.'});
 });
-test('a booking that leaves the trade no positions says so, and looks for none',()=>{
+test('a booking that leaves the trade no positions says so, and reads no page of facts for it',async()=>{
  for(const found of [shown(),{state:'absent',facts:page([],0,null)}])
   assert.deepEqual(bookedOpening(receipt(),found,'trades'),{notice:'Trade synthetic-trade is saved at revision 2. It holds no positions.'});
+ const none=await follow(10,[]);
+ assert.deepEqual(none.asked,[],'no page past the first is read');assert.deepEqual(none.facts.positions.map(p=>p.tradeId),['other-0','other-1']);
 });

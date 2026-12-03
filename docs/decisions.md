@@ -10490,8 +10490,9 @@ and gives the page back. Its values are read in the background.
   The page does not judge the book scope itself, which is the backend's. The
   whole selection is never drawn in its place.
 - A revision that leaves the trade no positions, as a termination from its
-  start does, is looked for nowhere: the page says the trade is saved at its
-  revision and holds no positions.
+  start does, is looked for nowhere and draws no booked rows: a grid already on
+  screen stays as it is, stale and labelled with the read it came from, and the
+  page says the trade is saved at its revision and holds no positions.
 
 - The booked rows come from the server's facts read, never from the ticket's
   form. Their Mark and Value cells say `Valuing…`, never blank or zero, and are
@@ -10509,9 +10510,10 @@ and gives the page back. Its values are read in the background.
 - The booked rows and their details belong to the read that follows the
   booking. Any other read of the Blotter, a Refresh, an Apply or a newer
   booking, succeeding or failing, closes details drawn from booked facts and
-  draws no booked rows, whether or not its own facts hold its trade. Only the
-  Retry of the same booking keeps them. Values a superseded read returns
-  replace nothing.
+  draws no booked rows, whether or not its own facts hold its trade. The Retry
+  of the same booking over a grid on screen keeps them; a Retry of a first read,
+  which has no grid to keep, closes them as any first read does. Values a
+  superseded read returns replace nothing.
 - The valued read carries a later cutoff. When it completes, the grid, its
   totals and the header label replace the booked rows together, and the details
   draw the valued position. A row is never patched into a grid labelled with

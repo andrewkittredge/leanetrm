@@ -1,4 +1,5 @@
 import {bookingSession,checkSwapped,headerCutoff,noPendingDetails} from './booking-release.mjs';
+import {ppaTicket} from './ppa-ticket.mjs';
 
 // Where a booking's trade is followed (D512): not past the Blotter left mid-valuation, nor into a pivot's rows, and through three pages
 // of booked facts at most, whatever books the view selects.
@@ -77,5 +78,26 @@ export async function run(a){
   "({details:document.querySelector('#position-details')?.textContent.slice(0,200),status:document.querySelector('#blotter-load-text').textContent})");
  await evaluate("window.__factsPage=0;document.querySelector('#blotter-retry').click()");await wait(idle,60000);
  await check('its Retry reads the Blotter whole, with no details drawn from booked facts',`${noPendingDetails}&&document.querySelector('#futures-page').dataset.pricingState==='complete'`);
+
+ // A termination from the trade's start leaves it no positions: the grid on screen stays as it is, with its label, while its values are
+ // read, no page of facts is read for the trade, and the page says it holds no positions.
+ const ended=await book('Synthetic follow booking M',{hold:false});await wait(idle,60000);
+ const reference=await evaluate(`window.ppaShared.find(h=>h.tradeId===${JSON.stringify(ended)}).tradeReference`);
+ const rowsShown="JSON.stringify([...document.querySelectorAll('#desk-positions .tabulator-row:not(.tabulator-group)')].filter(r=>r.getClientRects().length).map(r=>r.textContent))";
+ await set('#blotter-filters .table-search',reference);
+ await wait(`JSON.parse(${rowsShown}).length===1&&JSON.parse(${rowsShown})[0].includes(${JSON.stringify(reference)})&&`+idle);
+ await click('#desk-positions .tabulator-row:not(.tabulator-group)');await wait("!!document.querySelector('#ppa-manage')&&"+idle);await click('#ppa-manage');
+ if(await evaluate("document.querySelector('#ppa-inspection').hidden"))await ppaTicket(a).chooseFrame(a.fixture.baseFrameAt);
+ await click('#ppa-terminate-open');await set('#ppa-termination-at','2031-11-02T00:00');await set('#ppa-termination-reason','Synthetic termination from the start');
+ await click('#ppa-terminate-review');await click('#ppa-termination-confirm');
+ const before={rows:await evaluate(rowsShown),cutoff:await evaluate(headerCutoff)};
+ await evaluate("window.__submittedAt=window.__releaseRequests.length;window.__holdWorkspace=true;document.querySelector('#ppa-terminate').click()");
+ await wait(`${notBusy}&&${notice('It holds no positions.')}&&typeof window.__releaseWorkspace==='function'`,60000);
+ await check('a revision that leaves the trade no positions keeps the grid on screen and its label while its values are read, reading no page of facts for it',
+  `${since('trading/positions')}===1&&document.querySelector('#blotter-facts-preview').hidden&&!document.querySelector('#desk-positions').hidden&&${rowsShown}===${JSON.stringify(before.rows)}&&${headerCutoff}.exact===${JSON.stringify(before.cutoff.exact)}`,
+  `({positions:${since('trading/positions')},preview:!document.querySelector('#blotter-facts-preview').hidden,rows:${rowsShown},header:${headerCutoff},notice:document.querySelector('#notice').textContent})`);
+ await settle();await wait(idle,60000);
+ await check('its values, once read, hold no position of the trade',`!${valued(ended)}&&document.querySelector('#futures-page').dataset.pricingState==='complete'`);
+ await set('#blotter-filters .table-search','');
  await check('no uncaught browser errors',JSON.stringify(a.errors)+'.length===0');
 }
