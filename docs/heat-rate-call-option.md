@@ -84,7 +84,11 @@ the market definition, both curves and quotes, the clock, the hours block, both
 calendars and the payment rule), `trading.heat_rate_call_exercises` (one row per
 operating day, each bound to the curve member it is valued from) and
 `trading.heat_rate_call_trade_revisions` (book, parties and the signed capacity).
-Rows are immutable and closed to the runtime role.
+Migration `0468_heat_rate_call_instrument_reuse.sql` (D516) adds canonical
+economic equivalence (`economic_terms`, `economic_hash`) on
+`trading.heat_rate_call_instruments` and separate per-trade `binding_id` /
+`trade_facts` on `trading.heat_rate_call_trade_revisions` without altering
+historical immutable rows. Rows are immutable and closed to the runtime role.
 
 `security.book_heat_rate_call(catalog, body, prepared, valuation)` takes the
 closed `heat_rate_call_trade_v1` command and the expanded exercises. It requires
@@ -101,15 +105,20 @@ booking authority and:
   that day.
 
 A retried command returns its first outcome; the same command identity with
-different content refuses. The same terms, book and parties under a new command
-identity are the same fact and return the existing trade unchanged, so a second
-identical option is not created. A different quantity is a different trade.
+different content refuses. The same terms, book, parties and quantity under a
+new command identity are the same fact and return the existing trade unchanged
+(D238), so a second identical option is not created. A different quantity, book,
+counterparty or facility attribution is a new trade with its own `binding_id`;
+when its canonical strip terms and exercises match an already-retained
+`trading.heat_rate_call_instruments` row in the same catalog, it reuses that
+existing `instrument_id` instead of creating a duplicate instrument or duplicate
+exercise rows (D516).
 The database does not recompute the hours block: energy per day is the managed
 schedule's output and is retained as booked.
 
-`security.read_heat_rate_call_positions` returns the retained terms and
-exercises for trades visible under the selected knowledge context, to the
-runtime and the read-only risk worker.
+`security.read_heat_rate_call_positions` returns the retained terms, exercises,
+shared `instrument_id` and per-trade `binding_id` for trades visible under the
+selected knowledge context, to the runtime and the read-only risk worker.
 
 ## Managed operations
 
@@ -125,10 +134,13 @@ runtime and the read-only risk worker.
 Booking and marking refuse a historical view. A booked option is an ordinary
 position: it is in position facts, the single-position read, the risk trade
 directory, portfolio valuation and the blotter, under instrument type
-`heat_rate_call` and measure `heat_rate_call_present_value`. On the blotter each
-option is valued on its own; one without marks for every delivery month, or
-with an elapsed exercise day or a forward at or below zero, is listed with
-that reason and no value. A
+`heat_rate_call` and measure `heat_rate_call_present_value`. `HeatRateCallPortfolio`
+deduplicates loaded strips by `instrument_id`, validates them with
+`InstrumentIdentityMap.Retain`, and evaluates each shared unit strip once per
+affected scenario across trades and books in both portfolio risk and the blotter.
+On the blotter, a strip without marks for every delivery month, or
+with an elapsed exercise day or a forward at or below zero, is isolated and listed
+with that reason and no value without withholding other strips. A
 portfolio valuation or risk run that includes such an option refuses instead.
 
 ### Entry ticket

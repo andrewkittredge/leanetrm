@@ -410,7 +410,7 @@ and
 option anchor volatilities through the same `PricingInputs.Volatility` boundary
 from a certified bound surface revision. On the local branch
 `vol-surface-portfolio-vega`
-([D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+([D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 Increment 4 of
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)),
 `ConnectedScenario` folds sequential root-to-leaf additive

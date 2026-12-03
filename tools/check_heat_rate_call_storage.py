@@ -101,7 +101,7 @@ def run_checks(query,manifest):
     reject(book(body,prepared),'42501','viewer')
     assert counts()==before
     first=json.loads(runtime(book(body,prepared)))
-    assert first['changed'] is True and first['revision']==1 and first['instrumentId']==prepared['instrumentId'] and first['operationId']==body['operationId'],first
+    assert first['changed'] is True and first['revision']==1 and first['instrumentId']==prepared['instrumentId'] and first['operationId']==body['operationId'] and first.get('bindingId') and first['bindingId']!=first['instrumentId'],first
     booked=counts()
     assert json.loads(runtime(book(body,prepared)))==first and counts()==booked
     assert json.loads(runtime(f"SELECT security.heat_rate_call_booking_status('{catalog}','{body['operationId']}');"))==first
@@ -115,11 +115,20 @@ def run_checks(query,manifest):
     second=json.loads(runtime(book(again,other)))
     assert second=={**first,'operationId':again['operationId'],'changed':False},second
     assert query('SELECT count(*) FROM trading.heat_rate_call_trade_revisions;')=='1' and query('SELECT count(*) FROM trading.heat_rate_call_booking_requests;')=='2'
-    # A small exact term keeps its digits: 0.01 is not stored through an inexact quotient.
+    # Equivalent strip economics across opposite quantities, books and counterparties reuse one instrument_id with distinct binding_ids (D516).
+    opposite=deepcopy(body);opposite.update(operationId=str(uuid4()),reason='Short half capacity');opposite['terms'].update(quantity='-25',strike='3.00',heatRate='7.50')
+    short_same=json.loads(runtime(book(opposite,dict(prepared,instrumentId=str(uuid4())))))
+    assert short_same['changed'] is True and short_same['tradeId']!=first['tradeId'] and short_same['instrumentId']==first['instrumentId'] and short_same['bindingId']!=first['bindingId'],short_same
+    other_book_body=deepcopy(body);other_book_body.update(operationId=str(uuid4()),bookId='d1000000-0000-0000-0000-000000000002',counterpartyId='d5000000-0000-0000-0000-000000000002',reason='Second book same strip')
+    other_book=json.loads(runtime(book(other_book_body,dict(prepared,instrumentId=str(uuid4())))))
+    assert other_book['changed'] is True and other_book['tradeId'] not in (first['tradeId'],short_same['tradeId']) and other_book['instrumentId']==first['instrumentId'] and other_book['bindingId'] not in (first['bindingId'],short_same['bindingId']),other_book
+    assert query("SELECT (SELECT count(*) FROM trading.heat_rate_call_instruments)||'/'||(SELECT count(*) FROM trading.heat_rate_call_exercises)||'/'||(SELECT count(*) FROM trading.heat_rate_call_trade_revisions);")=='1/3/3'
+    # A small exact term keeps its digits: 0.01 is not stored through an inexact quotient and creates a distinct instrument.
     sold=deepcopy(body);sold.update(operationId=str(uuid4()));sold['terms'].update(quantity='-50',strike='0.01')
     third=json.loads(runtime(book(sold,other)))
-    assert third['changed'] is True and third['tradeId']!=first['tradeId'] and third['instrumentId']==other['instrumentId'],third
-    print('PASS heat-rate call storage: the same fact under a new request is a no-op and a different quantity is a second trade',flush=True)
+    assert third['changed'] is True and third['tradeId']!=first['tradeId'] and third['instrumentId']==other['instrumentId'] and third['instrumentId']!=first['instrumentId'] and third.get('bindingId') and third['bindingId']!=third['instrumentId'],third
+    assert query("SELECT (SELECT count(*) FROM trading.heat_rate_call_instruments)||'/'||(SELECT count(*) FROM trading.heat_rate_call_exercises)||'/'||(SELECT count(*) FROM trading.heat_rate_call_trade_revisions);")=='2/6/4'
+    print('PASS heat-rate call storage: same-fact retries are no-ops, equivalent strips across books/quantities reuse one instrument with distinct bindings and distinct economics create a new instrument',flush=True)
 
     for statement in ("UPDATE trading.heat_rate_call_exercises SET energy_per_unit=1","DELETE FROM trading.heat_rate_call_trade_revisions",
                       "UPDATE trading.heat_rate_call_instruments SET strike=0"):
@@ -128,14 +137,20 @@ def run_checks(query,manifest):
         else:raise AssertionError('A retained heat-rate call fact was rewritten: '+statement)
     context=runtime(f"SELECT security.resolve_operation_context('{catalog}','2020-12-15',NULL);")
     selected=f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','2020-12-15T23:59:59.999999Z');"
-    read=lambda trades='NULL',actor='trader':json.loads(runtime(selected+f"SELECT security.read_heat_rate_call_positions('{catalog}',ARRAY[]::uuid[],ARRAY[]::uuid[],{trades});",actor))
+    read=lambda trades='NULL',actor='trader',books='ARRAY[]::uuid[]':json.loads(runtime(selected+f"SELECT security.read_heat_rate_call_positions('{catalog}',{books},ARRAY[]::uuid[],{trades});",actor))
     held=read()
-    assert sorted(row['head']['trade_id'] for row in held)==sorted([first['tradeId'],third['tradeId']]),held
+    assert sorted(row['head']['trade_id'] for row in held)==sorted([first['tradeId'],short_same['tradeId'],other_book['tradeId'],third['tradeId']]),held
+    by_trade={row['head']['trade_id']:row['head'] for row in held}
+    shared_heads=[by_trade[r['tradeId']] for r in (first,short_same,other_book)]
+    assert len({h['instrument_id'] for h in shared_heads})==1 and len({h['instrument_reference'] for h in shared_heads})==1,shared_heads
+    assert len({h['binding_id'] for h in shared_heads})==3 and [h['binding_id'] for h in shared_heads]==[first['bindingId'],short_same['bindingId'],other_book['bindingId']],shared_heads
+    book_b_only=read(books="ARRAY['d1000000-0000-0000-0000-000000000002']::uuid[]")
+    assert [row['head']['trade_id'] for row in book_b_only]==[other_book['tradeId']],book_b_only
     one=read(f"ARRAY['{first['tradeId']}']::uuid[]")
     assert len(one)==1
     head,retained,rows=one[0]['head'],one[0]['terms'],one[0]['exercises']
-    assert(head['quantity'],head['book_id'],head['reason'],head['instrument_id'],head['legal_entity'],head['counterparty'])==\
-        ('50',body['bookId'],'Synthetic toll option',prepared['instrumentId'],'Synthetic entity 1','Synthetic party 1'),head
+    assert(head['quantity'],head['book_id'],head['reason'],head['instrument_id'],head['binding_id'],head['legal_entity'],head['counterparty'])==\
+        ('50',body['bookId'],'Synthetic toll option',prepared['instrumentId'],first['bindingId'],'Synthetic entity 1','Synthetic party 1'),head
     assert(retained['heat_rate'],retained['strike'],retained['power_curve_code'],retained['fuel_curve_code'],retained['power_quote_code'],retained['fuel_quote_code'],
         retained['currency_code'],retained['delivery_from'],retained['delivery_to'],retained['exercise_local_cutoff'],retained['exercise_lead_business_days'],
         retained['hours_membership'],retained['payment_rule']['days'],retained['projection_curves'])==\

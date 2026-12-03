@@ -13,7 +13,7 @@ valuation (`vol_surface_bound_v1` / `surface-bound-v1`) through certified
 per-product surface bindings, matching `option_implied_volatility_held_v1`
 bit-for-bit on base PV and sticky-strike shocks without recalibrating option
 trees. On the local branch `vol-surface-portfolio-vega`
-([D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+([D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 Increment 4, not yet merged or deployed), surface definitions also support dated
 `relative` default shocks `(0, 0.5)`, D408 option analytics compute both `vega`
 and `relativeVega` from one parallel surface axis, and `vol_surface_bound_v1`
@@ -31,7 +31,7 @@ and [P&L explain](trading-pnl.md#current-explain-and-volatility-policy).
 Status: Increments 1 and 2 are merged on `master` (not yet deployed); Increment 4
 is implemented locally on branch `vol-surface-portfolio-vega`, verified as
 recorded in
-[D516 verification](verification.md#parallel-volatility-surface-shocks-and-relative-defaults-d516-local),
+[D517 verification](verification.md#parallel-volatility-surface-shocks-and-relative-defaults-d517-local),
 [D514 verification](verification.md#certified-product-surface-bindings-and-opt-in-surface-backed-option-valuation-d514),
 [D513 verification](verification.md#volatility-surface-definitions-and-dated-absolute-default-shocks-d513)
 and [D304 verification](verification.md#volatility-surfaces-d304). This is not a
@@ -47,7 +47,7 @@ default-shock consumption;
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)) adds
 certified per-product surface bindings, opt-in `vol_surface_bound_v1` option
 valuation and immutable worker-fenced surface pinning on retained risk jobs;
-[D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+[D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
 (local branch `vol-surface-portfolio-vega`, Increment 4 of D512) adds `relative`
 default shocks, dual `vega`/`relativeVega` analytics, parallel portfolio surface
 shocks/stress and volatility-layered `PriceSteps` refresh.
@@ -62,14 +62,14 @@ under `option_implied_volatility_held_v1`, as described in
 series' anchor volatility or intrinsic-fallback status from the product's bound
 fitted surface revision instead.
 
-## Surface definitions, dated default shocks and product bindings (D513 / D514 / D516)
+## Surface definitions, dated default shocks and product bindings (D513 / D514 / D517)
 
 **Surface definitions** live under **Reference Data → Curves → Surface definitions**
 (`market_data.vol_surface_definitions`, `vol_surface_definition_versions`,
 `vol_surface_shock_defaults`, migration `0465_vol_surface_definitions.sql`;
 `market_data.vol_surface_bindings`, `vol_surface_binding_commands`, migration
 `0466_vol_surface_bindings.sql`; relative default shocks and portfolio surface
-shock admission, migration `0468_vol_surface_shocks.sql`). They govern the model,
+shock admission, migration `0470_vol_surface_shocks.sql`). They govern the model,
 solver policy, default volatility shock (`absolute` `(0, 1)` or `relative`
 `(0, 0.5)`, exact half-divisible) and certified per-product valuation surface
 binding independently of trade visibility:
@@ -690,14 +690,14 @@ volatility stress layers, `relative` `(0, 0.5)` default shocks, D408 dual
 `vega`/`relativeVega` analytics without doubling tree solves, and
 volatility-layered `PriceSteps` refresh) is **implemented locally on branch
 `vol-surface-portfolio-vega`** under
-[D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+[D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
 (not yet merged or deployed). Default Risk, close automation and lifecycle
 projections continue to use `option_implied_volatility_held_v1`; scheduled
 close-triggered fitting, Increment 3 and Increments 5–8 remain planned work:
 
 - **Broader volatility risk (Increments 3 and 5, planned).** Parallel surface
   shocks (`vega` and `relativeVega`) and explicit additive/multiplicative
-  volatility stress layers are implemented locally under D516 for opt-in
+  volatility stress layers are implemented locally under D517 for opt-in
   `vol_surface_bound_v1`. Ordinary price shocks hold anchor volatilities.
   Sticky-moneyness dynamics, model-parameter and per-slice vegas,
   volatility-history VaR and separate volatility/skew P&L attribution remain

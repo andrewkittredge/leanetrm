@@ -285,6 +285,50 @@ persisted forward discriminator, standalone forward ticket, physical forward
 settlement workflow or automatic reclassification of existing financial swaps.
 Saved instruments keep their economic identity versions.
 
+## Economic equivalence and unit reuse (D516)
+
+Unit-level valuation and external quantity scaling (D11, D20–D21, D145–D147)
+are a mandatory architectural pillar alongside D417's `Instrument`/`Side`
+composition boundary. Trade quantity, book, legal entity, counterparty, trader,
+memo, operation ID and lifecycle state never enter reusable instrument or Side
+identity.
+
+Every product family declares and enforces one of four explicit reuse classes:
+
+| Reuse class | Capability | Storage & lookup contract | Products |
+| --- | --- | --- | --- |
+| **Shared unit instrument (deterministic ID)** | `SupportsQuantityScaling = true` | Deterministic SHA-256-prefix UUID (`ContractIdentity` / SQL `security.*_id`) verified against the full exact reference key | `FuturesContract`, `FuturesOptionInstrument`, `CashPayment` (unpaid/pending) |
+| **Shared unit instrument (canonical key / digest)** | `SupportsQuantityScaling = true` | Atomic SQL lookup by economic candidate key or `sha256` digest + exact canonical equality under booking lock; separate per-trade `binding_id` | Financial swaps (single-period, scheduled, factor), PPAs, heat-rate call options (D516), REC forwards (D516) |
+| **Shared economic Sides + trade-owned physical binding** | `SupportsQuantityScaling = true` (per binding) | Immutable economic `trading.sides` deduplicated by `economic_digest`; each booked physical trade binding owns its `instrument_id` and physical delivery/nomination schedule | Physical gas compositions, physical crude, physical LNG |
+| **Whole-position / fixed-unit contract** | `SupportsFixedUnitBinding` or `SupportsWholePosition` (`SupportsQuantityScaling = false`) | Exact single-holding identity; duplicate ownership or quantity scaling is explicitly refused | Operating rights (thermal/battery/solar), commercial gas storage, direct transport financial rights |
+
+### Mandatory unit-reuse acceptance gates (D516)
+
+Every new or modified product in a **Shared unit instrument** class must satisfy
+all five gates before merge:
+
+1. **Marked economic identity:** Declare `[EconomicDefinition("<version>")]` and
+   mark every economic parameter with `[IdentityField]`. Trade quantity, book,
+   parties, memo, request ID and lifecycle state must stay outside economic
+   identity.
+2. **Atomic booking deduplication:** Booking the same economic terms in a second
+   trade or book reuses the existing `instrument_id` (and shared `side_id`s)
+   atomically under the transaction lock after verifying full exact equality—never
+   relying on hash equality alone and never conflating trade request idempotency
+   (D238) with instrument identity.
+3. **Separate binding identity:** `TradeInstrument` carries a per-trade
+   `binding_id` distinct from `instrument_id`, so multiple trades holding the
+   same instrument never collide in blotter, schedule or risk projections.
+4. **Materialization validation:** Portfolio loaders validate hydrated
+   instruments through `InstrumentIdentityMap.Retain` so distinct persisted
+   `instrument_id`s cannot silently reinterpret identical terms or mask
+   conflicting economics under one ID.
+5. **Cross-book TDD proof:** Automated checks book identical economic terms into
+   two books with distinct signed quantities and assert: same `instrument_id`,
+   distinct `trade_id`/`binding_id`, `UnitValuations == 1` per affected scenario,
+   exact scaled position/book PVs and sensitivities, and unchanged book-level
+   authorization and temporal cutoff isolation.
+
 ## Reuse and work accounting
 
 Unique instrument/coverage/lifecycle scopes are valued once per affected scenario,
@@ -292,11 +336,16 @@ then external quantities are applied to trade or book results. Identical units
 across books reuse calculations when their resolved policies and inputs agree.
 Instrument identity alone does not establish calculation equivalence.
 
-Ordinary sided instruments also share an operation/scenario-local side-context
-cache. Its key includes the exact declared dependency set and resolved
-discount-provider object. Shared Side objects evaluate once in that context.
+Ordinary sided instruments also share an operation/scenario-local side cache
+owned by the single scenario's `ValuationPortfolio.PV` run. Beyond identical
+whole-instrument contexts, distinct instruments that reference the same
+immutable `Side` (for example, two financial swaps with different fixed strikes
+sharing one `FloatingSide`) reuse that `Side`'s `SideValuation` within the same
+scenario when the Side has no trade-specific binding/operating/retained-program
+state, shares the exact resolved discount provider, calculation clock and
+snapshot, and passes the calling instrument's complete declaration fence.
 Different providers, dependency fences, binding states, operating inputs or
-scenarios create different contexts. Retained-program execution additionally
+scenarios never share a Side result. Retained-program execution additionally
 scopes admitted source values and connected physical-day geometry; these inputs
 cannot share Side values with another held lifecycle state.
 The cache grants no market access and cannot cross runs or historical cutoffs.
@@ -305,9 +354,9 @@ these side calculations alongside interval-side work.
 
 The trade projection uses dense scope indices and existing exact book aggregation.
 It avoids recomputing economic identity for repeated references to the same
-immutable Instrument instance. Full definition checks apply when different
-objects claim the same ID. Calculation reuse does not merge trades, accounts or
-events; accounting/clearing netting remains a separate operation.
+immutable Instrument or Side instance. Full definition checks apply when
+different objects claim the same ID. Calculation reuse does not merge trades,
+accounts or events; accounting/clearing netting remains a separate operation.
 
 ## Verification
 

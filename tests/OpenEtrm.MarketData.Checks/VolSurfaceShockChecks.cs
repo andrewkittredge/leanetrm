@@ -8,7 +8,7 @@ using OpenEtrm.MarketData.Trading;
 using OpenEtrm.Shared.Numerics;
 using Market = FuturesOptionChecks.OptionMarket;
 
-// Increment 4 (D512 / D516): parallel absolute & relative volatility surface shocks,
+// Increment 4 (D512 / D517): parallel absolute & relative volatility surface shocks,
 // non-commuting layered exact shifts, PriceSteps refresh under volatility layers,
 // portfolio vega & relativeVega in RiskEngine.CalculateExact, D408 single-axis
 // dual-measure option analytics without doubling tree prices, and backward-compatible JSON.
@@ -27,7 +27,7 @@ internal static class VolSurfaceShockChecks
         Check("RiskEngine.CalculateExact evaluates parallel absolute (vega) and relative (relativeVega) with unit reuse", PortfolioVegaAndRelativeVega);
         Check("European Black-76 book matches direct parallel absolute and relative vega", EuropeanPortfolioVegaAndRelativeVega);
         Check("D408 option analytics produce vega and relativeVega from one parallel axis under absolute and relative defaults without doubling trees", D408SingleAxisDualMeasures);
-        Check("pre-0468 stored surface JSON without volatilityBumpBasis or relativeVega deserializes cleanly", BackwardCompatibleSurfaceJson);
+        Check("pre-0470 stored surface JSON without volatilityBumpBasis or relativeVega deserializes cleanly", BackwardCompatibleSurfaceJson);
         Console.WriteLine("Vol surface shock checks passed.");
     }
 

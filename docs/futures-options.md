@@ -183,7 +183,7 @@ bit-for-bit identical to `option_implied_volatility_held_v1`;
 `FuturesOptionInstrument` stays unaware of surfaces and reads volatility only
 through `PricingInputs.Volatility`. On the local branch
 `vol-surface-portfolio-vega`
-([D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)),
+([D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)),
 `vol_surface_bound_v1` also admits parallel `absolute` (`vega`) and `relative`
 (`relativeVega`) volatility surface shocks and additive/multiplicative volatility
 stress layers (refused under `option_implied_volatility_held_v1` with
@@ -201,7 +201,7 @@ changes. The strike crossings lie one price step apart: the futures
 price times exp(2 · volatility · √(years ÷ steps)) − 1, which is 63 to 165 trading
 ticks for the example's at-the-money calls. A solved option declares its tree's
 step on its underlying futures dependency, at its base futures price and active
-scenario volatility (under D516 on the local branch, applying volatility stress
+scenario volatility (under D517 on the local branch, applying volatility stress
 layers refreshes `DeclaredPriceSteps` before any downstream curve bump check).
 An option valued at intrinsic has no lattice and declares none. A
 second difference of the value is meaningful only across whole steps. The
@@ -557,7 +557,7 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
   Increment 2) are **merged on `master`**. On the local branch
   `vol-surface-portfolio-vega`
-  ([D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+  ([D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
   Increment 4, not yet merged or deployed), `relative` default shocks `(0, 0.5)`,
   single-axis dual `vega` and `relativeVega` analytics, parallel portfolio
   surface shocks (`vega` and `relativeVega`), additive/multiplicative volatility
@@ -570,7 +570,7 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   payoff are analysed and drawn (D409); strategies across expiries, futures
   legs, saved strategies and booking a strategy in one action remain. The shared valuation layer
   supports held calibrated-series IV, opt-in bound surface anchor IV (D514),
-  parallel additive/multiplicative surface shocks (D516, local) and
+  parallel additive/multiplicative surface shocks (D517, local) and
   weighted-node shocks with explicit annualized-volatility units. See
   [valuation layers](valuation-context-layers.md).
 - **Tick-sized risk bumps.** Parametric VaR and the PCA hybrid bump futures by

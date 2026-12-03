@@ -1,5 +1,23 @@
 # Delivery plan and acceptance criteria
 
+D516, implemented on local branch `d516/unit-instrument-reuse` (pending
+approval and merge), elevates economic equivalence, unit-instrument reuse and
+cross-instrument immutable `Side` sharing to enforced acceptance gates
+alongside D417. Implemented on the branch: front-door documentation of the four
+founding pillars (`README.md`, `docs/architecture.md`,
+`docs/instrument-contracts.md`, `AGENTS.md`); scenario-local cross-instrument
+`Side` reuse (including full `DiscountInputs` declaration-fence verification)
+and deduplicated swap hydration, batched settlement state and shared
+currency-default discounting; additive booking deduplication, D375-safe
+definition-period instrument effective times, and separate per-trade
+`binding_id`s for heat-rate call options (`0468`) and REC forwards (`0469`,
+including Blotter retained-Side detail drawer compatibility); shared unit
+scoping for unpaid `CashPaymentInstrument` bindings; reflection/cross-book
+conformance checks (`--unit-reuse`, `check_unit_reuse_upgrade.py`); and Release
+synthetic benchmarks (`docs/risk-benchmark.md`). Local branch verification is
+recorded in [verification](verification.md#economic-equivalence-unit-instrument-reuse-and-side-sharing-d516-local);
+merge and hosted deployment remain separate steps.
+
 D508, pending merge, lets a running amendment keep a cut swing period as one
 budget of the right's own limits shared by the bindings, chosen explicitly
 instead of statements. Elections on any binding draw on it,
@@ -139,7 +157,7 @@ are **merged on `master`**. Parallel `absolute`/`relative` portfolio volatility
 surface shocks, `relative` defaults, dual `vega`/`relativeVega` analytics and
 volatility-layered `PriceSteps` refresh are implemented locally on branch
 `vol-surface-portfolio-vega`
-([D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+([D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 not yet merged or deployed). Scheduled close-triggered fitting, smooth-model
 sticky-moneyness resampling, model-parameter/per-slice vegas and full
 skew/volatility/rate/correlation P&L explain remain planned work in
@@ -3220,7 +3238,7 @@ curves that have none. Remaining, each its own increment with its own checks:
 
 2. **Volatility surfaces as priced market objects and volatility defaults
    (D512; Increments 1 and 2 merged on `master` under D513 and D514;
-   Increment 4 local on branch `vol-surface-portfolio-vega` under D516).**
+   Increment 4 local on branch `vol-surface-portfolio-vega` under D517).**
    Approved in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
    ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
    [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md);
@@ -3249,8 +3267,8 @@ curves that have none. Remaining, each its own increment with its own checks:
      worker replay (`risk.read_job_vol_surfaces`), and **Product bindings** on
      **Surface definitions**.
    - **Increment 4 (implemented locally on branch `vol-surface-portfolio-vega`,
-     [D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-     migration `0468_vol_surface_shocks.sql`; not yet merged or deployed):**
+     [D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+     migration `0470_vol_surface_shocks.sql`; not yet merged or deployed):**
      parallel `absolute` (`vega`, `CCY / vol pt`) and `relative`
      (`relativeVega`, `CCY / 1% vol`,
      `relative_annualized_volatility_parent_multiplicative_v1`) volatility
@@ -3632,16 +3650,16 @@ An accepted record retains the document digest, the extractor's identity and
 version, and the reviewer. Provider types stay out of domain contracts.
 
 Access and place. The read is a page of P46's **Settlements** sidebar group.
-Proposed: it is the list of that group's **Cash** page, to which P46 Phase D
-later adds its recording actions, while **Accounts** stays the view of one
-counterparty. Records are shown in the shared filterable tables with paging;
+It is the list of that group's **Cash** page (D507; the owner deferred this
+choice to the maintainer on 2026-12-03). P46 Phase D later adds its recording
+actions to that page, and **Accounts** stays the view of one counterparty. Records are shown in the shared filterable tables with paging;
 selecting a row opens its lineage, applications, evidence and owning operation.
 The read needs P46's `ReadSettlementStatements` with the reader permissions its
 roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
 `ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. P46 Phase A
 (D515, merged) adds that permission and the `settlement_officer`
 role, and its screens add the Settlements group with its Statements page. S1 adds
-its read to that group. Authority is workspace-wide.
+its read to that group as the Cash page. Authority is workspace-wide.
 
 Rejected. A unified cash ledger that products write to: a second copy can
 disagree with the first, and immutable records would need conversion. A derived

@@ -12,7 +12,7 @@ Increment 4 (parallel `absolute`/`relative` portfolio surface shocks, `relative`
 default shocks, single-axis dual `vega`/`relativeVega` analytics and
 volatility-layered `PriceSteps` refresh) is **implemented locally on branch
 `vol-surface-portfolio-vega`** under
-[D516](../../decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+[D517](../../decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
 (not yet merged or deployed). Default shipped valuation remains
 `option_implied_volatility_held_v1`; scheduled close-triggered fitting,
 Increment 3 and Increments 5–8 remain planned work. See

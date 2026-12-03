@@ -51,12 +51,12 @@ def run_checks(client, query, manifest):
     client.call('profile', {'profile': 'trader'})
     assert int(query('SELECT count(*) FROM trading.trades;')) == before
     saved = client.call('heat-rate-calls/book', command, timeout=60)
-    assert saved['changed'] and saved['revision'] == 1, saved
+    assert saved['changed'] and saved['revision'] == 1 and saved.get('bindingId') and saved['bindingId'] != saved['instrumentId'], saved
     assert client.call('heat-rate-calls/book', command, timeout=60) == saved
     assert client.call('heat-rate-calls/status', dict(operationId=command['operationId'])) == saved
     duplicate = deepcopy(command); duplicate['operationId'] = str(uuid4())
     repeated = client.call('heat-rate-calls/book', duplicate, timeout=60)
-    assert not repeated['changed'] and repeated['tradeId'] == saved['tradeId'], repeated
+    assert not repeated['changed'] and repeated['tradeId'] == saved['tradeId'] and repeated['bindingId'] == saved['bindingId'], repeated
     changed = deepcopy(command); changed['terms']['strike'] = '4'
     client.call('heat-rate-calls/book', changed, expected=409, timeout=60)
     assert int(query('SELECT count(*) FROM trading.trades;')) == before + 1
@@ -103,15 +103,44 @@ def run_checks(client, query, manifest):
     assert Fraction(revalued['presentValue']) > Fraction(valued['presentValue']), (valued['presentValue'], revalued['presentValue'])
     sold = deepcopy(command); sold['operationId'] = str(uuid4()); sold['terms']['quantity'] = '-50'
     written = client.call('heat-rate-calls/book', sold, timeout=60)
-    assert written['changed'] and written['tradeId'] != saved['tradeId']
+    assert written['changed'] and written['tradeId'] != saved['tradeId'] and written['instrumentId'] == saved['instrumentId'] and written['bindingId'] != saved['bindingId'], (saved, written)
+    book_b = 'd1000000-0000-0000-0000-000000000002'
+    cross_book_cmd = deepcopy(command); cross_book_cmd.update(operationId=str(uuid4()), bookId=book_b); cross_book_cmd['terms']['quantity'] = '25'
+    cross_book = client.call('heat-rate-calls/book', cross_book_cmd, timeout=60)
+    assert cross_book['changed'] and cross_book['instrumentId'] == saved['instrumentId'] and cross_book['bindingId'] not in (saved['bindingId'], written['bindingId']), cross_book
     short = client.call('heat-rate-calls/get', dict(context=context, tradeId=written['tradeId']), timeout=60)['position']
     assert short['direction'] == 'sell' and Fraction(short['presentValue']) == -Fraction(revalued['presentValue']), short
     workspace = dict(snapshotId=frame, convention='trading_workspace_v1', knowledgeMode='current')
-    facts = client.call('trading/positions', dict(context=workspace, bookIds=[command['bookId']], portfolioIds=[], offset=0, limit=64), timeout=60)['positions']
-    listed = {p['tradeId']: (p['instrumentType'], p['bookedQuantity']) for p in facts}
-    assert listed[saved['tradeId']] == ('heat_rate_call', '50') and listed[written['tradeId']] == ('heat_rate_call', '-50'), listed
-    holding = client.call('trading/position', dict(context=workspace, tradeId=saved['tradeId'], bindingId=saved['instrumentId'], revision=1,
+    facts = client.call('trading/positions', dict(context=workspace, bookIds=[command['bookId'], book_b], portfolioIds=[], offset=0, limit=64), timeout=60)['positions']
+    listed = {p['tradeId']: (p['instrumentType'], p['bookedQuantity'], p['bindingId']) for p in facts}
+    assert listed[saved['tradeId']] == ('heat_rate_call', '50', saved['bindingId']), listed
+    assert listed[written['tradeId']] == ('heat_rate_call', '-50', written['bindingId']), listed
+    assert listed[cross_book['tradeId']] == ('heat_rate_call', '25', cross_book['bindingId']), listed
+    holding = client.call('trading/position', dict(context=workspace, tradeId=saved['tradeId'], bindingId=saved['bindingId'], revision=1,
         instrumentType='heat_rate_call'), timeout=60)['holding']
     assert holding['presentValue'] == revalued['presentValue'] and holding['fixedPrice'] == '3' and holding['unavailableReason'] is None, holding
-    print('PASS heat-rate call HTTP: marks need marking authority, a marked option is valued, a higher power volatility is worth more, a written option mirrors it and both are ordinary positions', flush=True)
-    return dict(bought=saved['tradeId'], written=written['tradeId'])
+    assert holding['instrumentId'] == saved['instrumentId'] and holding['bindingId'] == saved['bindingId'], holding
+    blotter_all = client.call('trading/blotter', dict(context=workspace, view=dict(mode='trades', bookIds=[command['bookId'], book_b], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None)), timeout=60)['holdings']
+    hrc_blotter = {h['tradeId']: h for h in blotter_all if h['instrumentType'] == 'heat_rate_call'}
+    assert Fraction(hrc_blotter[saved['tradeId']]['presentValue']) == Fraction(revalued['presentValue']), hrc_blotter
+    assert Fraction(hrc_blotter[written['tradeId']]['presentValue']) == -Fraction(revalued['presentValue']), hrc_blotter
+    assert Fraction(hrc_blotter[cross_book['tradeId']]['presentValue']) * 2 == Fraction(revalued['presentValue']), hrc_blotter
+    # Cross-book portfolio risk over all three trades evaluates the shared unit strip once per scenario (D516).
+    client.call('profile', {'profile': 'risk'})
+    risk_scope = dict(context=workspace, bookIds=[command['bookId'], book_b], portfolioIds=[],
+        tradeIds=[saved['tradeId'], written['tradeId'], cross_book['tradeId']])
+    risk_catalog = client.call('portfolio/risk/catalog', risk_scope, timeout=60)
+    assert len(risk_catalog['factors']) >= 1, risk_catalog
+    risk_request = dict(**risk_scope, detail='holdings', convention=risk_catalog['convention'],
+        numericalPolicy=risk_catalog['numericalPolicy'], pricingPolicy=risk_catalog['pricingPolicy'], stress=[],
+        bumps=[dict(factor=risk_catalog['factors'][0]['factor'], size='0.1', convention=risk_catalog['bumpConvention'])])
+    risk_request['context'] = dict(workspace, knowledgeMode='retained', contextId=risk_catalog['context']['contextId'])
+    report = client.call('portfolio/risk', risk_request, timeout=60)
+    assert report['heldInstruments'] == 1, report['heldInstruments']
+    assert report['work']['unitPricerCalls'] == 3 and report['work']['repeatedInstrumentReferences'] == 2, report['work']
+    totals_by_book = {t['bookId']: t['values'] for t in report['factors'][0]['totals']}
+    assert Fraction(totals_by_book[command['bookId']]['base']) == 0 and Fraction(totals_by_book[command['bookId']]['delta']) == 0, totals_by_book
+    assert Fraction(totals_by_book[book_b]['base']) * 2 == Fraction(revalued['presentValue']), (totals_by_book[book_b], revalued['presentValue'])
+    client.call('profile', {'profile': 'trader'})
+    print('PASS heat-rate call HTTP: marks need marking authority, a marked option is valued, a higher power volatility is worth more, a written option mirrors it, and repeated strips across books share one unit valuation in risk', flush=True)
+    return dict(bought=saved['tradeId'], written=written['tradeId'], crossBook=cross_book['tradeId'])

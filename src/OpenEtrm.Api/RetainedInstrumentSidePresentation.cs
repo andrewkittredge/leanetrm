@@ -16,7 +16,7 @@ internal static class RetainedInstrumentSidePresentation
         return selected.Length==1?selected[0]:throw Invalid();
     }
     internal static InstrumentSideGroup Compose(Guid instrument,ReferenceKey quantity,ReferenceKey currency,
-        ImmutableArray<RetainedSideProgram> programs,ImmutableArray<Membership> memberships,ImmutableArray<InstrumentSideLabels> labels,string label)
+        ImmutableArray<RetainedSideProgram> programs,ImmutableArray<Membership> memberships,ImmutableArray<InstrumentSideLabels> labels,string label,Guid? bindingId=null)
     {
         if(instrument==Guid.Empty||programs.IsDefaultOrEmpty||!programs.Select(program=>program.Slot).SequenceEqual(Enumerable.Range(0,programs.Length))||
             programs.Any(program=>program.SideId==Guid.Empty||program.ScheduleId==Guid.Empty||program.Program is null||program.Identity!=program.Program.Identity)||
@@ -32,7 +32,7 @@ internal static class RetainedInstrumentSidePresentation
             if(saved.Ratio is {} ratio)values.Add(new("Quantity ratio",ratio.Numerator.ToString(System.Globalization.CultureInfo.InvariantCulture)+" / "+ratio.Denominator.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             return member with{OverviewSections=member.OverviewSections.Add(new("Native membership",values.ToImmutable()))};
         }).ToImmutableArray();
-        return InstrumentSidePresentation.Define(instrument,definitions,instrument,label,annotated);
+        return InstrumentSidePresentation.Define(instrument,definitions,bindingId??instrument,label,annotated);
     }
 
     internal static InstrumentSideGroup Gas(GasPosition position,ImmutableArray<RetainedSideProgram> programs,ImmutableArray<JsonElement> components)
@@ -177,7 +177,7 @@ internal static class RetainedInstrumentSidePresentation
             labels.Add(Label(program.Slot,program.Slot==0?"Certificate delivery":"Consideration",program.Slot==0?"Contractual certificate delivery":"Contractual cash consideration",
                 Sign(selected[0].Text("coefficient")),program.Slot==0,position.Quantity,position.Currency));
         }
-        return Compose(position.Binding,position.Quantity,position.Currency,programs,[..programs.Select(program=>new Membership(program.Slot,ExactDecimal.Parse(members.Single(member=>member.GetProperty("slot").GetInt32()==program.Slot).Text("coefficient"))))],labels.ToImmutable(),"Retained REC forward composition");
+        return Compose(position.InstrumentId,position.Quantity,position.Currency,programs,[..programs.Select(program=>new Membership(program.Slot,ExactDecimal.Parse(members.Single(member=>member.GetProperty("slot").GetInt32()==program.Slot).Text("coefficient"))))],labels.ToImmutable(),"Retained REC forward composition",bindingId:position.Binding);
     }
 
     static InstrumentSideLabels Label(int slot,string label,string role,int direction,bool physical,ReferenceKey quantity,ReferenceKey currency)=>new(slot,label,role,

@@ -10185,8 +10185,8 @@ time, and a migration would invent all three.
 ## D507 — Settlements shows determined obligations and recorded cash from their native ledgers (requirements agreed; design proposed)
 
 Owner-directed requirements, 2026-12-02. Nothing here is implemented: no table,
-operation, page, permission or role exists for this decision. The proposed
-implementation is P47, and the [plan](plan.md#settlements-view-d507) holds its
+operation or page exists for this decision. The Settlements group, permission
+and role it will use exist through D515. The proposed implementation is P47, and the [plan](plan.md#settlements-view-d507) holds its
 contract, source inventory, delivery sequence and acceptance cases. One
 selection at the end remains the owner's.
 
@@ -10281,6 +10281,10 @@ Selected by the owner, 2026-12-02:
 - First sources of the cross-product read. Futures variation margin,
   listed-option premium and commissions from the shared recorded-cash layer,
   and financial swaps with same-trade and cross-trade net cash.
+- Place of the read. The owner deferred this choice to the maintainer on
+  2026-12-03. The cross-product read is the list of the Settlements group's
+  Cash page. P46 Phase D later adds its recording actions to that page, and
+  Accounts stays the view of one counterparty.
 
 Authority is workspace-wide today ([security](security.md)). Giving Settlements
 readers selected books only would be a separate authorization decision.
@@ -10503,7 +10507,7 @@ are **merged on `master`** (PR #441, with PR #448 integrated). Increment 4
 default shocks, dual `vega`/`relativeVega` analytics and volatility-layered
 `PriceSteps` refresh) is **implemented locally on branch
 `vol-surface-portfolio-vega`** under
-[D516](#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+[D517](#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
 (not yet merged or deployed). `option_implied_volatility_held_v1`
 (`base`) remains the default shipped pricing policy; scheduled close-triggered
 fitting, Increment 3 and Increments 5–8 remain planned work.
@@ -10562,7 +10566,7 @@ product at one close, in the same sense as a price curve:
   `inputsRevised` staleness refusal — merged on `master`, D514) → Increment 4
   (parallel absolute and relative surface shocks, portfolio vega/relative vega,
   D408 relative default and `PriceSteps` refresh — local on branch
-  `vol-surface-portfolio-vega`, D516) → scheduled close-triggered fitting (reusing the D493
+  `vol-surface-portfolio-vega`, D517) → scheduled close-triggered fitting (reusing the D493
   close-sweep pattern before books adopt surface-backed valuation by default) →
   Increment 3 (sticky moneyness) → Increment 5 (model-parameter and per-slice
   vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC coordinates
@@ -10593,7 +10597,7 @@ Implements Increment 1 of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
 `0465_vol_surface_definitions.sql`. Extended to support `relative` default
 shocks in
-[D516](#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps).
+[D517](#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps).
 
 Decided and implemented:
 
@@ -10830,25 +10834,67 @@ Rejected:
   terms. Restating earlier terms after a different revision must make them govern
   again, not return the superseded row.
 
-## D516 — Parallel volatility surface shocks, relative defaults, dual vega analytics and volatility-layered price steps
+## D516 — Economic equivalence, unit-instrument reuse and cross-instrument Side sharing
+
+Decided by the owner, 2026-12-02. Elevate unit-level instrument reuse and
+external quantity scaling (D11, D20–D21, D145–D147) to an enforced baseline
+contract alongside the bitemporal ledger, the connected dependency graph,
+immutable scenario layers / ephemeral runtime contexts and D417's `Instrument`/`Side`
+composition boundary.
+
+1. **Front-door architectural prominence:** `README.md`, `docs/architecture.md`
+   and `docs/instrument-contracts.md` present the four founding pillars together
+   and define explicit product reuse classes and mandatory acceptance gates for
+   scalable products.
+2. **Additive canonical deduplication (no database reset):** Standardized listed
+   and cash contracts keep deterministic SHA-256-prefix GUIDs (`ContractIdentity`
+   / `security.*_id`). Composed scalable contracts (swaps, PPAs, heat-rate call
+   options and REC forwards) reuse `instrument_id` atomically on booking by
+   economic candidate key or `sha256` digest plus exact canonical equality, with
+   separate per-trade `binding_id`s so repeated trades across books never
+   collide or rewrite existing `instrument_id` rows. Booked physical gas, crude
+   and LNG trades preserve their trade-owned physical delivery schedules while
+   sharing immutable economic `trading.sides` via `economic_digest`.
+3. **Cross-instrument immutable Side sharing:** Within one scenario's
+   `ValuationPortfolio.PV` run, distinct instruments sharing an immutable `Side`
+   without trade-specific binding/operating/retained state (such as OTC swaps
+   with different fixed strikes sharing one `FloatingSide`) reuse that Side's
+   `SideValuation` after verifying the calling instrument's complete declaration
+   fence, exact discount provider, calculation clock and snapshot. Unsettled
+   swaps share per-(currency, discounting) discount providers and deduplicate
+   instrument/Side hydration per authorized read.
+4. **Unpaid cash bindings:** Completely unpaid nonzero-quantity
+   `CashPaymentInstrument` bindings (including unpaid listed-option premiums)
+   with no coverage, binding-specific discounting or option pricing bindings
+   retain their per-trade `RecordedCashValuation` in `Setup.BindingStates`
+   (preserving accounting and lifecycle projections) while sharing one unit
+   scope per `(ValuationId, SourceContextId, KnownThrough)` inside
+   `ValuationPortfolio`; paid, part-paid, zero-quantity and binding-discounted
+   holdings keep isolated per-binding scopes.
+5. **Automated conformance & measurement:** Managed reflection checks, cross-book
+   booking/risk integration checks and before/after synthetic benchmarks enforce
+   the contract across supported scalable products; see
+   [unit instruments and trade bindings](instrument-contracts.md#economic-equivalence-and-unit-reuse-d516).
+
+## D517 — Parallel volatility surface shocks, relative defaults, dual vega analytics and volatility-layered price steps
 
 Status: **implemented locally on branch `vol-surface-portfolio-vega` (2026-12-03)**;
 not yet merged or deployed. Implements Increment 4 of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
-`0468_vol_surface_shocks.sql`.
+`0470_vol_surface_shocks.sql`.
 
 Decided and implemented:
 
 - **Relative volatility default shocks (`(0, 0.5)`, half-divisible).**
   `market_data.vol_surface_shock_defaults` and `market_data.vol_surface_shock_stated`
   admit `basis = 'relative'` alongside `basis = 'absolute'` (migration
-  `0468_vol_surface_shocks.sql`, `VolSurfaceShockDefault.SupportedBases`).
+  `0470_vol_surface_shocks.sql`, `VolSurfaceShockDefault.SupportedBases`).
   Absolute defaults require `0 < amount < 1`; relative defaults require
   `0 < amount < 0.5` so the double step `1 - 2h > 0` remains strictly positive
   with exact half-step divisibility (`decimal` up to 18 places). `POST /api/vol-surfaces/fit`,
   `risk.submit_vol_surface_fit`, `risk.read_vol_surface_fit_definition` and
   `trading.record_vol_surface_revision` pin and verify both `volatilityBump` and
-  `volatilityBumpBasis` against the active shock default (with legacy pre-0468
+  `volatilityBumpBasis` against the active shock default (with legacy pre-0470
   fit requests omitting `volatilityBumpBasis` accepted only when the pinned
   default is `absolute`).
 - **Single-axis dual `vega` and `relativeVega` D408 option analytics.**
@@ -10860,7 +10906,7 @@ Decided and implemented:
   scenarios without doubling tree solves, rounding once half-even to 18 decimal
   places. `OptionPositionAnalytics` and `OptionStrategyRead` carry `relativeVega`
   strictly separate from `vega` (reporting `not_recorded` rather than zero for
-  pre-0468 stored surfaces).
+  pre-0470 stored surfaces).
 - **Parallel surface shocks and non-commuting volatility stress layers.**
   `VolatilityInput` carries an optional `SurfaceId` so `FuturesOptionInstrument`
   stays surface-shock-unaware while `ConnectedScenario` folds sequential

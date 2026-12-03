@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native PostgreSQL 19 qualification for D512 Increment 4 (D516): relative default volatility shocks (0, 0.5),
+"""Native PostgreSQL 19 qualification for D512 Increment 4 (D517): relative default volatility shocks (0, 0.5),
 fit sensitivity basis parity, portfolio volatilityBumps/volatilityStress job admission & pinning, and relative
 joint scenario volatility shifts."""
 import argparse
@@ -18,9 +18,9 @@ from uuid import uuid4
 SOURCE = Path(__file__).resolve().parents[1]
 MODEL = 'smile_quadratic_log_moneyness_v1'
 CRR = 'american_futures_option_crr_v1'
-MIGRATION = '0468_vol_surface_shocks.sql'
+MIGRATION = '0470_vol_surface_shocks.sql'
 
-parser = argparse.ArgumentParser(description='Qualify 0468 volatility surface shocks and relative shock defaults.')
+parser = argparse.ArgumentParser(description='Qualify 0470 volatility surface shocks and relative shock defaults.')
 parser.add_argument('--pg-bin', type=Path, required=True)
 PG = parser.parse_args().pg_bin.resolve()
 sys.path.insert(0, str(SOURCE / 'tools'))
@@ -423,7 +423,7 @@ try:
         run_submit(req_j_bad, frame_j_bad, expect_error='risk_joint_input')
     check('joint named scenario refuses relative volatility shift <= -1 and missing/null convention', True)
 
-    print('All 0468 volatility surface shock database checks passed.', flush=True)
+    print('All 0470 volatility surface shock database checks passed.', flush=True)
 finally:
     if startup_attempted and (owned / '.check-owned').exists() and (owned / '.check-owned').read_text() == marker:
         subprocess.run([str(PG / 'pg_ctl'), '-D', str(data), '-m', 'fast', 'stop'], capture_output=True, env=env, cwd=SOURCE)

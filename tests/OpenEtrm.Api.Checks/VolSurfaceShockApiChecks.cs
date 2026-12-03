@@ -10,9 +10,9 @@ using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
 
-// Increment 4 (D516) API-layer contract checks without a database:
+// Increment 4 (D517) API-layer contract checks without a database:
 // - relative default volatility shock normalization and publish/record refusal bounds,
-// - D408 OptionSurfaceAnalytics volatilityBumpBasis pinning, mismatch refusal, and pre-0468 compatibility,
+// - D408 OptionSurfaceAnalytics volatilityBumpBasis pinning, mismatch refusal, and pre-0470 compatibility,
 // - separate vega and relativeVega scaling/subtotalling in OptionPositionAnalytics and OptionStrategyRead,
 // - PortfolioRiskRequest wire contract (backward-compatible omission when unset, strict vol bump/stress shapes),
 // - PortfolioJointRisk multiplicative volatility shifts and statistical-method exclusions.
@@ -20,7 +20,7 @@ internal static class VolSurfaceShockApiChecks
 {
     private static readonly PnlBumpSelection Bump = new(1, 2, "0.000001", "0.15", "0.1");
     private static readonly ClockRule Utc = new("UTC", "fixed_offset", 0, null, null);
-    private static readonly Guid Catalog = Guid.Parse("00000000-0000-0000-0000-00000000d516");
+    private static readonly Guid Catalog = Guid.Parse("00000000-0000-0000-0000-00000000d517");
     private static readonly Guid RefCatalog = Guid.Parse("00000000-0000-0000-0000-00000000d517");
     private static readonly Guid RefRevision = Guid.Parse("00000000-0000-0000-0000-00000000d518");
     private static readonly Guid DefId = Guid.Parse("00000000-0000-0000-0000-00000000d519");

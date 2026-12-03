@@ -166,7 +166,7 @@ public sealed class ConnectedScenario
         }
         // A price graph is one projection of this ancestry. Clock and volatility
         // edits share it unchanged; pricers consume all edits from this one child.
-        // Emit parallelSurface only when true so pre-0468 direct-shift scenario hashes stay byte-identical.
+        // Emit parallelSurface only when true so pre-0470 direct-shift scenario hashes stay byte-identical.
         var id=Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {version=IdentityVersion,parent=Id,clock,volatility=vol.Select<VolatilityShift,object>(v=>v.ParallelSurface
             ?new{v.InputId,size=v.Size.ToString(),v.Convention,v.ParallelSurface}

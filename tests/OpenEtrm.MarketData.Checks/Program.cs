@@ -149,6 +149,7 @@ if(args is ["--interval-schedules"]){IntervalScheduleChecks.Run();return;}
 if(args is ["--ppa-connected"]){PpaConnectedChecks.Run();return;}
 if(args is ["--curve-lookups"]){CurveLookupChecks.Run();return;}
 if(args is ["--trade-contracts"]){TradeContractChecks.Run();return;}
+if(args is ["--unit-reuse"]){UnitReuseChecks.Run();return;}
 if(args is ["--cross-commodity-swaps"]){CrossCommoditySwapChecks.Run();return;}
 if(args is ["--observation-curve-scenarios"]){ObservationCurveScenarioChecks.Run();ObservationContractChecks.Run();ExpiryTransitionChecks.Run();PowerQuantityChecks.Run();IndexFixingChecks.Run();ConnectedRecipeChecks.Run();return;}
 if(args is ["--observation-schedules"]){ObservationScheduleChecks.Run();return;}
@@ -696,6 +697,7 @@ passed += RiskPropagationChecks.Run();
 passed += BookValuationChecks.Run();
 passed += InstrumentRiskChecks.Run();
 passed += TradeContractChecks.Run();
+passed += UnitReuseChecks.Run();
 passed += CurveLookupChecks.Run();
 CurveEngineCutoverChecks.Run();
 ConnectedCurveChecks.Run();

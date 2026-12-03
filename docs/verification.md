@@ -1,11 +1,11 @@
 # Local verification and continuous integration
 
-## Parallel volatility surface shocks and relative defaults (D516, local)
+## Parallel volatility surface shocks and relative defaults (D517, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-portfolio-vega`
-(branched from `origin/master` `8ffe1fd`, with migration
-`0468_vol_surface_shocks.sql` and decision
-[D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)),
+(branched from `origin/master` `87be01d`, with migration
+`0470_vol_surface_shocks.sql` and decision
+[D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Google Chrome. All database, HTTP, worker and
 browser checks ran against isolated disposable PostgreSQL clusters and synthetic
@@ -17,8 +17,8 @@ examples after all adversarial-review fixes were applied.
 | Standalone dependency boundaries (`python3 tools/check_standalone.py`) | Passed |
 | Managed market-data checks (`OpenEtrm.MarketData.Checks -c Release` for `--vol-surface-shocks`, `--vol-surface-definitions`, `--vol-surface-valuation`, `--vol-surface`, `--option-sensitivities`, `--option-strategies`, `--valuation-environment`, `--connected-scenarios`, `--joint-scenario-risk`, `--european-options`) | All 10 suites passed (including non-commuting sequential additive/multiplicative volatility layers in exact `SignedRatio`, `Scenario.Id` backward compatibility, `relative` `(0, 0.5)` defaults, single-axis dual `vega` + `relativeVega` D408 analytics without doubling tree solves, `RiskEngine.WithLayer` refreshing declared `PriceSteps` under volatility layers, extreme underflow `scenario_volatility` + sub-ulp `PriceStep` omission, and `ConnectedScenario.VolatilityOffset` guard) |
 | Managed API checks (`OpenEtrm.Api.Checks -c Release` for `--vol-surface-shocks`, `--vol-surface-definitions`, `--vol-surface-bindings`, `--option-sensitivity-request`, `--option-position-analytics`, `--option-strategy-request`, `--portfolio-joint-risk`, `--risk-bump-price-steps`, `--risk-pricing-policy`, `--option-policy`) | All 10 suites passed (including relative default normalization, fit sensitivity basis parity, separate `vega` / `relativeVega` in positions and strategies, explicit `volatilityBumpBasis` enforcement on `OptionStrategyRead`, multiplicative joint volatility shifts, and `vol_surface_shock_policy` refusal) |
-| Repository Python unit tests (`python3 -m unittest discover -s tests -p 'test_*.py'`) | 244 tests OK (including `test_migration_identity.py` with `0468_vol_surface_shocks.sql` and `test_check_all.py`) |
-| Stock database schema (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173 combined-schema checks passed with migrations through `0468_vol_surface_shocks.sql` |
+| Repository Python unit tests (`python3 -m unittest discover -s tests -p 'test_*.py'`) | 244 tests OK (including `test_migration_identity.py` with `0470_vol_surface_shocks.sql` and `test_check_all.py`) |
+| Stock database schema (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173 combined-schema checks passed with migrations through `0470_vol_surface_shocks.sql` |
 | Native volatility surface shocks, relative defaults, admission & summary counts (`python3 tools/check_vol_surface_shocks.py --pg-bin /usr/lib/postgresql/19/bin`) | 17 passed: all 8 SHA-256 helper upgrade guards, relative `(0, 0.5)` half-divisible bounds & CHECK constraint, dated relative/absolute switches, fit admission/worker/recording basis parity (including explicit JSON `null` refusal), vol-only & mixed `volatilityBumps`/`volatilityStress` admission, `risk.summary_inline_report` `shocks=2`, `vol_surface_shock_policy` refusal under `option_implied_volatility_held_v1`, duplicate `(surface, basis)` refusal, missing/null `convention` refusal on `volatilityStress` and joint volatility shifts, relative joint shifts `<= -1` refusal, and unbound target refusal |
 | Native surface definitions and bindings regressions (`check_vol_surface_definitions.py`, `check_vol_surface_bindings.py` on PG19) | 44 definitions checks passed; 33 bindings checks passed |
 | Live Release HTTP API + `--risk-worker once` valuation & shock suite (`tools/check_vol_surface_valuation_api.py` against disposable PostgreSQL 19) | 22 passed (exit 0): recording dated `relative 0.05` default, worker fit under relative default producing dual `vega` and `relativeVega`, bit-for-bit `vol_surface_bound_v1` option parity with `CalibrationTreePrices == 0`, `vol_surface_shock_policy` refusal under `option_implied_volatility_held_v1`, vol-only absolute + relative surface shocks (`vega` and `relativeVega` with `CCY / vol pt` and `CCY / 1% vol`), mixed curve + vol + relative `volatilityStress` with `risk_stress` (`-1`) and `scenario_volatility` (`-0.99`) refusals, joint named scenario validation on top of parent `volatilityStress` in both directions, queued worker replay reporting `shocks=3` and matching interactive output bit-for-bit, `options/positions` & `options/strategy/analyze` separate `relativeVega`, and `vol_surface_stale` after observation revision |
@@ -198,6 +198,72 @@ Not run locally on this 2-vCPU VM: full single-command `tools/run_preview.py --e
 (staged instead across the isolated storage, HTTP/worker and full live Chrome
 `vol-surfaces.mjs` runs above to stay inside per-command wall-clock limits),
 `tests/browser/options.mjs`, and unrelated CI browser groups.
+
+## Economic equivalence, unit-instrument reuse and Side sharing (D516, local)
+
+Run on 2 December 2026 on local branch `d516/unit-instrument-reuse` (originally
+verified on master `eb769d9` as `0465`/`0466`, then rebased onto `4d5045f` and
+renumbered to additive migrations `0468_heat_rate_call_instrument_reuse.sql` and
+`0469_rec_forward_instrument_reuse.sql` under D516). The environment was an
+Ubuntu 24.04.5 LTS x86-64 container with 2 logical processors, .NET SDK
+10.0.402 (`.NET 10.0.13` runtime), stock PostgreSQL 19.0, Node 22 and headless
+Chrome. All data is synthetic. These are local branch results, not merge or
+production activation.
+
+| Check | Result |
+| --- | --- |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --unit-reuse` | Passed (7/7: multi-strike retained swap `FloatingSide` reuse across books/scenarios, curve/time declaration fence, `DiscountInputs` declaration fence & distinct `DiscountInput` provider isolation, reflection `[EconomicDefinition]`/`[IdentityField]` coverage over every concrete `Instrument`, unpaid `CashPaymentInstrument` shared unit scope with part-paid/binding-discounted isolation, `InstrumentIdentityMap.Intern`/`Retain` and linear scaling across product families) |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks` (default + `--spread-options`) | Passed (including `--trade-contracts`, `--unpaid-cash`, `--cash-sides`, `--timed-cash`, `--binding-discounting`, `--cash-lifecycle-projection`, `--option-lifecycle-projection`) |
+| `dotnet run --project tests/OpenEtrm.Rates.Checks` | Passed (94/94, including `FinancialSwapValuation.CreateDiscounting` shared-Side validation) |
+| `dotnet run --project tests/OpenEtrm.Shared.Checks` | Passed (61/61) |
+| `dotnet run --project tests/OpenEtrm.Api.Checks -- --schedules` / `--power-hedge` / `--context-resolution` | Passed |
+| `dotnet build src/OpenEtrm.Api/OpenEtrm.Api.csproj` & `npm run build --prefix web` | Passed (0 warnings, 0 errors) |
+| `CHROME_BIN=/usr/bin/google-chrome node --test web/tests/retained-side-trade-view-browser.test.mjs` | Passed (4/4, including post-0469 `rec_forward` with distinct `bindingId` and shared `instrumentId`) |
+| `python3 tools/check_standalone.py` | Passed (12 managed projects) |
+| Repository unit tests (`python3 -m unittest discover -s tests -p 'test_*.py'`) & post-rebase `test_check_all.py` / `test_migration_identity.py` / `test_migration_spliced_conditions.py` / `test_ci_impact.py` | Passed |
+| `python3 tools/check_unit_reuse_upgrade.py --pg-bin /usr/lib/postgresql/19/bin` | Passed (`0467 -> 0468 -> 0469`: immutable pre-0468 legacy rows coexist without rewrite, D238 exact-fact retry no-op, post-0468 cross-book reuse of legacy `instrument_id` with distinct `binding_id`, T2→T1 earlier-snapshot reuse preserving D375 visibility, `0469` schema invariants) |
+| `python3 tools/check_heat_rate_call_storage.py --pg-bin /usr/lib/postgresql/19/bin` | Passed (including cross-book/opposite-quantity strip reuse, distinct `binding_id`, book isolation) |
+| `python3 tools/check_rec_forward_storage.py --pg-bin /usr/lib/postgresql/19/bin` | Passed |
+| `python3 tools/run_preview.py --check --identity-check` | Passed (including multi-strike cross-book swaps sharing one `floating_side_id` and executing 9 unique Side calculations instead of 12 across 3 scenarios) |
+| `python3 tools/run_preview.py --no-build --structured-power-check --browser-check --browser /usr/bin/google-chrome` | Passed end-to-end (operating rights, cross-book REC forward reuse with 2 `rec_deliveries` rows on 1 `instrument_id` + `rec/trades/get` `sideGroups` `bindingId` + Blotter + cross-book Risk `heldInstruments=1, unitPricerCalls=3`, cross-book Heat-Rate Call reuse across 3 trades / 2 books + Blotter + Risk `heldInstruments=1, unitPricerCalls=3`, gas storage, mixed physical directory, and all 16 structured-power + 19 structured-trading headless Chrome checks) |
+| `python3 tools/run_preview.py --no-build --swap-risk-holdings-check` | Passed (all 39 stored swap risk, unpinned `ReadRiskHoldings`, mixed portfolio, indexed actuals and expiry/revocation checks) |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -c Release -- --risk-benchmark /tmp/openetrm-risk-benchmark.json` | Passed; results recorded in [shared scenario benchmark](risk-benchmark.md#unit-instrument-and-cross-instrument-side-reuse-workloads-d516-local) |
+| `python3 tools/run_preview.py --check --cash-pnl-check` | Recorded cash, shared-unit isolation, endpoint cutoffs, durable P&L, full P&L, continuing option P&L and whole-book P&L passed; the subsequent 3-option multi-curve American lattice strip P&L call (`check_recorded_cash.py:444`) hit the server's single-request cancellation deadline (`503 request_cancelled`) on this 2-processor Debug container |
+
+An independent adversarial review inspected the full diff against `master` and
+reported six concrete findings, all resolved before this verification record:
+1. *(Critical)* `SideValuationContexts` omitted `declaration.DiscountInputs`
+   from shared-Side cache verification and did not exclude
+   `GasTransportDirectRightsSide`'s `CapturedPriceSource` check; fixed in
+   `BookValuation.cs` and `PaymentSchedules.cs`, with TDD Check 7 in
+   `UnitReuseChecks.cs`.
+2. *(Critical)* Post-0469 REC forward detail drawer assumed `bindingId == instrumentId`;
+   fixed by exposing `BindingId` on `RecForwardBookedTrade`, passing
+   `position.Binding` in `RetainedInstrumentSidePresentation.Rec`, and updating
+   `web/src/retained-side-trade-view.ts` and `web/src/rec-forward-view.ts`,
+   verified in headless Chrome and `check_rec_http.py`.
+3. *(High)* `InstrumentIdentityMap.Retain` could reject upgraded databases with
+   multiple equivalent legacy pre-0468/0469 trades or post-0468 HRC / post-0469
+   REC trades where SQL terms were finer than managed `EconomicIdentity`;
+   fixed by stripping `assignmentCode` in `0469`'s `rec_forward_economic_terms`,
+   keying post-0468 HRC `Retain` by persisted schedule-authoring rules, and
+   allowing legacy `binding_id == instrument_id` rows to coexist while enforcing
+   Side-ID consistency across all rows.
+4. *(High)* Reusing a later-effective shared instrument for an earlier-snapshot
+   trade violated D375 visibility; fixed in `0468` and `0469` by stamping new
+   shared instruments with the definition revision's `effective_from` from
+   `market_data.revision_periods` (matching swaps) and requiring
+   `i.effective_at <= valuation` / `at_time` on reuse, verified by the T2→T1
+   check in `check_unit_reuse_upgrade.py`.
+5. *(Medium)* `FinancialSwapValuation.CreateDiscounting(IEnumerable<SidedInstrument>, ...)`
+   now also verifies `RetainedSchedule?.Manifest` consistency per shared `Side.Id`.
+6. *(Low)* `SideValuationContext.OwnsSharedSide` now checks `unitEvaluation`
+   and null trade-specific state on both contexts, and `WithBindingState` /
+   `WithOperatingQuantities` / `WithRetainedPrograms` clear shared-Side state.
+
+Remaining/unrun local scope: the full `tools/check_all.py` multi-group CI
+matrix, `--futures-options` full Debug completion on this 2-processor host, and
+full `npm test --prefix web` were not run end-to-end here and remain for CI.
 
 ## Malformed swing source days on a running amendment (D503 fix, local)
 

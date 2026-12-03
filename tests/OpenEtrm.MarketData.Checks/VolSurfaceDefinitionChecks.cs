@@ -38,7 +38,7 @@ internal static class VolSurfaceDefinitionChecks
         Refused("vol_surface_shock_default", () => new VolSurfaceShockDefault(VolSurfaceShockDefault.Absolute, "0.000000000000000001").Normalize());
         Refused("vol_surface_shock_default", () => new VolSurfaceShockDefault(VolSurfaceShockDefault.Absolute, "1e-2").Normalize());
         Refused("vol_surface_shock_default", () => new VolSurfaceShockDefault(VolSurfaceShockDefault.Absolute, null).Normalize());
-        // Relative volatility default shock (Increment 4 / D516): exact positive fractional shock below 0.5 (50%) with exact half step.
+        // Relative volatility default shock (Increment 4 / D517): exact positive fractional shock below 0.5 (50%) with exact half step.
         var fivePct = new VolSurfaceShockDefault(VolSurfaceShockDefault.Relative, "0.05");
         Equal("0.05", fivePct.Size());
         if (new VolSurfaceShockDefault(VolSurfaceShockDefault.Relative, "0.0500").Normalize() != fivePct)

@@ -94,7 +94,7 @@ or supplied from the product's bound fitted surface under explicit opt-in
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
 and do not resample an analytical smile. On the local branch
 `vol-surface-portfolio-vega`
-([D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+([D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 Increment 4 of
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects), not yet
 merged or deployed), `vol_surface_bound_v1` portfolio Risk admits explicit
@@ -114,7 +114,7 @@ under
 Increment 2 bindings and opt-in `vol_surface_bound_v1` valuation are merged on
 `master` under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
-Increment 4 is local under D516, and scheduled fitting / Increment 3 /
+Increment 4 is local under D517, and scheduled fitting / Increment 3 /
 Increments 5–8 remain planned).
 A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be
@@ -329,7 +329,7 @@ merged on `master`, Increment 2), while `base`
 (`option_implied_volatility_held_v1`) remains the default and generated pilot
 closes / lifecycle projections refuse `vol_surface_bound_v1`. On the local
 branch `vol-surface-portfolio-vega`
-([D516](decisions.md#d516--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+([D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 Increment 4, not yet merged or deployed), `market_data.vol_surface_shock_defaults`
 also admits `relative` defaults `(0, 0.5)`, the Risk catalog exposes bound
 `volSurfaceTargets` with their active default shocks (offered for explicit
