@@ -3618,16 +3618,16 @@ An accepted record retains the document digest, the extractor's identity and
 version, and the reviewer. Provider types stay out of domain contracts.
 
 Access and place. The read is a page of P46's **Settlements** sidebar group.
-Proposed: it is the list of that group's **Cash** page, to which P46 Phase D
-later adds its recording actions, while **Accounts** stays the view of one
-counterparty. Records are shown in the shared filterable tables with paging;
+It is the list of that group's **Cash** page (D507; the owner deferred this
+choice to the maintainer on 2026-12-03). P46 Phase D later adds its recording
+actions to that page, and **Accounts** stays the view of one counterparty. Records are shown in the shared filterable tables with paging;
 selecting a row opens its lineage, applications, evidence and owning operation.
 The read needs P46's `ReadSettlementStatements` with the reader permissions its
 roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
 `ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. P46 Phase A
 (D515, merged) adds that permission and the `settlement_officer`
 role, and its screens add the Settlements group with its Statements page. S1 adds
-its read to that group. Authority is workspace-wide.
+its read to that group as the Cash page. Authority is workspace-wide.
 
 Rejected. A unified cash ledger that products write to: a second copy can
 disagree with the first, and immutable records would need conversion. A derived

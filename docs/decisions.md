@@ -10185,8 +10185,8 @@ time, and a migration would invent all three.
 ## D507 — Settlements shows determined obligations and recorded cash from their native ledgers (requirements agreed; design proposed)
 
 Owner-directed requirements, 2026-12-02. Nothing here is implemented: no table,
-operation, page, permission or role exists for this decision. The proposed
-implementation is P47, and the [plan](plan.md#settlements-view-d507) holds its
+operation or page exists for this decision. The Settlements group, permission
+and role it will use exist through D515. The proposed implementation is P47, and the [plan](plan.md#settlements-view-d507) holds its
 contract, source inventory, delivery sequence and acceptance cases. One
 selection at the end remains the owner's.
 
@@ -10281,6 +10281,10 @@ Selected by the owner, 2026-12-02:
 - First sources of the cross-product read. Futures variation margin,
   listed-option premium and commissions from the shared recorded-cash layer,
   and financial swaps with same-trade and cross-trade net cash.
+- Place of the read. The owner deferred this choice to the maintainer on
+  2026-12-03. The cross-product read is the list of the Settlements group's
+  Cash page. P46 Phase D later adds its recording actions to that page, and
+  Accounts stays the view of one counterparty.
 
 Authority is workspace-wide today ([security](security.md)). Giving Settlements
 readers selected books only would be a separate authorization decision.
