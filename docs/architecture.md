@@ -54,8 +54,10 @@ scope from implemented consumers. It does not qualify NGL operations or a full
 accounting engine by association with shared infrastructure.
 
 The proposed extension boundaries are [parcel/cargo accounting](parcel-cargo-accounting.md),
-[ISO settlement modules](iso-settlement-charges.md) and
-[margin methodology adapters](cross-trade-netting-margin-design.md#margin-methodology-adapters).
+[ISO settlement modules](iso-settlement-charges.md),
+[exchange/market connectors](exchange-connectors.md) and
+[margin methodology adapters](margin-adapters.md)
+([design](cross-trade-netting-margin-design.md#margin-methodology-adapters)).
 Shared authorized facts, temporal evidence, quantities and cash remain native;
 market-, contract- and method-specific behavior requires explicit supported
 consumers. These proposals select no plugin framework, table catalog, live
@@ -63,6 +65,27 @@ financial policy or external deployment. Instrument/Side pricing, independently
 owned booked schedules and the existing accounting-policy boundary remain in force.
 
 ## Decision and contract record
+
+D519 (**implemented locally on this branch**, pending approval and merge; zero
+schema migrations or external packages) adds unified managed
+[exchange/market/clearing connector contracts](exchange-connectors.md)
+(`IExchangeTradeCaptureConnector`, `IMarketSettlementConnector`,
+`IIntervalPriceConnector`, `IReferenceDataConnector`,
+`IClearingStatementConnector`, centralized `ExchangeConnectors` facade) and
+[margin methodology adapters](margin-adapters.md) (`IMarginMethodologyAdapter`,
+`MarginAssessment` facade, `MarginAdapterRegistry`), clean-room CME STP FIXML /
+ICE Trade Capture FIX 4.4 / broker drop-copy / settlement / clearing statement /
+unified ISO and reference adapters, clean-room local legacy SPAN risk-array,
+BCBS–IOSCO standardized schedule, deterministic fixed-point SIMM and native
+`RiskEngine` futures PV scenario-scan (`NativeScenarioScanMarginAdapter` +
+offline `tools/OpenEtrm.ExchangeDemo`) evaluators, external HTTP/JSON proxy
+clients for CME SPAN 2, ICE IRM 1/2 and external SIMM, and explicitly labelled
+synthetic loopback proxies (`SyntheticProxy`). Official-mode adapters enforce
+HTTPS (blocking loopback hosts), reject synthetic-proxy header spoofing and
+never fall back silently to a proxy or alternate methodology; persisted staging
+queues, margin calls, collateral operations and live exchange qualification
+remain planned work. See
+[D519](decisions.md#d519--unified-exchange-market-connector-contracts-margin-methodology-adapters-and-synthetic-loopback-proxies).
 
 D499 adds [bounded retained risk reports](risk-engine.md#large-retained-reports-d499).
 Queued calculations publish immutable, owner-authorized chunks under the same
