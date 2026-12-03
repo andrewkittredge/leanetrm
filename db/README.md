@@ -26,7 +26,7 @@ application. See [current implementation](../docs/implementation.md) and
 
 Recent schema groups and their contracts:
 
-- [0468](migrations/0468_blotter_retained_program_batches.sql) lets the Blotter
+- [0470](migrations/0470_blotter_retained_program_batches.sql) lets the Blotter
   read the retained programs and schedule content of up to 64 PPA instruments in
   one call, each through the unchanged instrument read, returning a missing or
   unsupported schedule as that instrument's refusal; a schedule beyond one typed

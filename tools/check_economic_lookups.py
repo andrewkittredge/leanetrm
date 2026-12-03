@@ -1,5 +1,6 @@
 """Economic-key retention and lookup checks on an owned synthetic installation."""
 from synthetic_side_calendars import all_dates_policy
+from fractions import Fraction
 import json
 from uuid import uuid4
 from preview_client import PreviewClient
@@ -108,3 +109,33 @@ def run_checks(url, query, manifest, client=None):
     assert query('SELECT count(*) FROM market_data.series;')==series_before
     print('PASS floating economic-key lookup excludes projection aliases, validates retained bindings and shares market factors across payment dates',flush=True)
     print('PASS discounting distinguishes instrument keys; equal terms reuse the retained instrument across trade quantities', flush=True)
+    # Multi-strike cross-book swaps share one floating_side_id in PostgreSQL and evaluate
+    # FloatingSide once per scenario across both distinct swap instruments (D516).
+    book_a = catalog['books'][0]['id']
+    book_b = next(b['id'] for b in catalog['books'] if b['id'] != book_a)
+    other_strike = c.call('swaps/book', {**body, 'operationId': str(uuid4()), 'bookId': book_b, 'quantity': '50',
+        'fixed': {**body['fixed'], 'price': '4'}})
+    assert other_strike['instrumentId'] != plain['instrumentId'], 'Distinct strikes must create distinct swap instruments.'
+    assert query("SELECT floating_side_id FROM trading.swap_instruments WHERE instrument_id='"+other_strike['instrumentId']+"';") == floating, \
+        'Distinct strikes on the same floating terms must share one retained floating_side_id.'
+    c.call('profile', {'profile': 'risk'})
+    workspace = {'snapshotId': frame['id'], 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
+    risk_scope = {'context': workspace, 'bookIds': [book_a, book_b], 'portfolioIds': [],
+        'tradeIds': [plain['tradeId'], other_strike['tradeId']]}
+    risk_catalog = c.call('portfolio/risk/catalog', risk_scope, timeout=60)
+    assert len(risk_catalog['factors']) == 2, risk_catalog['factors']
+    factor = risk_catalog['factors'][0]
+    risk_request = {**risk_scope, 'detail': 'holdings', 'convention': risk_catalog['convention'],
+        'numericalPolicy': risk_catalog['numericalPolicy'], 'pricingPolicy': risk_catalog['pricingPolicy'],
+        'stress': [], 'bumps': [{'factor': factor['factor'], 'size': '0.1', 'convention': risk_catalog['bumpConvention']}]}
+    risk_request['context'] = {**workspace, 'knowledgeMode': 'retained', 'contextId': risk_catalog['context']['contextId']}
+    report = c.call('portfolio/risk', risk_request, timeout=60)
+    assert report['heldInstruments'] == 2, report['heldInstruments']
+    assert report['work']['unitPricerCalls'] == 6, report['work']
+    assert report['work']['uniqueSideCalculations'] == 9, report['work']
+    mark = sum(Fraction(f['value']) for f in risk_catalog['factors'])
+    totals = {t['bookId']: t['values'] for t in report['factors'][0]['totals']}
+    assert Fraction(totals[book_a]['base']) == (mark - 3) * 100 and Fraction(totals[book_a]['delta']) == 100, totals[book_a]
+    assert Fraction(totals[book_b]['base']) == (mark - 4) * 50 and Fraction(totals[book_b]['delta']) == 50, totals[book_b]
+    c.call('profile', {'profile': 'trader'})
+    print('PASS multi-strike cross-book swaps share one floating_side_id and evaluate FloatingSide once per scenario (9 unique side calculations instead of 12)', flush=True)

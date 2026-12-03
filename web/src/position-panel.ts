@@ -3,8 +3,9 @@ import {renderPhysicalSections} from './physical-instrument.js';
 import {replaceChangedChildren} from './view-updates.js';
 // The position's value, retained terms, each side's schedule, risk and revisions. What is shown is selected from the rows and
 // reads the desk already holds; amounts stay the backend's exact strings in the backend's display text.
-import {curvePoints,minus,quantityText,signOf,signedText,type CurveShape,type DeskRow,type Format,type Holding,type HoldingFormats} from './desk-model.js';
+import {curvePoints,instrumentWords,minus,quantityText,signOf,signedText,type CurveShape,type DeskRow,type Format,type Holding,type HoldingFormats} from './desk-model.js';
 import {publicText} from './market-view.js';
+import type {PositionFact} from './position-facts.js';
 import {adjustUnit,type AdjustDirection,type PositionAction} from './position-actions.js';
 import {gapsText,type LensCell,type RunGap} from './risk-lens.js';
 import {clearTabs,setupTabs,type SidePanel} from './side-panel.js';
@@ -164,6 +165,13 @@ export const curveNote=(listed:boolean,severalCurves=false)=>severalCurves?'This
  * commodity's color, and what the risk run on screen says of it.
  */
 export type PositionInput={holding:Holding;row:DeskRow;formats:HoldingFormats;color:string;risk:PositionRisk};
+/**
+ * What a booked position's value is doing while the Blotter values the read that holds it (D517): being valued; read but waiting, with
+ * why; or failed, with the reason's code. None is a value, a zero or a final reason a valued position states.
+ */
+export type PendingValue={state:'valuing'}|{state:'waiting';reason:string}|{state:'failed';code:string};
+/** A booked position the panel draws before its value (D517): its booked facts, what its value is doing, and its terms read at their cutoff. */
+export type BookedInput={fact:PositionFact;value:PendingValue;context:string;read:()=>Promise<DetailRead>};
 
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,className?:string,text?:string){
   const element=document.createElement(tag);if(className)element.className=className;if(text!==undefined)element.textContent=publicText(text);return element;
@@ -199,7 +207,7 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
    */
   actions?:{list:(h:Holding)=>PositionAction[];closeOut:(h:Holding)=>void;adjust:(h:Holding,direction:AdjustDirection,quantity:string)=>void;risk:(h:Holding)=>void};
 }){
-  let input:PositionInput|undefined,tab:PositionTab='terms',chosen:PositionTab='terms',detail:Detail|undefined,generation=0,tabs:ReturnType<typeof setupTabs>|undefined,actions:{amend:HTMLButtonElement;open:HTMLButtonElement;note:HTMLElement;openNote:HTMLElement;trade:Map<TradeActionId,HTMLButtonElement>;tradeNote:HTMLElement|null}|undefined;
+  let input:PositionInput|undefined,booked:BookedInput|undefined,tab:PositionTab='terms',chosen:PositionTab='terms',detail:Detail|undefined,generation=0,tabs:ReturnType<typeof setupTabs>|undefined,actions:{amend:HTMLButtonElement;open:HTMLButtonElement;note:HTMLElement;openNote:HTMLElement;trade:Map<TradeActionId,HTMLButtonElement>;tradeNote:HTMLElement|null}|undefined;
   // Whether the last drawing found the position's amendment open, and whether the person has just opened it, which takes focus into it.
   let amending=false,focusOnOpen=false,reading:{key:string;done:Promise<unknown>}|undefined;
   // Schedule widgets release their reads and grids when their tab or position changes.
@@ -209,6 +217,12 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
   const positionKey=(at:PositionInput)=>JSON.stringify([at.holding.tradeId,at.holding.bindingId,at.holding.revision,at.holding.instrumentType]);
   const positionOf=(h:Holding)=>`${h.tradeId}:${h.bindingId}`;
   const key=(at:PositionInput)=>JSON.stringify([positionKey(at),o.context()]);
+  const bookedKey=(at:BookedInput)=>JSON.stringify(['booked',at.fact.tradeId,at.fact.bindingId,at.fact.revision,at.fact.instrumentType]);
+  // What the Terms and History tabs read: the valued position's trade revision, or a booked one's at its facts' cutoff.
+  function subject():{key:string;position:string;read:()=>Promise<DetailRead>}|undefined{
+    if(input){const at=input;return {key:key(at),position:positionKey(at),read:()=>o.read(at.holding,at.formats)};}
+    if(booked){const at=booked;return {key:JSON.stringify([bookedKey(at),at.context]),position:bookedKey(at),read:at.read};}
+  }
   async function selectTab(id:string){
     tabs?.mark(tab);
     if(id===tab||o.busy())return;
@@ -304,8 +318,8 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
     host.append(facts);
   }
   // Terms and History are lists of titled sections of label and value rows, which fit the panel's width.
-  function drawDetail(host:HTMLElement,at:PositionInput){
-    if(detail?.key!==key(at))void load();
+  function drawDetail(host:HTMLElement){
+    if(detail?.key!==subject()?.key)void load();
     if(!detail||detail.state==='loading'&&(!detail.previous||tab!=='terms'))return void host.append(status('Loading…'));
     if(detail.state==='error'){
       const retry=el('button','secondary','Retry');retry.type='button';retry.id='side-panel-retry';retry.onclick=()=>void load();
@@ -337,9 +351,9 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
     const form=tab==='terms'&&amending;
     shell.form(form);
     if(form){if(focusOnOpen){focusOnOpen=false;shell.reveal();shell.focusForm();}return;}
-    if(tab==='schedules'){host.replaceChildren();drawDetail(host,at);drawnScheduleKey=scheduleKey===undefined?undefined:key(at)+scheduleKey;}
+    if(tab==='schedules'){host.replaceChildren();drawDetail(host);drawnScheduleKey=scheduleKey===undefined?undefined:key(at)+scheduleKey;}
     else{
-      const next=el('div');if(tab==='risk')drawRisk(next,at);else{if(tab==='terms')drawFacts(next,now);drawDetail(next,at);}replaceChangedChildren(host,[...next.childNodes],true);
+      const next=el('div');if(tab==='risk')drawRisk(next,at);else{if(tab==='terms')drawFacts(next,now);drawDetail(next);}replaceChangedChildren(host,[...next.childNodes],true);
       if(tab==='terms'&&read?.termsContent){drawnSchedules=read.termsContent(host);drawnTab=tab;}
     }
   }
@@ -371,7 +385,7 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
   }
   // A position the panel cannot draw says so in place of its content: the page never keeps a half-drawn panel.
   function paint(){
-    if(!input)return;
+    if(!input){if(booked)paintBooked();return;}
     const keep=focused()??held;
     try{const now=positionSummary(input.holding,input.row,input.formats);amending=o.amendment.shown(input.holding);drawHead(input,now);drawBody(input,now);}
     catch(error){
@@ -381,16 +395,30 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
     sync();
     held=keep;refocus();
   }
+  // A booked position, before its value (D517): what its booked facts say, that it is saved, what its value is doing, and its terms.
+  function paintBooked(){
+    const at=booked!,fact=at.fact,words=instrumentWords(fact.instrumentType),keep=focused()??held;
+    const kicker=el('div','side-panel-kicker');
+    kicker.append(el('span',`desk-pill desk-pill-${words.pill.toLowerCase()}`,words.pill),el('span','side-panel-reference',fact.tradeReference),el('span','side-panel-meta',`Saved · revision ${fact.revision} · ${fact.book}`));
+    const title=el('h2','side-panel-title');title.id='side-panel-title';title.append(el('span',undefined,fact.marketLabel??fact.tradeReference));
+    const value=el('div','side-panel-value'),figure=el('div','side-panel-figure'),pending=at.value;
+    figure.append(el('span','side-panel-label',words.label),el('p','desk-chip',pending.state==='failed'?'Valuation failed':pending.state==='waiting'?'Values waiting':'Valuing…'));
+    if(pending.state!=='valuing')figure.append(el('p','side-panel-reason',pending.state==='failed'?pending.code:pending.reason));
+    figure.dataset.pending=pending.state;value.append(figure);
+    shell.form(false);shell.element('head').classList.remove('schedule-header');replaceChangedChildren(shell.element('head'),[kicker,title,value],true);
+    const next=el('div');drawDetail(next);replaceChangedChildren(view(),[...next.childNodes],true);
+    sync();held=keep;refocus();
+  }
   // Reads the trade revision of the position and draws it. Resolves to why it could not be read, or to nothing; it never rejects.
   function load():Promise<unknown>{
-    const at=input!,started=++generation,position=positionKey(at);
+    const now=subject()!,started=++generation,position=now.position;
     const previous=detail?.position===position?(detail.state==='ready'?detail.read:detail.state==='loading'?detail.previous:undefined):undefined;
-    const loading:Detail={key:key(at),position,state:'loading',previous};
+    const loading:Detail={key:now.key,position,state:'loading',previous};
     detail=loading;
-    const current=()=>{if(started!==generation||!input)return false;try{return loading.key===key(input);}catch{return false;}};
+    const current=()=>{if(started!==generation)return false;try{return subject()?.key===loading.key;}catch{return false;}};
     const done=(async()=>{
       try{
-        const read=await o.read(at.holding,at.formats);
+        const read=await now.read();
         if(!current())return;
         detail={key:loading.key,position,state:'ready',read};
       }catch(error){
@@ -405,6 +433,7 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
   }
   function sync(){
     if(detail?.state==='ready')detail.read.sync?.();
+    if(!input&&booked){const current=subject()!.key;for(const button of view().querySelectorAll<HTMLButtonElement>('.side-panel-terms-actions button'))button.disabled=o.busy()||detail?.state!=='ready'||detail.key!==current;return;}
     if(!input||!actions)return;
     const at=input,editing=o.amendment.shown(at.holding);
     // The amendment opened or closed, by the panel's own button or by the page: Terms shows its form, or its read view again.
@@ -455,7 +484,7 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
       if(!available.some(([id])=>id===start))throw Error('Choose an available position tab.');
       if(requested)chosen=requested;
       if(input&&positionOf(input.holding)!==positionOf(next.holding))endAdjusting();
-      input=next;tab=start;detail=undefined;held=undefined;generation++;
+      input=next;booked=undefined;tab=start;detail=undefined;held=undefined;generation++;
       tabs=setupTabs(shell.element('tabs'),available,{label:'Position details',panel:shell.element('body'),selected:start,select:id=>void selectTab(id)});
       paint();
     },
@@ -465,15 +494,30 @@ export function setupPositionPanel(shell:Pick<SidePanel,'element'|'form'|'reveal
     },
     /** Draws the same position again from a newer read of the desk. */
     update(next:PositionInput){input=next;paint();},
+    /**
+     * Shows a booked position from its booked facts while its value is read (D517): on History when that is requested or was last chosen,
+     * and otherwise on Terms. The same position is drawn again in place with what its value is doing now.
+     */
+    showBooked(next:BookedInput,requested?:PositionTab){
+      const same=!input&&!!booked&&bookedKey(booked)===bookedKey(next);
+      if(!same){
+        endAdjusting();takeDownSchedules();input=undefined;actions=undefined;amending=focusOnOpen=false;detail=undefined;held=undefined;generation++;
+        if(requested)chosen=requested;
+        const available=positionTabs.filter(([id])=>id==='terms'||id==='history');tab=chosen==='history'?'history':'terms';
+        tabs=setupTabs(shell.element('tabs'),available,{label:'Position details',panel:shell.element('body'),selected:tab,select:id=>void selectTab(id)});
+      }
+      booked=next;paint();
+    },
     /** Reads again what the panel has read of its position, in the market context the desk reads in now, and says why it cannot. */
     async reload(){
-      if(!input||detail===undefined)return;
-      const failed=await(detail.state==='loading'&&reading?.key===key(input)?reading.done:load());
+      const now=subject();
+      if(!now||detail===undefined)return;
+      const failed=await(detail.state==='loading'&&reading?.key===now.key?reading.done:load());
       if(failed)throw failed;
     },
     /** Forgets the position: the panel is closed or left, or the reads it was drawn from no longer stand. */
     clear(){
-      input=undefined;actions=undefined;detail=undefined;held=undefined;tabs=undefined;amending=focusOnOpen=false;generation++;endAdjusting();
+      input=undefined;booked=undefined;actions=undefined;detail=undefined;held=undefined;tabs=undefined;amending=focusOnOpen=false;generation++;endAdjusting();
       view().inert=false;
       takeDownSchedules();view().replaceChildren();shell.element('head').replaceChildren();clearTabs(shell.element('tabs'),shell.element('body'));
     },

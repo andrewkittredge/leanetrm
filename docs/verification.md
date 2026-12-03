@@ -3,7 +3,7 @@
 ## Blotter retained program batches (local)
 
 Measured on 2 December 2026 on the branch's commits over master `d5cca9de`. The
-change is migration 0468. Runs used a Linux x86-64 container with four processors
+change is migration 0470. Runs used a Linux x86-64 container with four processors
 shared with other work, .NET SDK 10.0.402, stock PostgreSQL 19.0 and headless
 Chrome for Testing. Debug builds, synthetic data and isolated disposable
 databases only.
@@ -89,6 +89,96 @@ A second review of the fixes found the paged-read assertion counted the forced
 read, missing gas, page-boundary and corrupt-content cases, a fallback on lost
 sessions and statement timeouts, and the long booking affecting later checks of
 the same preview; each is fixed as described above.
+
+## A PPA booking gives the page back once saved (D517, local)
+
+Verified on 2 and 3 December 2026, against the base `54ed4388`, in a Linux
+x86-64 container limited to four processors and shared with other jobs, with
+.NET SDK 10.0.402, Node 24.22.0, stock PostgreSQL 19.0 and headless Chrome for
+Testing 158.0.8127.36. Each run created its own disposable database and
+synthetic PPA fixture. Each run started only once no other preview or check
+was running. The suites and timings below ran on `39545b58`, which includes
+master `4d5045fa`. The change then merged master `87be01d9`, which took D516,
+and this decision became D517. On that merge, the TypeScript build, the 75 unit
+checks of the booking modules, the booking probe's 3 harness checks and the
+check runner's tests passed. The suites were not run again after it.
+
+### Time to an interactive page
+
+The workload books the same synthetic one-day physical PPA six times in one
+browser session from the Blotter's panel, using the browser's own `fetch`, into
+a Blotter of 28 to 33 positions. Five sessions ran on each tree, alternating.
+Times are on the page's clock from the click on Submit:
+
+- *interactive* is when the page stops being busy;
+- *valued* is when the Blotter's values are complete and the page is not busy.
+
+| Measure | Base `54ed4388` | This change `39545b58` |
+| --- | --- | --- |
+| Interactive, first booking after page load (5) | median 6.43 s (5.81 to 6.65) | median 1.92 s (1.69 to 1.99) |
+| Interactive, later bookings (25) | median 4.24 s (3.69 to 5.04) | median 1.34 s (1.19 to 1.61) |
+| Fully valued, all bookings (30) | median 4.37 s (3.69 to 6.65) | median 3.92 s (3.48 to 4.60) |
+| Booking write's reply (`ppa/book`, 30) | median 0.51 s | median 0.50 s |
+| Receipt to interactive (30) | median 3.85 s (3.26 to 5.62) | median 0.85 s (0.75 to 1.02) |
+| Longest task, first booking (5) | 1.42 to 1.99 s | 0.13 to 0.18 s |
+
+Before this change, the page stayed busy until the whole valuation completed,
+so both measures were the same. Now the page is given back after these steps:
+
+1. the booking's reply;
+2. the Blotter's directory and booked-facts reads;
+3. the opening of the trade's terms.
+
+The valuation then completes in the background. It also finishes sooner,
+because:
+
+- the PPA page no longer reads its catalog and an inspection;
+- the grid no longer moves every column on its first refresh.
+
+The valuation's server time is unchanged and remains most of the valued time.
+
+### Failing first
+
+| Check | Run against | Result |
+| --- | --- | --- |
+| New PPA browser checks, made non-fatal | Base `54ed4388` | Every new contract failed. The page stayed busy 60 s while the valued read was held. There was no booked row, and the totals were not labelled with a cutoff. The PPA page read `ppa/catalog` and `ppa/editor` after the write. The first booking moved column headers 181 times, with one 1,837 ms task. The waiting state could not be reached because the page stayed busy |
+| New frontend checks | Base `54ed4388` | The grid laid its rows out 11.1 times for one new column order. The PPA hand-off read `ppa/catalog` and `ppa/editor`. A reply without a revision was taken as a receipt |
+| Follow, pivot and paging browser checks, made non-fatal | `dd306e58` | An amendment's two positions, a second booking's own row, the pivot's cutoff label, and the three-page bound for an excluded book and for a trade past the pages all failed |
+| Review fixes' unit checks | `62828a4c` | These failed: the opening choice, the held-value wait, a binding split across pages, `drawsBooked`, and two receipt cases (another trade's reply, a repeated binding). Removing the bindings check made three receipt cases fail |
+| Review fixes' browser checks, made non-fatal | `62828a4c` application with the final checks | A Refresh whose booked-facts read fails cleared the header label. A revision that leaves no positions read facts for the trade and did not keep the grid |
+| No-positions and kept-label browser checks, made non-fatal | Final application with those two fixes reverted | The no-positions check failed: a facts page was read for the trade, and the grid on screen was replaced by an empty preview |
+| Booking probe harness checks (`tests/browser/booking-release.test.mjs`) | The probe before `dc1c3b20` and `39545b58` | A given-up asynchronous reply stayed held until released. A failure set for the replacing read was taken by the given-up reply |
+| Kept pivot totals lose their cutoff label (mutation) | `62828a4c` application with its checks | Killed: the pivot check failed |
+| `requireCurrentRead` made a no-op (mutation) | `e6f24ca8` application with the final checks | Survived: all 382 checks passed. The read a booking supersedes is also aborted, and the async-read client rejects it, so no superseded value reached the page in these scenarios |
+
+The details drawn from one booking's facts close when a newer booking's read
+does not hold its trade. This is a defensive invariant in the Blotter's `load`.
+Its failing-first evidence is the desk panel's `drawsBooked` unit check. The
+browser scenario that books two PPAs (K, then L past three pages) passes on
+`62828a4c` too, because entering New trade already resets the details
+(`futures-view.ts`, presentation change). A Manage action from booked details
+writes the same trade, whose details the page already closed. A booking from
+the PPA page's own ticket hands nothing to the Blotter, and the Blotter's next
+read closes booked details. No path through the page is known to reach the
+defect, so the scenario is a regression guard.
+
+### Suites
+
+| Check | Result on `39545b58` |
+| --- | --- |
+| PPA bookings, HTTP oracles and browser (`--ppa-bookings-check --browser-check`) | Passed, 382 printed checks, including 80 booking and inspection, 11 release and 14 follow browser checks |
+| `tools/check_all.py --group ppa` | Passed, 1,336 printed checks |
+| `tools/check_all.py --group standard` | Passed, 3,099 printed checks |
+| `tools/check_all.py --group trading` | Passed, 1,953 printed checks |
+| `tools/check_all.py --group repository` | Passed. Owned browser readiness ran 59 checks, including the booking probe's 3 |
+| `tools/check_all.py --group frontend` | 2,770 of 2,780 passed. The 10 failures are the deal-ticket day-quantity Enter/Tab checks. They fail the same way on master `4d5045fa` in this container (17 of 27 in both trees, run back to back on a quiet box). Master's CI frontend job, on Google Chrome 158.0.8127.88, passes them |
+
+Not exercised:
+
+- the assistant's report of a booked trade, beyond a unit check of the desk
+  panel;
+- a Blotter popped out during a booking;
+- hosted or production latency.
 
 ## Certified product surface bindings and opt-in surface-backed option valuation (D514, local)
 
@@ -229,6 +319,72 @@ Not run locally on this 2-vCPU VM: full single-command `tools/run_preview.py --e
 `vol-surfaces.mjs` runs above to stay inside per-command wall-clock limits),
 `tests/browser/options.mjs`, and unrelated CI browser groups.
 
+## Economic equivalence, unit-instrument reuse and Side sharing (D516, local)
+
+Run on 2 December 2026 on local branch `d516/unit-instrument-reuse` (originally
+verified on master `eb769d9` as `0465`/`0466`, then rebased onto `4d5045f` and
+renumbered to additive migrations `0468_heat_rate_call_instrument_reuse.sql` and
+`0469_rec_forward_instrument_reuse.sql` under D516). The environment was an
+Ubuntu 24.04.5 LTS x86-64 container with 2 logical processors, .NET SDK
+10.0.402 (`.NET 10.0.13` runtime), stock PostgreSQL 19.0, Node 22 and headless
+Chrome. All data is synthetic. These are local branch results, not merge or
+production activation.
+
+| Check | Result |
+| --- | --- |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --unit-reuse` | Passed (7/7: multi-strike retained swap `FloatingSide` reuse across books/scenarios, curve/time declaration fence, `DiscountInputs` declaration fence & distinct `DiscountInput` provider isolation, reflection `[EconomicDefinition]`/`[IdentityField]` coverage over every concrete `Instrument`, unpaid `CashPaymentInstrument` shared unit scope with part-paid/binding-discounted isolation, `InstrumentIdentityMap.Intern`/`Retain` and linear scaling across product families) |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks` (default + `--spread-options`) | Passed (including `--trade-contracts`, `--unpaid-cash`, `--cash-sides`, `--timed-cash`, `--binding-discounting`, `--cash-lifecycle-projection`, `--option-lifecycle-projection`) |
+| `dotnet run --project tests/OpenEtrm.Rates.Checks` | Passed (94/94, including `FinancialSwapValuation.CreateDiscounting` shared-Side validation) |
+| `dotnet run --project tests/OpenEtrm.Shared.Checks` | Passed (61/61) |
+| `dotnet run --project tests/OpenEtrm.Api.Checks -- --schedules` / `--power-hedge` / `--context-resolution` | Passed |
+| `dotnet build src/OpenEtrm.Api/OpenEtrm.Api.csproj` & `npm run build --prefix web` | Passed (0 warnings, 0 errors) |
+| `CHROME_BIN=/usr/bin/google-chrome node --test web/tests/retained-side-trade-view-browser.test.mjs` | Passed (4/4, including post-0469 `rec_forward` with distinct `bindingId` and shared `instrumentId`) |
+| `python3 tools/check_standalone.py` | Passed (12 managed projects) |
+| Repository unit tests (`python3 -m unittest discover -s tests -p 'test_*.py'`) & post-rebase `test_check_all.py` / `test_migration_identity.py` / `test_migration_spliced_conditions.py` / `test_ci_impact.py` | Passed |
+| `python3 tools/check_unit_reuse_upgrade.py --pg-bin /usr/lib/postgresql/19/bin` | Passed (`0467 -> 0468 -> 0469`: immutable pre-0468 legacy rows coexist without rewrite, D238 exact-fact retry no-op, post-0468 cross-book reuse of legacy `instrument_id` with distinct `binding_id`, T2→T1 earlier-snapshot reuse preserving D375 visibility, `0469` schema invariants) |
+| `python3 tools/check_heat_rate_call_storage.py --pg-bin /usr/lib/postgresql/19/bin` | Passed (including cross-book/opposite-quantity strip reuse, distinct `binding_id`, book isolation) |
+| `python3 tools/check_rec_forward_storage.py --pg-bin /usr/lib/postgresql/19/bin` | Passed |
+| `python3 tools/run_preview.py --check --identity-check` | Passed (including multi-strike cross-book swaps sharing one `floating_side_id` and executing 9 unique Side calculations instead of 12 across 3 scenarios) |
+| `python3 tools/run_preview.py --no-build --structured-power-check --browser-check --browser /usr/bin/google-chrome` | Passed end-to-end (operating rights, cross-book REC forward reuse with 2 `rec_deliveries` rows on 1 `instrument_id` + `rec/trades/get` `sideGroups` `bindingId` + Blotter + cross-book Risk `heldInstruments=1, unitPricerCalls=3`, cross-book Heat-Rate Call reuse across 3 trades / 2 books + Blotter + Risk `heldInstruments=1, unitPricerCalls=3`, gas storage, mixed physical directory, and all 16 structured-power + 19 structured-trading headless Chrome checks) |
+| `python3 tools/run_preview.py --no-build --swap-risk-holdings-check` | Passed (all 39 stored swap risk, unpinned `ReadRiskHoldings`, mixed portfolio, indexed actuals and expiry/revocation checks) |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -c Release -- --risk-benchmark /tmp/openetrm-risk-benchmark.json` | Passed; results recorded in [shared scenario benchmark](risk-benchmark.md#unit-instrument-and-cross-instrument-side-reuse-workloads-d516-local) |
+| `python3 tools/run_preview.py --check --cash-pnl-check` | Recorded cash, shared-unit isolation, endpoint cutoffs, durable P&L, full P&L, continuing option P&L and whole-book P&L passed; the subsequent 3-option multi-curve American lattice strip P&L call (`check_recorded_cash.py:444`) hit the server's single-request cancellation deadline (`503 request_cancelled`) on this 2-processor Debug container |
+
+An independent adversarial review inspected the full diff against `master` and
+reported six concrete findings, all resolved before this verification record:
+1. *(Critical)* `SideValuationContexts` omitted `declaration.DiscountInputs`
+   from shared-Side cache verification and did not exclude
+   `GasTransportDirectRightsSide`'s `CapturedPriceSource` check; fixed in
+   `BookValuation.cs` and `PaymentSchedules.cs`, with TDD Check 7 in
+   `UnitReuseChecks.cs`.
+2. *(Critical)* Post-0469 REC forward detail drawer assumed `bindingId == instrumentId`;
+   fixed by exposing `BindingId` on `RecForwardBookedTrade`, passing
+   `position.Binding` in `RetainedInstrumentSidePresentation.Rec`, and updating
+   `web/src/retained-side-trade-view.ts` and `web/src/rec-forward-view.ts`,
+   verified in headless Chrome and `check_rec_http.py`.
+3. *(High)* `InstrumentIdentityMap.Retain` could reject upgraded databases with
+   multiple equivalent legacy pre-0468/0469 trades or post-0468 HRC / post-0469
+   REC trades where SQL terms were finer than managed `EconomicIdentity`;
+   fixed by stripping `assignmentCode` in `0469`'s `rec_forward_economic_terms`,
+   keying post-0468 HRC `Retain` by persisted schedule-authoring rules, and
+   allowing legacy `binding_id == instrument_id` rows to coexist while enforcing
+   Side-ID consistency across all rows.
+4. *(High)* Reusing a later-effective shared instrument for an earlier-snapshot
+   trade violated D375 visibility; fixed in `0468` and `0469` by stamping new
+   shared instruments with the definition revision's `effective_from` from
+   `market_data.revision_periods` (matching swaps) and requiring
+   `i.effective_at <= valuation` / `at_time` on reuse, verified by the T2→T1
+   check in `check_unit_reuse_upgrade.py`.
+5. *(Medium)* `FinancialSwapValuation.CreateDiscounting(IEnumerable<SidedInstrument>, ...)`
+   now also verifies `RetainedSchedule?.Manifest` consistency per shared `Side.Id`.
+6. *(Low)* `SideValuationContext.OwnsSharedSide` now checks `unitEvaluation`
+   and null trade-specific state on both contexts, and `WithBindingState` /
+   `WithOperatingQuantities` / `WithRetainedPrograms` clear shared-Side state.
+
+Remaining/unrun local scope: the full `tools/check_all.py` multi-group CI
+matrix, `--futures-options` full Debug completion on this 2-processor host, and
+full `npm test --prefix web` were not run end-to-end here and remain for CI.
+
 ## Malformed swing source days on a running amendment (D503 fix, local)
 
 Run on 2 December 2026 on the PR branch, based on master `90ba1f78`, with this
@@ -280,6 +436,7 @@ An independent review found the patched function valid and unchanged for
 well-formed days. It noted that a missing (`null`) day still receives the swing
 refusal D508 selected rather than the composition's `gas_input`; that is
 unchanged.
+
 
 ## PPA booking settles without page-wide recalculation (local)
 

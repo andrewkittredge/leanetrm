@@ -20,11 +20,11 @@ internal static class RecBlotter
   {
    if(positions.IsEmpty)yield break;
    var values=await RecPortfolio.Values(connection,database,frame,positions,ct);
-   if(values.Count!=positions.Length||!positions.Select(p=>p.Binding).ToHashSet().SetEquals(values.Keys))
+   if(values.Count!=positions.Length||!positions.Select(p=>(p.Trade,p.Binding)).ToHashSet().SetEquals(values.Keys))
     throw new MarketDataException("rec_portfolio","Every held certificate instrument must have exactly one complete retained value.");
    foreach(var position in positions)
    {
-    var row=position.Holding();row["presentValue"]=values[position.Binding].ToExactString();
+    var row=position.Holding();row["presentValue"]=values[(position.Trade,position.Binding)].ToExactString();
     yield return [row];
    }
   }

@@ -12,7 +12,8 @@ namespace OpenEtrm.Api;
 internal sealed record HeatRateCallPosition(JsonElement Head,JsonElement Book,JsonElement Terms,JsonElement Exercises,string PowerName,string FuelName)
 {
     internal Guid Trade=>Head.Id("trade_id");
-    internal Guid Binding=>Head.Id("instrument_id");
+    internal Guid InstrumentId=>Head.Id("instrument_id");
+    internal Guid Binding=>Head.Id("binding_id");
     internal Guid Definition=>Head.Id("definition_revision_id");
     internal string From=>Terms.Text("delivery_from");
     internal string To=>Terms.Text("delivery_to");
@@ -30,9 +31,9 @@ internal sealed record HeatRateCallPosition(JsonElement Head,JsonElement Book,Js
         booking=new{tradeDate=Head.Text("trade_date"),legalEntityId=Head.Id("legal_entity_id"),legalEntityRevision=int.Parse(Head.Text("legal_entity_revision"),CultureInfo.InvariantCulture),
             legalEntity=Head.Text("legal_entity"),counterpartyId=Head.Id("counterparty_id"),counterpartyRevision=int.Parse(Head.Text("counterparty_revision"),CultureInfo.InvariantCulture),counterparty=Head.Text("counterparty")},
         traderId=Head.Id("booker_id"),trader=Head.Text("booker_name"),traderCode=Head.Text("booker_login"),memo=Head.Text("reason"),
-        tradeId=Trade,bindingId=Binding,instrumentId=Binding,revision=Head.Text("revision"),tradeReference=TradingReference.Trade(Head),instrumentReference=TradingReference.Instrument(Head),
+        tradeId=Trade,bindingId=Binding,instrumentId=InstrumentId,revision=Head.Text("revision"),tradeReference=TradingReference.Trade(Head),instrumentReference=TradingReference.Instrument(Head),
         bookId=Book.Id("id"),book=Book.Text("name"),portfolioId=Book.Id("portfolio_id"),portfolio=Book.Text("portfolio"),
-        instrumentType=HeatRateCallPositions.Type,contractIdentityKind=HeatRateCallPositions.Type,contractId=Binding,definitionRevisionId=Definition,
+        instrumentType=HeatRateCallPositions.Type,contractIdentityKind=HeatRateCallPositions.Type,contractId=InstrumentId,definitionRevisionId=Definition,
         curve=PowerCurve,projectionCurves=Terms.GetProperty("projection_curves").EnumerateArray().Select(x=>x.GetString()).ToArray(),marketKey=$"{PowerCurve}/{FuelCurve}",marketLabel=MarketLabel,
         commodity=new{code=Terms.Text("power_commodity_code"),name=Terms.Text("power_commodity")},fuelCurve=FuelCurve,fuelCommodity=Terms.Text("fuel_commodity"),
         heatRate=Terms.Text("heat_rate"),heatRateUnit=$"{Terms.Text("fuel_unit")}/{Terms.Text("power_unit")}",strike=Terms.Text("strike"),strikeUnit=PreviewData.PriceUnitLabel(Terms.Text("currency"),Terms.Text("power_unit"),"1"),exerciseEnergyUnit=Terms.Text("power_unit"),

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readPositionFacts,readPositionFactsPage,requirePricedFacts} from '../dist/position-facts.js';
+import {bookedOpening,followBookedFacts,readPositionFacts,readPositionFactsPage,requirePricedFacts} from '../dist/position-facts.js';
 
 const context={contextId:'synthetic-context-1',effectiveOn:'2031-11-01',knownAt:'2031-11-01T12:00:00Z'};
 const fact=(bindingId,revision=1)=>({tradeId:'synthetic-trade',bindingId,revision,tradeReference:'Synthetic trade',bookId:'synthetic-book',book:'Synthetic book',
@@ -70,4 +70,61 @@ test('additional booked fact pages preserve one exact context and reject overlap
 test('custody keeps its retained subtype and custody quantity in mixed fact pages',()=>{
  const custody={...fact('custody-agreement'),instrumentType:'physical_gas_park_custody',bookedQuantity:'720',bookedUnit:'MMBtu'};
  assert.deepEqual(readPositionFacts(page([custody],1,null),1).positions,[custody]);
+});
+
+// D517: a read that follows a booking reads at most a bounded number of pages for its trade, and never keeps the selection whole.
+const traded=(trade,binding)=>({...fact(binding),tradeId:trade});
+// The selection's positions in pages of `size`, the booked trade's bindings at the positions `at` names.
+const pages=(total,size,trade,...at)=>Array.from({length:Math.ceil(total/size)},(_,p)=>{
+ const positions=Array.from({length:Math.min(size,total-p*size)},(_,i)=>at.includes(p*size+i)?traded(trade,'booked-'+at.indexOf(p*size+i)):traded('other-'+(p*size+i),'binding-'+(p*size+i)));
+ return page(positions,total,(p+1)*size<total?(p+1)*size:null);});
+async function follow(total,at,limit=2,most=3){
+ const positions=[at].flat(),all=pages(total,limit,'booked-trade',...positions),asked=[];
+ const booking={tradeId:'booked-trade',bindingIds:positions.map((_,i)=>'booked-'+i)};
+ const result=await followBookedFacts(readPositionFacts(all[0],limit),booking,most,limit,async offset=>{asked.push(offset);return all[offset/limit];});
+ return {...result,asked};
+}
+test('a booked trade on a later page is followed until its page, and no further',async()=>{
+ const found=await follow(10,3);
+ assert.equal(found.state,'shown');assert.deepEqual(found.asked,[2]);
+ assert.deepEqual(found.facts.positions.map(p=>p.tradeId).slice(-2),['other-2','booked-trade']);assert.equal(found.facts.nextOffset,4);
+});
+test('a booked trade past the bounded pages is not followed further, and only the first page is kept',async()=>{
+ const beyond=await follow(10,8);
+ assert.equal(beyond.state,'beyond');assert.deepEqual(beyond.asked,[2,4],'three pages in all, the first included');
+ assert.deepEqual(beyond.facts.positions.map(p=>p.tradeId),['other-0','other-1']);assert.equal(beyond.facts.nextOffset,2);assert.equal(beyond.facts.total,10);
+});
+test('a selection that ends without the booked trade says so, keeping the first page',async()=>{
+ const absent=await follow(4,99);
+ assert.equal(absent.state,'absent');assert.deepEqual(absent.asked,[2]);
+ assert.deepEqual(absent.facts.positions.map(p=>p.tradeId),['other-0','other-1']);assert.equal(absent.facts.nextOffset,2);
+});
+test('a booked trade is followed until every binding its receipt names is read, however its bindings fall across pages',async()=>{
+ const split=await follow(10,[1,2]);
+ assert.equal(split.state,'shown');assert.deepEqual(split.asked,[2]);
+ assert.deepEqual(split.facts.positions.filter(p=>p.tradeId==='booked-trade').map(p=>p.bindingId),['booked-0','booked-1']);
+ const cut=await follow(10,[1,2],2,1);
+ assert.equal(cut.state,'beyond','a binding past the bounded pages leaves the trade not followed');assert.deepEqual(cut.asked,[]);
+});
+
+// D517: what the page does with the booked trade once its facts are read.
+const receipt=(...bindingIds)=>({tradeId:'synthetic-trade',revision:2,bindingIds});
+const shown=(...bindings)=>({state:'shown',facts:page([traded('another-trade','other'),...bindings.map(b=>fact(b,2))],bindings.length+1,null)});
+const notRead='Trade synthetic-trade is saved at revision 2. It is not among the rows read so far. If it is in this view\'s selected books, it appears when the Blotter\'s values are read.';
+test('a booking opens the one position its receipt names, from its booked facts',()=>{
+ assert.deepEqual(bookedOpening(receipt('named'),shown('named'),'trades'),{position:fact('named',2)});
+});
+test('a booking holding several positions asks for one, though one of them is the first read',()=>{
+ for(const found of [shown('first','second'),shown('first')])
+  assert.deepEqual(bookedOpening(receipt('first','second'),found,'trades'),{notice:'Trade Synthetic trade is saved at revision 2. It holds 2 positions: choose one among its booked rows to open its terms.'});
+});
+test('a booking whose trade is not among the facts read, or is in a pivot, says so and opens nothing',()=>{
+ for(const state of ['beyond','absent'])assert.deepEqual(bookedOpening(receipt('named'),{state,facts:page([traded('another-trade','other')],1,null)},'trades'),{notice:notRead});
+ assert.deepEqual(bookedOpening(receipt('named'),shown('named'),'pivot'),{notice:'Trade Synthetic trade is saved at revision 2. Its terms open from the Individual trades view.'});
+});
+test('a booking that leaves the trade no positions says so, and reads no page of facts for it',async()=>{
+ for(const found of [shown(),{state:'absent',facts:page([],0,null)}])
+  assert.deepEqual(bookedOpening(receipt(),found,'trades'),{notice:'Trade synthetic-trade is saved at revision 2. It holds no positions.'});
+ const none=await follow(10,[]);
+ assert.deepEqual(none.asked,[],'no page past the first is read');assert.deepEqual(none.facts.positions.map(p=>p.tradeId),['other-0','other-1']);
 });
