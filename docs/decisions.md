@@ -10928,9 +10928,8 @@ sorting again. A failed read's status line also states the error's code. All
 are display only.
 
 No schema, permission or server change: a read of one trade's facts would need
-one, and is not part of this decision. Rejected also: deciding in the page
-whether the view's books hold the trade, which would repeat the backend's book
-scope rule. Rejected: rows drawn from the ticket's
-form; patching the new row into the kept grid; hiding or zeroing the previous
-totals; blank or zero value placeholders; keeping the hidden PPA reads; reading
-every page of facts for the trade.
+one, and is not part of this decision. Rejected: deciding in the page whether
+the view's books hold the trade, which would repeat the backend's book scope
+rule; rows drawn from the ticket's form; patching the new row into the kept
+grid; hiding or zeroing the previous totals; blank or zero value placeholders;
+keeping the hidden PPA reads; reading every page of facts for the trade.
