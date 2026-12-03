@@ -17,9 +17,11 @@ export const releaseProbeScript=`(()=>{if(window.__releaseProbe)return;window.__
    window.__holdWorkspace=false;let release;const turn=new Promise(resolve=>{release=resolve;});
    // A reply the server has sent for an asynchronous read the page gives up arrives at once: the page waits for it before reading
    // further on that stream. A fetched reply has no such wait and stays held.
-   if(window.__asyncReadReply(init)){if(init.signal?.aborted)release();else init.signal?.addEventListener('abort',release,{once:true});}
+   // It is answered as sent: a failure set meanwhile is for the read that replaces it.
+   const givenUp=()=>release(true);
+   if(window.__asyncReadReply(init)){if(init.signal?.aborted)givenUp();else init.signal?.addEventListener('abort',givenUp,{once:true});}
    // Answered even when the page has given the read up, as a reply already on its way would be.
-   const answer=turn.then(()=>failure()??send(path,{...init,signal:undefined}));
+   const answer=turn.then(given=>(given?null:failure())??send(path,{...init,signal:undefined}));
    held.push({release,answer});
    window.__releaseWorkspace=()=>{const next=held.shift();if(!held.length)window.__releaseWorkspace=undefined;next.release();return next.answer.then(()=>undefined,()=>undefined);};
    return answer;

@@ -34,3 +34,11 @@ test('an asynchronous read\'s reply the page gives up arrives at once, and keeps
  await window.__releaseWorkspace();
  assert.equal(kept.answered(),true);
 });
+
+test('a reply the page gave up does not take the failure set for the read that replaces it',async()=>{
+ const window=probe(),page=new AbortController(),given=hold(window,{signal:page.signal,asyncReply:true});
+ window.__failWorkspace=true;page.abort();
+ assert.equal((await given.reply).status,200);
+ const next=await window.fetch('/api/trading/workspace',{});
+ assert.equal(next.status,422);
+});
