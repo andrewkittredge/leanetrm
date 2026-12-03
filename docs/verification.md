@@ -10673,3 +10673,22 @@ check now requires both regional sessions and preserves its independent selected
 NYC convention check. The full `--regional-seed-startup-check --no-build` passed
 locally on the same pinned toolchain and PostgreSQL 19.0 after this correction;
 its owned disposable database was removed.
+
+The next CI run passed every other verification group, then the EOD scheduler
+qualification rejected ready occurrences temporarily deferred by `owner_quota`.
+Native sweep quota recovery had already passed in that same run. The poller now
+waits only for supported ready/`owner_quota` or ready/`dispatch_limit` deferrals;
+zero issues, full scan evidence and completed children remain mandatory within
+the original 900-second deadline. Configuration refusals and terminal failures
+still fail immediately. The scheduler gate now runs before the other lifecycle
+integration checks, after its required builds.
+
+After this correction, the complete two-market PostgreSQL 19.0 scheduler check
+passed locally, including replay, both readiness jobs and activation order;
+the owned database was removed. Four new polling regressions pass, including
+quota recovery and deadline checks that failed before the correction. All 254
+repository Python checks passed, and all
+57 runner-selection checks passed again after moving the gate. Independent
+adversarial review found no remaining issues with the retry boundary or ordering.
+After integrating the concurrent master documentation/CI merge, all 277
+repository Python checks passed on the combined tree.

@@ -657,6 +657,12 @@ It checks the stated modes, actual worker outcomes and EOD scan completion,
 receipt replay from a new client, separate exact option settlements and the
 absence of unapproved financial or title events, alongside readiness. Execution
 results are recorded separately in [verification.md](verification.md).
+The qualification waits through ready occurrences deferred by the owner quota
+or dispatch limit, within its original 15-minute deadline. Passing still requires
+no outstanding occurrence issues, complete scan evidence and completed child
+jobs; configuration refusals and terminal job failures fail immediately.
+This gate runs after the required builds and before the other lifecycle
+integration checks, so a failure surfaces without waiting for the full group.
 
 Remaining work:
 

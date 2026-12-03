@@ -14,6 +14,23 @@ EXPECTED={
 WINDOW=('2020-01-01T00:00:00Z','2040-01-01T00:00:00Z')
 
 
+def wait_for_close(client,query,catalog,day,expected):
+    deadline=time.monotonic()+900
+    while True:
+        outcomes=query(f"SELECT coalesce(string_agg(DISTINCT p.action||'='||r.mode,','),'') FROM automation.lifecycle_results r JOIN automation.runs run ON run.id=r.run_id JOIN automation.jobs j ON j.id=run.job_id JOIN automation.lifecycle_profiles p ON p.id=j.lifecycle_profile_id WHERE p.catalog_id='{catalog}' AND r.mode<>'discovery';")
+        actual=dict(part.split('=') for part in outcomes.split(',') if part)
+        report=client.call('jobs/end-of-day',dict(businessDate=day,page=0))
+        enrolled=next(row for row in report['rows'] if row['session']=='demo_eod')
+        failures=query(f"SELECT coalesce(string_agg(j.name||':'||coalesce(r.error_code,j.state),','),'') FROM automation.jobs j JOIN automation.lifecycle_profiles p ON p.id=j.lifecycle_profile_id LEFT JOIN automation.runs r ON r.job_id=j.id WHERE p.catalog_id='{catalog}' AND j.state IN('blocked','expired','cancelled');")
+        assert not failures,failures
+        assert enrolled['issues']==len(enrolled['exceptions']),enrolled
+        assert all(e['state']=='ready' and e['reason'] in ('owner_quota','dispatch_limit') for e in enrolled['exceptions']),enrolled
+        if not enrolled['issues'] and expected.issubset(actual) and all(e['scanned'] for e in enrolled['enrollments']) and all(task['state']=='completed' for task in enrolled['tasks']):
+            return actual
+        assert time.monotonic()<deadline,f'End-of-day did not produce its required outcomes: {actual}; {enrolled}'
+        time.sleep(2)
+
+
 def run_checks(url,query,manifests,seed):
     """`manifests` maps each preview example to its manifest; `seed(example)` repeats that example's policy seed."""
     assert set(manifests)==set(EXPECTED),manifests.keys()
@@ -40,18 +57,7 @@ def run_checks(url,query,manifests,seed):
         enrolled=next((row for row in report['rows'] if row['session']=='demo_eod'),None)
         assert enrolled and enrolled['enrollments'],f'{example} has no executable end-of-day enrollment: {report}'
         expected={'futures.margin','swap.determine','gas.bill_daily'} if example=='baseline' else {'futures.margin','option.expiry'}
-        deadline=time.monotonic()+900
-        while True:
-            outcomes=query(f"SELECT coalesce(string_agg(DISTINCT p.action||'='||r.mode,','),'') FROM automation.lifecycle_results r JOIN automation.runs run ON run.id=r.run_id JOIN automation.jobs j ON j.id=run.job_id JOIN automation.lifecycle_profiles p ON p.id=j.lifecycle_profile_id WHERE p.catalog_id='{catalog}' AND r.mode<>'discovery';")
-            actual=dict(part.split('=') for part in outcomes.split(',') if part)
-            report=client.call('jobs/end-of-day',dict(businessDate=day,page=0))
-            enrolled=next(row for row in report['rows'] if row['session']=='demo_eod')
-            failures=query(f"SELECT coalesce(string_agg(j.name||':'||coalesce(r.error_code,j.state),','),'') FROM automation.jobs j JOIN automation.lifecycle_profiles p ON p.id=j.lifecycle_profile_id LEFT JOIN automation.runs r ON r.job_id=j.id WHERE p.catalog_id='{catalog}' AND j.state IN('blocked','expired','cancelled');")
-            assert not failures,failures
-            assert not enrolled['issues'],enrolled
-            if expected.issubset(actual) and all(e['scanned'] for e in enrolled['enrollments']) and all(task['state']=='completed' for task in enrolled['tasks']):break
-            assert time.monotonic()<deadline,f'{example} end-of-day did not produce its required outcomes: {actual}'
-            time.sleep(2)
+        actual=wait_for_close(client,query,catalog,day,expected)
         assert actual==dict(EXPECTED[example]),actual
         report=client.call('jobs/end-of-day',dict(businessDate=day,page=0))
         enrolled=next(row for row in report['rows'] if row['session']=='demo_eod')
