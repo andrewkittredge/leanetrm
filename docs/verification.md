@@ -8,7 +8,10 @@ x86-64 container limited to four processors and shared with other jobs, with
 Testing 158.0.8127.36. Each run created its own disposable database and
 synthetic PPA fixture. Each run started only once no other preview or check
 was running. The suites and timings below ran on `39545b58`, which includes
-master `4d5045fa`. The later commit records these results and changes no code.
+master `4d5045fa`. The change then merged master `87be01d9`, which took D516,
+and this decision became D517. On that merge, the TypeScript build, the 75 unit
+checks of the booking modules, the booking probe's 3 harness checks and the
+check runner's tests passed. The suites were not run again after it.
 
 ### Time to an interactive page
 
