@@ -26,6 +26,12 @@ application. See [current implementation](../docs/implementation.md) and
 
 Recent schema groups and their contracts:
 
+- [0471](migrations/0471_blotter_retained_program_batches.sql) lets the Blotter
+  read the retained programs and schedule content of up to 64 PPA instruments in
+  one call, each through the unchanged instrument read, returning a missing or
+  unsupported schedule as that instrument's refusal; a schedule beyond one typed
+  page is still read by its typed parts
+  ([report batches](../docs/booked-side-programs.md#report-batches)). It stores nothing.
 - [0456](migrations/0456_access_reviews.sql) records
   [access reviews](../docs/security.md#access-reviews-d505): an access
   administrator's confirmation of exactly the current accounts, access and roles,

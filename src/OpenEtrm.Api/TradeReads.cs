@@ -47,6 +47,8 @@ public sealed partial class TradeReads
         }
         return Read(connection,view,async data=>
         {
+            // The catalog and every product of the Blotter list the same book directory of this bound read.
+            using var books=BookScope.Share(connection);
             var catalog=directory?await futures.Directory(connection,ct):await futures.Catalog(connection,data,view.CalculationFrame,ReferenceReadScope.TradeValuation,ct);
             return await Complete(catalog,await blotter.Begin(connection,data,view.CalculationFrame,report,summaries,ct));
         },ct,directory?EmptyDirectory:null,

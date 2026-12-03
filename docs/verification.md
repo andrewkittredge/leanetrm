@@ -1,5 +1,119 @@
 # Local verification and continuous integration
 
+## Blotter retained program batches (local)
+
+Measured on 2 December 2026 on the branch's commits over master `d5cca9de`. The
+change is migration 0471. Runs used a Linux x86-64 container with four processors
+shared with other work, .NET SDK 10.0.402, stock PostgreSQL 19.0 and headless
+Chrome for Testing. Debug builds, synthetic data and isolated disposable
+databases only.
+
+Where a Blotter read's time went, measured with the statement log and function
+statistics on one book of 25 to 28 synthetic PPA trades: before the change SQL
+was about 90% of the read (4.60 s of 5.16 s for 38 positions in 770
+statements), valuation about 0.3 to 0.5 s. Retained schedule reads were most of
+the SQL: every membership's authority (`require_side_schedule_read`, about 6 ms
+each, most of it in about 95 `has_permission` calls) was evaluated 7.6 times on
+average, once for every schedule part. Valuation was not tuned.
+
+| Measure, alternating master and branch APIs on one database, 6 runs each | Master median | Branch median |
+| --- | --- | --- |
+| Workspace read, PPA book, 38 positions on 27 instruments | 4,977 ms | 2,349 ms |
+| Workspace read, all books (futures, swaps, heat-rate calls, PPAs) | 7,593 ms | 4,956 ms |
+| PPA booking request | 378 ms | 380 ms |
+| SQL statements in the PPA book read | 770 | 310 |
+| Retained authority evaluations, 50 memberships | 381 | 150 |
+
+The remaining retained cost is the three evaluations each membership still needs:
+1.49 s of the branch read's 2.04 s of SQL.
+
+Identical results. Master and branch APIs ran against the same owned database and
+read the same requests; each pair of responses was compared whole, after replacing
+only the snapshot identity each session issues and, for current-knowledge reads,
+the context that read resolved at its own instant:
+
+- 53 responses on the mixed demo book with 25 extra PPAs, a 132-month PPA whose
+  schedule exceeds one typed page, an unpriced PPA amended to two bindings, two
+  PPAs that need rebooking (a missing mapping and an unsupported format), a
+  corrupt schedule (422, the same instrument's bindings) and an instrument whose
+  retained source the reader may not see (403), alone and combined; current,
+  pinned-current and earlier knowledge; trades, pivots with summaries, and the stream.
+- 32 responses on the gas cash-out fixture, with 25 unassessed days, for trader and
+  risk readers across four frames under current and pinned knowledge, on the first
+  commit; the gas position reader has since returned to master's.
+
+New and changed checks:
+
+- `tools/check_blotter_read_work.py`, in the trading group. At the demo book's
+  PPA-only point, a read evaluates exactly three authority checks for each
+  membership, reads booking facts and the book directory once, and reads no
+  position facts for an operating, certificate forward, heat-rate or storage
+  scope that is empty. On master: 381 evaluations for 50 memberships, 25
+  booking-fact and 15 directory reads, and those four fact reads.
+- The same file's batch checks run after every other check and browser suite of
+  `--demo-instruments-check`, because they book a 132-month PPA in their own book.
+  They compare each response with the same request forced instrument by
+  instrument (a synthetic error in the batch): healthy, a trade needing rebooking,
+  that trade with a corrupt program, and with corrupt content of a carried and of
+  a paged schedule. Only schedules beyond one page are read by typed parts; content
+  is carried at 1,024 rows in a part and not at 1,025; and the carried content of
+  every retained schedule equals its typed part and header reads. An unseen source
+  still refuses with `access_denied`; that case cannot exercise the batch, which
+  hands such a read to the instrument reads.
+- `tools/check_gas_amendments.py`: a gas head revision held in another book, with
+  its instrument hidden, refuses the Blotter of the book holding the earlier
+  revisions with `position_facts`, although that book's authorized gas scope is
+  empty.
+
+Red then green. Each check passes on the branch and fails on master or under the
+stated mutation, each run against the same owned database:
+
+| Change | Failing assertion |
+| --- | --- |
+| Master | 381 authority evaluations for 50 memberships; 25 booking-fact and 15 directory reads; four empty-scope fact reads |
+| No recheck after decoding | Two evaluations for two memberships instead of six |
+| A rebooking refusal treated as a hard failure | The needs-rebooking read refuses with 422 |
+| The batch falls back only on authority and raised refusals | The forced per-instrument read fails with 500 |
+| Content carried at 1,024 rows or more (`>=`) | Not carried at 1,024 |
+| No page bound on carried content | The schedules beyond one page are no longer read by their parts |
+| The gas heads read skipped on an empty scope | The hidden-head Blotter returns 200 with no rows instead of `position_facts` |
+
+Race-only behaviour of the batch is documented in
+[booked side programs](booked-side-programs.md#report-batches).
+
+Suites on `569906ff`, the branch merged with master `4d5045fa`, each on its own
+isolated database:
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --regional-seed-startup-check` (every migration, including this one's guard) | Passed |
+| `tools/check_all.py --group repository` | Passed, 7 checks |
+| `tools/check_all.py --group managed` | Passed, 3,056 checks |
+| `tools/check_all.py --group trading` | Passed, 1,963 checks |
+| `tools/check_all.py --group ppa` | Passed, 1,290 checks |
+| `tools/check_all.py --group gas` | Passed, 1,653 checks |
+| `tools/check_all.py --group risk` | Passed, 1,145 checks |
+| `tools/check_all.py --group portfolio` | Passed, 1,537 checks |
+| `tools/check_all.py --group frontend` | 2,743 of 2,753 passed; the 10 failures are the deal ticket's Enter and Tab day-quantity checks, which fail the same way on master in this container and pass in master's continuous integration |
+| `tools/run_preview.py --check --blotter-loading-check --browser-check` | Passed, 1,954 printed checks |
+| `tools/run_preview.py --check --browser-check` | Passed, 2,948 printed checks |
+
+The branch then merged master `939ed7d2`, which added migrations 0468 and 0469.
+Those migrations change none of the definitions this change's guard pins. On
+that merged head `ca43a346`:
+
+| Check | Result |
+| --- | --- |
+| Master `939ed7d2` and branch APIs on one database, 25 extra PPAs, the same 53 requests | Identical |
+| `tools/run_preview.py --check --demo-instruments-check`, including the read-work and batch checks | Passed, 138 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 checks |
+| `tools/check_all.py --group trading` | Passed, 1,963 checks |
+| `tools/check_all.py --group portfolio` | Passed, 1,537 checks |
+
+It then merged master `1baf3483`, which added migration 0470 for volatility
+surface shocks, so this change's migration is 0471. That migration changes no
+side-schedule definition and none of the readers this change batches.
+
 ## Parallel volatility surface shocks and relative defaults (D518, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-portfolio-vega`
