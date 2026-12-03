@@ -1,5 +1,9 @@
 # Architecture and domain contracts
 
+D519 and D520 (implemented locally, pending merge) add worker-specific lifecycle
+polling and an authorized [end-of-day status view](end-of-day.md). Calendar-aware
+close status and visible enrolled processing remain separate from financial sign-off.
+
 ## Core architectural pillars
 
 Four baseline contracts anchor the entire application—jump straight to their

@@ -143,6 +143,10 @@ are included in the implemented inventory.
   futures margin, option expiry and swap determinations, with occurrence outcomes
   in Jobs. Interactive previews start the lifecycle worker; hosted scheduler
   installation remains separate. See [close-driven sweeps](docs/automation.md#close-triggered-lifecycle-sweeps-d493).
+  On branch `codex/lifecycle-eod` (pending merge), Administration → End of day
+  adds visual close/session status, missing enrollments and exception drill-downs;
+  fair worker-specific polling and scoped waiting reasons address stalled jobs.
+  See [end-of-day operations and setup coverage](docs/end-of-day.md).
 
 ### Gas trading, scheduling and storage
 

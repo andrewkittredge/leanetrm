@@ -26,7 +26,7 @@ export const navigationGroups:readonly NavigationGroup[]=[
  {id:'scheduling',label:'Scheduling',pages:['facilities-position','physical-operations','facilities-transport','facilities','facilities-crude','rec-inventory']},
  {id:'settlements',label:'Settlements',pages:['settlement-statements']},
  {id:'reference',label:'Reference Data',pages:['reference'],opened:['curve-definitions','vol-surface-definitions','custom-curves','configuration','schedules','power','parties','gas-setup','crude-setup']},
- {id:'administration',label:'Administration',pages:['jobs','admin','ai']},
+ {id:'administration',label:'Administration',pages:['end-of-day','jobs','admin','ai']},
 ];
 
 const unknownPage=()=>Error('This page could not load. Please refresh.');
@@ -52,6 +52,7 @@ export function pageAvailable(page:string,permissions:string[]):boolean{
   case 'risk':case 'risk-pnl':case 'risk-scenarios':case 'risk-var':case 'risk-runs':return has('ReadMarketData','ReadTrades','RunScenario');
   // Statements read trades and their parties under the statements' own permission (D515).
   case 'settlement-statements':return has('ReadMarketData','ReadTrades','ReadTradeParties','ReadSettlementStatements');
+  case 'end-of-day':return has('ReadJobs','ReadMarketData');
   case 'jobs':return true; // listed for every account
   case 'admin':return has('ManageAccess');
   case 'ai':return aiTabs(permissions).length>0;

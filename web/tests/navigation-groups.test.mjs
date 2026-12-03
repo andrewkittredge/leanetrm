@@ -25,7 +25,7 @@ test('the groups and their pages keep the sidebar order',()=>{
   ['scheduling','Scheduling',['facilities-position','physical-operations','facilities-transport','facilities','facilities-crude','rec-inventory']],
   ['settlements','Settlements',['settlement-statements']],
   ['reference','Reference Data',['reference']],
-  ['administration','Administration',['jobs','admin','ai']]]);
+  ['administration','Administration',['end-of-day','jobs','admin','ai']]]);
 });
 test('PPA bookings is a Trading page the Blotter opens, not a sidebar entry',()=>{
  assert.equal(pageGroup('ppa'),'Trading');assert.ok(!allPages.includes('ppa'));
@@ -83,6 +83,12 @@ test('AI settings are the first page when the account holds any AI permission an
 test('market data outranks administration and the Blotter outranks plain market reading',()=>{
  assert.equal(firstPage(['ManageAccess','ManageIdentities','ReadMarketData']),'market');
  assert.equal(firstPage(['ManageAgents','ReadMarketData','ReadTrades','ManageAccess','ManageIdentities']),'futures');
+});
+
+test('the end-of-day page requires both job and market read authority',()=>{
+ assert.equal(pageAvailable('end-of-day',['ReadMarketData','ReadJobs']),true);
+ assert.equal(pageAvailable('end-of-day',['ReadMarketData']),false);
+ assert.equal(pageAvailable('end-of-day',['ReadJobs']),false);
 });
 
 test('the sidebar lists each page for the permissions that open it',()=>{

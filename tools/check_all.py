@@ -164,6 +164,8 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
         ('check_lifecycle_scheduling','lifecycle scheduler source admission and replay'),
         ('check_lifecycle_scheduled_bookings','scheduled native bookings retain exact lifecycle policies'),
         ('check_close_sweeps','close-triggered lifecycle sweeps across closes, replacements, limits and physical delivery'),
+        ('check_lifecycle_dispatch','fair lifecycle polling, expiry and scoped waiting reasons'),
+        ('check_end_of_day','end-of-day calendar, enrollment and authority status'),
         ('check_gas_source_ancestors','applied gas corrections, pending financial writes and captured source ancestry'),
         ('check_gas_physical_known','captured physical gas delivery dependencies'),
         ('check_gas_cashout_projection','cashout profiles, native valuation and retained economic workers'),

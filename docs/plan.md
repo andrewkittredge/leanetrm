@@ -1,5 +1,10 @@
 # Delivery plan and acceptance criteria
 
+D519/D520 are implemented locally on `codex/lifecycle-eod`, pending review: fair
+lifecycle traversal, expiry independent of financial execution permissions, scoped
+waiting reasons and a visual [end-of-day status page](end-of-day.md). Remaining:
+trade-level setup completeness, deployment provisioning and retained sign-off.
+
 D516, implemented on local branch `d516/unit-instrument-reuse` (pending
 approval and merge), elevates economic equivalence, unit-instrument reuse and
 cross-instrument immutable `Side` sharing to enforced acceptance gates

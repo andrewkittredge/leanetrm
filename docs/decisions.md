@@ -11077,3 +11077,62 @@ against unstressed base-volatility tree steps after volatility stress layers
 enlarged the lattice spacing. Auto-submitting active default shocks without an
 explicit user action, or silently admitting volatility surface shocks under
 `option_implied_volatility_held_v1`.
+
+## D519 — Fair lifecycle dispatch and observed permission waits
+
+Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
+merge. Migration 0472 changes queue traversal; it does not activate a hosted worker.
+
+Each registered scheduler keeps its own bounded traversal observations. A task
+that its current service or owner cannot authorize advances that scheduler's
+32-task inspection window without taking a run. Another scheduler's traversal
+does not move this window. Due financial execution stays inside the worker's
+registered catalog; expired jobs in its workspace can be reconciled after that
+catalog mapping is removed. Expiry and exhausted lease fencing precede financial
+execution eligibility. Polling skips a run held by a runtime instead of waiting
+while holding its job, preserving the runtime's run-to-job completion order.
+
+Jobs exposes the observing worker's display name, observation time and missing
+owner/delegator or service authority. These are operational observations, scoped
+by the existing job reader, never financial results or assertions that every
+worker failed. Job revision and security generation changes invalidate diagnoses;
+a successful claim clears their reasons. Current authority can recover an active
+job without recreating it. Original deadlines, attempts, fences and financial
+admission checks remain authoritative.
+
+Rejected: shared traversal order that lets differently authorized workers reset
+one another; taking a financial run merely to diagnose missing permission;
+disabling a job that another worker could execute; and waiting for a run lock
+while holding a job lock.
+
+## D520 — Operational end-of-day status with explicit enrollment scope
+
+Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
+merge. Migration 0473 and `POST /api/jobs/end-of-day` provide a current operational
+read for an explicitly selected business day; they do not retain financial sign-off.
+
+The backend reports registered sessions, their published calendar/cutoff, the
+visible recorded close in force, current enrollments and their scan/child outcomes.
+A recorded fact remains separate from subsequent calendar configuration. An
+inaccessible head close is unavailable, never replaced by an older visible close.
+Only jobs in the reader's existing owner/workspace management scope enter the
+job results and totals. Management scope is frozen at admission; timed grants
+cannot widen it mid-read. Exception details omit trade identifiers. Exact current-profile scan receipts must support a scan
+watermark: copying progress to a revised enrollment cannot prove it was scanned.
+Latest refused/deferred dispatches remain exceptions, with their reasons.
+
+The native read captures its original permission deadline and checks authority
+before returning. Managed commit admission repeats that check before publication.
+The view requires `ReadJobs` and market-scoped `ReadMarketData`, rejects a bound
+financial historical context, and labels itself current operations. Sessions are
+paged at 50, with page-scoped totals. The TypeScript page renders backend states
+as cards, progress lanes and shared filterable detail tables; it does not calculate
+readiness. Identity changes clear details and invalidate outstanding replies.
+
+An assessed enrolled scope is distinct from complete trade setup, review approval,
+physical evidence, payment and financial sign-off. Scheduler registrations prove
+configuration, not liveness. The open-source product owns scheduling, explicit
+enrollment, diagnostics and this status contract. Synthetic seed choices remain
+explicit demonstration policies; installation provisioning, trade-level setup
+completeness, heartbeats and retained sign-off remain separate work. See
+[end-of-day.md](end-of-day.md) for the product setup matrix and remaining scope.

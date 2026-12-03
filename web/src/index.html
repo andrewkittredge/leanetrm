@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>LeanETRM · Market data</title><link rel="stylesheet" href="/vendor/tabulator.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/curve-mark.css"><script type="module" src="/app.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>LeanETRM · Market data</title><link rel="stylesheet" href="/vendor/tabulator.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/curve-mark.css"><script type="module" src="/app.js"></script><link rel="stylesheet" href="/end-of-day.css">
+</head>
 <body>
 <aside id="app-sidebar" class="sidebar" aria-label="Navigation">
   <div class="brand-row"><a class="brand" href="/" aria-label="LeanETRM home"><span class="brand-icon" aria-hidden="true">L</span><span class="brand-name">LeanETRM</span></a><button id="sidebar-toggle" type="button" class="sidebar-toggle" aria-expanded="true" aria-controls="sidebar-menus" aria-label="Collapse navigation" title="Collapse navigation">‹</button></div>
@@ -53,6 +54,7 @@
       </div>
     </nav></details>
     <details id="nav-group-administration" class="nav-group" open><summary>Administration</summary><nav aria-label="Administration">
+      <button id="nav-end-of-day" class="nav-item" aria-label="End of day" title="End of day"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l4 2M3 3l3 3M18 18l3 3"/></svg></span><span class="nav-text">End of day</span></button>
       <button id="nav-jobs" class="nav-item" aria-label="Jobs" title="Jobs"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.6-5.9"/><path d="M20 4v5h-5"/></svg></span><span class="nav-text">Jobs</span></button>
       <button id="nav-admin" class="nav-item" aria-label="Users & access" title="Users & access" hidden><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg></span><span class="nav-text">Users &amp; access</span></button>
       <button id="nav-ai" class="nav-item" aria-label="AI" title="AI" hidden><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><span class="nav-text">AI</span></button>
@@ -445,6 +447,7 @@
     <details class="card risk-report-library" data-risk-view="risk-runs" open><summary>Reports and runs</summary><div class="card-heading"><p>The recent directory is bounded. A missing part is unavailable, never a completed or zero-risk part. Open a report to read its captured context.</p><button id="risk-jobs-refresh" class="secondary" type="button">Refresh recent runs</button></div><div id="risk-jobs-list" class="table-wrap" aria-live="polite"></div><div id="risk-jobs-report"></div>
     </details>
   </section>
+  <section id="end-of-day-page" hidden></section>
   <section id="jobs-page" hidden>
     <div class="jobs-heading"><div><p class="eyebrow">Operations</p><h2>Jobs &amp; infrastructure</h2><p class="field-help">Schedules, worker capacity and cluster health in one place.</p></div><nav class="infra-actions" aria-label="Jobs sections"><a href="#jobs-table">Jobs</a><a href="#jobs-pool-card">Workers &amp; logs</a><a href="#jobs-nodes-card">Cluster nodes</a></nav></div>
     <div class="card"><div class="card-heading"><p id="jobs-scope"></p><button id="jobs-refresh" class="secondary" type="button">Refresh jobs</button></div><div id="jobs-table" class="table-wrap"></div><p id="jobs-page-count"></p><div class="actions"><button id="jobs-previous" type="button" class="secondary" disabled>Previous page</button><button id="jobs-next" type="button" class="secondary" disabled>Next page</button></div></div>

@@ -32,6 +32,11 @@ def run_checks(url,query,manifests,seed):
             f"WHERE l.catalog_id='{catalog}' AND w.kind='scheduler' AND(w.tenant_id,w.workspace_id)=('{manifest['tenantId']}','{manifest['workspaceId']}');")
         assert logins==scheduler,f'{example} needs exactly its own scheduler with a lifecycle runtime, found {logins}'
         client=PreviewClient(url,example);client.bootstrap();client.call('profile',{'profile':'trader'})
+        day=manifest['frames'][0]['at'][:10]
+        report=client.call('jobs/end-of-day',dict(businessDate=day,page=0))
+        assert report['businessDate']==day and report['scope']=='Jobs visible to you' and report['registeredSchedulers']==1,report
+        assert report['totals']['sessions']==len(report['rows']) and all(not row['enrollments'] for row in report['rows']),report
+        print(f'PASS {example} HTTP end-of-day read shows the registered scheduler and explicit missing enrollments',flush=True)
         now=datetime.now(timezone.utc)
         job=client.call('jobs/create',dict(requestId=str(uuid4()),name='Synthetic scheduler readiness',operation='worker_check',
             dueAt=(now+timedelta(seconds=2)).isoformat(),expiresAt=(now+timedelta(minutes=10)).isoformat(),intervalSeconds=None,timeZone='UTC',

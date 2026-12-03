@@ -654,11 +654,10 @@ preview's HTTP or browser path have not yet been run by the preview scheduler.
 
 Remaining work:
 
-- A task whose service or owner lacks a required capability is never claimed:
-  `automation.claim_lifecycle_next` skips it before its expiry and reconciliation
-  steps, so it stays active, counts toward the owner's quota and is not expired.
-  Thirty-two such tasks in a workspace fill the claim window and starve eligible
-  lifecycle tasks. Correcting this needs a reviewed migration.
+- D519 (implemented locally, pending merge) fixes the stalled lifecycle queue:
+  worker-specific bounded traversal, non-waiting run locks, expiry independent
+  of financial permissions and scoped, security-epoch-fenced waiting reasons.
+  See [stalled tasks](end-of-day.md#stalled-tasks).
 - The hosted compose file has no scheduler, and the Swarm scheduler has no
   lifecycle runtime files. Enabling either is a separately reviewed release step.
 - The lifecycle runtime is still configured through variables named for pilot
@@ -711,7 +710,7 @@ holdings permissions when it dispatches physical delivery; a child inherits that
 capability set. The job's lifecycle outcome states the session, window, actions
 and close swept through, and lists every assessed occurrence in a table.
 
-Remaining work: book- or desk-level policies in place of per-trade configuration,
-a report of business days whose cutoff passed without a recorded close, an
-end-of-day status view across sessions, and the unclaimed-task starvation recorded
-under D492, which applies to sweep children too.
+D520 (implemented locally, pending merge) adds a calendar-aware end-of-day
+status view with missing closes, enrollment coverage and visible processing
+exceptions. Remaining: book/desk setup coverage, broader recurring adapters,
+live worker health and retained sign-off. See [end of day](end-of-day.md).

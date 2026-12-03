@@ -10592,3 +10592,38 @@ An independent review found seven defects, all fixed in the branch:
 
 Not run: a benchmark, a browser check (there is no screen yet), and the other CI
 groups.
+
+## Lifecycle dispatch and end-of-day status (D519–D520)
+
+Run on 3 December 2026 on the local `codex/lifecycle-eod` branch with .NET SDK
+10.0.402, stock PostgreSQL 18.7 and 19.0, Node 24.22.0 and Chrome for Testing
+158.0.8127.88 on macOS arm64. Databases, service identities, prices and trades
+were disposable and synthetic. These results do not activate a hosted scheduler
+or qualify an installation for financial sign-off.
+
+| Check | Result |
+| --- | --- |
+| Worker and API check-project builds; TypeScript and web asset build | Passed |
+| `tools/check_lifecycle_dispatch.py` on PostgreSQL 18.7 and 19.0 | Passed: 32 permission waits cannot starve eligible work; differently authorized workers traverse independently; waiting reasons invalidate on authority change; restored permission recovers work; a held run lock does not block polling; expiry fences a running attempt after the worker's market mapping is removed |
+| Migration 0472 upgrade checks | Passed: altered helper bodies, owner, ACL, security mode and configuration are refused; the supported caller search paths work |
+| `tools/check_end_of_day.py` on PostgreSQL 18.7 and 19.0 | Passed: actual/missing closes, holiday, absent enrollment, private job scope, refused child dispatch, reason-only exceptions without trade-read authority and original publication deadline |
+| Timed management-grant fault injection in the end-of-day check | Passed: a grant activates before row selection and expires before publication without widening the admitted scope. Removing the frozen scope predicates reproduces disclosure in the disposable fixture |
+| `tools/check_close_sweeps.py`, including all three regression fixtures, on PostgreSQL 18.7 | Passed: replacement closes, deferred cursors, revised enrollments, real scheduled option exercise, subsequent futures margin and physical-delivery exclusions |
+| `tools/run_preview.py --scheduler-check --no-build` on PostgreSQL 18.7 and 19.0 | Passed: both synthetic markets seed policies idempotently, start their own scheduler, complete readiness work and expose their registered scheduler and missing enrollments through the EOD HTTP route |
+| EOD, account refresh, navigation, Jobs paging, lifecycle report and close-sweep web tests | Passed: 42 tests, including detail paging and late success/error replies after an identity change |
+| Existing lifecycle view and scheduling browser tests | Passed: 22 tests |
+| Existing Jobs and infrastructure browser tests | Passed: 8 tests |
+| Dashboard at 1280 px and 390 px | Visually inspected; responsive cards, lanes and shared detail tables; no page-level horizontal overflow at phone width |
+| Repository group | 245 repository unit tests, 36 independent settlement specification checks, dependency boundary, owned-process cleanup and 59 browser-readiness tests passed. The final hosted diagnostic guard group has four failures |
+| The four hosted browser-fence failures repeated from an untouched `2b175325` snapshot | Same four failures: the synthetic `browser_ui` target is rejected by the existing browser fence. The failing files and helper are unchanged in this branch |
+
+The dispatch regression failed before the dispatch fix, and the EOD check failed
+before its native operation existed. A browser regression also failed when a
+superseded access-denied reply could surface after an identity change; the final
+handler ignores both superseded successes and superseded failures.
+
+Independent adversarial review covered queue traversal, run/job lock order,
+fencing, current authorization, close visibility, retained scan evidence and
+async identity changes. Reported findings were corrected and the final scoped
+review found no remaining actionable issues. Not run: the full frontend suite,
+other native CI groups, a large-portfolio benchmark or hosted deployment checks.
