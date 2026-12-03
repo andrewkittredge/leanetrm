@@ -139,6 +139,71 @@ Not run locally on this 2-vCPU VM: full single-command `tools/run_preview.py --e
 `vol-surfaces.mjs` runs above to stay inside per-command wall-clock limits),
 `tests/browser/options.mjs`, and unrelated CI browser groups.
 
+## Economic equivalence, unit-instrument reuse and Side sharing (D516, local)
+
+Run on 2 December 2026 on local branch `d516/unit-instrument-reuse` (originally
+verified on master `eb769d9` as `0465`/`0466`, then rebased onto `4d5045f` and
+renumbered to additive migrations `0468_heat_rate_call_instrument_reuse.sql` and
+`0469_rec_forward_instrument_reuse.sql` under D516). The environment was an
+Ubuntu 24.04.5 LTS x86-64 container with 2 logical processors, .NET SDK
+10.0.402 (`.NET 10.0.13` runtime), stock PostgreSQL 19.0, Node 22 and headless
+Chrome. All data is synthetic. These are local branch results, not merge or
+production activation.
+
+| Check | Result |
+| --- | --- |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --unit-reuse` | Passed (7/7: multi-strike retained swap `FloatingSide` reuse across books/scenarios, curve/time declaration fence, `DiscountInputs` declaration fence & distinct `DiscountInput` provider isolation, reflection `[EconomicDefinition]`/`[IdentityField]` coverage over every concrete `Instrument`, unpaid `CashPaymentInstrument` shared unit scope with part-paid/binding-discounted isolation, `InstrumentIdentityMap.Intern`/`Retain` and linear scaling across product families) |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks` (default + `--spread-options`) | Passed (including `--trade-contracts`, `--unpaid-cash`, `--cash-sides`, `--timed-cash`, `--binding-discounting`, `--cash-lifecycle-projection`, `--option-lifecycle-projection`) |
+| `dotnet run --project tests/OpenEtrm.Rates.Checks` | Passed (94/94, including `FinancialSwapValuation.CreateDiscounting` shared-Side validation) |
+| `dotnet run --project tests/OpenEtrm.Shared.Checks` | Passed (61/61) |
+| `dotnet run --project tests/OpenEtrm.Api.Checks -- --schedules` / `--power-hedge` / `--context-resolution` | Passed |
+| `dotnet build src/OpenEtrm.Api/OpenEtrm.Api.csproj` & `npm run build --prefix web` | Passed (0 warnings, 0 errors) |
+| `CHROME_BIN=/usr/bin/google-chrome node --test web/tests/retained-side-trade-view-browser.test.mjs` | Passed (4/4, including post-0469 `rec_forward` with distinct `bindingId` and shared `instrumentId`) |
+| `python3 tools/check_standalone.py` | Passed (12 managed projects) |
+| Repository unit tests (`python3 -m unittest discover -s tests -p 'test_*.py'`) & post-rebase `test_check_all.py` / `test_migration_identity.py` / `test_migration_spliced_conditions.py` / `test_ci_impact.py` | Passed |
+| `python3 tools/check_unit_reuse_upgrade.py --pg-bin /usr/lib/postgresql/19/bin` | Passed (`0467 -> 0468 -> 0469`: immutable pre-0468 legacy rows coexist without rewrite, D238 exact-fact retry no-op, post-0468 cross-book reuse of legacy `instrument_id` with distinct `binding_id`, T2→T1 earlier-snapshot reuse preserving D375 visibility, `0469` schema invariants) |
+| `python3 tools/check_heat_rate_call_storage.py --pg-bin /usr/lib/postgresql/19/bin` | Passed (including cross-book/opposite-quantity strip reuse, distinct `binding_id`, book isolation) |
+| `python3 tools/check_rec_forward_storage.py --pg-bin /usr/lib/postgresql/19/bin` | Passed |
+| `python3 tools/run_preview.py --check --identity-check` | Passed (including multi-strike cross-book swaps sharing one `floating_side_id` and executing 9 unique Side calculations instead of 12 across 3 scenarios) |
+| `python3 tools/run_preview.py --check --structured-power-check` | Passed end-to-end (operating rights, cross-book REC forward reuse with 2 `rec_deliveries` rows on 1 `instrument_id` + `rec/trades/get` `sideGroups` `bindingId` + Blotter + cross-book Risk `heldInstruments=1, unitPricerCalls=3`, cross-book Heat-Rate Call reuse across 3 trades / 2 books + Blotter + Risk `heldInstruments=1, unitPricerCalls=3`, gas storage, mixed physical directory) |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -c Release -- --risk-benchmark /tmp/openetrm-risk-benchmark.json` | Passed; results recorded in [shared scenario benchmark](risk-benchmark.md#unit-instrument-and-cross-instrument-side-reuse-workloads-d516-local) |
+| `python3 tools/run_preview.py --check --cash-pnl-check` | Recorded cash, shared-unit isolation, endpoint cutoffs, durable P&L, full P&L, continuing option P&L and whole-book P&L passed; the subsequent 3-option multi-curve American lattice strip P&L call (`check_recorded_cash.py:444`) hit the server's single-request cancellation deadline (`503 request_cancelled`) on this 2-processor Debug container |
+
+An independent adversarial review inspected the full diff against `master` and
+reported six concrete findings, all resolved before this verification record:
+1. *(Critical)* `SideValuationContexts` omitted `declaration.DiscountInputs`
+   from shared-Side cache verification and did not exclude
+   `GasTransportDirectRightsSide`'s `CapturedPriceSource` check; fixed in
+   `BookValuation.cs` and `PaymentSchedules.cs`, with TDD Check 7 in
+   `UnitReuseChecks.cs`.
+2. *(Critical)* Post-0469 REC forward detail drawer assumed `bindingId == instrumentId`;
+   fixed by exposing `BindingId` on `RecForwardBookedTrade`, passing
+   `position.Binding` in `RetainedInstrumentSidePresentation.Rec`, and updating
+   `web/src/retained-side-trade-view.ts` and `web/src/rec-forward-view.ts`,
+   verified in headless Chrome and `check_rec_http.py`.
+3. *(High)* `InstrumentIdentityMap.Retain` could reject upgraded databases with
+   multiple equivalent legacy pre-0468/0469 trades or post-0468 HRC / post-0469
+   REC trades where SQL terms were finer than managed `EconomicIdentity`;
+   fixed by stripping `assignmentCode` in `0469`'s `rec_forward_economic_terms`,
+   keying post-0468 HRC `Retain` by persisted schedule-authoring rules, and
+   allowing legacy `binding_id == instrument_id` rows to coexist while enforcing
+   Side-ID consistency across all rows.
+4. *(High)* Reusing a later-effective shared instrument for an earlier-snapshot
+   trade violated D375 visibility; fixed in `0468` and `0469` by stamping new
+   shared instruments with the definition revision's `effective_from` from
+   `market_data.revision_periods` (matching swaps) and requiring
+   `i.effective_at <= valuation` / `at_time` on reuse, verified by the T2→T1
+   check in `check_unit_reuse_upgrade.py`.
+5. *(Medium)* `FinancialSwapValuation.CreateDiscounting(IEnumerable<SidedInstrument>, ...)`
+   now also verifies `RetainedSchedule?.Manifest` consistency per shared `Side.Id`.
+6. *(Low)* `SideValuationContext.OwnsSharedSide` now checks `unitEvaluation`
+   and null trade-specific state on both contexts, and `WithBindingState` /
+   `WithOperatingQuantities` / `WithRetainedPrograms` clear shared-Side state.
+
+Remaining/unrun local scope: the full `tools/check_all.py` multi-group CI
+matrix, `--futures-options` full Debug completion on this 2-processor host, and
+full `npm test --prefix web` were not run end-to-end here and remain for CI.
+
 ## Malformed swing source days on a running amendment (D503 fix, local)
 
 Run on 2 December 2026 on the PR branch, based on master `90ba1f78`, with this

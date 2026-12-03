@@ -267,10 +267,58 @@ public sealed partial class SideValuationContext
     internal SignedRatio ExerciseVolatility(VolatilityInput input) => pricingInputs is null ? input.Ratio : pricingInputs.Volatility(input.Id);
     public PricingInputs Inputs=>pricingInputs??throw new MarketDataException("risk_dependency","This Side requires its declared unit valuation inputs.");
     private Dictionary<Side,SideValuation> sideValues=new(ReferenceEqualityComparer.Instance);
+    private SideValuationContexts? sharedSides;
+    private UnitPricingContract? sharedDeclaration;
     internal int EvaluatedSides=>sideValues.Count+RetainedOccurrenceCalculations;
+    internal ISideDiscounting? DiscountingOrNull=>discounting;
+    internal ContractObservationPricing? ObservationPricing=>observationPricing;
+    internal ConnectedScenario? ObservationScenario=>observationScenario;
+    internal bool ArePermitted(ImmutableArray<CurveRequest> requests)=>permitted is null||requests.All(permitted.Contains);
+    internal SideValuationContext WithSharedSides(SideValuationContexts owner,UnitPricingContract declaration)
+    {
+        var copy=(SideValuationContext)MemberwiseClone();
+        copy.sideValues=new(ReferenceEqualityComparer.Instance);
+        copy.sharedSides=owner;
+        copy.sharedDeclaration=declaration;
+        return copy;
+    }
+    internal void ClearSharedSides(){sharedSides=null;sharedDeclaration=null;}
+    internal bool OwnsSharedSide(SideValuation value)=>
+        sharedSides is not null&&ReferenceEquals(sharedSides,value.Context.sharedSides)&&
+        ReferenceEquals(discounting,value.Context.discounting)&&
+        unitEvaluation is not null&&value.Context.unitEvaluation is not null&&
+        unitEvaluation.CalculationAt==value.Context.unitEvaluation.CalculationAt&&
+        unitEvaluation.IsLifecycleProjection==value.Context.unitEvaluation.IsLifecycleProjection&&
+        unitEvaluation.Measure==value.Context.unitEvaluation.Measure&&
+        BindingState is null&&value.Context.BindingState is null&&
+        RetainedPrograms is null&&value.Context.RetainedPrograms is null&&
+        operatingQuantities is null&&value.Context.operatingQuantities is null&&
+        Interval is null&&value.Context.Interval is null&&
+        GasExecution is null&&value.Context.GasExecution is null&&
+        CrudeExecution is null&&value.Context.CrudeExecution is null&&
+        LngExecution is null&&value.Context.LngExecution is null&&
+        Snapshot.HasSameInputs(value.Context.Snapshot)&&ScenarioId==value.Context.ScenarioId&&
+        CurveNumericalPolicy==value.Context.CurveNumericalPolicy&&
+        ReferenceEquals(observationPricing,value.Context.observationPricing)&&
+        ReferenceEquals(observationScenario,value.Context.observationScenario);
+    private bool CanShare(Side side,out DefinitionIdentity economics)
+    {
+        if(sharedSides is null||sharedDeclaration is null||unitEvaluation is null||
+            BindingState is not null||RetainedPrograms is not null||operatingQuantities is not null||
+            Interval is not null||GasExecution is not null||CrudeExecution is not null||LngExecution is not null||
+            side is Gas.GasTransportDirectRightsSide||!side.TryEconomicIdentity(out economics))
+        {economics=null!;return false;}
+        return true;
+    }
     internal SideValuation Evaluate(Side side)
     {
-        if(!sideValues.TryGetValue(side,out var value)){value=side.PV(this);sideValues.Add(side,value);}
+        if(sideValues.TryGetValue(side,out var value))return value;
+        if(CanShare(side,out var economics)&&sharedSides!.TryGetShared(this,side,economics,sharedDeclaration!,out var shared))
+            return shared;
+        value=side.PV(this);
+        sideValues.Add(side,value);
+        if(CanShare(side,out var cachedEconomics))
+            sharedSides!.RecordShared(this,side,cachedEconomics,sharedDeclaration!,value);
         return value;
     }
     private readonly CurveBuild? market;
@@ -613,7 +661,8 @@ public sealed record InstrumentValuation
             v.UnitQuantity != (instrument is CrossCommodityScheduledSwap ? ((FloatingSide)instrument.Sides[n].Side).UnitQuantity : instrument.UnitQuantity)).Any())
             throw new MarketDataException("instrument_contribution", "Every membership requires its own exact side valuation in the instrument currency and unit basis.");
         if (values.Where((v,slot) => !ReferenceEquals(context, v.Context) &&
-                !(instrument is IRetainedSideComposition && context.OwnsRetainedOccurrence(v.Context, slot, instrument.Sides[slot].Side))).Any())
+                !(instrument is IRetainedSideComposition && context.OwnsRetainedOccurrence(v.Context, slot, instrument.Sides[slot].Side)) &&
+                !context.OwnsSharedSide(v)).Any())
             throw new MarketDataException("instrument_context", "All side PVs must belong to this valuation operation, including its exact scenario and discount inputs.");
         Sides = values.Select((v, n) => new SideContribution(instrument.Sides[n], v)).ToImmutableArray();
         var sideTotal = Sides.Select(s => s.Contribution).Aggregate((a, b) => a.Add(b));

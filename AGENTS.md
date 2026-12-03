@@ -109,7 +109,13 @@ choices. Update the decision record when a decision changes.
   programs must execute through a concrete Side implementation, never bypass
   Side with an instrument-level program loop. A shared operating plan produces
   typed quantities/state only; it contains no peer Sides or instrument PV.
-  Follow `docs/instrument-contracts.md` and its composition acceptance gates.
+  Follow `docs/instrument-contracts.md` and its composition and unit-reuse
+  acceptance gates (D417, D516): scalable instruments must mark economic
+  parameters with `[EconomicDefinition]` / `[IdentityField]`, deduplicate
+  atomically on booking by canonical economic identity with separate per-trade
+  `binding_id`s, validate via `InstrumentIdentityMap.Retain`, and share unit and
+  immutable Side calculations across books without leaking lifecycle state or
+  book authority.
 - Apply shocks to immutable market scenarios, never to individual trades.
 - Treat pricers as black boxes with declared dependencies and explicit inputs.
 - This valuation boundary is non-negotiable: Instruments and Sides resolve their

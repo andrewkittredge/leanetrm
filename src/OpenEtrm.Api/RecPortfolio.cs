@@ -28,13 +28,15 @@ internal static class RecPortfolio
             var source=await MarketInputSelection.Resolve(database,connection,frame,new(group.Key,references[0].CatalogId,references[0].RevisionId),supplied,requirePinnedSources,ct);
             MarketInputSelection.Require(source,frame,new(group.Key,references[0].CatalogId,references[0].RevisionId));
             var snapshot=MarketSnapshotBinding.Bind(source.Data.Snapshot(source.Frame),contextId,SchedulePreview.ParseAt(context.KnownAt));
+            var identities=new InstrumentIdentityMap(database.Manifest.CatalogId);
+            var sideIdentities=new Dictionary<Guid,(DefinitionIdentity Economics,DefinitionIdentity? Binding,string? Schedule)>();
             var instruments=new Dictionary<Guid,RetainedRecForwardInstrument>();var trades=ImmutableArray.CreateBuilder<Trade>();
             var evidence=ImmutableArray.CreateBuilder<PortfolioPositionEvidence>();
             foreach(var position in group)
             {
-                if(!instruments.TryGetValue(position.Binding,out var instrument))
+                if(!instruments.TryGetValue(position.InstrumentId,out var instrument))
                 {
-                    var programs=await retained.LoadPrograms(connection,position.Binding,contextId,frame.At,ct);
+                    var programs=await retained.LoadPrograms(connection,position.InstrumentId,contextId,frame.At,ct);
                     var members=position.Head.GetProperty("members").EnumerateArray().ToArray();
                     if(programs.IsDefaultOrEmpty||programs.Length!=members.Length||!programs.Select(p=>p.Slot).Order().SequenceEqual(Enumerable.Range(0,programs.Length)))
                         throw Invalid("A certificate holding requires every independently retained program.");
@@ -44,11 +46,23 @@ internal static class RecPortfolio
                         if(member.Id("sideId")!=p.SideId)throw Invalid("A retained certificate Side must match its owned membership.");
                         return new RetainedOperatingMember(p.SideId,ExactDecimal.Parse(member.Text("coefficient")),p.Program);
                     }).ToImmutableArray();
-                    instrument=new(position.Binding,new(position.Reference,position.Product.Text("code")),DateWorkspace.Date(position.Head.Text("vintage_from")),DateWorkspace.Date(position.Head.Text("vintage_to")),
-                        new(ExactDecimal.Parse("1"),position.Quantity),position.Currency,selected);instruments.Add(position.Binding,instrument);
+                    instrument=new RetainedRecForwardInstrument(position.InstrumentId,new(position.Reference,position.Product.Text("code")),
+                        DateWorkspace.Date(position.Head.Text("vintage_from")),DateWorkspace.Date(position.Head.Text("vintage_to")),
+                        new(ExactDecimal.Parse("1"),position.Quantity),position.Currency,selected);
+                    foreach(var side in instrument.Sides.Select(m=>m.Side))
+                    {
+                        var sideKey=(DefinitionIdentity.For(side),side.PricingBindingIdentity,side.RetainedSchedule?.Manifest);
+                        if(sideIdentities.TryGetValue(side.Id,out var priorSide)&&priorSide!=sideKey)
+                            throw new MarketDataException("side_identity","An exact side identity cannot reinterpret its immutable economics.");
+                        sideIdentities[side.Id]=sideKey;
+                    }
+                    // Post-0469 deduplicated REC forwards (binding_id != instrument_id) enforce canonical Retain;
+                    // legacy pre-0469 immutable rows (binding_id == instrument_id) preserve their original distinct IDs.
+                    if(position.Binding!=position.InstrumentId)instrument=identities.Retain(instrument);
+                    instruments.Add(position.InstrumentId,instrument);
                 }
                 var quantity=new Quantity(position.TotalQuantity,position.Quantity);var book=position.Book.Id("id");trades.Add(new(position.Trade,book,[new(position.Binding,instrument,quantity)]));
-                evidence.Add(new(position.Trade,int.Parse(position.Head.Text("revision"),CultureInfo.InvariantCulture),position.Binding,position.Binding,position.Binding,book,
+                evidence.Add(new(position.Trade,int.Parse(position.Head.Text("revision"),CultureInfo.InvariantCulture),position.Binding,position.InstrumentId,position.InstrumentId,book,
                     RecPositions.Measure,group.Key,int.Parse(position.Head.Text("publication_order"),CultureInfo.InvariantCulture),quantity)
                     {TradeReference=TradingReference.Trade(position.Head),InstrumentReference=TradingReference.Instrument(position.Head),InstrumentType=RecPositions.Type});
             }
@@ -65,10 +79,10 @@ internal static class RecPortfolio
         return CustomCurves.PrepareMarket(connection,database,group.Data,group.Frame,group.Snapshot,context,
             group.Portfolio.Instruments,dependencies,CustomCurves.MarketPreparation.ValuationDependencies,ct,activePrices:[]);
     }
-    internal static async Task<ImmutableDictionary<Guid,ExactMoney>> Values(NpgsqlConnection connection,PreviewDatabase database,
+    internal static async Task<ImmutableDictionary<(Guid TradeId,Guid BindingId),ExactMoney>> Values(NpgsqlConnection connection,PreviewDatabase database,
         InputFrame frame,ImmutableArray<RecPosition> positions,CancellationToken ct)
     {
-        var groups=await Prepare(connection,database,frame,positions,[],false,ct);var values=ImmutableDictionary.CreateBuilder<Guid,ExactMoney>();
+        var groups=await Prepare(connection,database,frame,positions,[],false,ct);var values=ImmutableDictionary.CreateBuilder<(Guid TradeId,Guid BindingId),ExactMoney>();
         if(groups.IsEmpty)return values.ToImmutable();
         var context=PinnedContext.Exact((await new KnowledgeResolver(database.Manifest.CatalogId).Read(connection,frame.ContextId!.Value,ct)).Context);
         foreach(var group in groups)
@@ -76,7 +90,7 @@ internal static class RecPortfolio
             var market=await PrepareMarket(connection,database,group,context,ct);
             var prepared=RiskEngine.PrepareConnected(market.Valuation,market.Bindings,[group.Portfolio],market.Authority,ct);
             var run=RiskEngine.CalculateExact(prepared,[],RiskEngine.ExactNumericalPolicy,ct,RiskDetail.Holdings);
-            foreach(var value in run.Groups.Single().BasePositions)values.Add(value.BindingId,value.Value);
+            foreach(var value in run.Groups.Single().BasePositions)values.Add((value.TradeId,value.BindingId),value.Value);
         }
         return values.ToImmutable();
     }

@@ -1,5 +1,23 @@
 # Delivery plan and acceptance criteria
 
+D516, implemented on local branch `d516/unit-instrument-reuse` (pending
+approval and merge), elevates economic equivalence, unit-instrument reuse and
+cross-instrument immutable `Side` sharing to enforced acceptance gates
+alongside D417. Implemented on the branch: front-door documentation of the four
+founding pillars (`README.md`, `docs/architecture.md`,
+`docs/instrument-contracts.md`, `AGENTS.md`); scenario-local cross-instrument
+`Side` reuse (including full `DiscountInputs` declaration-fence verification)
+and deduplicated swap hydration, batched settlement state and shared
+currency-default discounting; additive booking deduplication, D375-safe
+definition-period instrument effective times, and separate per-trade
+`binding_id`s for heat-rate call options (`0468`) and REC forwards (`0469`,
+including Blotter retained-Side detail drawer compatibility); shared unit
+scoping for unpaid `CashPaymentInstrument` bindings; reflection/cross-book
+conformance checks (`--unit-reuse`, `check_unit_reuse_upgrade.py`); and Release
+synthetic benchmarks (`docs/risk-benchmark.md`). Local branch verification is
+recorded in [verification](verification.md#economic-equivalence-unit-instrument-reuse-and-side-sharing-d516-local);
+merge and hosted deployment remain separate steps.
+
 D508, pending merge, lets a running amendment keep a cut swing period as one
 budget of the right's own limits shared by the bindings, chosen explicitly
 instead of statements. Elections on any binding draw on it,

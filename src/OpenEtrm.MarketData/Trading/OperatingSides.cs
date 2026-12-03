@@ -123,7 +123,7 @@ public sealed partial class SideValuationContext
     {
         if(inputs is null||!Snapshot.HasSameInputs(inputs.Snapshot))throw OperatingSchedules.Invalid("operating_context","Operating quantities must belong to the complete selected market context.");
         var copy=(SideValuationContext)MemberwiseClone();copy.operatingQuantities=inputs;
-        copy.sideValues=new(ReferenceEqualityComparer.Instance);return copy;
+        copy.sideValues=new(ReferenceEqualityComparer.Instance);copy.ClearSharedSides();return copy;
     }
     internal OperatingResolvedQuantity? OperatingQuantity(OperatingQuantityTerm term,DeliveryInterval interval)=>term.Literal is not null?null:
         operatingQuantities is {} inputs?inputs.Resolve(term.Port!,interval):

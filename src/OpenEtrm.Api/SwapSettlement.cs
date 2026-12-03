@@ -132,6 +132,19 @@ public sealed partial class SwapStore
         await using var command = ScheduleStore.Command(connection, "SELECT settlement_data.swap_state($1,$2)::text", manifest.CatalogId, trade);
         return JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
     }
+    internal async Task<Dictionary<Guid,JsonElement>> SettlementStates(NpgsqlConnection connection, IReadOnlyCollection<Guid> trades, CancellationToken ct)
+    {
+        var distinct=trades.Distinct().ToArray();
+        var states=new Dictionary<Guid,JsonElement>(distinct.Length);
+        if(distinct.Length==0)return states;
+        await using var command=ScheduleStore.Command(connection,
+            "SELECT t.trade_id,settlement_data.swap_state($1,t.trade_id)::text FROM unnest($2::uuid[]) AS t(trade_id)",
+            manifest.CatalogId,distinct);
+        await using var reader=await command.ExecuteReaderAsync(ct);
+        while(await reader.ReadAsync(ct))
+            states.Add(reader.GetGuid(0),JsonSerializer.Deserialize<JsonElement>(reader.GetString(1)));
+        return states;
+    }
 
     // An amendment dated before the trade's latest settlement activity needs its own permission (D442); the owned write decides.
     // This states the refusal such an amendment meets, or none.
