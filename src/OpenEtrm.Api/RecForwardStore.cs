@@ -13,10 +13,18 @@ namespace OpenEtrm.Api;
 
 public sealed record RecForwardPreviewResult(Guid SnapshotId,Guid? ContextId,DateTimeOffset KnownAt,string Convention,string ProductCode,
  string VintageFrom,string VintageTo,string DeliveryFrom,string DeliveryTo,ExactQuantity Quantity,StructuredPowerValuationResult Valuation,ImmutableArray<string> Limitations);
-public sealed record RecForwardBookingReceipt(Guid OperationId,Guid TradeId,int Revision,Guid InstrumentId,string TradeReference,string InstrumentReference,bool Changed);
+public sealed record RecForwardBookingReceipt(Guid OperationId,Guid TradeId,int Revision,Guid InstrumentId,string TradeReference,string InstrumentReference,bool Changed)
+{
+ [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+ public Guid? BindingId{get;init;}
+}
 public sealed record RecForwardBookedSide(int Slot,Guid SideId,Guid ScheduleId,string Name,string Coefficient,string Manifest);
 public sealed record RecForwardBookedTrade(Guid TradeId,int Revision,Guid InstrumentId,Guid BookId,string TradeReference,RecForwardBookRequest Request,ImmutableArray<RecForwardBookedSide> Sides)
-{public ImmutableArray<InstrumentSideGroup> SideGroups{get;init;}=[];public RetainedSideSource? RetainedSource{get;init;}}
+{
+ [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+ public Guid? BindingId{get;init;}
+ public ImmutableArray<InstrumentSideGroup> SideGroups{get;init;}=[];public RetainedSideSource? RetainedSource{get;init;}
+}
 public sealed record RecForwardPrepared(RecForwardBookRequest Request,RecForwardInstrument Instrument,RecForwardPreviewResult Preview,DefinitionRevision Definitions,ReferenceRevision References)
 {
  internal RetainedScheduleTerms Retained=>new(Definitions,References,Instrument);

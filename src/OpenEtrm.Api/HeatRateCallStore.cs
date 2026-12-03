@@ -30,7 +30,11 @@ public sealed record HeatRateCallBookRequest([property:JsonRequired]FuturesReadR
 public sealed record HeatRateCallStatusRequest([property:JsonRequired]Guid OperationId);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record HeatRateCallReadRequest([property:JsonRequired]FuturesReadRequest Context,[property:JsonRequired]Guid TradeId);
-public sealed record HeatRateCallReceipt(Guid OperationId,Guid TradeId,int Revision,Guid InstrumentId,bool Changed);
+public sealed record HeatRateCallReceipt(Guid OperationId,Guid TradeId,int Revision,Guid InstrumentId,bool Changed)
+{
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? BindingId{get;init;}
+}
 public sealed record HeatRateCallPreparedExercise(string DeliveryDay,string ExerciseAt,string PaymentAt,string EnergyPerUnit,Guid PowerContractId,Guid FuelContractId);
 public sealed record HeatRateCallPrepared(Guid InstrumentId,ImmutableArray<HeatRateCallPreparedExercise> Exercises);
 

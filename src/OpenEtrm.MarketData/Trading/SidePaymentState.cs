@@ -186,7 +186,7 @@ public sealed partial class SideValuationContext
 {
     internal IBindingValuationState? BindingState { get; private set; }
     internal SideValuationContext WithBindingState(IBindingValuationState? state)
-    {var copy=(SideValuationContext)MemberwiseClone();copy.BindingState=state;return copy;}
+    {var copy=(SideValuationContext)MemberwiseClone();copy.BindingState=state;copy.ClearSharedSides();return copy;}
     internal static SideValuation EvaluatePaymentSide(SideValuationContext? context,Side side,SideSchedule schedule)
     {
         if(context is null)throw new MarketDataException("side_context","A side valuation context is required.");

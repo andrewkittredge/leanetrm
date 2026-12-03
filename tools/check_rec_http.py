@@ -1,5 +1,6 @@
 """Native certificate trade and manually evidenced serial ownership checks."""
 from copy import deepcopy
+from fractions import Fraction
 from uuid import uuid4
 from exact_values import fraction
 from preview_client import PreviewClient, initial_frame
@@ -36,17 +37,61 @@ def run_checks(client, query, manifest):
         counterpartyId=party['id'], counterpartyRevision=party['revision'], terms=terms)
     before = int(query('SELECT count(*) FROM trading.trades;'))
     saved = client.call(route + 'book', command, timeout=60)
-    assert saved['changed'] and saved['tradeId'] == command['tradeId']
+    assert saved['changed'] and saved['tradeId'] == command['tradeId'] and saved.get('bindingId') and saved['bindingId'] != saved['instrumentId'], saved
     assert client.call(route + 'book', command) == saved
     assert client.call(route + 'status', dict(operationId=command['operationId'], ownerId=command['ownerId'])) == saved
     duplicate = deepcopy(command); duplicate['operationId'] = str(uuid4())
-    assert not client.call(route + 'book', duplicate, timeout=60)['changed']
+    repeated = client.call(route + 'book', duplicate, timeout=60)
+    assert not repeated['changed'] and repeated['bindingId'] == saved['bindingId'], repeated
     assert int(query('SELECT count(*) FROM trading.trades;')) == before + 1
+    # Booking an economically equivalent REC forward in another book with a different quantity reuses
+    # the same retained instrument_id and Side programs with a distinct binding_id and its own rec_deliveries row (D516).
+    book_b = next(b for b in catalog['books'] if b['id'] != book['id'])
+    cross_book_cmd = deepcopy(command)
+    cross_book_cmd.update(operationId=str(uuid4()), tradeId=str(uuid4()), bookId=book_b['id'])
+    cross_book_cmd['terms']['quantity'] = '40'
+    reused = client.call(route + 'book', cross_book_cmd, timeout=60)
+    assert reused['changed'] and reused['tradeId'] == cross_book_cmd['tradeId'] and reused['tradeId'] != saved['tradeId'], reused
+    assert reused['instrumentId'] == saved['instrumentId'] and reused['instrumentReference'] == saved['instrumentReference'], (saved, reused)
+    assert reused.get('bindingId') and reused['bindingId'] not in (saved['bindingId'], reused['instrumentId']), (saved, reused)
+    assert int(query(f"SELECT count(*) FROM trading.rec_forward_instruments WHERE instrument_id='{saved['instrumentId']}';")) == 1
+    assert int(query(f"SELECT count(*) FROM trading.rec_deliveries WHERE instrument_id='{saved['instrumentId']}';")) == 2
     selected = dict(context=context, tradeId=saved['tradeId'], revision=1)
     reopened = client.call(route + 'get', selected)
     assert reopened['request'] == command and len(reopened['sides']) == 2
+    assert reopened['bindingId'] == saved['bindingId'] and reopened['instrumentId'] == saved['instrumentId'], reopened
+    assert reopened['sideGroups'][0]['instrumentId'] == saved['instrumentId'] and reopened['sideGroups'][0]['bindingId'] == saved['bindingId'], reopened['sideGroups']
+    reopened_reused = client.call(route + 'get', dict(context=context, tradeId=reused['tradeId'], revision=1))
+    assert reopened_reused['bindingId'] == reused['bindingId'] and reopened_reused['instrumentId'] == saved['instrumentId'], reopened_reused
+    assert reopened_reused['sideGroups'][0]['instrumentId'] == saved['instrumentId'] and reopened_reused['sideGroups'][0]['bindingId'] == reused['bindingId'], reopened_reused['sideGroups']
     value = client.call(route + 'valuation', selected)
     assert fraction(value['valuation']['value']) == -600
+    reused_value = client.call(route + 'valuation', dict(context=context, tradeId=reused['tradeId'], revision=1))
+    assert fraction(reused_value['valuation']['value']) == -400
+    # Blotter reads (both single-position and multi-trade blotter) and cross-book portfolio risk share one unit valuation across both trades.
+    workspace = dict(snapshotId=frame, convention='trading_workspace_v1', knowledgeMode='current')
+    blotter_saved = client.call('trading/position', dict(context=workspace, tradeId=saved['tradeId'], bindingId=saved['bindingId'], revision=1, instrumentType='rec_forward'), timeout=60)['holding']
+    blotter_reused = client.call('trading/position', dict(context=workspace, tradeId=reused['tradeId'], bindingId=reused['bindingId'], revision=1, instrumentType='rec_forward'), timeout=60)['holding']
+    assert Fraction(blotter_saved['presentValue']) == -600 and Fraction(blotter_reused['presentValue']) == -400, (blotter_saved, blotter_reused)
+    assert blotter_saved['instrumentId'] == saved['instrumentId'] and blotter_reused['instrumentId'] == saved['instrumentId']
+    assert blotter_saved['bindingId'] == saved['bindingId'] and blotter_reused['bindingId'] == reused['bindingId']
+    blotter_all = client.call('trading/blotter', dict(context=workspace, view=dict(mode='trades', bookIds=[book['id'], book_b['id']], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None)), timeout=60)['holdings']
+    rec_blotter = {h['tradeId']: h for h in blotter_all if h['instrumentType'] == 'rec_forward'}
+    assert Fraction(rec_blotter[saved['tradeId']]['presentValue']) == -600 and Fraction(rec_blotter[reused['tradeId']]['presentValue']) == -400, rec_blotter
+    client.call('profile', {'profile': 'risk'})
+    risk_scope = dict(context=workspace, bookIds=[book['id'], book_b['id']], portfolioIds=[], tradeIds=[saved['tradeId'], reused['tradeId']])
+    risk_catalog = client.call('portfolio/risk/catalog', risk_scope, timeout=60)
+    assert len(risk_catalog['factors']) >= 1, risk_catalog
+    risk_request = dict(**risk_scope, detail='holdings', convention=risk_catalog['convention'],
+        numericalPolicy=risk_catalog['numericalPolicy'], pricingPolicy=risk_catalog['pricingPolicy'], stress=[],
+        bumps=[dict(factor=risk_catalog['factors'][0]['factor'], size='0.1', convention=risk_catalog['bumpConvention'])])
+    risk_request['context'] = dict(workspace, knowledgeMode='retained', contextId=risk_catalog['context']['contextId'])
+    risk_report = client.call('portfolio/risk', risk_request, timeout=60)
+    assert risk_report['heldInstruments'] == 1, risk_report['heldInstruments']
+    assert risk_report['work']['unitPricerCalls'] == 3 and risk_report['work']['repeatedInstrumentReferences'] == 1, risk_report['work']
+    totals_by_book = {t['bookId']: Fraction(t['values']['base']) for t in risk_report['factors'][0]['totals']}
+    assert totals_by_book == {book['id']: -600, book_b['id']: -400}, totals_by_book
+    client.call('profile', {'profile': 'trader'})
     client.call('market/context', dict(effectiveOn='2020-12-15',knownAt=value['knownAt'],mode='at',selection='latest_correction'))
     historical = initial_frame(client.call('workspace'), '2020-12-15')['id']
     retained = deepcopy(selected); retained['context'].update(snapshotId=historical, knowledgeMode='retained', contextId=value['contextId'])

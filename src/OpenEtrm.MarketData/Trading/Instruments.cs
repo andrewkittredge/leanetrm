@@ -33,6 +33,15 @@ public abstract record Side
     public abstract SideSchedule GenerateSchedule();
     public abstract SideValuation PV(SideValuationContext context);
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Side, DefinitionIdentity> identities = new();
+    public DefinitionIdentity EconomicIdentity => identities.GetValue(this, static side => DefinitionIdentity.For(side));
+    internal bool TryEconomicIdentity(out DefinitionIdentity identity)
+    {
+        if (identities.TryGetValue(this, out identity!)) return true;
+        if (!GetType().IsDefined(typeof(EconomicDefinitionAttribute), false)) { identity = null!; return false; }
+        identity = EconomicIdentity;
+        return true;
+    }
     protected Side(Guid id,SideCalendarPolicy calendarPolicy)
     {
         if (id == Guid.Empty)
