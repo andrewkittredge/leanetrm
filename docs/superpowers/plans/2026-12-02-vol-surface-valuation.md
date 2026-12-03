@@ -8,7 +8,7 @@
 
 **Tech Stack:** C# / .NET 10 (`OpenEtrm.MarketData`, `OpenEtrm.Api`), stock PostgreSQL 19 (`db/migrations/0466_vol_surface_bindings.sql`), TypeScript (`web/`), Python verification harnesses (`tools/`), headless Chromium (`tests/browser/`).
 
-**Status:** **Implemented, verified, and merged into pending PR #441 (`vol-surface-definitions`)** via PR #448 (not yet merged to `master` or deployed); migration `0466_vol_surface_bindings.sql` and decision `D514`.
+**Status:** **Implemented, verified, and merged on `master` (PR #441 with PR #448 integrated, 2026-12-02)** as migration `0466_vol_surface_bindings.sql` and decision [D514](../../decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation); not yet deployed.
 
 **Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md#increment-2-valuation-reads-the-surface) (D512)
 

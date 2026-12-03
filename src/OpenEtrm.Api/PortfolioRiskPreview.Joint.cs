@@ -15,7 +15,7 @@ public sealed partial class PortfolioRiskPreview
     private static object CalculateJoint(Prepared prepared,CancellationToken ct)
     {
         var request=prepared.Joint!;var before=prepared.Portfolio.Options?.TreePrices??0;
-        var run=PortfolioJointCalculation.Calculate(prepared.Portfolio,request,prepared.Stress,prepared.Detail,ct);
+        var run=PortfolioJointCalculation.Calculate(prepared.Portfolio,request,prepared.Stress,prepared.Detail,ct,volStress:prepared.VolatilityStress);
         var markets=prepared.Portfolio.Markets.Select(m=>m.Data).ToImmutableArray();
         var contracts=PortfolioValuation.ModelContracts(run.Partitions.SelectMany(p=>p.Run.Groups).SelectMany(g=>g.Contracts));
         var evidence=prepared.Portfolio.Positions.ToDictionary(p=>(p.Owner,p.BindingId));

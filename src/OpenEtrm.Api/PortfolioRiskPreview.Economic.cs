@@ -281,6 +281,7 @@ public sealed partial class PortfolioRiskPreview
         request.Projection.Validate();LifecycleEconomicRisk.ValidatePolicy(request.Policy);
         if(outer.Detail!="holdings"||outer.Convention!=Convention||outer.NumericalPolicy!=RiskEngine.ExactNumericalPolicy||
             outer.Bumps.IsDefault||!outer.Bumps.IsEmpty||outer.Stress.IsDefault||!outer.Stress.IsEmpty||
+            outer.VolatilityBumps is {IsDefaultOrEmpty:false}||outer.VolatilityStress is {IsDefaultOrEmpty:false}||
             outer.Parametric is not null||outer.Historical is not null||outer.MonteCarlo is not null||outer.Joint is not null||
             request.Factors.IsDefault||request.Factors.Length>MonteCarloRisk.MaximumFactors||request.Factors.Any(f=>f is null))
             throw Scope();

@@ -123,22 +123,24 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await click('#nav-vol-surface-definitions');await wait("!document.querySelector('#vol-surface-definitions-page').hidden&&/NYMEX Natural Gas Browser Draft/.test(document.querySelector('#vol-surface-def-list')?.innerText??'')&&"+idle,30000);
   await evaluate("[...document.querySelectorAll('#vol-surface-def-list .tabulator-row')].find(r=>r.textContent.includes('nymex_on_browser_draft')).click()");
   await wait("!document.querySelector('#vol-surface-def-publish').hidden&&"+idle,30000);
-  await check('publishing a surface definition leaves the initial default volatility shock blank and refuses until one is entered',
-   "document.querySelector('#vol-surface-def-publish-shock').value===''");
+  await check('publishing a surface definition leaves the initial default volatility shock basis and amount blank and refuses until both are entered',
+   "document.querySelector('#vol-surface-def-publish-basis').value===''&&document.querySelector('#vol-surface-def-publish-shock').value===''");
   await click('#vol-surface-def-publish');
   await check('publishing without a default volatility shock shows a structured refusal',
    "!document.querySelector('#vol-surface-def-error').hidden&&/default volatility shock/i.test(document.querySelector('#vol-surface-def-error').textContent)");
+  await set('#vol-surface-def-publish-basis','absolute');
   await set('#vol-surface-def-publish-shock','0.01');
   await click('#vol-surface-def-publish');
   await wait("/Published version 1/.test(document.querySelector('#vol-surface-def-status')?.textContent??'')&&!!document.querySelector('#vol-surface-def-shock-history .tabulator-row')&&"+idle,30000);
   await check('publishing succeeds atomically and displays the shock revision history in the shared table',
    "/±0\\.01 \\(±1\\.00 vol pts\\)/.test(document.querySelector('#vol-surface-shock-status').textContent)&&!!document.querySelector('#vol-surface-def-shock-history .tabulator')");
-  await set('#vol-surface-shock-amount','0.02');
+  await set('#vol-surface-shock-basis','relative');
+  await set('#vol-surface-shock-amount','0.05');
   await evaluate("(()=>{const c=document.querySelector('#vol-surface-shock-from-start');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()");
-  await set('#vol-surface-shock-reason','Browser calibration step');
+  await set('#vol-surface-shock-reason','Browser relative calibration step');
   await click('#vol-surface-shock-record');
-  await wait("/±0\\.02 \\(±2\\.00 vol pts\\)/.test(document.querySelector('#vol-surface-shock-status')?.textContent??'')&&"+idle,30000);
-  await check('approver records a dated 0.02 default shock revision and the history grid retains both revisions',
+  await wait("/±0\\.05 \\(±5\\.00% relative\\)/.test(document.querySelector('#vol-surface-shock-status')?.textContent??'')&&"+idle,30000);
+  await check('approver records a dated relative 0.05 default shock revision and the history grid retains both revisions',
    "/revision 2/.test(document.querySelector('#vol-surface-shock-status').textContent)&&document.querySelectorAll('#vol-surface-def-shock-history .tabulator-row').length===2");
 
   // D512 Increment 2: Product bindings live on Surface definitions and require no ReadTrades.

@@ -48,11 +48,29 @@ type ReportBase=RiskWorkReport&{unassessedDays?:number;incomplete?:boolean;proje
   detail?:string;inputs?:{positions:{tradeId:string;bindingId:string;bookId:string;measure:string}[];markets:{definitions:{revisionId:string}}[];pricingPolicy?:{futuresOptions?:Partial<OptionValuationPolicy>|null}};
   excludedPositions?:ExcludedPosition[];scenarioPolicy?:string|null;optionCalibrations?:unknown[]};
 export type RiskFactorResult={factor:RiskFactor;bump:string;totals:RiskTotal[];positions:RiskPosition[]};
-export type RiskSensitivityReport=ReportBase&{monteCarlo?:undefined;joint?:undefined;parametric?:undefined;historical?:undefined;factors:RiskFactorResult[]};
-export type RiskReport=RiskSensitivityReport|(ReportBase&{monteCarlo?:undefined;joint:JointReport;parametric?:undefined;historical?:undefined;factors?:never})|(ReportBase&{monteCarlo?:undefined;parametric:ParametricView;joint?:undefined;historical?:undefined;factors?:never})|(ReportBase&{monteCarlo?:undefined;historical:HistoricalView;parametric?:undefined;joint?:undefined;factors?:never})|(ReportBase&{monteCarlo:MonteCarloView;historical?:undefined;parametric?:undefined;joint?:undefined;factors?:never});
+export type VolRiskAmounts={base:string;up:string;down:string;upPnl:string;downPnl:string;vega?:string;relativeVega?:string};
+export type VolRiskValues=VolRiskAmounts&{display:VolRiskAmounts;currency:string;currencyReference:import('./desk-model.js').Reference;vegaUnit?:string;relativeVegaUnit?:string};
+export type VolRiskTotal={unassessedDays?:number;incomplete?:boolean;bookId:string;book:string;measure:string;measureLabel:string;values:VolRiskValues};
+export type VolRiskPosition={unassessedDays?:number;incomplete?:boolean;tradeId:string;bindingId:string;bookId:string;book:string;tradeReference:string;instrumentReference:string;instrumentType:string;
+  measure:string;measureLabel:string;values:VolRiskValues;calibrationMode?:string};
+export type VolRiskFactorResult={
+ id:string;label:string;
+ target:{definitionRevisionId:string;product:{referenceCatalogId:string;referenceRevisionId:string;code:string}};
+ surfaceRevisionId:string;productCode:string;productName:string;
+ basis:'absolute'|'relative';measure:'vega'|'relativeVega';bump:string;bumpConvention:string;
+ totals:VolRiskTotal[];positions:VolRiskPosition[];
+};
+export type RiskSensitivityReport=ReportBase&{monteCarlo?:undefined;joint?:undefined;parametric?:undefined;historical?:undefined;factors:RiskFactorResult[];volatilityFactors?:VolRiskFactorResult[]};
+export type RiskReport=RiskSensitivityReport|(ReportBase&{monteCarlo?:undefined;joint:JointReport;parametric?:undefined;historical?:undefined;factors?:never;volatilityFactors?:never})|(ReportBase&{monteCarlo?:undefined;parametric:ParametricView;joint?:undefined;historical?:undefined;factors?:never;volatilityFactors?:never})|(ReportBase&{monteCarlo?:undefined;historical:HistoricalView;parametric?:undefined;joint?:undefined;factors?:never;volatilityFactors?:never})|(ReportBase&{monteCarlo:MonteCarloView;historical?:undefined;parametric?:undefined;joint?:undefined;factors?:never;volatilityFactors?:never});
 export function sensitivityFactors(report:{factors?:RiskFactorResult[];joint?:unknown;parametric?:unknown;historical?:unknown;monteCarlo?:unknown}):RiskFactorResult[]{
  if(report.monteCarlo||report.joint||report.parametric||report.historical||!Array.isArray(report.factors))throw Error('This report is not an independent sensitivity report. Open its complete scenario, Greek or statistical report.');
  return report.factors;
+}
+export function sensitivityVolatilityFactors(report:{volatilityFactors?:VolRiskFactorResult[];joint?:unknown;parametric?:unknown;historical?:unknown;monteCarlo?:unknown}):VolRiskFactorResult[]{
+ if(report.monteCarlo||report.joint||report.parametric||report.historical)throw Error('This report is not an independent sensitivity report. Open its complete scenario, Greek or statistical report.');
+ if(report.volatilityFactors===undefined)return [];
+ if(!Array.isArray(report.volatilityFactors))throw Error('The report states volatility factors in an unsupported shape.');
+ return report.volatilityFactors;
 }
 export function riskWorkDetails(report:RiskWorkReport){
   return [

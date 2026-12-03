@@ -6,37 +6,51 @@ Implemented fitting calibrates listed series to their settlements and fits one
 quadratic log-moneyness smile per expiry, with residual diagnostics, term/3D views,
 background fit jobs and stored per-series Greeks. Default booked-option PV
 continues to use each series' own calibration (`option_implied_volatility_held_v1`);
-on pending PR #441 (`vol-surface-definitions`,
-[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
-portfolio Risk also offers explicit opt-in surface-backed valuation
-(`vol_surface_bound_v1` / `surface-bound-v1`) through certified per-product
-surface bindings, matching `option_implied_volatility_held_v1` bit-for-bit on
-base PV and sticky-strike shocks without recalibrating option trees.
+under
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation)
+(merged on `master`), portfolio Risk also offers explicit opt-in surface-backed
+valuation (`vol_surface_bound_v1` / `surface-bound-v1`) through certified
+per-product surface bindings, matching `option_implied_volatility_held_v1`
+bit-for-bit on base PV and sticky-strike shocks without recalibrating option
+trees. On the local branch `vol-surface-portfolio-vega`
+([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+Increment 4, not yet merged or deployed), surface definitions also support dated
+`relative` default shocks `(0, 0.5)`, D408 option analytics compute both `vega`
+and `relativeVega` from one parallel surface axis, and `vol_surface_bound_v1`
+portfolio Risk admits parallel `absolute`/`relative` surface shocks (`vega` and
+`relativeVega`) and sequential additive/multiplicative volatility stress layers.
 
 A price shock under `option_implied_volatility_held_v1` or `vol_surface_bound_v1`
 keeps the anchor volatility. It does not re-sample the fitted smile at changed
 moneyness, refit the surface or select sticky-delta dynamics. An explicit Options
 strategy volatility shift is a different operation. Scheduled close-triggered
-fitting, surface-owned portfolio volatility shocks, sticky-moneyness smile
-dynamics and skew attribution remain open. See [scenario policy](futures-options.md)
+fitting, sticky-moneyness smile dynamics, model-parameter/per-slice vegas and
+skew attribution remain open. See [scenario policy](futures-options.md)
 and [P&L explain](trading-pnl.md#current-explain-and-volatility-policy).
 
-Status: local implementation, verified as recorded in
-[D514 verification](verification.md#certified-product-surface-bindings-and-opt-in-surface-backed-option-valuation-d514-local),
-[D513 verification](verification.md#volatility-surface-definitions-and-dated-absolute-default-shocks-d513-local)
+Status: Increments 1 and 2 are merged on `master` (not yet deployed); Increment 4
+is implemented locally on branch `vol-surface-portfolio-vega`, verified as
+recorded in
+[D518 verification](verification.md#parallel-volatility-surface-shocks-and-relative-defaults-d518-local),
+[D514 verification](verification.md#certified-product-surface-bindings-and-opt-in-surface-backed-option-valuation-d514),
+[D513 verification](verification.md#volatility-surface-definitions-and-dated-absolute-default-shocks-d513)
 and [D304 verification](verification.md#volatility-surfaces-d304). This is not a
 production activation record. The base decision is [D304](decisions.md); D356 keys
 each surface to its close and adds the surface library;
-[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
-(pending PR #441 `vol-surface-definitions`, Increment 1 of
+[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks)
+(merged on `master`, Increment 1 of
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)) adds
-versioned surface definitions, dated absolute default volatility shocks and D408
+versioned surface definitions, dated default volatility shocks and D408
 default-shock consumption;
-[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
-(pending PR #441 `vol-surface-definitions`, merged from PR #448, Increment 2 of
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation)
+(merged on `master`, Increment 2 of
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)) adds
 certified per-product surface bindings, opt-in `vol_surface_bound_v1` option
-valuation and immutable worker-fenced surface pinning on retained risk jobs.
+valuation and immutable worker-fenced surface pinning on retained risk jobs;
+[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+(local branch `vol-surface-portfolio-vega`, Increment 4 of D512) adds `relative`
+default shocks, dual `vega`/`relativeVega` analytics, parallel portfolio surface
+shocks/stress and volatility-layered `PriceSteps` refresh.
 
 A volatility surface shows, for one listed futures option product at one close, the
 implied volatility of every series, a fitted smile per expiry, and how far
@@ -48,21 +62,24 @@ under `option_implied_volatility_held_v1`, as described in
 series' anchor volatility or intrinsic-fallback status from the product's bound
 fitted surface revision instead.
 
-## Surface definitions, dated default shocks and product bindings (D513 / D514 pending PR #441)
+## Surface definitions, dated default shocks and product bindings (D513 / D514 / D518)
 
 **Surface definitions** live under **Reference Data → Curves → Surface definitions**
 (`market_data.vol_surface_definitions`, `vol_surface_definition_versions`,
 `vol_surface_shock_defaults`, migration `0465_vol_surface_definitions.sql`;
 `market_data.vol_surface_bindings`, `vol_surface_binding_commands`, migration
-`0466_vol_surface_bindings.sql`). They govern the model, solver policy, default
-volatility shock and certified per-product valuation surface binding independently
-of trade visibility:
+`0466_vol_surface_bindings.sql`; relative default shocks and portfolio surface
+shock admission, migration `0470_vol_surface_shocks.sql`). They govern the model,
+solver policy, default volatility shock (`absolute` `(0, 1)` or `relative`
+`(0, 0.5)`, exact half-divisible) and certified per-product valuation surface
+binding independently of trade visibility:
 
 - **Permissions (no `ReadTrades`).** Reading published definitions, shock
   defaults and product bindings requires `ReadMarketData` (drafts are visible to
   `WriteMarketDefinitions` and `SealMarketDefinitions`). Saving definition drafts
   requires `WriteMarketDefinitions`. Publishing a definition version with its
-  required initial absolute default shock, recording dated shock-default revisions
+  required initial `absolute` or `relative` default shock, recording dated
+  shock-default revisions
   and recording certified product binding revisions require
   `SealMarketDefinitions`.
 - **Immutable versions, mutable dated shock defaults.** Each definition version
@@ -656,28 +673,35 @@ observations, not a performance qualification; see
 The approved roadmap for promoting surfaces to priced market objects is recorded
 in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects),
 its [design specification](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md),
-the [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md)
-and the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md).
-**Increment 1** (governed surface definitions, dated absolute default shocks and
-D408 default consumption) is pending in PR #441 (`vol-surface-definitions`) under
-[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
-(not yet merged or deployed). **Increment 2** (certified per-product surface
-bindings, opt-in `vol_surface_bound_v1` valuation with exact
-`option_implied_volatility_held_v1` parity, solver-policy parity, staleness
-refusal and pinned worker replay) is combined into pending PR #441
-(`vol-surface-definitions`, merged from PR #448) under
-[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+the [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md),
+the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md)
+and the [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md).
+**Increment 1** (governed surface definitions, dated default shocks and D408
+default consumption,
+[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks))
+and **Increment 2** (certified per-product surface bindings, opt-in
+`vol_surface_bound_v1` valuation with exact `option_implied_volatility_held_v1`
+parity, solver-policy parity, staleness refusal and pinned worker replay,
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
+are **merged on `master`** (PR #441 with PR #448 integrated; not yet deployed).
+**Increment 4** (parallel `absolute`/`relative` portfolio surface shocks,
+`vega` and `relativeVega` reporting, sequential additive/multiplicative
+volatility stress layers, `relative` `(0, 0.5)` default shocks, D408 dual
+`vega`/`relativeVega` analytics without doubling tree solves, and
+volatility-layered `PriceSteps` refresh) is **implemented locally on branch
+`vol-surface-portfolio-vega`** under
+[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
 (not yet merged or deployed). Default Risk, close automation and lifecycle
-projections continue to use `option_implied_volatility_held_v1`; Increments 3–8
-and scheduled close-triggered fitting remain planned work:
+projections continue to use `option_implied_volatility_held_v1`; scheduled
+close-triggered fitting, Increment 3 and Increments 5–8 remain planned work:
 
-- **Broader volatility risk (Increments 4, 3 and 5, planned).** Explicit joint
-  scenarios can shift supported declared volatility inputs, including
-  listed-option implied volatilities. Ordinary price shocks hold those
-  volatilities. Stored vega on the Options page does not establish a general
-  portfolio vega report, relative vega, sticky-moneyness dynamics, model-parameter
-  vegas, volatility-history VaR or separate volatility/skew P&L attribution; these
-  remain open.
+- **Broader volatility risk (Increments 3 and 5, planned).** Parallel surface
+  shocks (`vega` and `relativeVega`) and explicit additive/multiplicative
+  volatility stress layers are implemented locally under D518 for opt-in
+  `vol_surface_bound_v1`. Ordinary price shocks hold anchor volatilities.
+  Sticky-moneyness dynamics, model-parameter and per-slice vegas,
+  volatility-history VaR and separate volatility/skew P&L attribution remain
+  open.
 - **Scheduled fitting (planned, after Increment 4)** after each close: a fit
   triggered by a close being recorded, for an explicitly configured, versioned
   list of products and surface definitions per session, run as a named service

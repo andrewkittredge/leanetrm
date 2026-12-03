@@ -7,7 +7,7 @@ import {decimalText,liveSurface,type Measure,type SurfaceExpiry,type SurfaceSeri
 /** One displayed figure, or a dash with the code of why there is none. */
 export type Cell={text:string;missing:string|null};
 /** One series of a chain row: its settlement and implied volatility, whether it is in the money, the lots held, and its sensitivities. */
-export type ChainSide={code:string;settlement:string|null;impliedVolatility:Cell;inTheMoney:boolean|null;heldLots:string|null;delta:Cell;gamma:Cell;vega:Cell;theta:Cell};
+export type ChainSide={code:string;settlement:string|null;impliedVolatility:Cell;inTheMoney:boolean|null;heldLots:string|null;delta:Cell;gamma:Cell;vega:Cell;relativeVega:Cell;theta:Cell};
 export type ChainRow={strike:string;atTheMoney:boolean;call:ChainSide|null;put:ChainSide|null};
 
 const dash='—';
@@ -35,6 +35,7 @@ const reasons:Record<string,string>={
  option_sensitivity_clock:'No calendar clock could be read for this close',
  not_calibrated:'Not calibrated at this close',
  series_not_fitted:'This series is not in the stored surface',
+ not_recorded:'Not recorded on this earlier surface revision',
  incomplete:'A position in this sum has no figure',
  theta_days_differ:'These thetas run to different days, so they are not one sum',
  market_inputs_missing:'This close has no market inputs for the product’s definition'};
@@ -46,12 +47,14 @@ export const chainExpiries=(surface:VolSurfaceResult):SurfaceExpiry[]=>liveSurfa
 
 function side(series:SurfaceSeries,held:ReadonlyMap<string,string>):ChainSide{
  const analytics=series.analytics,outcome=series.series.outcome;
- const figure=(measure:Measure|undefined,format:(value:string)=>string):Cell=>
-  measure?.value!=null?{text:format(measure.value),missing:null}:absent(measure?.missing??outcome);
+ const figure=(measure:Measure|null|undefined,format:(value:string)=>string,fallback=outcome):Cell=>
+  measure?.value!=null?{text:format(measure.value),missing:null}:absent(measure?.missing??fallback);
  return {code:series.series.code,settlement:series.series.settlement,inTheMoney:series.inTheMoney,heldLots:held.get(series.series.code)??null,
   impliedVolatility:series.series.marketVolatility!==null?{text:decimalText(series.series.marketVolatility,{shift:2,places:1})+'%',missing:null}:absent(outcome),
   delta:figure(analytics?.delta,value=>decimalText(value,{places:2})),gamma:figure(analytics?.gamma,value=>significantText(value,4)),
-  vega:figure(analytics?.vega,value=>significantText(value,4)),theta:figure(analytics?.theta,value=>significantText(value,4))};
+  vega:figure(analytics?.vega,value=>significantText(value,4)),
+  relativeVega:figure(analytics?.relativeVega,value=>significantText(value,4),analytics?analytics.vega.missing??'not_recorded':outcome),
+  theta:figure(analytics?.theta,value=>significantText(value,4))};
 }
 
 /** One row per strike the expiry lists, in the backend's strike order, each with its call and its put where one is listed. */
