@@ -52,7 +52,7 @@ public sealed partial class SwapStore
             throw Error("swap_context","Supplemental markets require unique exact revisions and the same retained context and instant, each with its exact pinned references.");
         var identities=new InstrumentIdentityMap(manifest.CatalogId);
         var schedules=new RetainedScheduleStore(database);
-        var inputs=new SwapReadInputs(connection);
+        var inputs=frame.ContextId is not null?new SwapReadInputs(connection):null;
         var settlementStates=await SettlementStates(connection,[..rows.Select(r=>r.Id("trade_id"))],ct);
         var cachedInstruments=new Dictionary<(Guid RevisionId,Guid InstrumentId),SidedInstrument>();
         var staged=new List<(JsonElement Row,SidedInstrument Instrument,Quantity Quantity,(PreviewData Data,InputFrame Frame,MarketSnapshot Snapshot) Market,SwapSettlementInputs? Settlement,bool Discounting)>(rows.Length);
