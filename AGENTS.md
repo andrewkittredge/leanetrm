@@ -174,6 +174,27 @@ choices. Update the decision record when a decision changes.
 - Use isolated disposable resources and synthetic data. Do not operate on
   existing applications or production when testing.
 - Run relevant correctness and integration checks before publishing changes.
+- Python adopts the ruff settings in `pyproject.toml` one definition at a time.
+  When you add or change a function, method or class, leave that definition
+  compliant: run `uv run ruff check <file>` and fix the findings reported on
+  its lines, then format it with
+  `uv run ruff format --range <start>-<end> <file>`. A class is in scope when
+  you add it or change its own statements; changing one method puts only that
+  method in scope. Fix module-level findings, such as import order, only for
+  the lines you change. A new file must pass `uv run ruff check` and
+  `uv run ruff format --check` in full. Leave the rest of an existing file as it
+  is, so do not run `--fix` or an unranged `ruff format` on it, unless the task
+  is the cleanup itself. Do not add `# noqa`, use `--unsafe-fixes` or change the
+  configuration to silence a finding without a stated reason.
+- Type checking with ty follows the same scope. Run
+  `uv run ty check --output-format concise <file>` and fix the diagnostics
+  reported on the lines of the definition you added or changed; a new file must
+  pass in full. A changed signature or return type can break callers, so also
+  check the files that use the definition and fix every diagnostic your change
+  introduced there. Leave other existing diagnostics alone unless the task is
+  the cleanup itself. Do not add `# ty: ignore` or `# type: ignore`, widen a
+  type to `Any` or change the configuration to silence a diagnostic without a
+  stated reason.
 - Obtain independent adversarial review for changes involving authorization,
   temporal behavior, async execution, numerical correctness, scenario reuse or
   release/deployment boundaries. Resolve findings before publication.

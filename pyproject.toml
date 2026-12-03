@@ -1,0 +1,27 @@
+[project]
+name = "openetrm"
+version = "0"
+description = "Lint and type-check configuration for the OpenETRM Python scripts and tests."
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["ruff", "ty"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+# The checks build closures inside loops and call them within the same
+# iteration, which B023 cannot tell apart from a late-binding bug.
+extend-select = ["ANN001", "D"]
+extend-ignore = ["B023"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ty.environment]
+python-version = "3.12"
