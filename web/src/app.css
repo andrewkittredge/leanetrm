@@ -3485,3 +3485,35 @@ header>div:first-child{flex:1 1 160px}
 .netting-table-scroll{max-width:100%;overflow-x:auto}.netting-review{min-width:0;box-sizing:border-box}
 
 .netting-table-section{min-width:0}.netting-table-section h4{margin:0 0 14px}.netting-content .netting-table-section{margin-top:28px}.netting-table-section .table-search{min-width:0}.netting-detail{margin-top:24px;padding:22px;border:1px solid var(--net-line);border-radius:9px;overflow-wrap:anywhere}.netting-detail>h4{margin:0 0 20px}.netting-facts{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,3fr);gap:12px 20px;font-size:12px;margin:22px 0}.netting-facts dt{color:var(--text-3)}.netting-facts dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}@media(max-width:600px){.netting-facts{grid-template-columns:minmax(0,1fr);gap:6px}.netting-facts dd{margin-bottom:10px}.netting-detail{padding:16px}.netting-table-section .table-filters{flex-wrap:wrap}.netting-table-section .table-search{flex:1 1 150px}.netting-table-section .table-row-count{margin-left:0}}
+
+/* Exchange settlement and clearing-statement intake workspace (D520). */
+.exchange-intake{display:grid;gap:14px;min-width:0}
+.exchange-intake-intro{margin:0;font-size:13px;color:var(--text-2)}
+.exchange-intake-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+.exchange-intake-message{margin:0;font-size:13px;color:var(--text-2)}
+.exchange-intake-message:empty{display:none}
+.exchange-intake-synthetic{display:grid;gap:10px;padding:12px 14px;border:1px solid var(--warn-border);border-radius:var(--radius);background:var(--warn-soft)}
+.exchange-intake-synthetic-badge{margin:0;font-size:12px;font-weight:600;color:var(--warn)}
+.exchange-intake-synthetic-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.exchange-intake-synthetic-controls label{display:grid;gap:4px;font-size:12px;color:var(--text-2)}
+.exchange-intake-tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.exchange-intake-body{display:grid;gap:16px;min-width:0}
+.exchange-intake-table{display:grid;gap:8px;min-width:0}
+.exchange-intake-table>h4{margin:0;font-size:13px;font-weight:650}
+.exchange-intake-detail,.exchange-intake-form{display:grid;gap:12px;padding:14px 16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);min-width:0}
+.exchange-intake-detail>h3,.exchange-intake-form>h4,.exchange-intake-promoted>h4{margin:0;font-size:14px}
+.exchange-intake-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:8px 18px;margin:0;font-size:12.5px}
+.exchange-intake-facts dt{font-size:11px;color:var(--text-3)}
+.exchange-intake-facts dd{margin:2px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.exchange-intake-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px 14px}
+.exchange-intake-fields label{display:grid;gap:4px;font-size:12px;color:var(--text-2)}
+.exchange-intake-fields input,.exchange-intake-fields select{width:100%;min-width:0;box-sizing:border-box}
+.exchange-intake-promoted{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--accent-border);border-radius:var(--radius-sm);background:var(--accent-soft)}
+.exchange-intake-action-box,.exchange-intake-reconcile-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.exchange-intake-reconcile-controls label{display:grid;gap:4px;font-size:12px;color:var(--text-2);min-width:260px}
+.exchange-intake-reconcile-result{display:grid;gap:12px;min-width:0}
+.exchange-intake-reconcile-status{margin:0;padding:8px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:13px;font-weight:600}
+.exchange-intake-reconcile-status[data-status=Matched]{background:var(--gain-soft);color:var(--gain-ink);border-color:transparent}
+.exchange-intake-reconcile-status[data-status=VarianceObserved]{background:var(--danger-soft);color:var(--danger);border-color:var(--danger-border)}
+.exchange-intake-reconcile-status[data-status=CoverageIncomplete]{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-border)}
+.exchange-intake-empty,.exchange-intake-note{margin:0;font-size:13px;color:var(--text-2)}

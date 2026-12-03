@@ -402,7 +402,7 @@ statement reconciliation and financial-accounting work for each.
   and assisted external lookup remain separate work. See
   [reference data](docs/reference-data.md) and
   [workspace scope](docs/reference-data-workspace.md).
-- **Exchange connectors and margin adapters (managed interfaces & synthetic proxies, D519, local):**
+- **Exchange connectors, persisted intake workspace and margin adapters (D519 pending PR #468; D520 local):**
   unified managed interfaces, centralized contract-enforcement facades
   (`ExchangeConnectors`, `MarginAssessment`) and clean-room wire adapters for CME
   STP (FIXML), ICE Trade Capture (FIX 4.4), generic broker drop-copy, CME/ICE
@@ -412,9 +412,16 @@ statement reconciliation and financial-accounting work for each.
   legacy SPAN risk arrays, CME SPAN 2, ICE IRM 1/2, ISDA SIMM and BCBS–IOSCO
   standardized schedule—each paired with explicitly labelled synthetic loopback
   proxies (`SyntheticProxy`), an offline CLI demo (`tools/OpenEtrm.ExchangeDemo`),
-  and zero proprietary SDKs or parameter files. Database persistence, UI screens
-  and live exchange/clearing qualification remain planned. See
-  [exchange connectors](docs/exchange-connectors.md) and
+  and zero proprietary SDKs or parameter files. On stacked branch
+  `exchange-intake-workspace` (D520), `Markets → Exchange intake` and migration
+  `0472_exchange_intake.sql` persist CME/ICE settlement revisions and clearing
+  statements in private RLS tables with D375 temporal visibility, D238
+  idempotency, explicit contract mappings, atomic reviewed promotion into native
+  `market_data.observations` (with linked `corrects_id` chains) and
+  clearing-statement reconciliation (synthetic proxy routes gated off in hosted
+  mode). Persisted trade-capture STP booking, live internal-book reconciliation,
+  margin calls/collateral and live exchange/clearing qualification remain
+  planned. See [exchange connectors](docs/exchange-connectors.md) and
   [margin adapters](docs/margin-adapters.md).
 
 ### P&L, scenarios and portfolio risk

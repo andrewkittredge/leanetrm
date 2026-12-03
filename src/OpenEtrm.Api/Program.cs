@@ -230,6 +230,15 @@ const string malformed="The request is incomplete or malformed.";
         => (422,p.MessageText,"Check the exact publication references, covered periods and release evidence. The requested change was refused."),
     PostgresException p when apiPath.StartsWithSegments("/api/price-publications") && p.SqlState=="42501" && p.MessageText.StartsWith("publication_",StringComparison.Ordinal)
         => (403,p.MessageText,"This publication operation requires current authorization and an editable working context."),
+    Exception when context.Items.ContainsKey("exchange_intake_attempted") && e is (NpgsqlException and not PostgresException) or OperationCanceledException
+        => (503,"exchange_intake_outcome_unknown","The exchange intake operation outcome is unknown. Retry the unchanged original request ID or reload the workspace to reconcile."),
+    MarketDataException m when m.Code=="exchange_synthetic_forbidden" => (403,m.Code,m.Message),
+    PostgresException p when apiPath.StartsWithSegments("/api/exchange-intake") && p.SqlState=="42501"
+        => (403,p.MessageText.StartsWith("exchange_",StringComparison.Ordinal)?p.MessageText:"exchange_denied",ExchangeIntakeStore.Refusal("exchange_denied")),
+    PostgresException p when apiPath.StartsWithSegments("/api/exchange-intake") && p.SqlState is "40001" or "23505"
+        => (409,p.MessageText.StartsWith("exchange_",StringComparison.Ordinal)?p.MessageText:"exchange_conflict",ExchangeIntakeStore.Refusal(p.MessageText)),
+    PostgresException p when apiPath.StartsWithSegments("/api/exchange-intake") && p.SqlState is "22023" or "23514" or "23503" or "23502" or "22P02" or "22P05" or "22003" or "22007" or "22008" or "55000"
+        => (422,p.MessageText.StartsWith("exchange_",StringComparison.Ordinal)?p.MessageText:"exchange_input",ExchangeIntakeStore.Refusal(p.MessageText)),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("side_schedule_",StringComparison.Ordinal) && p.MessageText.Contains("conflict",StringComparison.Ordinal)
         => (409,p.MessageText,"The request, retained content or trade revision changed. Reconcile the original operation or reload its current revision."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("side_schedule_",StringComparison.Ordinal)
@@ -873,6 +882,7 @@ api.MapCustomCurves(database,CurrentMarketOperation("custom_curve_historical","A
 var priceAuthoringOperation=CurrentMarketOperation("price_authoring_historical","Return to working data to change pricing terms or ingest publication prices.");
 api.MapPricePublications(database,priceAuthoringOperation);
 api.MapContractPriceTerms(database,priceAuthoringOperation);
+api.MapExchangeIntake(database,CurrentMarketOperation("exchange_intake_historical","Return to working data to import exchange settlements, save mappings or promote observations."),hosted is null && database.Manifest.Mode=="local-synthetic-preview");
 api.MapPost("/profile",(HttpContext c,ProfileRequest body)=>Locked(c,async session=>
 {
     if(hosted is not null)throw new PreviewDeniedException();

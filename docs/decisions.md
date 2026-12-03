@@ -11205,3 +11205,83 @@ proxy or local evaluator receipts as official clearing statements; adding
 unconsumed PostgreSQL connector/margin tables before a persisted consumer is
 selected; or bypassing exact scope/UTC/checksum verification on wire intake.
 
+## D520 — Persisted exchange settlement and clearing-statement intake, reviewed native observation promotion and shared-table workspace
+
+Date: 2026-12-03. Status: implemented locally on branch `exchange-intake-workspace`
+(stacked over pending PR #468 / D519).
+
+Context. D519 introduced managed exchange/clearing connector contracts, clean-room
+wire adapters, clearing-statement reconciliation and margin methodology proxies,
+but kept all intake in memory without PostgreSQL persistence, native observation
+promotion or a browser workspace. Operators need a persisted, auditable staging
+boundary where raw CME/ICE settlements and EOD clearing statements retain exact
+provenance, enforce D238 idempotency and D375 commit-certified visibility, map
+explicitly to sealed native quoted series, promote into native
+`market_data.observations` (with linked `corrects_id` revision chains) only after
+explicit review, and support clearing-statement reconciliation in the shared
+filterable-table workbench.
+
+Decision.
+- **Immutable private PostgreSQL storage (`db/migrations/0472_exchange_intake.sql`).**
+  Adds six append-only tables in `market_data` (`exchange_contract_mappings`,
+  `exchange_intake_batches`, `exchange_settlement_revisions`,
+  `exchange_settlement_promotions`, `exchange_clearing_statements`,
+  `exchange_intake_requests`) protected by `ROW LEVEL SECURITY` (`private_storage`
+  blocking direct runtime `SELECT`) and immutability triggers forbidding
+  `UPDATE`/`DELETE`. All reads and writes go through `SECURITY DEFINER`
+  functions owned by `openetrm_security_owner` and granted to `openetrm_runtime`
+  under `security.market_access(catalog, 'ReadMarketData')` /
+  `security.custom_curve_actor(catalog, 'ImportObservations')` with
+  `security.epoch FOR SHARE` and transaction-scoped advisory locking.
+- **D375 commit-certified visibility and D238 idempotency.**
+  Every new mapping, batch, promotion or clearing statement allocates a
+  `trading.publications` ordinal so historical contexts (`security.operation_trading`
+  + `security.operation_knowledge` + `trading.knowledge_receipts`) see only
+  records certified at or before the pinned knowledge cutoff and refuse writes
+  (`422 exchange_intake_historical`). Retried requests replay their exact first
+  outcome; conflicting payloads for the same `request_id` fail (`409
+  exchange_request_conflict`); duplicate facts under a new `request_id` are a
+  no-op that returns existing IDs and allocates zero phantom batch or
+  publication rows; revision `N > 1` requires predecessor `N - 1` (`409`).
+- **Explicit contract mapping and atomic native observation promotion.**
+  `save_exchange_contract_mapping` binds an external exchange contract key
+  (including `OptionRight` and `StrikePrice` for `FuturesOption`) to a sealed
+  native `(definition_revision_id, series_id)` and reference `source_code` with
+  optimistic concurrency (`expectedRevision`). `promote_exchange_settlement`
+  requires an explicit non-future UTC cut instant within 1 day of
+  `business_date` (matching any provider-supplied timestamp), verifies matching
+  quote currency (`ref_data.currencies`), quote multiplier `= 1`, and compatible
+  quote unit (`ref_data.quantity_specifications` / `ref_data.units`, raising
+  `422 exchange_promote_unit` on mismatch), inserts into native
+  `market_data.observations` (enforcing native `guard_observation()` clearing
+  increment and bounds checks atomically) using `|`-delimited `source_event_id`,
+  and chains Rev `N` to Rev `N - 1` via `corrects_id` while requiring the same
+  native series, source and observed UTC instant.
+- **Clearing-statement reconciliation and hosted-mode synthetic gate.**
+  `POST /api/exchange-intake/clearing-statements/reconcile` reads a single
+  visible clearing statement (`read_exchange_clearing_statement`) and runs
+  `ClearingStatementReconciler.Reconcile` in either `ExplicitInputs` mode or
+  local-only `SyntheticMarginProxy` mode (CME SPAN 2 / ICE IRM 2 proxies).
+  Hosted mode disables all synthetic import and synthetic margin proxy endpoints
+  (`403 exchange_synthetic_forbidden`). `SyntheticMarginProxy` refuses silent
+  self-comparison unless `useStatementPositionsForMarginProxy: true` is passed
+  explicitly (returning `positionBasis: "StatementReportedPositionsOnly"`),
+  enforces USD currency and bounded inputs, and binds D375 `cutoffAt` to the
+  pinned historical `KnownAt` when pinned.
+- **Presentation-only shared-table workspace (`Markets → Exchange intake`).**
+  `web/src/exchange-intake.ts` renders Settlements (with backend-computed
+  `SignedRatio` revision deltas and raw numeric sort/filter values via
+  `displayRows`), Contract mappings, Clearing statements (with explicit
+  reconciliation status, `positionBasis` notice and margin-proxy summary) and
+  Intake batches in `renderDataGrid`, keeping all pricing, validation, deltas
+  and reconciliation in the managed backend.
+
+Rejected. Writing raw exchange settlements directly into `market_data.observations`
+without explicit mapping and review; silently inventing an `observed_at` UTC
+instant for date-only settlements; promoting across mismatched currencies or
+quote units; creating phantom `trading.publications` or batch rows on duplicate
+D238 imports; silently self-comparing clearing statement positions without
+explicit opt-in; or exposing synthetic loopback import/margin proxy controls in
+hosted mode.
+
+

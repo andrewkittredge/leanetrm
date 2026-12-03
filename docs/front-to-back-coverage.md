@@ -74,8 +74,14 @@ determinants, formulas, versions and source rights differ by market and method.
 - [Exchange and clearing connectors](exchange-connectors.md): unified managed
   interfaces, clean-room CME STP FIXML, ICE Trade Capture FIX 4.4, broker
   drop-copy, settlement, ISO interval, reference-capture and clearing-statement
-  adapters with synthetic loopback proxies are implemented locally (D519);
-  persisted intake queues and live exchange qualification remain planned.
+  adapters with synthetic loopback proxies are implemented on pending PR #468
+  (D519). Persisted PostgreSQL settlement and clearing-statement staging
+  (`0472_exchange_intake.sql`), explicit contract mappings, reviewed atomic
+  promotion into native `market_data.observations`, clearing-statement
+  reconciliation endpoints and the `Markets → Exchange intake` shared-table
+  workspace are implemented locally on branch `exchange-intake-workspace`
+  (D520). Persisted trade-capture STP booking, live internal-book clearing
+  reconciliation and live exchange qualification remain planned.
 - [ISO settlement modules](iso-settlement-charges.md): statements, charge codes,
   billing determinants, supported estimates, resettlement, disputes and cash
   reconciliation. Imported amounts and independently calculated amounts retain
@@ -86,9 +92,11 @@ determinants, formulas, versions and source rights differ by market and method.
   `RiskEngine` futures PV scenario-scan adapter (`NativeScenarioScanMarginAdapter`
   and offline `tools/OpenEtrm.ExchangeDemo`), clean-room local SPAN risk-array /
   BCBS–IOSCO schedule / SIMM evaluators and CME SPAN 2, ICE IRM 1/2 and external
-  SIMM HTTP proxy clients with synthetic loopback proxies exist locally (D519).
-  Persisted calls, collateral, UI screens and official clearing conformance
-  remain planned.
+  SIMM HTTP proxy clients with synthetic loopback proxies exist on pending PR
+  #468 (D519), and D520 exposes local synthetic CME SPAN 2 / ICE IRM 2
+  clearing-statement reconciliation inside `Markets → Exchange intake` (disabled
+  in hosted mode). Persisted margin calls, collateral and official clearing
+  conformance remain planned.
 - [Parcel and cost consumers](parcel-cargo-accounting.md): reuse ownership,
   quantities and documented cash where their contracts fit, then qualify the
   selected movement, costing and accounting policies independently.

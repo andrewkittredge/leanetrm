@@ -238,21 +238,95 @@ public sealed class IsoPowerIntervalConnector : IIntervalPriceConnector
     }
 }
 
+internal static class SyntheticProxyQueryHelper
+{
+    public static Dictionary<string, string> ParseQuery(Uri? uri)
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        var raw = uri?.Query;
+        if (string.IsNullOrEmpty(raw)) return map;
+        foreach (var part in raw.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = part.IndexOf('=');
+            if (eq <= 0) continue;
+            map[Uri.UnescapeDataString(part[..eq])] = Uri.UnescapeDataString(part[(eq + 1)..]);
+        }
+        return map;
+    }
+
+    public static DateOnly ResolveDate(Dictionary<string, string> query, DateOnly fallback) =>
+        query.TryGetValue("date", out var text) &&
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            ? parsed
+            : fallback;
+
+    public static bool TryNextMonth(DateOnly bizDate, out DateOnly next)
+    {
+        if (bizDate.Year >= 9999 && bizDate.Month == 12)
+        {
+            next = default;
+            return false;
+        }
+        next = bizDate.AddMonths(1);
+        return true;
+    }
+}
+
 public sealed class SyntheticCmeSettlementProxyHandler : HttpMessageHandler
 {
+    private readonly int revisionNumber;
+
+    public SyntheticCmeSettlementProxyHandler(int revisionNumber = 1)
+    {
+        if (revisionNumber is < 1 or > 2)
+            throw new MarketDataException("connector_configuration", "Synthetic CME settlement proxy supports revision 1 or 2.");
+        this.revisionNumber = revisionNumber;
+    }
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (request.Headers.Authorization is null)
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
-        var payload = JsonSerializer.Serialize(new
+
+        var q = SyntheticProxyQueryHelper.ParseQuery(request.RequestUri);
+        var bizDate = SyntheticProxyQueryHelper.ResolveDate(q, new DateOnly(2040, 11, 15));
+        if (!SyntheticProxyQueryHelper.TryNextMonth(bizDate, out var maturity))
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
+        var role = q.TryGetValue("role", out var r) && r is "DailySettlement" or "FinalContractSettlement" or "IndexFixing"
+            ? r : "DailySettlement";
+        var matPeriod = maturity.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        var matCode = maturity.ToString("yyyyMM", CultureInfo.InvariantCulture);
+        var dateText = bizDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var requestedProducts = q.TryGetValue("products", out var pList) && !string.IsNullOrWhiteSpace(pList)
+            ? pList.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal)
+            : null;
+
+        var rows = new List<object>();
+        if (requestedProducts is null || requestedProducts.Contains("SYN_NG"))
         {
-            settlements = new[]
+            rows.Add(new
             {
-                new { exchangeCode = "NYMEX", productCode = "SYN_NG", contractCode = "SYN_NG_204012", maturityPeriod = "2040-12", instrumentKind = "Future", businessDate = "2040-11-15", role = "DailySettlement", publicationState = "Final", revisionNumber = 1, price = "3.275", currencyCode = "USD", quoteUnitCode = "MMBtu", volume = "1420", openInterest = "38000" },
-                new { exchangeCode = "NYMEX", productCode = "SYN_CL", contractCode = "SYN_CL_204012", maturityPeriod = "2040-12", instrumentKind = "Future", businessDate = "2040-11-15", role = "DailySettlement", publicationState = "Final", revisionNumber = 1, price = "71.40", currencyCode = "USD", quoteUnitCode = "bbl", volume = "9800", openInterest = "112000" }
-            }
-        });
+                exchangeCode = "NYMEX", productCode = "SYN_NG", contractCode = $"SYN_NG_{matCode}",
+                maturityPeriod = matPeriod, instrumentKind = "Future", businessDate = dateText,
+                role, publicationState = "Final", revisionNumber,
+                price = revisionNumber == 1 ? "3.275" : "3.295",
+                currencyCode = "USD", quoteUnitCode = "MMBtu", volume = "1420", openInterest = "38000"
+            });
+        }
+        if (requestedProducts is null || requestedProducts.Contains("SYN_CL"))
+        {
+            rows.Add(new
+            {
+                exchangeCode = "NYMEX", productCode = "SYN_CL", contractCode = $"SYN_CL_{matCode}",
+                maturityPeriod = matPeriod, instrumentKind = "Future", businessDate = dateText,
+                role, publicationState = "Final", revisionNumber,
+                price = revisionNumber == 1 ? "71.40" : "71.85",
+                currencyCode = "USD", quoteUnitCode = "bbl", volume = "9800", openInterest = "112000"
+            });
+        }
+
+        var payload = JsonSerializer.Serialize(new { settlements = rows });
         var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(payload, Encoding.UTF8, "application/json") };
         response.Headers.Add(ConnectorHttpGuard.SyntheticProxyHeader, "true");
         return Task.FromResult(response);
@@ -261,18 +335,48 @@ public sealed class SyntheticCmeSettlementProxyHandler : HttpMessageHandler
 
 public sealed class SyntheticIceSettlementProxyHandler : HttpMessageHandler
 {
+    private readonly int revisionNumber;
+
+    public SyntheticIceSettlementProxyHandler(int revisionNumber = 1)
+    {
+        if (revisionNumber is < 1 or > 2)
+            throw new MarketDataException("connector_configuration", "Synthetic ICE settlement proxy supports revision 1 or 2.");
+        this.revisionNumber = revisionNumber;
+    }
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (request.Headers.Authorization is null)
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
-        var payload = JsonSerializer.Serialize(new
+
+        var q = SyntheticProxyQueryHelper.ParseQuery(request.RequestUri);
+        var bizDate = SyntheticProxyQueryHelper.ResolveDate(q, new DateOnly(2040, 11, 15));
+        if (!SyntheticProxyQueryHelper.TryNextMonth(bizDate, out var maturity))
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
+        var role = q.TryGetValue("role", out var r) && r is "DailySettlement" or "FinalContractSettlement" or "IndexFixing"
+            ? r : "FinalContractSettlement";
+        var matPeriod = maturity.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        var matCode = maturity.ToString("yyyyMM", CultureInfo.InvariantCulture);
+        var dateText = bizDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var requestedProducts = q.TryGetValue("products", out var pList) && !string.IsNullOrWhiteSpace(pList)
+            ? pList.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal)
+            : null;
+
+        var rows = new List<object>();
+        if (requestedProducts is null || requestedProducts.Contains("SYN_H"))
         {
-            settlements = new[]
+            rows.Add(new
             {
-                new { exchangeCode = "IFED", productCode = "SYN_H", contractCode = "SYN_H_204012", maturityPeriod = "2040-12", instrumentKind = "Future", businessDate = "2040-11-15", role = "FinalContractSettlement", publicationState = "Final", revisionNumber = 1, price = "3.185", currencyCode = "USD", quoteUnitCode = "MMBtu", volume = "610", openInterest = "14500" }
-            }
-        });
+                exchangeCode = "IFED", productCode = "SYN_H", contractCode = $"SYN_H_{matCode}",
+                maturityPeriod = matPeriod, instrumentKind = "Future", businessDate = dateText,
+                role, publicationState = "Final", revisionNumber,
+                price = revisionNumber == 1 ? "3.185" : "3.215",
+                currencyCode = "USD", quoteUnitCode = "MMBtu", volume = "610", openInterest = "14500"
+            });
+        }
+
+        var payload = JsonSerializer.Serialize(new { settlements = rows });
         var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(payload, Encoding.UTF8, "application/json") };
         response.Headers.Add(ConnectorHttpGuard.SyntheticProxyHeader, "true");
         return Task.FromResult(response);

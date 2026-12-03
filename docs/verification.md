@@ -1,5 +1,44 @@
 # Local verification and continuous integration
 
+## Persisted exchange intake, native observation promotion and workspace (D520, local)
+
+Verified on 3 December 2026 on stacked branch `exchange-intake-workspace` over
+PR #468 (`e796c04`, D519). Adds migration `db/migrations/0472_exchange_intake.sql`,
+`ExchangeIntakeStore` / `ExchangeIntakeRoutes`, and the `Markets → Exchange intake`
+shared-table workspace (`web/src/exchange-intake.ts`). Runs used a Linux x86-64
+container with stock PostgreSQL `19.0`, .NET SDK `10.0.402`, Node.js `22`,
+Python `3.12`, and headless Google Chrome on a fresh owned disposable preview
+database with synthetic offline fixtures.
+
+Checks run after the final code edits (all passed with 0 build warnings and 0 errors):
+
+| Check | Result |
+| --- | --- |
+| `npm run build --prefix web` (`tsc && node build.mjs`) | Passed |
+| `CHROME_BIN=/usr/bin/google-chrome node --test web/tests/navigation-groups.test.mjs web/tests/exchange-intake-browser.test.mjs` | Passed (32/32 tests, 0 skips; includes numeric `Delta`/`Prev price` sort, `FuturesOption` mapping, explicit `positionBasis`, short request tag and hosted VM gating) |
+| `dotnet build src/OpenEtrm.Api/OpenEtrm.Api.csproj -c Release` | Passed (0 warnings, 0 errors) |
+| `dotnet build src/OpenEtrm.Api/OpenEtrm.Api.csproj` | Passed (0 warnings, 0 errors) |
+| `dotnet run --project tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj -c Release -- --exchange-connectors` | Passed |
+| `dotnet run --project tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj -c Release -- --margin-proxies` | Passed |
+| `python3 tools/check_standalone.py` | Passed (13 managed projects; zero new package references) |
+| `python3 -m unittest tests/test_check_all.py -q` | Passed (59 tests; `--exchange-intake-check` scheduled in `portfolio` partition) |
+| `python3 tools/run_preview.py --no-build --pg-bin /usr/lib/postgresql/19/bin --dotnet "$HOME/.dotnet/dotnet" --browser /usr/bin/google-chrome --exchange-intake-check --browser-check` | Passed (all 472 migrations + schema-upgrade invariants, all 9 PostgreSQL/API checks in `tools/check_exchange_intake.py`, and all 10 owned Chrome E2E browser checks in `tests/browser/exchange-intake.mjs`) |
+
+Two independent adversarial code reviews were conducted across SQL RLS, D238
+command/natural-key idempotency, D375 commit-certified visibility, unit/currency/
+date-proximity promotion guards, clearing-statement reconciliation bounds and
+determinism, API error mapping, and presentation-only shared-grid/async UI state.
+All 15 first-pass findings (H1–H7, M1–M5, L1–L3) and all 4 second-pass low-severity
+polish items were resolved and re-verified with the full suite above.
+
+Remaining verification gaps (not run locally):
+- Hosted-mode (`--hosted-check`) preview check against `exchange-intake` synthetic
+  routes was verified in browser unit tests (`syntheticImportEnabled: false`) and
+  code review (`RequireSyntheticMode()`), not as a separate `--hosted-check` run.
+- Live CME/ICE settlement feeds, clearing statements, CME SPAN 2 and ICE IRM 2
+  endpoints require private operator credentials, entitlements and licensed
+  sandbox access outside this public repository.
+
 ## Exchange connectors, margin methodology adapters and synthetic proxies (D519, local)
 
 Verified on 3 December 2026 on branch `exchange-connectors-margin-adapters` over master `9d7eb3c`.
