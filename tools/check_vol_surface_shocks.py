@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native PostgreSQL 19 qualification for D512 Increment 4 (D517): relative default volatility shocks (0, 0.5),
+"""Native PostgreSQL 19 qualification for D512 Increment 4 (D518): relative default volatility shocks (0, 0.5),
 fit sensitivity basis parity, portfolio volatilityBumps/volatilityStress job admission & pinning, and relative
 joint scenario volatility shifts."""
 import argparse

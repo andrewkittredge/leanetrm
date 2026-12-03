@@ -103,6 +103,8 @@ const instruments:Readonly<Record<string,{measure:'presentValue'|'executionPnl';
   financial_swap:{measure:'presentValue',label:'PV',pill:'SWAP',plural:'Swaps',price:'fixedPrice',priceLabel:'Fixed'},
   futures_option:{measure:'presentValue',label:'PV',pill:'OPT',plural:'Futures options',price:'premium',priceLabel:'Premium'},
 };
+/** The pill and value label a position of an instrument type is shown with. */
+export const instrumentWords=(instrumentType:string)=>{const {pill,label}=instrument(instrumentType);return {pill,label};};
 /** The value cells an instrument type shows: its mark and its own value measure; a position the close cannot value says why in them. */
 export const valueFields=(instrumentType:string)=>['physical_gas_park_custody','physical_gas_transport'].includes(instrumentType)?['presentValue']:['mark',instrument(instrumentType).measure];
 function instrument(type:unknown){if(typeof type!=='string'||!Object.hasOwn(instruments,type))throw Error('The Blotter returned an unknown instrument type.');return instruments[type];}

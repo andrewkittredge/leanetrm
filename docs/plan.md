@@ -157,7 +157,7 @@ are **merged on `master`**. Parallel `absolute`/`relative` portfolio volatility
 surface shocks, `relative` defaults, dual `vega`/`relativeVega` analytics and
 volatility-layered `PriceSteps` refresh are implemented locally on branch
 `vol-surface-portfolio-vega`
-([D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 not yet merged or deployed). Scheduled close-triggered fitting, smooth-model
 sticky-moneyness resampling, model-parameter/per-slice vegas and full
 skew/volatility/rate/correlation P&L explain remain planned work in
@@ -3238,7 +3238,7 @@ curves that have none. Remaining, each its own increment with its own checks:
 
 2. **Volatility surfaces as priced market objects and volatility defaults
    (D512; Increments 1 and 2 merged on `master` under D513 and D514;
-   Increment 4 local on branch `vol-surface-portfolio-vega` under D517).**
+   Increment 4 local on branch `vol-surface-portfolio-vega` under D518).**
    Approved in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
    ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
    [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md);
@@ -3267,7 +3267,7 @@ curves that have none. Remaining, each its own increment with its own checks:
      worker replay (`risk.read_job_vol_surfaces`), and **Product bindings** on
      **Surface definitions**.
    - **Increment 4 (implemented locally on branch `vol-surface-portfolio-vega`,
-     [D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+     [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
      migration `0470_vol_surface_shocks.sql`; not yet merged or deployed):**
      parallel `absolute` (`vega`, `CCY / vol pt`) and `relative`
      (`relativeVega`, `CCY / 1% vol`,

@@ -75,7 +75,7 @@ sticky-strike option valuation are merged on `master` under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
 Increment 4 parallel `absolute`/`relative` surface shocks and `relative`
 defaults are implemented locally on branch `vol-surface-portfolio-vega` under
-[D517](decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 while scheduled close-triggered fitting, sticky-moneyness dynamics,
 model-parameter vegas and P&L volatility/skew attribution remain planned). See
 [listed options](futures-options.md), [surfaces](vol-surfaces.md) and

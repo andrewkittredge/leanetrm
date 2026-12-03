@@ -35,7 +35,7 @@ public sealed partial record FuturesOptionInstrument
             Time=ValuationTimeDependency.Pinned,
             DiscountInputs=[new(new(Id,0,Series.Terms.ExpiryAt,Currency){Timing=ValueTimingKind.Instant},reference.Discounting),
                 ..margins.Where(o=>o.DueAt>context.CalculationAt).Select(o=>new DiscountInput(MarginPayment(o),selected.MarginDiscounting))],
-            Volatility=reference.Calibration is SolvedVolatility solved?[new(reference.Id,solved.Volatility.ToString(),VolatilityInput.Annualized)]:[],
+            Volatility=ReferenceVolatility(reference,reference.Calibration is SolvedVolatility solved?solved.Volatility:null),
             StaticDerivatives=new(StaticDerivativeRestriction.Version,"cash_option_reference_strategy_derivatives_not_qualified"),
             ScheduleIdentity=$"{CashFuturesOptionPolicy.Version}:"+ConnectedIdentity.Digest(new{selected.Policy,selected.Rule,selected.Terminal,selected.Margin,selected.Underlying})};
     }

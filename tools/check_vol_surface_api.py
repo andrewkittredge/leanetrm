@@ -16,7 +16,7 @@ SENSITIVITY_POLICY = 'option_sensitivities_layers_v1'
 UTC = {'code': 'UTC', 'kind': 'fixed_offset', 'fixedOffsetSeconds': 0, 'ianaZone': None, 'tzdbVersion': None}
 # The selection a fit states in full. The example's frames are working snapshots, so each fit names its clock.
 SENSITIVITIES = {'policy': SENSITIVITY_POLICY, 'bump': {'ticks': 1, 'priceSteps': 2, 'absoluteTolerance': '0.000001', 'deltaRelativeTolerance': '0.15',
-                                                        'gammaRelativeTolerance': '0.1'}, 'volatilityBump': '0.01', 'clock': UTC}
+                                                        'gammaRelativeTolerance': '0.1'}, 'volatilityBump': '0.01', 'volatilityBumpBasis': 'absolute', 'clock': UTC}
 PRODUCT = 'nymex_on'
 # The product the failing and revoked fits use, so that neither leaves a stored surface behind.
 UNFITTED = 'nymex_lo'

@@ -10,7 +10,7 @@ using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
 
-// Increment 4 (D517) API-layer contract checks without a database:
+// Increment 4 (D518) API-layer contract checks without a database:
 // - relative default volatility shock normalization and publish/record refusal bounds,
 // - D408 OptionSurfaceAnalytics volatilityBumpBasis pinning, mismatch refusal, and pre-0470 compatibility,
 // - separate vega and relativeVega scaling/subtotalling in OptionPositionAnalytics and OptionStrategyRead,

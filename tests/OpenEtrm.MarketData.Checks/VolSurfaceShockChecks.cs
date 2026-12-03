@@ -8,7 +8,7 @@ using OpenEtrm.MarketData.Trading;
 using OpenEtrm.Shared.Numerics;
 using Market = FuturesOptionChecks.OptionMarket;
 
-// Increment 4 (D512 / D517): parallel absolute & relative volatility surface shocks,
+// Increment 4 (D512 / D518): parallel absolute & relative volatility surface shocks,
 // non-commuting layered exact shifts, PriceSteps refresh under volatility layers,
 // portfolio vega & relativeVega in RiskEngine.CalculateExact, D408 single-axis
 // dual-measure option analytics without doubling tree prices, and backward-compatible JSON.

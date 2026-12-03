@@ -481,7 +481,7 @@ statement reconciliation and financial-accounting work for each.
   `surface-bound-v1`) with pinned worker replay and bit-for-bit parity against
   default `option_implied_volatility_held_v1`. On the local branch
   `vol-surface-portfolio-vega`
-  ([D517](docs/decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+  ([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
   Increment 4, not yet merged or deployed), surface definitions also support
   dated `relative` default shocks `(0, 0.5)` alongside `absolute`, D408 option
   fits/positions/strategies compute both `vega` and `relativeVega` from one
@@ -516,7 +516,9 @@ statement reconciliation and financial-accounting work for each.
 ### Workbench, history and access
 
 - **Blotter:** booked positions appear while initial valuation runs, with bounded
-  pricing memory and bounded parallel PPA, gas and swap calculations. Opening a
+  pricing memory and bounded parallel PPA, gas and swap calculations. A PPA
+  booking gives the page back once saved, its booked row pending until its
+  values arrive (D517). Opening a
   new future reads its current catalog without repricing the portfolio. PPA frame
   choices and discount receipts avoid repeating dense market inputs. The
   [automated journey benchmark](docs/hosted-journey-benchmark.md) measures fresh
@@ -670,7 +672,7 @@ option valuation (`vol_surface_bound_v1` / `surface-bound-v1`,
 are merged on `master`; parallel `absolute`/`relative` surface volatility shocks,
 `relative` defaults and dual `vega`/`relativeVega` analytics are implemented
 locally on branch `vol-surface-portfolio-vega`
-([D517](docs/decisions.md#d517--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
+([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 not yet merged or deployed). Scheduled close-triggered fitting, sticky-moneyness
 skew/smile dynamics, model-parameter/per-slice vegas and separate volatility,
 correlation and rate effects in P&L explain remain planned increments in

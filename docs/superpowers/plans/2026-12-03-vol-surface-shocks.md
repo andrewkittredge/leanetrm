@@ -8,7 +8,7 @@
 
 **Tech Stack:** C# / .NET 10 (`OpenEtrm.MarketData`, `OpenEtrm.Api`), stock PostgreSQL 19 (`db/migrations/0470_vol_surface_shocks.sql`), TypeScript (`web/`), Python verification harnesses (`tools/`), headless Chromium (`tests/browser/`).
 
-**Status:** **Implemented and verified on branch `vol-surface-portfolio-vega`** (from `master` `87be01d`, after PR #441 merged `D513`/`D514` and migrations `0465`/`0466`). Migration `0470_vol_surface_shocks.sql` and decision `D517`.
+**Status:** **Implemented and verified on branch `vol-surface-portfolio-vega`** (from `master` `87be01d`, after PR #441 merged `D513`/`D514` and migrations `0465`/`0466`). Migration `0470_vol_surface_shocks.sql` and decision `D518`.
 
 **Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md#increment-4-shocks-and-default-shocks) (D512)
 
@@ -57,6 +57,6 @@
 - [x] Update & run `npm run build`, `npm test`, headless Chrome component tests, and live Chrome `tests/browser/options.mjs` and `tests/browser/vol-surfaces.mjs`.
 
 ### Task 5: Docs, Reconcile D513/D514 Merged Status, Adversarial Review & PR
-- [x] Reconcile D513/D514 merged-on-master status and document D517 across `README.md`, `docs/decisions.md`, `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/trading-pnl.md`, `docs/valuation-context-layers.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/verification.md`.
+- [x] Reconcile D513/D514 merged-on-master status and document D518 across `README.md`, `docs/decisions.md`, `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/trading-pnl.md`, `docs/valuation-context-layers.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/verification.md`.
 - [x] Obtain independent adversarial review via subagent and resolve every finding (H1–H3, M4–M7, L8–L10).
 - [x] Run final verification, inspect complete staged diff, commit (`git commit -s`), push, and open PR.

@@ -62,15 +62,18 @@ public sealed partial record FuturesOptionInstrument : Instrument
         if(context.PhysicalOptionValue() is {} physical)return DeclarePhysical(context,binding,physical);
         if(context.CashOptionValue() is {} cash)return DeclareCash(context,binding,cash);
         var heldVolatility = binding.Calibration.AnchorVolatility;
-        var surfaceTarget = binding.Surface?.SurfaceRevisionId ?? VolSurfaceDefinitions.ProductTargetId(Series.Product);
         return new(Id, binding.Policy.Id, [binding.Underlying], UnitQuantity.Specification, Currency) { Time = heldVolatility is not null?
             ValuationTimeDependency.Between(context.CalculationAt,IntervalEnd(context.CalculationAt)):ValuationTimeDependency.Pinned,
             DiscountInputs=[new(new(Id,0,Series.Terms.ExpiryAt,Currency){Timing=ValueTimingKind.Instant},binding.Discounting)],
-            Volatility=heldVolatility is {} sigma?[new(binding.Id,sigma.ToString(),VolatilityInput.Annualized){SurfaceId=surfaceTarget}]:[],
+            Volatility=ReferenceVolatility(binding,heldVolatility),
             // The tree's value repeats its pattern once per price step of the underlying. A tree centred on the strike has
             // none at a unit discount, the formula has none, and an option valued at intrinsic has no model.
             PriceSteps=PriceSteps(binding,heldVolatility,binding.DiscountToExpiry,context.CalculationAt) };
     }
+    private ImmutableArray<VolatilityInput> ReferenceVolatility(FuturesOptionMarketBinding binding,LatticeDecimal? volatility)=>
+        volatility is {} sigma
+            ?[new(binding.Id,sigma.ToString(),VolatilityInput.Annualized){SurfaceId=binding.Surface?.SurfaceRevisionId??VolSurfaceDefinitions.ProductTargetId(Series.Product)}]
+            :[];
     // Where the event-free interval of a solved valuation ends. An American holder's rights change at a stated
     // instruction cutoff, so the interval ends at one still ahead. A European series is exercised only at expiry.
     private DateTimeOffset IntervalEnd(DateTimeOffset at)=>Series.Terms.ExerciseStyle==FuturesOptionTerms.American&&
