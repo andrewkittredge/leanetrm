@@ -128,7 +128,7 @@ internal sealed class VolSurfaceShockDefaultStore(PreviewDatabase database)
             asOf = frame.At,
             states,
             canEdit = session.MarketContext is null && await PreviewDatabase.HasPermission(c, "SealMarketDefinitions", ct),
-            bases = new[] { VolSurfaceShockDefault.Absolute }
+            bases = VolSurfaceShockDefault.SupportedBases
         };
     }
 
@@ -204,9 +204,9 @@ internal sealed class VolSurfaceShockDefaultStore(PreviewDatabase database)
         "vol_surface_shock_default_stale" => "Reload the surface definition's current default volatility shock revision before proceeding.",
         "vol_surface_shock_default_request_conflict" => "This request identity already recorded another volatility shock default command.",
         "vol_surface_shock_default_time" => "A default volatility shock revision cannot take effect before the revision it follows.",
-        "vol_surface_shock_default_required" => "Publish a volatility surface definition with its required absolute default volatility shock.",
+        "vol_surface_shock_default_required" => "Publish a volatility surface definition with its required default volatility shock.",
         "vol_surface_shock_default_publication" => "This surface definition version was already published with another default shock; record a dated revision instead.",
-        "vol_surface_shock_default_mismatch" => "The fit's volatility bump must match the surface definition's active default volatility shock.",
-        _ => "State an absolute annualized volatility shock above 0 and below 1 with an exact half step, an effective instant and a reason."
+        "vol_surface_shock_default_mismatch" => "The fit's volatility bump and basis must match the surface definition's active default volatility shock.",
+        _ => "State an absolute (0 < amount < 1) or relative (0 < amount < 0.5) volatility shock with an exact half step, an effective instant and a reason."
     };
 }

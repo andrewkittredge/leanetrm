@@ -703,7 +703,7 @@ class CheckAllTests(unittest.TestCase):
         runs = [c for c in commands if '--project' in c and c[c.index('--project') + 1] == market]
         self.assertEqual([c[c.index('--project') + 2:] for c in runs],
                          [[], ['--', '--futures-options'], ['--', '--spread-options'], ['--', '--unit-reuse'], ['--', '--exercise-rights'],
-                          ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--curve-shock-defaults'], ['--', '--vol-surface-definitions'], ['--', '--vol-surface-valuation'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
+                          ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--curve-shock-defaults'], ['--', '--vol-surface-definitions'], ['--', '--vol-surface-valuation'], ['--', '--vol-surface-shocks'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
                           ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'], ['--', '--execution-commissions'],
                           *[['--', flag] for flag in ('--power-flat', '--power-atc', '--power-product-averages',
                                                       '--power-interval-quantities', '--ppa-sides')]])

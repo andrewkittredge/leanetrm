@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using OpenEtrm.MarketData.Calculation;
+using OpenEtrm.MarketData.Options;
 
 namespace OpenEtrm.MarketData.Risk;
 
@@ -7,6 +8,7 @@ public sealed record ScenarioFactorUnit(string Dimension,PriceUnit? Price)
 {
     public static ScenarioFactorUnit ForPrice(PriceUnit price)=>new("price",price);
     public static ScenarioFactorUnit AnnualizedVolatility{get;}=new("annualized_decimal_volatility",null);
+    public static ScenarioFactorUnit RelativeVolatility{get;}=new("relative_annualized_volatility",null);
 }
 internal readonly record struct SensitivityCoordinate(string Family,int Node,Guid Input);
 
@@ -48,4 +50,27 @@ public sealed record VolatilitySensitivityInput(ImmutableArray<VolatilityWeight>
     }
     internal override (ImmutableArray<CurveShift>,ImmutableArray<VolatilityShift>) Edits(ExactDecimal size)=>
         ([],[..Targets.Select(t=>new VolatilityShift(t.InputId,size*t.Weight,VolatilityShift.ParentAdditive))]);
+}
+public sealed record ParallelVolatilitySensitivityInput(Guid SurfaceId,ExactDecimal BumpSize,string Basis,string Policy):SensitivityInput
+{
+    public const string Convention="parallel_volatility_surface_axis_v1";
+    private static readonly ExactDecimal Half=ExactDecimal.Parse("0.5");
+    private static readonly ExactDecimal One=ExactDecimal.Parse("1");
+    public override ExactDecimal Size=>BumpSize;
+    public override ScenarioFactorUnit Unit=>Basis==VolSurfaceShockDefault.Relative
+        ?ScenarioFactorUnit.RelativeVolatility:ScenarioFactorUnit.AnnualizedVolatility;
+    internal override bool Valid=>Policy==Convention&&SurfaceId!=Guid.Empty&&Size.CompareTo(default)>0&&
+        (Basis==VolSurfaceShockDefault.Absolute&&Size.CompareTo(One)<0||
+         Basis==VolSurfaceShockDefault.Relative&&Size.CompareTo(Half)<0);
+    internal override HashSet<SensitivityCoordinate> Coordinates(PreparedConnectedPortfolioRisk prepared,CancellationToken cancellation)
+    {
+        var matching=prepared.Contracts.SelectMany(g=>g).SelectMany(c=>c.Volatility)
+            .Where(v=>v.SurfaceId==SurfaceId).Select(v=>v.Id).Distinct().ToArray();
+        if(matching.Length==0)throw new MarketDataException("risk_dependency","The selected volatility surface axis is outside the declared input closure.");
+        cancellation.ThrowIfCancellationRequested();
+        return matching.Select(id=>new SensitivityCoordinate("volatility",0,id)).ToHashSet();
+    }
+    internal override (ImmutableArray<CurveShift>,ImmutableArray<VolatilityShift>) Edits(ExactDecimal size)=>
+        ([],[new VolatilityShift(SurfaceId,size,Basis==VolSurfaceShockDefault.Relative
+            ?VolatilityShift.ParentMultiplicative:VolatilityShift.ParentAdditive){ParallelSurface=true}]);
 }

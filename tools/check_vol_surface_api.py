@@ -16,7 +16,7 @@ SENSITIVITY_POLICY = 'option_sensitivities_layers_v1'
 UTC = {'code': 'UTC', 'kind': 'fixed_offset', 'fixedOffsetSeconds': 0, 'ianaZone': None, 'tzdbVersion': None}
 # The selection a fit states in full. The example's frames are working snapshots, so each fit names its clock.
 SENSITIVITIES = {'policy': SENSITIVITY_POLICY, 'bump': {'ticks': 1, 'priceSteps': 2, 'absoluteTolerance': '0.000001', 'deltaRelativeTolerance': '0.15',
-                                                        'gammaRelativeTolerance': '0.1'}, 'volatilityBump': '0.01', 'clock': UTC}
+                                                        'gammaRelativeTolerance': '0.1'}, 'volatilityBump': '0.01', 'volatilityBumpBasis': 'absolute', 'clock': UTC}
 PRODUCT = 'nymex_on'
 # The product the failing and revoked fits use, so that neither leaves a stored surface behind.
 UNFITTED = 'nymex_lo'
@@ -252,7 +252,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
           rows and {(group['product'], group['quantityUnit']) for group, _ in rows} <= {('nymex_on', 'MMBtu (IT)'), ('nymex_lo', 'bbl (42 US gal)')},
           sorted({(g['product'], g['quantityUnit']) for g, _ in rows}))
     check('a group states the selection its surface was fitted under and the day its thetas run to',
-          all(group['sensitivities'] == {k: stated[k] for k in ('policy', 'ticks', 'priceSteps', 'volatilityBump', 'clockSource', 'clockZone', 'dayTo')}
+          all(group['sensitivities'] == {k: stated[k] for k in ('policy', 'ticks', 'priceSteps', 'volatilityBump', 'volatilityBumpBasis', 'clockSource', 'clockZone', 'dayTo')}
               for group, _ in rows if group['product'] == PRODUCT), [g['sensitivities'] for g, _ in rows][:1])
     check('booked option positions read with their series\' stored analytics, or the reason there are none',
           held['model'] == MODEL and all(row['state'] in ('analysed', 'unavailable', 'notCalibrated')

@@ -29,7 +29,7 @@ export type StrategyAnalysis={product:string;expiryAt:string;valuationAt:string;
  request:{prices:PriceRange;instants:string[];volatilityShiftPoints:string};legs:AnalysedLeg[];
  expiry:{rule:string;netPremium:{amount:string;direction:'debit'|'credit'|'none'};maximumProfit:Extreme;maximumLoss:Extreme;breakevens:Breakeven[];curve:CurvePoint[]};
  dated:{state:'valued'|'refused';reason:string|null;message:string|null;curves:{at:string;points:(CurvePoint&{value:string})[]}[]};
- strategy:{value:Figure;delta:Figure;gamma:Figure;vega:Figure;theta:Figure;dayTo:string|null};
+ strategy:{value:Figure;delta:Figure;gamma:Figure;vega:Figure;relativeVega?:Figure;theta:Figure;dayTo:string|null};
  policies:{sensitivities:{policy:string};expiryRule:string};limits:StrategyLimits;work:{calibrationTreePrices:number;valuationTreePrices:number;treePrices:number;curveSets:number;elapsedMs:number}};
 
 /** What a person has chosen for one analysis: the legs and the scenario controls, as text where they type it. */
@@ -113,8 +113,11 @@ export function sensitivityTiles(analysis:StrategyAnalysis):Tile[]{
  const {strategy,currency}=analysis,quantity=analysis.quantityUnit??'underlying units';
  const tile=(term:string,figure:Figure,unit:string,places:number):Tile=>figure.amount!==null?{term,value:managedAmountText(figure.amount,places===2?'money':'quantity'),unit,missing:null}:
   {term,value:'—',unit,missing:strategyReason(figure.missing??'incomplete')};
- return [tile('Value',strategy.value,currency,2),tile('Delta',strategy.delta,quantity,0),tile('Gamma',strategy.gamma,`${quantity} per (${analysis.priceUnit})`,0),
-  tile('Vega',strategy.vega,`${currency} per volatility point`,2),tile('Theta',strategy.theta,`${currency} for one day`,2)];
+ const tiles:Tile[]=[tile('Value',strategy.value,currency,2),tile('Delta',strategy.delta,quantity,0),tile('Gamma',strategy.gamma,`${quantity} per (${analysis.priceUnit})`,0),
+  tile('Vega',strategy.vega,`${currency} per volatility point`,2)];
+ if(strategy.relativeVega)tiles.push(tile('Relative vega',strategy.relativeVega,`${currency} per 1% volatility`,2));
+ tiles.push(tile('Theta',strategy.theta,`${currency} for one day`,2));
+ return tiles;
 }
 
 /** A drawn point: where it is plotted, and the price and profit and loss as text for a readout to state exactly. */

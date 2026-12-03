@@ -159,15 +159,25 @@ public sealed class ConnectedValuation
         public override string ScenarioId=>valuation.Scenario.Id;
         public override DateTimeOffset CalculationAt=>valuation.Scenario.CalculationAt;
         public override string? ClockPolicy=>valuation.Scenario.ClockPolicy;
-        internal override ExactDecimal VolatilityOffset(Guid input)=>valuation.Scenario.VolatilityOffset(input);
+        internal override OpenEtrm.Shared.Numerics.SignedRatio Volatility(VolatilityInput input)=>valuation.Scenario.ApplyVolatility(input);
         internal override ImmutableHashSet<Guid> ShiftedVolatilityInputs
         {
             get
             {
                 var inputs=ImmutableHashSet.CreateBuilder<Guid>();
                 for(var current=valuation.Scenario;current is not null;current=current.Parent)
-                    foreach(var shift in current.VolatilityShifts)inputs.Add(shift.InputId);
+                    foreach(var shift in current.VolatilityShifts)if(!shift.ParallelSurface)inputs.Add(shift.InputId);
                 return inputs.ToImmutable();
+            }
+        }
+        internal override ImmutableHashSet<Guid> ShiftedVolatilitySurfaces
+        {
+            get
+            {
+                var surfaces=ImmutableHashSet.CreateBuilder<Guid>();
+                for(var current=valuation.Scenario;current is not null;current=current.Parent)
+                    foreach(var shift in current.VolatilityShifts)if(shift.ParallelSurface)surfaces.Add(shift.InputId);
+                return surfaces.ToImmutable();
             }
         }
         public override string NumericalPolicy=>ConnectedCurves.NumericalPolicy;

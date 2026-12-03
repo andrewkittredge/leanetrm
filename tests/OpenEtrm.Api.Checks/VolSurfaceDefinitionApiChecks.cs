@@ -61,7 +61,10 @@ internal static class VolSurfaceDefinitionApiChecks
         if (normalizedPublish.ShockDefault!.Amount != "0.015")
             throw new Exception($"Expected canonical publish shock default '0.015', got '{normalizedPublish.ShockDefault.Amount}'.");
         Reject("vol_surface_shock_default_required", () => VolSurfaceDefinitionStore.NormalizePublish(publish with { ShockDefault = null }));
-        Reject("vol_surface_shock_default", () => VolSurfaceDefinitionStore.NormalizePublish(publish with { ShockDefault = new("relative", "0.05") }));
+        if (VolSurfaceDefinitionStore.NormalizePublish(publish with { ShockDefault = new("relative", "0.050") }).ShockDefault!.Amount != "0.05")
+            throw new Exception("Relative shock default 0.05 must be accepted and canonicalized.");
+        Reject("vol_surface_shock_default", () => VolSurfaceDefinitionStore.NormalizePublish(publish with { ShockDefault = new("relative", "0.5") }));
+        Reject("vol_surface_shock_default", () => VolSurfaceDefinitionStore.NormalizePublish(publish with { ShockDefault = new("trading_ticks", "0.05") }));
         Reject("vol_surface_definition", () => VolSurfaceDefinitionStore.NormalizePublish(publish with { RequestId = Guid.Empty }));
         Reject("vol_surface_definition", () => VolSurfaceDefinitionStore.NormalizePublish(publish with { Version = 0 }));
         Console.WriteLine("PASS surface definition save and atomic publish requests validate explicit terms and canonicalize required default shock");

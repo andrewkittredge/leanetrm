@@ -166,7 +166,9 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
   const stated=(measure:{value:string|null;missing:string|null}|undefined)=>measure?.value??(`— ${measureReason(measure?.missing??series.series.outcome)}`);
   row('Series',optionSeriesLabel(series.series));row('Settlement',series.series.settlement===null?'—':trimmed(series.series.settlement));
   row('Value',analytics?trimmed(analytics.value):`— ${measureReason(series.series.outcome)}`);
-  row('Delta',stated(analytics?.delta));row('Gamma',stated(analytics?.gamma));row('Vega',stated(analytics?.vega));row('Theta',stated(analytics?.theta));
+  row('Delta',stated(analytics?.delta));row('Gamma',stated(analytics?.gamma));row('Vega',stated(analytics?.vega));
+  if(analytics?.relativeVega)row('Relative vega',stated(analytics.relativeVega));
+  row('Theta',stated(analytics?.theta));
   if(analytics?.priceBump)row('Futures bump',trimmed(analytics.priceBump));
   const actions=el('div','vol-missing-actions'),book=bookButton(listed),open=button('secondary','Open on Vol surfaces','options-open-surface');
   open.onclick=()=>o.openSurface(product,definition!,series.series.code);
@@ -219,13 +221,13 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
   table.append(head,body);tableHost.replaceChildren(table);
   renderReadout(surface.series.find(s=>s.series.code===selected),listed);
   const stated=surface.sensitivities;
-  basis.textContent=stated?`Per unit of quote. Delta per (${shown!.priceUnit}), gamma per (${shown!.priceUnit})², vega per volatility point, theta for one day${stated.dayTo?` to ${instant(stated.dayTo)}`:''}. Held: open lots across your books. Sensitivities use the option model; Risk reports keep their own calculations.`:'';
+  basis.textContent=stated?`Per unit of quote. Delta per (${shown!.priceUnit}), gamma per (${shown!.priceUnit})², vega per volatility point, relative vega per 1% volatility${stated.volatilityBumpBasis?` (${stated.volatilityBumpBasis} bump)`:''}, theta for one day${stated.dayTo?` to ${instant(stated.dayTo)}`:''}. Held: open lots across your books. Sensitivities use the option model; Risk reports keep their own calculations.`:'';
  }
  // The booked positions by underlying future. A position whose product has no surface here shows its lots and where to calibrate.
  function renderPositions(){
   const at=Date.parse(o.frames.here()?.at??''),table=positionTable(positions!),grid=el('table','options-position-table');grid.id='options-position-table';
   const head=el('tr');
-  for(const [name,numeric] of [['Trade',false],['Book',false],['Series',false],['Open lots',true],['Value',true],['Delta',true],['Gamma',true],['Vega',true],['Theta',true]] as const){
+  for(const [name,numeric] of [['Trade',false],['Book',false],['Series',false],['Open lots',true],['Value',true],['Delta',true],['Gamma',true],['Vega',true],['Rel. vega',true],['Theta',true]] as const){
    const th=el('th',numeric?'numeric':undefined,name);th.scope='col';head.append(th);}
   const top=el('thead');top.append(head);grid.append(top);
   const figure=(cell:Cell,unit:string)=>{const td=el('td','numeric',cell.text);td.title=cell.missing?measureReason(cell.missing):unit;if(cell.missing)td.classList.add('options-missing-figure');return td;};
@@ -233,11 +235,12 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
   const groupLabels=new Map(distinctChoices(table.groups.map(group=>({value:groupKey(group),label:group.underlyingName?`${displayName(group.underlyingName)} · ${deliveryLabel(group.deliveryFrom,group.deliveryTo)}`:displayName(group.productName)+' · '+expiryLabel(group.expiryAt)}))).map(c=>[c.value,c.label]));
   for(const group of table.groups){
    const body=el('tbody');body.dataset.underlying=group.underlyingSeries;
-   const title=el('tr','options-position-group'),name=el('th');name.colSpan=9;name.scope='colgroup';
+   const title=el('tr','options-position-group'),name=el('th');name.colSpan=10;name.scope='colgroup';
    name.append(el('span','options-position-future',groupLabels.get(groupKey(group))),el('span','options-position-note',`${displayName(group.productName)} · expires ${instant(group.expiryAt)} · money in ${group.currency}, delta and gamma in ${group.quantityUnit}${group.sensitivities?.dayTo?` · theta for the day to ${instant(group.sensitivities.dayTo)}`:''}`));
    title.append(name);body.append(title);
-   const figures=(cells:{value:Cell;delta:Cell;gamma:Cell;vega:Cell;theta:Cell})=>[figure(cells.value,group.currency),figure(cells.delta,group.quantityUnit),
-    figure(cells.gamma,`${group.quantityUnit} per (${group.priceUnit})`),figure(cells.vega,`${group.currency} per volatility point`),figure(cells.theta,`${group.currency} for one day`)];
+   const figures=(cells:{value:Cell;delta:Cell;gamma:Cell;vega:Cell;relativeVega:Cell;theta:Cell})=>[figure(cells.value,group.currency),figure(cells.delta,group.quantityUnit),
+    figure(cells.gamma,`${group.quantityUnit} per (${group.priceUnit})`),figure(cells.vega,`${group.currency} per volatility point`),
+    figure(cells.relativeVega,`${group.currency} per 1% volatility`),figure(cells.theta,`${group.currency} for one day`)];
    for(const row of group.rows){
     const tr=el('tr');tr.dataset.series=row.series;tr.dataset.state=row.state;
     const series=el('td');
@@ -256,11 +259,11 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
   for(const total of table.totals){
    const tr=el('tr','options-position-total'),label=el('th',undefined,`Total · ${total.currency}`);label.colSpan=4;label.scope='row';
    const blank=()=>{const td=el('td','numeric','');td.title='Sensitivities to different futures are not added together';return td;};
-   tr.append(label,figure(total.value,total.currency),blank(),blank(),blank(),figure(total.theta,`${total.currency} for one day`));foot.append(tr);
+   tr.append(label,figure(total.value,total.currency),blank(),blank(),blank(),blank(),figure(total.theta,`${total.currency} for one day`));foot.append(tr);
   }
   grid.append(foot);
   const host=el('div','options-chain-host');host.append(grid);
-  positionsHost.replaceChildren(...(table.groups.length?[host,el('p','options-basis','Each figure is the series’ stored figure times its multiplier and the open lots held. Delta, gamma and vega are added within one underlying future only; value and theta are totalled per currency. A sum with a missing member is not shown.')]
+  positionsHost.replaceChildren(...(table.groups.length?[host,el('p','options-basis','Each figure is the series’ stored figure times its multiplier and the open lots held. Delta, gamma, vega and relative vega are added within one underlying future only; value and theta are totalled per currency. A sum with a missing member is not shown.')]
    :[el('p','vol-empty-shelf','No option positions with open lots in the books you can read.')]));
  }
  // Strategy: legs on the expiry in view, kept per product and expiry, with the payoff the backend states for them.

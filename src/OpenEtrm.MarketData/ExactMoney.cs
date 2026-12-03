@@ -59,6 +59,11 @@ public sealed record ExactMoney
         if(divisor.CompareTo(default)<=0)throw new MarketDataException("numeric_division","An exact positive divisor is required.");
         return new(value * new SignedRatio(ExactDecimal.WorkingScale, divisor.ScaledValue), Currency);
     }
+    internal ExactMoney DivideBy(SignedRatio divisor)
+    {
+        if(divisor.Numerator.Sign<=0)throw new MarketDataException("numeric_division","An exact positive divisor is required.");
+        return new(value * new SignedRatio(divisor.Denominator, divisor.Numerator), Currency);
+    }
     public ExactMoney Subtract(ExactMoney other)=>Add(other.Scale(ExactDecimal.Parse("-1")));
     public int CompareTo(ExactMoney other)
     {

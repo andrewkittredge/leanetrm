@@ -65,6 +65,7 @@ if(args is ["--selected-option-inputs"]){SelectedOptionInputChecks.Run();return;
 if(args is ["--option-sensitivity-request"]){OptionSensitivityRequestChecks.Run();return;}
 if(args is ["--vol-surface-definitions"]){VolSurfaceDefinitionApiChecks.Run();return;}
 if(args is ["--vol-surface-bindings"]){VolSurfaceBindingApiChecks.Run();return;}
+if(args is ["--vol-surface-shocks"]){VolSurfaceShockApiChecks.Run();return;}
 if(args is ["--option-position-analytics"]){OptionPositionAnalyticsChecks.Run();return;}
 if(args is ["--option-strategy-request"]){OptionStrategyRequestChecks.Run();return;}
 if(args is ["--cash-option-value",var cashOptionPath]){await CashOptionValueChecks.Run(cashOptionPath);return;}
@@ -329,6 +330,7 @@ if (args is ["--schedules"])
     OptionSensitivityRequestChecks.Run();
     VolSurfaceDefinitionApiChecks.Run();
     VolSurfaceBindingApiChecks.Run();
+    VolSurfaceShockApiChecks.Run();
     CurrencyContractChecks.Run();
     OptionPositionAnalyticsChecks.Run();
     OptionStrategyRequestChecks.Run();

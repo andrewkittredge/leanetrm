@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Risk;
+using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.MarketData.Trading;
 
@@ -14,8 +15,9 @@ public abstract class PreparedValuationEnvironment
     internal virtual DateTimeOffset LifecycleAt=>Snapshot.ValuationAt;
     internal virtual bool IsLifecycleProjection=>false;
     public abstract string? ClockPolicy{get;}
-    internal abstract ExactDecimal VolatilityOffset(Guid input);
+    internal abstract SignedRatio Volatility(VolatilityInput input);
     internal abstract ImmutableHashSet<Guid> ShiftedVolatilityInputs{get;}
+    internal abstract ImmutableHashSet<Guid> ShiftedVolatilitySurfaces{get;}
     internal void RequireInputs(IEnumerable<UnitPricingContract> declarations)
     {
         var contracts=declarations.ToArray();
@@ -30,10 +32,13 @@ public abstract class PreparedValuationEnvironment
             return g.First();
         });
         foreach(var id in ShiftedVolatilityInputs)
-        {
-            if(!declared.TryGetValue(id,out var input))throw new MarketDataException("risk_dependency","The volatility input is outside the declared valuation closure.");
-            input.RequireOffset(VolatilityOffset(id));
-        }
+            if(!declared.ContainsKey(id))
+                throw new MarketDataException("risk_dependency","The volatility input is outside the declared valuation closure.");
+        var surfaces=declared.Values.Where(v=>v.SurfaceId.HasValue).Select(v=>v.SurfaceId!.Value).ToHashSet();
+        foreach(var surfaceId in ShiftedVolatilitySurfaces)
+            if(!surfaces.Contains(surfaceId))
+                throw new MarketDataException("risk_dependency","The volatility surface is outside the declared valuation closure.");
+        foreach(var input in declared.Values)_=Volatility(input);
     }
     internal SidePaymentFactor Discount(DiscountInput input)
     {

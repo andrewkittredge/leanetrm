@@ -54,7 +54,7 @@ public sealed partial record FuturesOptionInstrument
             DiscountInputs=[new(new(Id,0,Series.Terms.ExpiryAt,Currency){Timing=ValueTimingKind.Instant},reference.Discounting),
                 ..margins.Where(o=>o.DueAt>context.CalculationAt).Select(o=>new DiscountInput(MarginPayment(o),selected.MarginDiscounting)),
                 ..physical.Select(p=>new DiscountInput(p,selected.Carrying!){Source=selected.Asset.Snapshot})],
-            Volatility=reference.Calibration is SolvedVolatility solved?[new(reference.Id,solved.Volatility.ToString(),VolatilityInput.Annualized)]:[],
+            Volatility=ReferenceVolatility(reference,reference.Calibration is SolvedVolatility solved?solved.Volatility:null),
             StaticDerivatives=new(StaticDerivativeRestriction.Version,"physical_option_reference_strategy_derivatives_not_qualified"),
             ScheduleIdentity=$"{PhysicalOptionPolicy.Version}:{selected.Margin.Delivery!.ProfileId:D}:{selected.Margin.Delivery.ProfileRevision}:{selected.MarkInterpretation}:"+
                 ConnectedIdentity.Digest(new{selected.Policy,selected.Rule,selected.Terminal,selected.Margin,gas,

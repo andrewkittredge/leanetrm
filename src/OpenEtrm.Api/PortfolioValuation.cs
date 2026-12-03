@@ -2,6 +2,7 @@ using OpenEtrm.Shared.Calculation;
 using System.Collections.Immutable;
 using Npgsql;
 using OpenEtrm.MarketData;
+using OpenEtrm.MarketData.Options;
 using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Calculation;
 using OpenEtrm.MarketData.Power;
@@ -47,6 +48,28 @@ public sealed record ExcludedPosition(Guid TradeId,Guid BindingId,Guid BookId,st
     }
 }
 public sealed record PortfolioFactor(PortfolioRiskAxis Axis,ExactDecimal BumpSize);
+public sealed record PortfolioVolSurfaceTarget(Guid DefinitionRevisionId,VolSurfaceProductRef Product,Guid SurfaceRevisionId,
+    Guid BindingId,int BindingRevision,Guid DefinitionId,int DefinitionVersion,string Model,string SolverPolicy)
+{
+    public string Id=>$"{DefinitionRevisionId:D}:{Product.ReferenceCatalogId:D}:{Product.ReferenceRevisionId:D}:{Product.Code}";
+    public VolSurfaceShockTargetRequest Request=>new(DefinitionRevisionId,Product);
+    public static PortfolioVolSurfaceTarget FromPin(RetainedVolSurfaceBinding pin)=>
+        new(pin.DefinitionRevisionId,pin.Product,pin.SurfaceRevisionId,pin.BindingId,pin.BindingRevision,
+            pin.DefinitionId,pin.DefinitionVersion,pin.Model,pin.SolverPolicy);
+}
+public sealed record PortfolioVolSurfaceBump(PortfolioVolSurfaceTarget Target,string Basis,ExactDecimal Size,string Convention)
+{
+    public string Id=>$"{Target.Id}:{Basis}";
+    public string Measure=>Basis==VolSurfaceShockDefault.Relative?"relativeVega":"vega";
+    public ConnectedVolatilityBump ToConnected()=>new(Target.SurfaceRevisionId,Basis,Size,Convention);
+}
+public sealed record PortfolioVolSurfaceShift(PortfolioVolSurfaceTarget Target,ExactDecimal Size,string Convention)
+{
+    public VolatilityShift ToShift()=>new(Target.SurfaceRevisionId,Size,Convention){ParallelSurface=true};
+}
+public sealed record PortfolioVolatilityFactorRisk(string Measure,Guid BookId,ReferenceKey Currency,string Factor,
+    ExactMoney Up,ExactMoney Down,ExactMoney UpPnl,ExactMoney DownPnl,ExactVolatilitySensitivity Sensitivity);
+public sealed record PortfolioVolatilityHoldingRisk(string Measure,string Factor,ExactVolatilityRiskPositionResult Position);
 public sealed record PortfolioTotal(string Measure,Guid BookId,ExactMoney Value)
 {
     public int UnassessedDays { get; init; }
@@ -87,6 +110,9 @@ public sealed record PortfolioValuationResult(Guid SnapshotId,ScheduleContext Co
     public ImmutableArray<PortfolioConnectedScenario> ConnectedScenarios{get;init;}=[];
     public ImmutableArray<PortfolioHoldingValue> BasePositions{get;init;}=[];
     public ImmutableArray<PortfolioHoldingRisk> HoldingRisk{get;init;}=[];
+    public ImmutableArray<PortfolioVolSurfaceBump> VolatilityFactors{get;init;}=[];
+    public ImmutableArray<PortfolioVolatilityFactorRisk> VolatilityRisk{get;init;}=[];
+    public ImmutableArray<PortfolioVolatilityHoldingRisk> VolatilityHoldingRisk{get;init;}=[];
     public RiskDetail Detail{get;init;}=RiskDetail.Books;
 }
 
@@ -708,15 +734,29 @@ public sealed class PortfolioValuation(PreviewDatabase database)
 
     public static PortfolioValuationResult Calculate(Prepared prepared,ImmutableArray<PortfolioCurveBump> bumps,
         ImmutableArray<PortfolioCurveShift> stress,RiskDetail detail,CancellationToken ct)
+        =>Calculate(prepared,bumps,stress,[],[],detail,ct);
+
+    public static PortfolioValuationResult Calculate(Prepared prepared,ImmutableArray<PortfolioCurveBump> bumps,
+        ImmutableArray<PortfolioCurveShift> stress,ImmutableArray<PortfolioVolSurfaceBump> volatilityBumps,
+        ImmutableArray<PortfolioVolSurfaceShift> volatilityStress,RiskDetail detail,CancellationToken ct)
     {
         // The preparation admitted its policy for its own operation; the bumps here are the ones that operation sized.
         ct.ThrowIfCancellationRequested();ValidatePolicy(prepared.Policy,curveDefaults:true);
-        if(!bumps.IsDefault)RequireWork(prepared,bumps);
-        if(bumps.IsDefault||stress.IsDefault||!Enum.IsDefined(detail)||prepared.Markets.IsDefaultOrEmpty)
+        if(!bumps.IsDefault&&!volatilityBumps.IsDefault)RequireWork(prepared,bumps,volatilityBumps);
+        if(bumps.IsDefault||stress.IsDefault||volatilityBumps.IsDefault||volatilityStress.IsDefault||!Enum.IsDefined(detail)||prepared.Markets.IsDefaultOrEmpty)
             throw new MarketDataException("risk_contract","Supply explicit scenarios, detail and complete prepared market partitions.");
         if(bumps.Any(b=>b is null||b.Axis is null||b.Size.CompareTo(default)<=0)||
             stress.Any(s=>s is null||s.Axis is null||s.Size==default)||bumps.Select(b=>b.Axis.Id).Distinct().Count()!=bumps.Length)
             throw new MarketDataException("risk_bump","Select unique exact curve coordinates with positive bumps or nonzero signed stress shifts.");
+        var one=ExactDecimal.Parse("1");var negOne=ExactDecimal.Parse("-1");
+        if(volatilityBumps.Any(b=>b is null||b.Target is null||b.Target.SurfaceRevisionId==Guid.Empty||b.Size.CompareTo(default)<=0||b.Size.CompareTo(one)>=0||
+            !(b.Basis==VolSurfaceShockDefault.Absolute&&b.Convention==ConnectedVolatilityBump.AbsoluteConvention||
+              b.Basis==VolSurfaceShockDefault.Relative&&b.Convention==ConnectedVolatilityBump.RelativeConvention))||
+            volatilityBumps.Select(b=>b.Id).Distinct(StringComparer.Ordinal).Count()!=volatilityBumps.Length)
+            throw new MarketDataException("risk_bump","Select distinct bound volatility surfaces per basis with positive bumps below 1 and matching symmetric conventions.");
+        if(volatilityStress.Any(s=>s is null||s.Target is null||s.Target.SurfaceRevisionId==Guid.Empty||s.Size==default||
+            !(s.Convention==VolatilityShift.ParentAdditive||s.Convention==VolatilityShift.ParentMultiplicative&&s.Size.CompareTo(negOne)>0)))
+            throw new MarketDataException("risk_stress","Select bound volatility surfaces with nonzero additive or multiplicative (> -1) shifts.");
         PortfolioRiskAxis Canonical(PortfolioRiskAxis axis)
         {
             var resolved=CurveRiskAxes.Resolve(prepared,axis.Request,ct);
@@ -726,7 +766,7 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         }
         bumps=bumps.Select(b=>b with{Axis=Canonical(b.Axis)}).ToImmutableArray();
         stress=stress.Select(s=>s with{Axis=Canonical(s.Axis)}).ToImmutableArray();
-        var runs=prepared.Markets.Select(m=>Run(m,bumps,stress,prepared.Policy.RiskNumericalPolicy,detail,ct)).ToImmutableArray();
+        var runs=prepared.Markets.Select(m=>Run(m,bumps,stress,volatilityBumps,volatilityStress,prepared.Policy.RiskNumericalPolicy,detail,ct)).ToImmutableArray();
         var groups=runs.SelectMany(r=>r.Groups.Select((g,n)=>(Measure:r.Market.Measures[n],Group:g))).ToImmutableArray();
         var totals=groups.SelectMany(g=>g.Group.BaseValues.Select(v=>new PortfolioTotal(g.Measure,v.BookId,v.Value){UnassessedDays=v.UnassessedDays}))
             .GroupBy(v=>(v.Measure,v.BookId,v.Value.Currency)).Select(g=>new PortfolioTotal(g.Key.Measure,g.Key.BookId,g.Select(v=>v.Value).Aggregate((a,b)=>a.Add(b))){UnassessedDays=g.Sum(v=>v.UnassessedDays)}).ToImmutableArray();
@@ -762,7 +802,35 @@ public sealed class PortfolioValuation(PreviewDatabase database)
                 totalsRisk.Add(new(group.Key.Measure,group.Key.Book,group.Key.Currency,bump.Axis.Id,value.Up,value.Down,value.UpPnl,value.DownPnl,value.Delta,value.Gamma));
             }
         }
-        var combined=CombineWork(prepared,runs.Select(r=>r.Work),1+2*bumps.Length);
+        var volHoldingRisk=ImmutableArray.CreateBuilder<PortfolioVolatilityHoldingRisk>();
+        var volTotalsRisk=ImmutableArray.CreateBuilder<PortfolioVolatilityFactorRisk>();
+        foreach(var bump in volatilityBumps)
+        {
+            ct.ThrowIfCancellationRequested();
+            var contributions=new List<(string Measure,Guid Book,ExactVolatilityRiskValues Values)>();
+            foreach(var (measure,group) in groups)
+            {
+                var factor=group.VolatilityFactors.SingleOrDefault(f=>f.FactorId==bump.Id);
+                if(factor is null)
+                {
+                    contributions.AddRange(group.BaseValues.Select(v=>(measure,v.BookId,UnchangedVolatility(v.Value,bump))));
+                    volHoldingRisk.AddRange(group.BasePositions.Select(p=>new PortfolioVolatilityHoldingRisk(measure,bump.Id,
+                        new(p.TradeId,p.BindingId,p.BookId,p.ValuationId,UnchangedVolatility(p.Value,bump))
+                        {UnassessedDays=p.UnassessedDays,Owner=p.Owner})));
+                }
+                else
+                {
+                    contributions.AddRange(factor.Totals.Select(t=>(measure,t.BookId,t.Values)));
+                    volHoldingRisk.AddRange(factor.Positions.Select(p=>new PortfolioVolatilityHoldingRisk(measure,bump.Id,p)));
+                }
+            }
+            foreach(var group in contributions.GroupBy(v=>(v.Measure,v.Book,v.Values.Base.Currency)))
+            {
+                var value=group.Select(v=>v.Values).Aggregate(AddVolatility);
+                volTotalsRisk.Add(new(group.Key.Measure,group.Key.Book,group.Key.Currency,bump.Id,value.Up,value.Down,value.UpPnl,value.DownPnl,value.Sensitivity));
+            }
+        }
+        var combined=CombineWork(prepared,runs.Select(r=>r.Work),1+2*(bumps.Length+volatilityBumps.Length));
         ct.ThrowIfCancellationRequested();
         return new(prepared.SnapshotId,prepared.Context,prepared.Policy,ModelContracts(groups.SelectMany(g=>g.Group.Contracts)),prepared.Positions,
             bumps.Select(b=>new PortfolioFactor(runs.Single(r=>r.Market.Snapshot.Definitions==b.Axis.Market).Axes[b.Axis.Id],b.Size)).ToImmutableArray(),totals,totalsRisk.ToImmutable(),combined)
@@ -770,7 +838,8 @@ public sealed class PortfolioValuation(PreviewDatabase database)
             DiscountInputs=prepared.DiscountInputs.AddRange(prepared.Ppas.SelectMany(ppa=>PpaReads.DiscountInputs(ppa.Portfolio.Setup.InstrumentDiscounting))),InstantDiscountInputs=prepared.InstantDiscountInputs,Detail=detail,
             PpaReceipts=[..prepared.Ppas.Select(p=>p.Receipt)],PpaMeasures=[..groups.Where(g=>g.Measure==PpaMeasure).SelectMany(g=>g.Group.Measures)],
             ConnectedScenarios=runs.Select(r=>r.Connected).ToImmutableArray(),
-            BasePositions=groups.SelectMany(g=>g.Group.BasePositions.Select(p=>new PortfolioHoldingValue(g.Measure,p))).ToImmutableArray(),HoldingRisk=holdingRisk.ToImmutable()
+            BasePositions=groups.SelectMany(g=>g.Group.BasePositions.Select(p=>new PortfolioHoldingValue(g.Measure,p))).ToImmutableArray(),HoldingRisk=holdingRisk.ToImmutable(),
+            VolatilityFactors=volatilityBumps,VolatilityRisk=volTotalsRisk.ToImmutable(),VolatilityHoldingRisk=volHoldingRisk.ToImmutable()
         };
     }
     internal static RiskWork CombineWork(Prepared prepared,IEnumerable<RiskWork> parts,int scenarios)
@@ -788,16 +857,22 @@ public sealed class PortfolioValuation(PreviewDatabase database)
              RowEvaluations=work.Sum(w=>w.RowEvaluations),ScheduleGraphEvaluatedNodes=work.Sum(w=>w.ScheduleGraphEvaluatedNodes),ScheduleGraphReusedReads=work.Sum(w=>w.ScheduleGraphReusedReads)};
     }
     internal static void RequireWork(Prepared prepared,ImmutableArray<PortfolioCurveBump> bumps)
+        =>RequireWork(prepared,bumps,[]);
+    internal static void RequireWork(Prepared prepared,ImmutableArray<PortfolioCurveBump> bumps,ImmutableArray<PortfolioVolSurfaceBump> volatilityBumps)
     {
         if(bumps.Any(bump=>bump is null||bump.Axis is null))throw new MarketDataException("risk_bump","Supply explicit scenario axes.");
         if(prepared.Ppas.IsEmpty)return;
-        if(CanCountNativeWork(bumps))
+        var totalBumps=bumps.Length+(volatilityBumps.IsDefault?0:volatilityBumps.Length);
+        var ppaIds=prepared.Ppas.SelectMany(p=>p.Portfolio.Positions.Select(pos=>pos.ValuationId)).ToHashSet();
+        var ppasAffectedByVol=!volatilityBumps.IsDefaultOrEmpty&&prepared.Markets.SelectMany(m=>m.Connected.UnitContracts)
+            .Any(c=>ppaIds.Contains(c.Id)&&!c.Volatility.IsEmpty);
+        if(!ppasAffectedByVol&&CanCountNativeWork(bumps))
         {
             var work=prepared.Markets.Select(market=>NativeWork(market.Connected,
                 [..bumps.Where(bump=>CurveRiskAxes.InMarket(bump.Axis,market,default) is not null).Select(bump=>bump.Axis.Quote!.Input)]));
-            CloseRiskAdmission.RequireRowScenarios(work.Sum(item=>item.RowScenarios),bumps.Length);
+            CloseRiskAdmission.RequireRowScenarios(work.Sum(item=>item.RowScenarios),totalBumps);
         }
-        else RequireWork(prepared,bumps.Length);
+        else RequireWork(prepared,totalBumps);
     }
     internal static bool CanCountNativeWork(ImmutableArray<PortfolioCurveBump> bumps)=>
         bumps.All(bump=>bump.Axis.Coordinate==CurveShockCoordinate.MarketQuote&&bump.Axis.Quote is not null)&&
@@ -819,8 +894,10 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         }).ToImmutableArray();
 
     private sealed record GroupResult(ImmutableArray<UnitPricingContract> Contracts,ImmutableArray<BookCurrencyValue> BaseValues,
-        ImmutableArray<ExactRiskPositionValue> BasePositions,ImmutableArray<FactorResult> Factors,ImmutableArray<BookValueMeasures> Measures);
+        ImmutableArray<ExactRiskPositionValue> BasePositions,ImmutableArray<FactorResult> Factors,
+        ImmutableArray<VolatilityFactorResult> VolatilityFactors,ImmutableArray<BookValueMeasures> Measures);
     private sealed record FactorResult(string AxisId,ImmutableArray<ExactRiskBookTotal> Totals,ImmutableArray<ExactRiskPositionResult> Positions);
+    private sealed record VolatilityFactorResult(string FactorId,ImmutableArray<ExactVolatilityRiskBookTotal> Totals,ImmutableArray<ExactVolatilityRiskPositionResult> Positions);
     private sealed record MarketResult(MarketPartition Market,ImmutableArray<GroupResult> Groups,RiskWork Work,
         PortfolioConnectedScenario Connected,ImmutableDictionary<string,PortfolioRiskAxis> Axes);
     internal static ImmutableDictionary<InputKey,CurveShockTarget> QuoteTargets(ConnectedScenario scenario)=>scenario.Plan.Points.Values
@@ -829,20 +906,29 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         .ToImmutableDictionary(g=>g.Key,g=>(CurveShockTarget)new PointCurveTarget(
             g.First().Key.Curve,[g.First().Key.PointId]));
     private static MarketResult Run(MarketPartition market,ImmutableArray<PortfolioCurveBump> bumps,ImmutableArray<PortfolioCurveShift> stress,
+        ImmutableArray<PortfolioVolSurfaceBump> volatilityBumps,ImmutableArray<PortfolioVolSurfaceShift> volatilityStress,
         string policy,RiskDetail detail,CancellationToken ct)
     {
         var connected=market.Connected;
         foreach(var shift in stress)
             if(CurveRiskAxes.InMarket(shift.Axis,market,ct) is {} axis)
                 connected=RiskEngine.WithShifts(connected,[new(axis.Coordinate,axis.Target,axis.Unit,shift.Size,CurveShift.ParentAdditive)],ct);
+        var declaredSurfaces=connected.UnitContracts.SelectMany(c=>c.Volatility).Where(v=>v.SurfaceId is not null).Select(v=>v.SurfaceId!.Value).ToHashSet();
+        foreach(var shift in volatilityStress)
+            if(shift.Target.DefinitionRevisionId==market.Snapshot.Definitions.RevisionId&&declaredSurfaces.Contains(shift.Target.SurfaceRevisionId))
+                connected=RiskEngine.WithLayer(connected,[],null,[shift.ToShift()],ct);
         var selected=bumps.Select(b=>CurveRiskAxes.InMarket(b.Axis,market,ct) is {} axis?b with{Axis=axis}:null).OfType<PortfolioCurveBump>().ToImmutableArray();
+        var selectedVol=volatilityBumps.Where(b=>b.Target.DefinitionRevisionId==market.Snapshot.Definitions.RevisionId&&declaredSurfaces.Contains(b.Target.SurfaceRevisionId)).ToImmutableArray();
         var scenario=connected.Scenario;
         var axes=selected.ToImmutableDictionary(b=>b.Axis.Id,b=>b.Axis.Quote is {} quote?
             b.Axis with{Quote=quote with{BaseValue=scenario.Price(b.Axis.Points.First(p=>scenario.Plan.Points[p].Expression is ConnectedSource source&&source.Input==quote.Input),ct).ToUnitPriceExact().Value}}:b.Axis);
-        var run=RiskEngine.CalculateExact(connected,selected.Select(b=>new ConnectedRiskBump(b.Axis.Coordinate,
-            b.Axis.Target,b.Axis.Unit,b.Size,ConnectedRiskBump.Convention)).ToImmutableArray(),policy,ct,detail);
+        var run=RiskEngine.CalculateExact(connected,
+            selected.Select(b=>new ConnectedRiskBump(b.Axis.Coordinate,b.Axis.Target,b.Axis.Unit,b.Size,ConnectedRiskBump.Convention)).ToImmutableArray(),
+            selectedVol.Select(b=>b.ToConnected()).ToImmutableArray(),policy,ct,detail);
         var groups=run.Groups.Select(g=>new GroupResult(g.Contracts,g.BaseValues,g.BasePositions,
-            g.Factors.Select((f,n)=>new FactorResult(selected[n].Axis.Id,f.Totals,f.Positions)).ToImmutableArray(),g.BaseMeasures)).ToImmutableArray();
+            g.Factors.Select((f,n)=>new FactorResult(selected[n].Axis.Id,f.Totals,f.Positions)).ToImmutableArray(),
+            g.VolatilityFactors.Select((f,n)=>new VolatilityFactorResult(selectedVol[n].Id,f.Totals,f.Positions)).ToImmutableArray(),
+            g.BaseMeasures)).ToImmutableArray();
         var work=Work(run.Work,run.GraphWork);
         return new(market,groups,work,new(market.Snapshot.Definitions,scenario.Plan.ManifestId,scenario.Id,scenario.ParentId,scenario.Depth,run.GraphWork,market.Preparation),axes);
     }
@@ -863,6 +949,19 @@ public sealed class PortfolioValuation(PreviewDatabase database)
     }
     private static ExactDealRiskValues Add(ExactDealRiskValues a,ExactDealRiskValues b)=>new(a.Base.Add(b.Base),a.Up.Add(b.Up),a.Down.Add(b.Down),
         a.UpPnl.Add(b.UpPnl),a.DownPnl.Add(b.DownPnl),new(a.Delta.Value.Add(b.Delta.Value),a.Delta.Unit),new(a.Gamma.Value.Add(b.Gamma.Value),a.Gamma.Unit));
+    private static ExactVolatilityRiskValues UnchangedVolatility(ExactMoney value,PortfolioVolSurfaceBump bump)
+    {
+        var zero=value.Subtract(value);
+        var connected=bump.ToConnected();
+        return new(value,value,value,zero,zero,new(connected.Measure,zero,connected.FactorUnit,ExactDecimal.Parse("0.01")));
+    }
+    private static ExactVolatilityRiskValues AddVolatility(ExactVolatilityRiskValues a,ExactVolatilityRiskValues b)
+    {
+        if(a.Sensitivity.Measure!=b.Sensitivity.Measure||a.Sensitivity.FactorUnit!=b.Sensitivity.FactorUnit||a.Sensitivity.PerUnit!=b.Sensitivity.PerUnit)
+            throw new MarketDataException("unit_mismatch","Cannot combine unlike volatility sensitivity measures or units.");
+        return new(a.Base.Add(b.Base),a.Up.Add(b.Up),a.Down.Add(b.Down),a.UpPnl.Add(b.UpPnl),a.DownPnl.Add(b.DownPnl),
+            a.Sensitivity with{Value=a.Sensitivity.Value.Add(b.Sensitivity.Value)});
+    }
     private static PortfolioPositionEvidence Evidence(JsonElement row,RiskPosition position,string measure,string publication,string instrumentType)=>new(
         position.TradeId,int.Parse(row.Text("revision"),CultureInfo.InvariantCulture),position.BindingId,row.Id("instrument_id"),position.ValuationId,
         position.BookId,measure,row.Id("definition_revision_id"),int.Parse(row.Text(publication),CultureInfo.InvariantCulture),position.Quantity)

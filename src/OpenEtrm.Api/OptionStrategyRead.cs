@@ -84,7 +84,9 @@ internal static class OptionStrategyRead
         if(body.Valuation!=FuturesOptionValuationPolicy.Release2)throw new MarketDataException("option_policy","Select the offered option valuation policy in full.");
         if(body.ExpiryRule!=OptionStrategies.ExerciseRule)throw Error("strategy_expiry_rule",$"Select the {OptionStrategies.ExerciseRule} rule for what a leg is worth at expiry.");
         if(body.Sensitivities is null)throw new MarketDataException("option_sensitivity_policy","State the option sensitivity selection of the analysis.");
-        OptionSurfaceAnalytics.Select(body.Sensitivities.Policy,body.Sensitivities.Bump,body.Sensitivities.VolatilityBump);
+        if(string.IsNullOrWhiteSpace(body.Sensitivities.VolatilityBumpBasis))
+            throw new MarketDataException("option_sensitivity_policy","State the volatility bump basis ('absolute' or 'relative').");
+        OptionSurfaceAnalytics.Select(body.Sensitivities.Policy,body.Sensitivities.Bump,body.Sensitivities.VolatilityBump,body.Sensitivities.VolatilityBumpBasis);
         return new([..body.Legs.Select(l=>(l.Series,ExactDecimal.Parse((l.Side==Buy?l.Lots:-l.Lots).ToString(CultureInfo.InvariantCulture)),l.EntryPrice))],prices,
             body.VolatilityShiftPoints*FuturesOptionSensitivities.VolatilityPoint);
     }
@@ -166,7 +168,9 @@ internal static class OptionStrategyRead
         // The clock a working snapshot's analysis names is offered whether or not this host can count days on it: an
         // analysis then states no day and its theta is missing, as a fit's is.
         var sensitivities=JsonSerializer.SerializeToNode(
-            OptionSurfaceAnalytics.OfferedFor(surface.Sensitivities?.VolatilityBump.ToString()??OptionSurfaceAnalytics.VolatilityBump),RiskJobs.Json)!.AsObject();
+            OptionSurfaceAnalytics.OfferedFor(
+                surface.Sensitivities?.VolatilityBump.ToString()??OptionSurfaceAnalytics.VolatilityBump,
+                surface.Sensitivities?.VolatilityBumpBasis??VolSurfaceShockDefault.Absolute),RiskJobs.Json)!.AsObject();
         sensitivities["clock"]=requestClock is null?null:JsonSerializer.SerializeToNode(requestClock,RiskJobs.Json);
         return new JsonObject
         {
@@ -321,7 +325,9 @@ internal static class OptionStrategyRead
             ["strategy"]=new JsonObject
             {
                 ["value"]=Total(s=>(s.Value,null)),["delta"]=Total(s=>(s.Delta.Value,s.Delta.Missing)),["gamma"]=Total(s=>(s.Gamma.Value,s.Gamma.Missing)),
-                ["vega"]=Total(s=>(s.Vega.Value,s.Vega.Missing)),["theta"]=Total(s=>(s.Theta.Value,s.Theta.Missing)),["dayTo"]=dayTo is {} day?Instant(day):null
+                ["vega"]=Total(s=>(s.Vega.Value,s.Vega.Missing)),
+                ["relativeVega"]=Total(s=>s.RelativeVega is {} rel?(rel.Value,rel.Missing):(null,s.Vega.Missing??OptionPositionAnalytics.NotRecorded)),
+                ["theta"]=Total(s=>(s.Theta.Value,s.Theta.Missing)),["dayTo"]=dayTo is {} day?Instant(day):null
             }
         };
     }
