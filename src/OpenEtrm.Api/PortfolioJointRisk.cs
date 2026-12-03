@@ -122,7 +122,7 @@ internal static class PortfolioJointRisk
             var parentMarkets=!hasSticky&&volatilityStress.IsDefaultOrEmpty?null:portfolio.Markets.ToDictionary(m=>m.Snapshot.Definitions,m=>
             {
                 var connected=m.Connected;
-                if(connected.Scenario.VolatilityDynamics==OpenEtrm.MarketData.Options.VolSurfaceDynamics.StickyMoneynessModel&&!stress.IsDefaultOrEmpty)
+                if(!stress.IsDefaultOrEmpty)
                     foreach(var layer in stress)
                         if(CurveRiskAxes.InMarket(layer.Axis,m,ct) is {} axis)
                             connected=RiskEngine.WithShifts(connected,[new(axis.Coordinate,axis.Target,axis.Unit,layer.Size,CurveShift.ParentAdditive)],ct);
@@ -140,19 +140,30 @@ internal static class PortfolioJointRisk
             foreach(var sample in samples)RequireDisjoint(portfolio,sample.Shifts.Select(x=>x.Axis));
             foreach(var sample in samples)
             {
+                var volByMarket=new Dictionary<DefinitionRevision,List<(OpenEtrm.MarketData.Trading.VolatilityInput Input,VolatilityShift Shift)>>();
                 foreach(var shift in sample.Volatility)
                 {
                     if(inputs[shift.InputId].Distinct().ToArray() is not [var found])throw Invalid();
+                    if(!volByMarket.TryGetValue(found.Market.Snapshot.Definitions,out var list))
+                        volByMarket[found.Market.Snapshot.Definitions]=list=[];
+                    list.Add((found.Input,shift));
+                }
+                foreach(var market in portfolio.Markets)
+                {
+                    var sticky=market.Connected.Scenario.VolatilityDynamics==OpenEtrm.MarketData.Options.VolSurfaceDynamics.StickyMoneynessModel;
+                    var localVols=volByMarket.TryGetValue(market.Snapshot.Definitions,out var list)?list:null;
+                    if(!sticky&&localVols is null)continue;
+                    var localShifts=sample.Shifts.Select(x=>CurveRiskAxes.InMarket(x.Axis,market,ct) is {} axis
+                        ?new CurveShift(axis.Coordinate,axis.Target,axis.Unit,x.Size,CurveShift.ParentAdditive):null).OfType<CurveShift>().ToImmutableArray();
+                    if(localShifts.IsEmpty&&localVols is null)continue;
                     if(parentMarkets is not null)
                     {
-                        var sampleParent=parentMarkets[found.Market.Snapshot.Definitions];
-                        var localShifts=sampleParent.Scenario.VolatilityDynamics==OpenEtrm.MarketData.Options.VolSurfaceDynamics.StickyMoneynessModel
-                            ?sample.Shifts.Select(x=>CurveRiskAxes.InMarket(x.Axis,found.Market,ct) is {} axis
-                                ?new CurveShift(axis.Coordinate,axis.Target,axis.Unit,x.Size,CurveShift.ParentAdditive):null).OfType<CurveShift>().ToImmutableArray()
-                            :ImmutableArray<CurveShift>.Empty;
-                        _=RiskEngine.WithLayer(sampleParent,localShifts,null,[shift],ct);
+                        var sampleParent=parentMarkets[market.Snapshot.Definitions];
+                        var volShifts=localVols is null?ImmutableArray<VolatilityShift>.Empty:[..localVols.Select(x=>x.Shift)];
+                        _=RiskEngine.WithLayer(sampleParent,localShifts,null,volShifts,ct);
                     }
-                    else found.Input.RequireShift(shift.Size,shift.Convention);
+                    else if(localVols is not null)
+                        foreach(var (volInput,shift) in localVols)volInput.RequireShift(shift.Size,shift.Convention);
                 }
             }
             var canonical=set with{Scenarios=[..samples.Select(s=>new PortfolioScenarioRequest(s.Id,s.Label,

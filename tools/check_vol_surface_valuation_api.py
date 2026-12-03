@@ -521,7 +521,7 @@ def run_checks(url, query, manifest, *, run_worker):
         base_policy=base_policy, surface_policy=surface_policy,
         base_cat=base_cat, surf_cat=surf_cat, ng_factor=ng_factor,
         retained=retained, val_frame=val_frame, t_frames=t_frames, a_frame=a_frame,
-        sensitivities=SENSITIVITIES,
+        sensitivities=SENSITIVITIES, query=query,
     )
 
     # 7. Observation revision -> vol_surface_stale refusal on interactive valuation.

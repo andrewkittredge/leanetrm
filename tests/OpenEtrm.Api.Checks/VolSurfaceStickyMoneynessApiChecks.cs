@@ -1,18 +1,23 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using OpenEtrm.Api;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Calculation;
+using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Options;
 using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
+using OpenEtrm.Rates;
 
 // Increment 3 (D520) API-layer contract checks without a database:
 // - VolSurfaceDefinitionStore.NormalizeSave accepts null, model_continuation_v1, and refuse transportWingRule and rejects invalid values,
+// - VolSurfaceStore.Encode/DecodeContent echo transportWingRule and preserve pre-0473 deserialization,
 // - VolSurfaceBindingStore.RefusalCode / Refusal cover all vol_dynamics_* codes,
 // - PortfolioRiskRequest wire round-trip omits null volatilityDynamics for pre-0473 compatibility and preserves explicit values,
+// - PortfolioJointRisk.Resolve validates curve-only and multi-partition sticky-moneyness samples against the stressed parent before queueing,
 // - TradingPnlReport.Admit enforces explicit volatilityDynamics + vol_surface_bound_v1 + opening_central_greeks_with_volatility_v1 pairing,
 // - PnlEndpointReceipt retains VolSurfaceBindings when present and omits when null.
 internal static class VolSurfaceStickyMoneynessApiChecks
@@ -29,6 +34,7 @@ internal static class VolSurfaceStickyMoneynessApiChecks
         StoredSurfaceDefinitionRefParity();
         RefusalMappings();
         PortfolioRiskWireContract();
+        JointCurveOnlyAndMixedPartitionAdmission();
         TradingPnlAdmissionAndReceipts();
         Console.WriteLine("Vol surface sticky moneyness API checks passed.");
     }
@@ -220,6 +226,152 @@ internal static class VolSurfaceStickyMoneynessApiChecks
             throw new Exception("PnlEndpointReceipt VolSurfaceBindings round-trip mismatch.");
 
         Console.WriteLine("PASS TradingPnlReport admission, policies, and bound-surface receipt serialization verified");
+    }
+
+    private static void JointCurveOnlyAndMixedPartitionAdmission()
+    {
+        static JsonElement SetField(JsonElement row, string name, string value)
+        {
+            var obj = JsonNode.Parse(row.GetRawText())!.AsObject();
+            obj[name] = value;
+            return JsonSerializer.SerializeToElement(obj);
+        }
+
+        // Two distinct market partitions under sticky_moneyness_model_v1:
+        // Partition A: transport_wing_rule = 'refuse', fitted log-moneyness [-0.15, 0.15] around base futures price ~100.
+        // Partition B: transport_wing_rule = 'model_continuation_v1', distinct volatility input.
+        var a = PreviewDataChecks.Fixture(1);
+        var b = PreviewDataChecks.Fixture(1);
+        a.References["units"] = [JsonSerializer.SerializeToElement(new { code = "mwh", symbol = "MWh" })];
+        foreach (var f in new[] { a, b })
+            f.Definitions["curves"] = [.. f.Definitions["curves"].Select(r => SetField(r, "name", "Synthetic " + r.Text("code")))];
+        var manifestB = a.Manifest with { RevisionId = b.Manifest.RevisionId };
+        b.Definitions["revisions"] = [JsonSerializer.SerializeToElement(new
+        {
+            catalog_id = manifestB.CatalogId, id = manifestB.RevisionId,
+            reference_catalog_id = manifestB.ReferenceCatalogId, reference_revision_id = manifestB.ReferenceRevisionId, state = "sealed"
+        })];
+        var dataA = new PreviewData(a.Manifest, a.Definitions, a.References, a.Observations);
+        var dataB = new PreviewData(manifestB, b.Definitions, a.References, b.Observations);
+        var ctxId = Guid.NewGuid();
+        var snapA = dataA.Snapshot(a.Frame).WithKnowledge(ctxId, a.Frame.At);
+        var snapB = dataB.Snapshot(b.Frame).WithKnowledge(ctxId, b.Frame.At);
+        var resolved = new ResolvedCalculationContext(ctxId, "synthetic-sticky-joint", snapA.ValuationAt, snapA.Knowledge!.KnownAt, snapA.ValuationAt, snapA.MarketCutoff);
+
+        var reqA = new CurveRequest(new(dataA.DefinitionRevision, "future"), dataA.Contracts[0].Key);
+        var reqB = new CurveRequest(new(dataB.DefinitionRevision, "future"), dataB.Contracts[0].Key);
+        var expA = dataA.Model.Compile(snapA, [reqA], false, resolved);
+        var expB = dataB.Model.Compile(snapB, [reqB], false, resolved);
+        var ptA = expA.Points[(reqA, InputUse.Variable)];
+        var ptB = expB.Points[(reqB, InputUse.Variable)];
+        var planA = ConnectedCurves.Compile(expA.Definitions, [ptA], resolved, new Visible());
+        var planB = ConnectedCurves.Compile(expB.Definitions, [ptB], resolved, new Visible());
+        var basePriceA = ConnectedScenario.Base(planA).Price(ptA).ToUnitPriceExact().Value;
+        var basePriceB = ConnectedScenario.Base(planB).Price(ptB).ToUnitPriceExact().Value;
+
+        var smile = new SmileParameters(LatticeDecimal.Parse("0.4"), LatticeDecimal.Parse("-0.2"), LatticeDecimal.Parse("0.3"));
+        var volAId = Guid.NewGuid();
+        var volBId = Guid.NewGuid();
+        var surfAId = Guid.NewGuid();
+        var surfBId = Guid.NewGuid();
+        var volA = new VolatilityInput(volAId, "0.4", VolatilityInput.Annualized)
+        {
+            SurfaceId = surfAId,
+            Transport = new SurfaceSliceTransport(reqA, LatticeDecimal.Parse(basePriceA.ToString()), basePriceA,
+                VolModels.QuadraticLogMoneyness, "fitted", smile, LatticeDecimal.Parse("-0.15"), LatticeDecimal.Parse("0.15"),
+                VolTransportWingRules.Refuse),
+        };
+        var volB = new VolatilityInput(volBId, "0.4", VolatilityInput.Annualized)
+        {
+            SurfaceId = surfBId,
+            Transport = new SurfaceSliceTransport(reqB, LatticeDecimal.Parse(basePriceB.ToString()), basePriceB,
+                VolModels.QuadraticLogMoneyness, "fitted", smile, LatticeDecimal.Parse("-0.15"), LatticeDecimal.Parse("0.15"),
+                VolTransportWingRules.ModelContinuation),
+        };
+
+        var bookId = Guid.NewGuid();
+        ValuationPortfolio Hold(Instrument inst) => ValuationPortfolio.FromTrades(
+            [new(Guid.NewGuid(), bookId, [new(Guid.NewGuid(), inst, new(ExactDecimal.Parse("1"), inst.UnitQuantity.Specification))])],
+            new(ValuationMeasure.PresentValue, ImmutableDictionary<Guid, FuturesMarketBinding>.Empty, null));
+
+        var connectedA = RiskEngine.PrepareConnected(
+            ConnectedValuation.Prepare(ConnectedScenario.Base(planA, volatilityDynamics: VolSurfaceDynamics.StickyMoneynessModel), snapA),
+            ImmutableDictionary<CurveRequest, CurvePointKey>.Empty.Add(reqA, ptA),
+            [Hold(new StickyProbeInstrument(reqA, planA.Points[ptA].Unit, volA))]);
+        var connectedB = RiskEngine.PrepareConnected(
+            ConnectedValuation.Prepare(ConnectedScenario.Base(planB, volatilityDynamics: VolSurfaceDynamics.StickyMoneynessModel), snapB),
+            ImmutableDictionary<CurveRequest, CurvePointKey>.Empty.Add(reqB, ptB),
+            [Hold(new StickyProbeInstrument(reqB, planB.Points[ptB].Unit, volB))]);
+
+        var policy = PortfolioRiskPreview.AccountingPricingPolicy with { FuturesOptions = FuturesOptionValuationPolicy.SurfaceBound };
+        var partA = new PortfolioValuation.MarketPartition(dataA, a.Frame, snapA, connectedA, [PortfolioValuation.SwapMeasure],
+            new(dataA.DefinitionRevision.RevisionId, planA.ManifestId, FuturesMarketBinding.Implementation, [], []), new(1, 1));
+        var partB = new PortfolioValuation.MarketPartition(dataB, b.Frame, snapB, connectedB, [PortfolioValuation.SwapMeasure],
+            new(dataB.DefinitionRevision.RevisionId, planB.ManifestId, FuturesMarketBinding.Implementation, [], []), new(1, 1));
+        var prepared = new PortfolioValuation.Prepared(a.Frame.Id, new("2040-01-10", null, a.Frame.At.ToString("O"), ctxId),
+            policy, [partA, partB], [], [], []);
+
+        var axisA = CurveRiskAxes.Resolve(prepared, new("market_quote", new("contract", reqA.Curve, Contract: reqA.Contract)), default);
+        PortfolioJointRiskRequest ScenarioReq(ImmutableArray<CurveShiftRequest> shifts, ImmutableArray<PortfolioVolatilityShiftRequest> vols = default) =>
+            new(PortfolioJointRiskRequest.Version1,
+                new("sticky_joint_admission", "1", ConnectedRiskScenarioSet.Independent,
+                    [new("s1", "Sample 1", shifts, vols)]), null);
+
+        // 1. Curve-only in-range shift (+5 on F0=100 -> k' ≈ -0.0488 inside [-0.15, 0.15]) succeeds.
+        _ = PortfolioJointRisk.Resolve(prepared, ScenarioReq([new(axisA.Request, "5", CurveShift.ParentAdditive)]), default);
+
+        // 2. Curve-only out-of-range shift (+30 on F0=100 -> k' ≈ -0.2624 outside [-0.15, 0.15]) refused vol_dynamics_wing_refused.
+        Reject("vol_dynamics_wing_refused", () =>
+            PortfolioJointRisk.Resolve(prepared, ScenarioReq([new(axisA.Request, "30", CurveShift.ParentAdditive)]), default));
+
+        // 3. Stressed parent (+10) + curve-only sample (+10) combined (+20 -> k' ≈ -0.1823 outside [-0.15, 0.15]) refused vol_dynamics_wing_refused.
+        Reject("vol_dynamics_wing_refused", () =>
+            PortfolioJointRisk.Resolve(prepared, ScenarioReq([new(axisA.Request, "10", CurveShift.ParentAdditive)]), default,
+                stress: [new PortfolioCurveShift(axisA, ExactDecimal.Parse("10"))]));
+
+        // 4. Mixed two-partition sample: Partition A gets curve-only shift crossing refuse wing (+30), Partition B gets explicit vol shift only.
+        Reject("vol_dynamics_wing_refused", () =>
+            PortfolioJointRisk.Resolve(prepared, ScenarioReq(
+                [new(axisA.Request, "30", CurveShift.ParentAdditive)],
+                [new(volBId, "0.05", VolatilityShift.ParentAdditive)]), default));
+
+        // 5. Combined curve + additive volatility shift in Partition A pushing transported volatility negative refused scenario_volatility.
+        Reject("scenario_volatility", () =>
+            PortfolioJointRisk.Resolve(prepared, ScenarioReq(
+                [new(axisA.Request, "5", CurveShift.ParentAdditive)],
+                [new(volAId, "-0.50", VolatilityShift.ParentAdditive)]), default));
+
+        Console.WriteLine("PASS PortfolioJointRisk.Resolve validates curve-only, stressed-parent, and multi-partition sticky-moneyness samples before queueing");
+    }
+
+    private sealed class Visible : ICurveBindingResolver
+    {
+        public CurveKey Resolve(LogicalCurveKey curve, ResolvedCalculationContext context) => throw new NotSupportedException();
+        public void RequireVisible(CurveKey curve, ResolvedCalculationContext context) { }
+    }
+
+    private sealed record StickyProbeInstrument : ApiSidedProbe
+    {
+        public override bool SupportsQuantityScaling => true;
+        private readonly CurveRequest dependency;
+        private readonly VolatilityInput volatility;
+        public override ReferenceKey Currency { get; }
+        public override Quantity UnitQuantity { get; }
+        public StickyProbeInstrument(CurveRequest dependency, PriceUnit unit, VolatilityInput volatility)
+            : base(Guid.NewGuid(), unit.Currency, unit.Quantity, [dependency],
+                context => context.ExactPrice(dependency).ExactTimes(new(ExactDecimal.Parse("1"), unit.Quantity)), "synthetic_sticky_probe_v1")
+        {
+            this.dependency = dependency;
+            this.volatility = volatility;
+            Currency = unit.Currency;
+            UnitQuantity = new(ExactDecimal.Parse("1"), unit.Quantity);
+        }
+        public override UnitPricingContract Declare(UnitValuationContext context) =>
+            new(Id, "synthetic_sticky_probe_v1", [dependency], UnitQuantity.Specification, Currency)
+            {
+                Time = ValuationTimeDependency.Independent,
+                Volatility = [volatility],
+            };
     }
 
     private static void Reject(string code, Action action)

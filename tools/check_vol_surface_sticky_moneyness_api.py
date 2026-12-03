@@ -20,7 +20,7 @@ TIMEOUT = 300
 def run_checks(*, risk, trader, editor, approver, refresh_risk_client, run_worker,
                product_on, def_on, alt_pub, book_on, base_policy, surface_policy,
                base_cat, surf_cat, ng_factor, retained, val_frame, t_frames, a_frame,
-               sensitivities):
+               sensitivities, query=None):
     def check(name, condition, actual=None):
         assert condition, f'{name}: {actual}'
         print('PASS ' + name, flush=True)
@@ -220,6 +220,7 @@ def run_checks(*, risk, trader, editor, approver, refresh_risk_client, run_worke
     ref_vol_target = ref_cat['volSurfaceTargets'][0]['target']
     ref_small = risk_ref.call('portfolio/risk', {**sens_req(surface_policy, 'sticky_moneyness_model_v1', bump_size='0.35'), 'context': retained_ref}, timeout=TIMEOUT)
     ref_large = risk_ref.call('portfolio/risk', {**sens_req(surface_policy, 'sticky_moneyness_model_v1', bump_size='2.50'), 'context': retained_ref}, expected=422, timeout=TIMEOUT)
+    jobs_before_refuse = int(query("SELECT count(*) FROM risk.jobs;")) if query is not None else None
     ref_vol_only_stress = risk_ref.call('portfolio/risk/jobs', {
         'requestId': str(uuid4()),
         'request': {
@@ -230,11 +231,31 @@ def run_checks(*, risk, trader, editor, approver, refresh_risk_client, run_worke
             'pricingPolicy': surface_policy, 'volatilityDynamics': 'sticky_moneyness_model_v1', 'detail': 'holdings',
         },
     }, expected=422, timeout=TIMEOUT)
-    check('refuse wing rule allows small in-range moves and refuses out-of-range curve move and vol-only stressed job admission with vol_dynamics_wing_refused',
+    ref_joint_curve_only = risk_ref.call('portfolio/risk/jobs', {
+        'requestId': str(uuid4()),
+        'request': {
+            'context': retained_ref, 'bookIds': [book_on], 'portfolioIds': [], 'bumps': [], 'stress': [],
+            'joint': {
+                'convention': 'portfolio_joint_risk_v1',
+                'scenarios': {
+                    'id': 'refuse_curve_only_wing', 'version': '1', 'convention': 'independent_joint_scenarios_v1',
+                    'scenarios': [{'id': 'wing_breach', 'label': 'Curve-only shift crossing refuse wing',
+                                   'shifts': [{'factor': ng_factor['factor'], 'size': '2.50', 'convention': surf_cat['stressConvention']}]}],
+                },
+                'derivatives': None,
+            },
+            'convention': surf_cat['convention'], 'numericalPolicy': surf_cat['numericalPolicy'],
+            'pricingPolicy': surface_policy, 'volatilityDynamics': 'sticky_moneyness_model_v1', 'detail': 'holdings',
+        },
+    }, expected=422, timeout=TIMEOUT)
+    jobs_after_refuse = int(query("SELECT count(*) FROM risk.jobs;")) if query is not None else None
+    check('refuse wing rule allows small in-range moves and refuses out-of-range curve move, vol-only stressed job, and curve-only joint job without creating a job',
           ref_small['volatilityDynamics'] == 'sticky_moneyness_model_v1'
           and ref_large['code'] == 'vol_dynamics_wing_refused'
-          and ref_vol_only_stress['code'] == 'vol_dynamics_wing_refused',
-          (ref_large, ref_vol_only_stress))
+          and ref_vol_only_stress['code'] == 'vol_dynamics_wing_refused'
+          and ref_joint_curve_only['code'] == 'vol_dynamics_wing_refused'
+          and jobs_before_refuse == jobs_after_refuse,
+          (ref_large, ref_vol_only_stress, ref_joint_curve_only, jobs_before_refuse, jobs_after_refuse))
 
     # 7. Restore binding to def_on at val_frame['at'] (b1 already covers prior closes from start!) and run P&L Explain across two closes!
     a_bind_restore = approver.call('vol-surface-bindings/setup', {'snapshotId': a_frame['id'], 'products': [product_on]})
