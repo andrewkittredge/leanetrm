@@ -1,5 +1,22 @@
 # Local verification and continuous integration
 
+## Single-pass permission dispatch consolidation (`0475`, local)
+
+Verified on 4 December 2026 on branch `fix/single-pass-permission-dispatch`
+(merged with `master` `bebb683`, migration
+`0475_single_pass_permission_dispatch.sql`), in a Linux x86-64 virtual machine
+with 2 vCPUs, .NET SDK 10.0.402 and stock PostgreSQL 19.0. All database and API
+checks ran against isolated disposable PostgreSQL clusters and synthetic
+examples after all five adversarial-review findings were resolved.
+
+| Check | Result |
+| --- | --- |
+| Native PostgreSQL 19 permission dispatch suite (`python3 tools/check_permission_dispatch.py --pg-bin /usr/lib/postgresql/19/bin`) | **45/45 passed (exit 0)**: all 11 upgrade guard tamper tests (`work_mem` config, `PUBLIC` grant, revoked `openetrm_runtime` grant, owner, `SECURITY INVOKER`, `STRICT`, `STABLE`, `PARALLEL SAFE`, body drift, missing predecessor, independent caller `search_path`); metadata/ACL preservation; unbound, mismatched `runtime_login`, expired context, disabled principal/membership, revoked/expired/future grants; delegated agent valid/revoked/expired/future/wrong-agent/missing-delegation/missing-`CreateDelegations`/missing-delegator-permission/NULL and non-agent delegation refusal; rename safety (`ALTER FUNCTION ... RENAME TO` under agent caller); all three `automation.pilot_run_contexts` dispatch paths (`generated_pilot_close_v1` `pilot_publication` false/true & expired lease, `vol_surface_close_sweep_v1` & owner revocation without fallthrough, `lifecycle_action_v1` & owner revocation without fallthrough); and `pg_stat_user_functions` proving zero stacked wrapper calls across every path |
+| Stock database security & schema regression (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173/173 checks passed |
+| Live physical-crude preview & grant-expiry barrier (`python3 tools/run_preview.py --pg-bin /usr/lib/postgresql/19/bin --dotnet $HOME/.dotnet/dotnet --check --physical-crude-check`) | Passed (`check_publication_expiry` verified independent market grant expiring during `Rights` refused `trading/positions` with `403`, plus all native crude and risk-worker checks) |
+| 40-swap scheduled blotter benchmark (disposable PG19, `track_functions=all`, 40 booked 2-period scheduled swaps) | Reduced `trading/blotter` from **14,581 ms** (`security.has_permission` 7,939 ms over 54,775 calls after `0472`) to **9,334 ms** (`security.has_permission` 4,009 ms over 56,312 calls, −36%), recovering the `0472` wrapper regression that pushed `check_scheduled_swaps.py` past the 15 s `requestSeconds` deadline |
+| Repository Python unit tests & standalone boundary (`python3 -m unittest discover -s tests -p 'test_*.py'`, `python3 tools/check_standalone.py`) | Passed (`test_migration_identity.py` with `0475_single_pass_permission_dispatch.sql` and `test_check_all.py` gate registration for `tools/check_permission_dispatch.py` under `database`) |
+
 ## Sticky-moneyness volatility dynamics and P&L option volatility attribution (D522, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-sticky-moneyness`

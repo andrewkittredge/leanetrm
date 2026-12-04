@@ -222,9 +222,9 @@ def check_publication_expiry(client,query,manifest,positions,principal,grants):
       PERFORM nextval('security.publication_expiry_barrier');
       PERFORM pg_sleep(GREATEST(0,extract(epoch FROM ((SELECT granted_to FROM security.role_grants WHERE id='{market_grant}')-clock_timestamp())))+0.05);
     END IF;"""
-    # The volatility-surface sweep wrapper delegates ordinary callers to the prior permission reader.
-    # Match that exact handoff rather than whitespace around its BEGIN token.
-    handoff='RETURN security.has_permission_pre_vol_surface_sweeps(permission);'
+    # Single-pass dispatch (0475) reaches checked_at := clock_timestamp() for ordinary callers.
+    # Match that exact boundary rather than whitespace around its BEGIN token.
+    handoff='checked_at := clock_timestamp();'
     assert original.count(handoff)==1
     try:
         query(f"""CREATE SEQUENCE security.publication_expiry_barrier;
