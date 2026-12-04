@@ -191,8 +191,15 @@ are included in the implemented inventory.
   monthly statement per legal entity, counterparty and agreement over issued gas
   trade bills, with receive/pay totals per due group, net only where elected, and
   each blocking trade named, in a new **Settlements → Statements** page; terms are
-  recorded under Reference Data → Parties. No document is issued yet. See
+  recorded under Reference Data → Parties. See
   [settlement statements](docs/settlement-statements.md).
+- **Counterparty documents:** gapless document series per legal entity and
+  revisioned billing details per party; the statement names the next invoice or
+  net statement, which a settlement officer previews and issues exactly as
+  reviewed, with adjustments for later bills; a **Settlements → Documents** page
+  lists and prints them. A document records the bills it covers and creates no
+  payable. Remittance instructions, full credit notes and dispatch are not built.
+  See [counterparty documents](docs/settlement-documents.md).
 - **Gas delivery desk:** before-flow, intraday and retro nominations, separate
   counterparty/pipeline acknowledgments, reviewed schedule adoption, statement
   balances and after-flow imbalance transfers. Two-location confirmations and

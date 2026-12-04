@@ -13,7 +13,7 @@ from check_pilot_close import prepare as provision
 
 
 def upgrade_checks(query, migration):
-    if migration.name != '0474_lifecycle_dispatch.sql': return
+    if migration.name != '0475_lifecycle_dispatch.sql': return
     from assistant_context import check_guard
     signatures = ('automation.claim_lifecycle_next(uuid,integer)', 'automation.description(automation.jobs)')
     changes = [(sql, signature) for signature in signatures for sql in (
@@ -22,7 +22,7 @@ def upgrade_checks(query, migration):
         f"GRANT EXECUTE ON FUNCTION {signature} TO PUBLIC;",
         f"ALTER FUNCTION {signature} OWNER TO CURRENT_USER;",
         f"UPDATE pg_proc SET prosrc=prosrc||' ' WHERE oid='{signature}'::regprocedure;")]
-    check_guard(query, migration.read_text(), '0474', 'lifecycle_dispatch_upgrade', changes)
+    check_guard(query, migration.read_text(), '0475', 'lifecycle_dispatch_upgrade', changes)
 
 
 def checks(query, manifest):

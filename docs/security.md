@@ -134,6 +134,13 @@ statements role (D515). The role holds that permission, `ReadTradeParties` and
 the same human trade-reader prerequisites, with no write capability and no
 automatic principal assignment. Settlement terms are saved under the existing
 `ManageAgreements`. See [settlement statements](settlement-statements.md).
+Migration 0474 adds `IssueSettlementDocuments`, `ManageDocumentSeries` and
+`ManageBillingDetails` (D523). The Settlement statements role gains
+`IssueSettlementDocuments`; a new opt-in Settlement document setup role
+(`settlement_administrator`) holds the two setup permissions,
+`ReadSettlementStatements` and the same human trade-reader prerequisites, with no
+issuing capability and no automatic principal assignment. Issuing is refused to
+scheduled runs. See [counterparty documents](settlement-documents.md).
 
 Users & access serves role names/permissions from the stored catalog. The native
 directory returns a null permission aggregate for a role with no permission rows.

@@ -109,7 +109,10 @@ explicit. Planned delivery areas include:
   cash application and received-invoice matching. Gas is the first consumer.
   Phase A (D515, merged) adds [settlement terms and the gas statement
   read](settlement-statements.md) with a Settlements → Statements page and a terms
-  editor; documents follow.
+  editor. Phase B's first slice (D523, merged in PR #463) adds
+  [document series, billing details and issued invoices and net
+  statements](settlement-documents.md) with a Documents page; remittance
+  instructions, the full credit note and replacement, and dispatch evidence remain.
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
@@ -3724,8 +3727,9 @@ The read needs P46's `ReadSettlementStatements` with the reader permissions its
 roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
 `ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. P46 Phase A
 (D515, merged) adds that permission and the `settlement_officer`
-role, and its screens add the Settlements group with its Statements page. S1 adds
-its read to that group as the Cash page. Authority is workspace-wide.
+role, and its screens add the Settlements group with its Statements page; Phase B
+(D523, merged in PR #463) adds the Documents page. S1 adds its read to that group as the
+Cash page. Authority is workspace-wide.
 
 Rejected. A unified cash ledger that products write to: a second copy can
 disagree with the first, and immutable records would need conversion. A derived
