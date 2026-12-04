@@ -77,8 +77,35 @@ rows and single blocks covering several behaviours were split; an independent
 file-by-file comparison of all 29 former check files found no assertion,
 rejection case, input or expected value dropped.
 
-Not run: `tools/check_all.py` end to end, the GitHub workflows, and the
-MarketData and API check programs, which this change does not modify.
+Not run locally: `tools/check_all.py` end to end, and the MarketData and API
+check programs, which this change does not modify.
+
+Coverage, measured on 3 December 2026 with `dotnet-coverage` 18.12.0 on Debug
+builds: the former check programs at master `a1db0df5` and the xUnit projects
+cover the same lines in every source file.
+
+| Run | Assembly | Coverable lines | Covered before | Covered after |
+| --- | --- | --- | --- | --- |
+| Shared tests | `OpenEtrm.Shared` | 1,056 | 935 | 935 |
+| Rates tests | `OpenEtrm.Rates` | 703 | 638 | 638 |
+| Rates tests | `OpenEtrm.MarketData` | 36,068 | 5,603 | 5,603 |
+| Rates tests | `OpenEtrm.Shared` | 1,056 | 367 | 367 |
+
+Branch coverage matched on all 296 branch lines for Shared and 10,093 of 10,094
+for Rates. The remaining line, a null check in a hash function in
+`BookValuation.cs`, differed between two runs of the same xUnit project and was
+never below its former coverage.
+
+Hosted runs. A manual CI run on the pre-rebase commit `1378b768` and the first
+pull-request run on `01d619db` each passed every group's checks, including the
+xUnit projects in `managed`, and then failed the `repository` and `frontend`
+jobs while saving the NuGet cache: the changed lock files gave a new cache key,
+and those two groups restore nothing, so there was no package directory to
+save. Re-running the failed jobs of the manual run passed once another job had
+saved the cache. The verification job now caches NuGet packages only for groups
+that use the SDK ([dependency caches](ci-dependencies.md)); two workflow tests
+failed before that change and pass after it. No hosted run has yet exercised
+the corrected workflow.
 
 ## Blotter retained program batches (local)
 

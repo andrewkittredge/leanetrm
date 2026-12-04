@@ -145,9 +145,10 @@ class DependencyCacheTests(unittest.TestCase):
 class WorkflowCacheTests(unittest.TestCase):
     def test_verification_and_publication_both_use_explicit_lockfile_caches(self):
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
-        for section in ('verification', 'publish'):
+        uses_sdk = "${{ matrix.group != 'repository' && matrix.group != 'frontend' }}"
+        for section, cache in (('verification', uses_sdk), ('publish', 'true')):
             job = workflow.split(f'  {section}:\n', 1)[1].split('\n  checks:\n', 1)[0]
-            self.assertIn('          cache: true\n', job)
+            self.assertIn(f'          cache: {cache}\n', job)
             for pattern in ('global.json', 'src/**/packages.lock.json', 'tests/**/packages.lock.json'):
                 self.assertIn('            ' + pattern + '\n', job)
             self.assertIn('          cache: npm\n          cache-dependency-path: web/package-lock.json', job)

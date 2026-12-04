@@ -1017,6 +1017,21 @@ class CheckAllTests(unittest.TestCase):
         triggers = workflow.split('\non:\n', 1)[1].split('\n\n', 1)[0]
         self.assertEqual(triggers, '  push:\n    branches: [master]\n  pull_request:\n  workflow_dispatch:')
 
+    def test_only_groups_that_use_the_sdk_cache_its_packages(self):
+        # A group that runs no .NET command leaves no package directory, and saving a missing one fails its job.
+        sdk = Path('/selected sdk/dotnet')
+        without_sdk = []
+        for group in ALL_GROUPS:
+            commands = []
+            run_checks(Path('/pg'), sdk, Path('/browser'), group=group,
+                       run=lambda command, **options: commands.append(command))
+            if not any(str(sdk) in map(str, command) for command in commands):
+                without_sdk.append(group)
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        job = workflow.split('  verification:\n', 1)[1].split('\n  checks:\n', 1)[0]
+        cached = ' && '.join(f"matrix.group != '{group}'" for group in without_sdk)
+        self.assertIn(f'          cache: ${{{{ {cached} }}}}\n', job)
+
     def test_failed_or_interrupted_group_never_claims_completion(self):
         for group in GROUPS:
             for failure in (subprocess.CalledProcessError(17, ['required']), KeyboardInterrupt()):

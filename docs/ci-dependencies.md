@@ -7,6 +7,13 @@ NuGet's cache identity includes `global.json` and all committed source/test
 locked restores and `npm ci --ignore-scripts`; neither `node_modules` nor build
 outputs are restored as dependencies.
 
+The `repository` and `frontend` verification groups run no .NET command, so
+their jobs do not use the NuGet cache. A job that restores nothing has no
+package directory, and the setup action fails a job that tries to save a missing
+directory under a new cache key, which is what any change to a lock file
+produces. `tests/test_check_all.py` derives the uncached groups from the gate
+itself, so a group that starts or stops using the SDK must change the workflow.
+
 ## PostgreSQL admission
 
 `tools/ci/postgresql.lock.json` pins stock PostgreSQL 19.0 for Ubuntu 24.04 amd64,

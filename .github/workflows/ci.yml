@@ -65,7 +65,8 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
-          cache: true
+          # These two groups run no .NET command, so they have no package directory to save.
+          cache: ${{ matrix.group != 'repository' && matrix.group != 'frontend' }}
           cache-dependency-path: |
             global.json
             src/**/packages.lock.json
