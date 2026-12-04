@@ -4,8 +4,8 @@
   "postgres_version": "19.0",
   "bundle": {
     "file": "postgresql-19.0-ubuntu-24.04-amd64.tar.gz",
-    "size": 52139458,
-    "sha256": "53bebcd5d31a7b7efb1f420416e4e21a20ebe0170677012a97865c2b26a98461"
+    "size": 53841611,
+    "sha256": "347c826ff5fdfe208812611c2555d567cbb93da512efcb0573348f38ff8abaea"
   },
   "packages": [
     {
@@ -18,6 +18,17 @@
       "architecture": "all",
       "source": "adduser",
       "source_version": "3.137ubuntu1"
+    },
+    {
+      "file": "bsdutils_1_2.39.3-9ubuntu6.7_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/u/util-linux/bsdutils_2.39.3-9ubuntu6.7_amd64.deb",
+      "size": 96762,
+      "sha256": "eed5a443b29f2e55bba5ac9a7f8e2f0f54d32133a09d74cb27ea8de0a443c493",
+      "package": "bsdutils",
+      "version": "1:2.39.3-9ubuntu6.7",
+      "architecture": "amd64",
+      "source": "util-linux",
+      "source_version": "2.39.3-9ubuntu6.7"
     },
     {
       "file": "libapparmor1_4.0.1really4.0.1-0ubuntu0.24.04.9_amd64.deb",
@@ -40,6 +51,17 @@
       "architecture": "amd64",
       "source": "argon2",
       "source_version": "0~20190702+dfsg-4build1"
+    },
+    {
+      "file": "libblkid1_2.39.3-9ubuntu6.7_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/u/util-linux/libblkid1_2.39.3-9ubuntu6.7_amd64.deb",
+      "size": 124580,
+      "sha256": "fc5c1719f0ab587554d299f8362523257fb1033aed987168d50697b95cf50562",
+      "package": "libblkid1",
+      "version": "2.39.3-9ubuntu6.7",
+      "architecture": "amd64",
+      "source": "util-linux",
+      "source_version": "2.39.3-9ubuntu6.7"
     },
     {
       "file": "libc-bin_2.39-0ubuntu8.12_amd64.deb",
@@ -86,15 +108,15 @@
       "source_version": "2.03.16-3ubuntu3.2"
     },
     {
-      "file": "libfdisk1_2.39.3-9ubuntu6.6_amd64.deb",
-      "url": "https://archive.ubuntu.com/ubuntu/pool/main/u/util-linux/libfdisk1_2.39.3-9ubuntu6.6_amd64.deb",
-      "size": 146344,
-      "sha256": "7f67b127d239f51218c1eb63c3b0c219bbf26f450349bed9ad5d9f10a6b80c1b",
+      "file": "libfdisk1_2.39.3-9ubuntu6.7_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/u/util-linux/libfdisk1_2.39.3-9ubuntu6.7_amd64.deb",
+      "size": 146354,
+      "sha256": "714f0511f9eb0205da91f368fff37466369f2ee4cdded5707befac3466a2a3c6",
       "package": "libfdisk1",
-      "version": "2.39.3-9ubuntu6.6",
+      "version": "2.39.3-9ubuntu6.7",
       "architecture": "amd64",
       "source": "util-linux",
-      "source_version": "2.39.3-9ubuntu6.6"
+      "source_version": "2.39.3-9ubuntu6.7"
     },
     {
       "file": "libgdbm-compat4t64_1.23-5.1build1_amd64.deb",
@@ -229,6 +251,17 @@
       "source_version": "2.6.10+dfsg-0ubuntu0.24.04.1"
     },
     {
+      "file": "libmount1_2.39.3-9ubuntu6.7_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/u/util-linux/libmount1_2.39.3-9ubuntu6.7_amd64.deb",
+      "size": 134208,
+      "sha256": "ba2d9375c6464167172a07578e89ab7487ce2cfa8159a2fdae664563990bf47b",
+      "package": "libmount1",
+      "version": "2.39.3-9ubuntu6.7",
+      "architecture": "amd64",
+      "source": "util-linux",
+      "source_version": "2.39.3-9ubuntu6.7"
+    },
+    {
       "file": "libnuma1_2.0.18-1ubuntu0.24.04.1_amd64.deb",
       "url": "https://archive.ubuntu.com/ubuntu/pool/main/n/numactl/libnuma1_2.0.18-1ubuntu0.24.04.1_amd64.deb",
       "size": 23396,
@@ -295,15 +328,26 @@
       "source_version": "2.1.28+dfsg1-5ubuntu3.2"
     },
     {
-      "file": "libssl3t64_3.0.13-0ubuntu3.17_amd64.deb",
-      "url": "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl3t64_3.0.13-0ubuntu3.17_amd64.deb",
-      "size": 1947398,
-      "sha256": "39d433d97273dab1943ae15ad362d8c3dcd7c7f77135c67a15fd6a079dd7bc46",
+      "file": "libsmartcols1_2.39.3-9ubuntu6.7_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/u/util-linux/libsmartcols1_2.39.3-9ubuntu6.7_amd64.deb",
+      "size": 66516,
+      "sha256": "d14cc8058ed0a3722294ea14019ac079b7040ab9e160bd67cb5cd04f2fd7d3ad",
+      "package": "libsmartcols1",
+      "version": "2.39.3-9ubuntu6.7",
+      "architecture": "amd64",
+      "source": "util-linux",
+      "source_version": "2.39.3-9ubuntu6.7"
+    },
+    {
+      "file": "libssl3t64_3.0.13-0ubuntu3.18_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl3t64_3.0.13-0ubuntu3.18_amd64.deb",
+      "size": 1944668,
+      "sha256": "c2c941886904b537c1ce781eb0f6a4ff212c57daa699a1c721863693422049b9",
       "package": "libssl3t64",
-      "version": "3.0.13-0ubuntu3.17",
+      "version": "3.0.13-0ubuntu3.18",
       "architecture": "amd64",
       "source": "openssl",
-      "source_version": "3.0.13-0ubuntu3.17"
+      "source_version": "3.0.13-0ubuntu3.18"
     },
     {
       "file": "libsystemd-shared_255.4-1ubuntu8.19_amd64.deb",
@@ -350,6 +394,17 @@
       "source_version": "2.5-1build1"
     },
     {
+      "file": "libuuid1_2.39.3-9ubuntu6.7_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/u/util-linux/libuuid1_2.39.3-9ubuntu6.7_amd64.deb",
+      "size": 36680,
+      "sha256": "43c6f2ea80e8042f0635ba60e1d0aae78e83a07388ac6258befc938d492379a0",
+      "package": "libuuid1",
+      "version": "2.39.3-9ubuntu6.7",
+      "architecture": "amd64",
+      "source": "util-linux",
+      "source_version": "2.39.3-9ubuntu6.7"
+    },
+    {
       "file": "libxml2_2.9.14+dfsg-1.3ubuntu3.10_amd64.deb",
       "url": "https://archive.ubuntu.com/ubuntu/pool/main/libx/libxml2/libxml2_2.9.14%2bdfsg-1.3ubuntu3.10_amd64.deb",
       "size": 763592,
@@ -383,6 +438,17 @@
       "source_version": "2.39-0ubuntu8.12"
     },
     {
+      "file": "mount_2.39.3-9ubuntu6.7_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/u/util-linux/mount_2.39.3-9ubuntu6.7_amd64.deb",
+      "size": 118184,
+      "sha256": "240ce50f6385da193e7d0b622e40b3b780bf2ba1755bf88ee6cf4709a1c53cd7",
+      "package": "mount",
+      "version": "2.39.3-9ubuntu6.7",
+      "architecture": "amd64",
+      "source": "util-linux",
+      "source_version": "2.39.3-9ubuntu6.7"
+    },
+    {
       "file": "netbase_6.4_all.deb",
       "url": "https://archive.ubuntu.com/ubuntu/pool/main/n/netbase/netbase_6.4_all.deb",
       "size": 13112,
@@ -394,15 +460,15 @@
       "source_version": "6.4"
     },
     {
-      "file": "openssl_3.0.13-0ubuntu3.17_amd64.deb",
-      "url": "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/openssl_3.0.13-0ubuntu3.17_amd64.deb",
-      "size": 1002310,
-      "sha256": "05835f66bc11c55bfdaf39ad673914630a8c8e7acb82bf19dfe433a8ee88429b",
+      "file": "openssl_3.0.13-0ubuntu3.18_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/openssl_3.0.13-0ubuntu3.18_amd64.deb",
+      "size": 1002200,
+      "sha256": "613feb6d98ad1d1b11738063dd075c4d1695295f4fe62e6b28ea020bedb534cd",
       "package": "openssl",
-      "version": "3.0.13-0ubuntu3.17",
+      "version": "3.0.13-0ubuntu3.18",
       "architecture": "amd64",
       "source": "openssl",
-      "source_version": "3.0.13-0ubuntu3.17"
+      "source_version": "3.0.13-0ubuntu3.18"
     },
     {
       "file": "perl-base_5.38.2-3.2ubuntu0.7_amd64.deb",
@@ -546,11 +612,22 @@
       "architecture": "all",
       "source": "ucf",
       "source_version": "3.0043+nmu1"
+    },
+    {
+      "file": "util-linux_2.39.3-9ubuntu6.7_amd64.deb",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/u/util-linux/util-linux_2.39.3-9ubuntu6.7_amd64.deb",
+      "size": 1128238,
+      "sha256": "87935e6e31f3619836c2976dfd3febf4c0f9a4a5b9c63a40adc77934f2ad5086",
+      "package": "util-linux",
+      "version": "2.39.3-9ubuntu6.7",
+      "architecture": "amd64",
+      "source": "util-linux",
+      "source_version": "2.39.3-9ubuntu6.7"
     }
   ],
   "source_bundle": {
     "file": "postgresql-19.0-ubuntu-24.04-amd64-sources.tar.gz",
-    "size": 168108145,
-    "sha256": "6e59054d85bba956391ba420b51cdea10e575235507c54afd087ff861a854c93"
+    "size": 168116241,
+    "sha256": "536a96d3ce29db122628c798829de031adde4f6d50c85edc451ddb532650652e"
   }
 }

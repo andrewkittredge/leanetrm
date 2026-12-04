@@ -110,7 +110,9 @@ the PostgreSQL 18.6 lock had gone: four `krb5` libraries and `tzdata` from
 Ubuntu, and `libpq5` from PGDG. On 2026-12-02, four days after the first 19.0
 lock was produced, three of its 48 URLs had gone: `libicu74` and two `cyrus-sasl2`
 libraries, each superseded by an Ubuntu update. The failing acquisition named
-only `libicu74`, the first of them in lock order.
+only `libicu74`, the first of them in lock order. On 2026-12-04, two days after
+that refresh, `libfdisk1` had gone from its 49 URLs, superseded by a `util-linux`
+update.
 
 A superseded pin does not change admitted bytes. A cache restored under the
 lock's hash and a published bundle keep working. Only an acquisition that needs
@@ -190,7 +192,7 @@ Ubuntu 24.04 container passed. The recurring real 18-to-19 copy
 upgrade regression uses two pinned stock Docker images, so it does not depend
 on an unpinned old server being present on a runner.
 
-By 2026-12-02 three of that lock's Ubuntu pins had gone. The current lock is the
+By 2026-12-02 three of that lock's Ubuntu pins had gone. The second 19.0 lock is the
 producer's unedited output for the same revision, which the PGDG index still
 offers, produced that day from the pinned base image. It has 49 packages:
 `libicu74`, `libsasl2-2` and `libsasl2-modules-db` moved to their current Ubuntu
@@ -213,4 +215,19 @@ setting for that proxy's certificate authority, after the base-status snapshot;
 the checked-in recipe is unchanged, and apt verified repository signatures and
 package hashes as usual. Those are local results. The hosted `Dependency cache
 qualification` workflow has not run for this lock, and its bundles were not
+published.
+
+By 2026-12-04 `libfdisk1` had gone from that lock, and every run of the hosted
+`Dependency cache qualification` workflow that day failed on it. The current
+lock is the producer's unedited output for the same revision, produced that day
+from the pinned base image with the checked-in recipe. It has 56 packages:
+`libfdisk1` moved to `2.39.3-9ubuntu6.7`, and the seven other installed packages
+built from `util-linux` were added at that revision (`bsdutils`, `libblkid1`,
+`libmount1`, `libsmartcols1`, `libuuid1`, `mount` and `util-linux`). `openssl`
+and `libssl3t64`, whose pins still downloaded, moved to `3.0.13-0ubuntu3.18`.
+The other 46 entries, including the server, client and `libpq5`, are unchanged.
+The dependency unit tests passed, and a cold public acquisition with
+`--verify-only` downloaded and verified all 56 files. Those are local results
+from one producer run. A second producer run, installation from the cache and
+the hosted workflow have not been done for this lock, and its bundles were not
 published.
