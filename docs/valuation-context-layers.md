@@ -420,9 +420,9 @@ shifts in exact `SignedRatio`, `RiskEngine.WithLayer` refreshes declared
 `vega` (`CCY / vol pt`) and `relativeVega` (`CCY / 1% vol`). Scheduled
 close-triggered fitting (Phase B) is pending review in PR #462 on branch
 `vol-surface-close-sweep`
-([D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 not yet merged or deployed). On local branch `vol-surface-sticky-moneyness`
-([D521](decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
 Increment 3 of D512; not yet merged or deployed), `ConnectedScenario` also
 supports explicit `sticky_moneyness_model_v1` volatility dynamics on
 `vol_surface_bound_v1`: futures price shifts transport each solved anchor along

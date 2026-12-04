@@ -1,4 +1,4 @@
-# LeanETRM
+# LeanETRM: Open Source ETRM (Energy Trading and Risk Management)
 
 **An open source ETRM being built for front-to-back commodity trading.**
 
@@ -504,7 +504,7 @@ statement reconciliation and financial-accounting work for each.
   and sequential additive/multiplicative volatility stress layers with
   volatility-layered `PriceSteps` refresh. Pending review in PR #462 on branch
   `vol-surface-close-sweep`
-  ([D520](docs/decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  ([D521](docs/decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
   Phase B, not yet merged or deployed),
   **Jobs → Volatility surface close sweep** (`vol_surface_close_sweep_v1`) adds
   explicit per-session close-triggered fitting enrollments that dispatch
@@ -512,7 +512,7 @@ statement reconciliation and financial-accounting work for each.
   surface-fitting authority (no `AmendTrade`/`BookTrade`; no agents) while
   unconfigured sessions fit nothing. On the local branch
   `vol-surface-sticky-moneyness`
-  ([D521](docs/decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+  ([D522](docs/decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
   Increment 3, stacked on pending PR #462; not yet merged or deployed),
   surface definitions add an explicit nullable `transport_wing_rule`
   (`model_continuation_v1` or `refuse`, zero backfill), opt-in
@@ -707,12 +707,12 @@ are merged on `master`; parallel `absolute`/`relative` surface volatility shocks
 ([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
 not yet deployed), scheduled close-triggered fitting (Phase B) is pending review
 in PR #462 on branch `vol-surface-close-sweep`
-([D520](docs/decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+([D521](docs/decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 not yet merged or deployed), and smooth-model sticky-moneyness dynamics plus
 explicit opt-in first-order fixed-strike / fixed-moneyness option volatility P&L
 attribution (Increment 3) are implemented locally on branch
 `vol-surface-sticky-moneyness`
-([D521](docs/decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+([D522](docs/decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
 not yet merged or deployed). Model-parameter/per-slice vegas, SVI/OTC/structured
 bindings, and fuller vomma, skew-slope, correlation and rate effects in P&L
 explain remain planned increments in

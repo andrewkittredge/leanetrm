@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native PostgreSQL 19 qualification for D512 Phase B (D520): scheduled close-triggered
+"""Native PostgreSQL 19 qualification for D512 Phase B (D521): scheduled close-triggered
 volatility surface fitting sweeps (0472_vol_surface_close_sweeps.sql)."""
 import argparse
 from datetime import datetime, timedelta, timezone

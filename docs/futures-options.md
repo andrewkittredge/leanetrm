@@ -188,7 +188,7 @@ through `PricingInputs.Volatility`. Under
 and additive/multiplicative volatility stress layers (refused under
 `option_implied_volatility_held_v1` with `vol_surface_shock_policy`). On the
 local branch `vol-surface-sticky-moneyness`
-([D521](decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
 not yet merged or deployed), `vol_surface_bound_v1` additionally admits an
 explicit `volatilityDynamics` choice (`sticky_strike_v1` or
 `sticky_moneyness_model_v1`). Under `sticky_moneyness_model_v1`,
@@ -216,7 +216,7 @@ price times exp(2 · volatility · √(years ÷ steps)) − 1, which is 63 to 16
 ticks for the example's at-the-money calls. A solved option declares its tree's
 step on its underlying futures dependency, at its base futures price and active
 scenario volatility (under D518 merged on `master`, applying volatility stress
-layers refreshes `DeclaredPriceSteps`, and under D521 locally on
+layers refreshes `DeclaredPriceSteps`, and under D522 locally on
 `vol-surface-sticky-moneyness`, curve stress layers under
 `sticky_moneyness_model_v1` also re-resolve `DeclaredPriceSteps` at the
 transported volatility before downstream two-step bump validation).
@@ -580,7 +580,7 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   stress layers and volatility-layered `PriceSteps` refresh are implemented.
   Scheduled close-triggered fitting (Phase B) is implemented locally on branch
   `vol-surface-close-sweep`
-  ([D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  ([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
   not yet merged or deployed). Sticky-moneyness dynamics,
   model-parameter vegas and interpolated values for unsettled series remain
   planned increments in

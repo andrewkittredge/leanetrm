@@ -1,4 +1,4 @@
-"""End-to-end HTTP + risk-worker checks for D512 Increment 3 (D521 — Sticky Moneyness):
+"""End-to-end HTTP + risk-worker checks for D512 Increment 3 (D522 — Sticky Moneyness):
 - Surface definition transportWingRule authoring/validation/echo (None, model_continuation_v1, refuse, 422 invalid),
 - Risk catalog volatilityDynamicsChoices & transportWingRule under vol_surface_bound_v1 vs empty under held IV,
 - Sensitivity under sticky_moneyness_model_v1 vs sticky_strike_v1: identical base PV, distinct Delta/Gamma,

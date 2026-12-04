@@ -1,8 +1,8 @@
-# Scheduled Close-Triggered Volatility Surface Fitting (D512 Phase B / D520) Implementation Plan
+# Scheduled Close-Triggered Volatility Surface Fitting (D512 Phase B / D521) Implementation Plan
 
 > **For agentic workers:** Follow TDD (write failing checks before implementation), keep TypeScript presentation-only, preserve exact-version foreign keys and D238 idempotency, never silently default financial terms or sessions, forbid agent principals from enrolling or fitting surfaces, and commit with `git commit -s`.
 
-**Goal:** Implement D512 Phase B ("Scheduled close-triggered fitting", decision `D520`, migration `0472_vol_surface_close_sweeps.sql`): explicit per-session recurring enrollments (`vol_surface_close_sweep_v1`) following the D493 close-sweep pattern that watch a configured close session within an explicit business-day window and dispatch standard `vol_surface_fit_v1` jobs into the existing `risk.jobs` queue (executed by `openetrm_risk_worker`) for each enrolled published surface definition whenever a close in force is recorded or superseded by a replacement close.
+**Goal:** Implement D512 Phase B ("Scheduled close-triggered fitting", decision `D521`, migration `0472_vol_surface_close_sweeps.sql`): explicit per-session recurring enrollments (`vol_surface_close_sweep_v1`) following the D493 close-sweep pattern that watch a configured close session within an explicit business-day window and dispatch standard `vol_surface_fit_v1` jobs into the existing `risk.jobs` queue (executed by `openetrm_risk_worker`) for each enrolled published surface definition whenever a close in force is recorded or superseded by a replacement close.
 
 **Architecture:**
 1. **Dedicated operation and minimal authority (`vol_surface_close_sweep_v1`):**
@@ -27,7 +27,7 @@
 
 **Tech Stack:** Stock PostgreSQL 19 (`db/migrations/0472_vol_surface_close_sweeps.sql`), C# / .NET 10 (`OpenEtrm.Automation`, `OpenEtrm.Api`, `OpenEtrm.Worker`), TypeScript (`web/`), Python verification suites (`tools/`).
 
-**Status:** **Implemented and verified locally on branch `vol-surface-close-sweep`** (not yet merged or deployed). Migration `0472_vol_surface_close_sweeps.sql` and decision `D520`.
+**Status:** **Implemented and verified locally on branch `vol-surface-close-sweep`** (not yet merged or deployed). Migration `0472_vol_surface_close_sweeps.sql` and decision `D521`.
 
 **Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md#scheduled-close-triggered-fitting) (D512)
 
@@ -63,6 +63,6 @@
 - [x] Build (`npm run build --prefix web`) and pass all Node + Chrome tests.
 
 ### Task 4: Docs, Independent Adversarial Review, Verification & PR
-- [x] Document D520 across `README.md`, `docs/decisions.md`, `docs/vol-surfaces.md`, `docs/automation.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/verification.md`, and `docs/superpowers/specs/2026-12-01-vol-surface-market-objects-design.md`.
+- [x] Document D521 across `README.md`, `docs/decisions.md`, `docs/vol-surfaces.md`, `docs/automation.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/verification.md`, and `docs/superpowers/specs/2026-12-01-vol-surface-market-objects-design.md`.
 - [x] Obtain independent adversarial review via subagent and resolve all 16 findings (2 Critical, 6 High, 5 Medium, 3 Low).
 - [x] Re-verify all builds, DB, API, E2E, frontend tests, commit (`git commit -s`), push, and open Phase B PR.

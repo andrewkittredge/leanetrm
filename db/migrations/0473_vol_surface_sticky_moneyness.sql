@@ -1,4 +1,4 @@
--- D512 Increment 3 (D521): sticky_moneyness_model_v1 volatility dynamics, explicit nullable
+-- D512 Increment 3 (D522): sticky_moneyness_model_v1 volatility dynamics, explicit nullable
 -- transport_wing_rule on volatility surface definitions (zero synthetic backfill), worker-fenced
 -- wing-rule & unfitted-expiry enforcement, and risk.jobs volatilityDynamics admission & summary echo.
 BEGIN;

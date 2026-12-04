@@ -1,11 +1,11 @@
 # Local verification and continuous integration
 
-## Sticky-moneyness volatility dynamics and P&L option volatility attribution (D521, local)
+## Sticky-moneyness volatility dynamics and P&L option volatility attribution (D522, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-sticky-moneyness`
 (stacked on pending PR #462 `vol-surface-close-sweep` / `origin/master`
-`a1db0df`, migration `0473_vol_surface_sticky_moneyness.sql`, decision
-[D521](decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)),
+`993b968`, migration `0473_vol_surface_sticky_moneyness.sql`, decision
+[D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Playwright Chromium. All database, API,
 worker and browser checks ran against isolated disposable PostgreSQL clusters
@@ -55,12 +55,12 @@ options without closing surface bindings report `closing_volatility_unavailable`
 and stay in Residual; default booked-option valuation remains
 `option_implied_volatility_held_v1`; and Increments 5–8 remain planned work.
 
-## Scheduled close-triggered volatility surface sweeps (D520, local)
+## Scheduled close-triggered volatility surface sweeps (D521, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-close-sweep`
-(merged with `origin/master` `a1db0df`, migration
+(merged with `origin/master` `993b968`, migration
 `0472_vol_surface_close_sweeps.sql`, decision
-[D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps)),
+[D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Google Chrome. All database, worker and
 browser checks ran against isolated disposable PostgreSQL clusters and synthetic

@@ -29,6 +29,9 @@ The [hosted gateway template](../deploy/nginx.conf.template) consumes these file
 | Source | Public route |
 | --- | --- |
 | `index.html` | `/` |
+| `robots.txt` | `/robots.txt` |
+| Operator-installed `sitemap.xml` | `/sitemap.xml` |
+| Operator-installed `pages/SLUG.html` | `/SLUG` |
 | `site.css` | `/_landing/site.css` |
 | `favicon.svg` | `/_landing/favicon.svg` |
 | Operator-installed `images/NAME` | `/_landing/images/NAME` |
@@ -36,22 +39,27 @@ The [hosted gateway template](../deploy/nginx.conf.template) consumes these file
 
 ## An installation's own page
 
-An operator may install its own `index.html`, `site.css` and `favicon.svg` in
-the gateway's landing folder, with images in its images folder.
+An operator may install its own `index.html`, `robots.txt`, `sitemap.xml`,
+`site.css` and `favicon.svg` in the gateway's landing folder, with optional
+single-slug subpages under `pages/SLUG.html` and images in `images/`.
 That content is the installation's: it is never committed here, and its claims,
 data and usage rights are the installation's responsibility.
 
 The gateway holds any such page to the same rules. Styles come only from the
-stylesheet. An image is served only under a single lowercase name of letters,
-digits and hyphens ending in `webp`, `png` or `jpg`, and only as a regular file.
-The gateway serves no films: a page shows one as a poster that links to the film
-where it is hosted, and plays nothing itself:
+stylesheet. Subpage slugs and image names are single lowercase segments of
+letters, digits and hyphens, served only as regular files (D382, D520); absent
+pages, absent `sitemap.xml` and unknown paths return 404 without reaching the
+application. Exact workspace routes (`/app`, `/auth`, `/api`) always take
+precedence and carry `X-Robots-Tag: noindex, nofollow`. The gateway serves no
+films: a page shows one as a poster that links to the film where it is hosted,
+and plays nothing itself:
 
 ```html
 <a href="https://video.example.test/watch/NAME"><img src="/_landing/images/NAME.webp" alt="Film: what it shows" /></a>
 ```
 
-See D382 and D388 for the images route and films.
+See D382, D388 and D520 for the images route, films, crawlability files and
+subpages.
 
 `/app` remains protected by the application and opens its workspace. Static page
 publication is a separate reviewed gateway operation; it does not change the

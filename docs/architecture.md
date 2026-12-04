@@ -175,7 +175,7 @@ with PR #448 integrated; not yet deployed):
   `RiskEngine.WithLayer` / `PortfolioRiskPreview.RequireTwoPriceSteps`
   refreshing declared `PriceSteps` under volatility stress layers.
 - Phase B — scheduled close-triggered fitting (**pending review in PR #462** on
-  branch `vol-surface-close-sweep`, [D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  branch `vol-surface-close-sweep`, [D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
   migration `0472_vol_surface_close_sweeps.sql`, not yet merged or deployed):
   dedicated `vol_surface_close_sweep_v1` operation reusing the D493 close-sweep
   pattern under minimal surface-fitting authority (`RunJobs`, `ReadMarketData`,
@@ -187,7 +187,7 @@ with PR #448 integrated; not yet deployed):
   `openetrm_risk_worker`.
 - Increment 3 — sticky-moneyness dynamics and P&L option volatility attribution
   (**implemented locally on branch `vol-surface-sticky-moneyness`**,
-  [D521](decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+  [D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
   migration `0473_vol_surface_sticky_moneyness.sql`, stacked on pending PR #462;
   not yet merged or deployed): nullable `transport_wing_rule`
   (`model_continuation_v1` | `refuse`, zero backfill on pre-0473 rows) on
@@ -205,7 +205,7 @@ Default booked-option valuation remains `option_implied_volatility_held_v1`;
 Increments 5–8 remain planned work. See
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects),
 [volatility surfaces](vol-surfaces.md) and
-[automation](automation.md#close-triggered-volatility-surface-sweeps-d520).
+[automation](automation.md#close-triggered-volatility-surface-sweeps-d521).
 
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
 states: per currency, unpaid and paid commission beside gross execution P&L or
@@ -1070,13 +1070,18 @@ full gate. Master publication retains the exact-head release contract and the
 complete same-commit gate, except that a documentation push is published on the
 gate of the last verified push whose runtime inputs it shares. Integration jobs retain independent builds and disposable state.
 
-A neutral default public page lives in `site/` (D385), separately from the authenticated
-workspace assets. The hosted gateway serves only its exact homepage, two public
-assets and one bounded images folder (D382, D388); `/app` forwards to the application's native root with its query intact.
-Only successful sign-in redirects to that native root are rewritten to `/app`.
-All other application and API paths retain the authenticated upstream routing.
-The site and gateway configuration require a separately reviewed installation;
-the application-image updater does not deploy them (D163).
+A neutral default public page and `robots.txt` live in `site/` (D385, D520),
+separately from the authenticated workspace assets. The hosted gateway serves
+only the exact homepage, `robots.txt`, optional `sitemap.xml`, optional bounded
+single-slug subpages under `pages/`, two public assets and one bounded images
+folder (D382, D388, D520); `/app` forwards to the application's native root with
+its query intact. Only successful sign-in redirects to that native root are
+rewritten to `/app`. Explicit workspace assets, `/auth` and API routes retain
+authenticated upstream routing with `X-Robots-Tag: noindex, nofollow` (plus a
+`noindex, nofollow` meta tag on the sign-in page), while unknown paths return
+404 without reaching the application. The site and gateway configuration require
+a separately reviewed installation; the application-image updater does not
+deploy them (D163).
 
 Schema releases retain the immutable reference-intake migration before the
 durable-job and Swarm migrations (D141). Import and scheduling executor roles

@@ -499,7 +499,7 @@ app.Use(async (context,next)=>
     { context.Response.StatusCode=403; return; }
     context.Response.Headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
     context.Response.Headers["X-Content-Type-Options"]="nosniff"; context.Response.Headers["Referrer-Policy"]=hosted is null?"no-referrer":"same-origin";
-    if(hosted is not null){context.Response.Headers.CacheControl="no-store";context.Response.Headers["Strict-Transport-Security"]="max-age=31536000";}
+    if(hosted is not null){context.Response.Headers.CacheControl="no-store";context.Response.Headers["Strict-Transport-Security"]="max-age=31536000";context.Response.Headers["X-Robots-Tag"]="noindex, nofollow";}
     if (apiPath.StartsWithSegments("/api")) context.Response.Headers.CacheControl="no-store";
     // A route that must tell the client leaving apart from the request deadline reads the client's own token here.
     context.Items["client_aborted"]=context.RequestAborted;
@@ -581,6 +581,7 @@ app.Use((context,next)=>
     return next(context);
 });
 
+using var files=new PhysicalFileProvider(webRoot);
 if(hostedAuthentication is not null){app.UseAuthentication();app.UseRateLimiter();}
 if(hostedAuthentication is not null)
 {
@@ -590,7 +591,8 @@ if(hostedAuthentication is not null)
         if(c.User.Identity?.IsAuthenticated!=true)
         {
             if(c.Request.Path.StartsWithSegments("/api")||c.Request.Path.StartsWithSegments("/examples")){c.Response.StatusCode=401;await c.Response.WriteAsJsonAsync(new{code="sign_in_required",message="Sign in to this private workspace."});}
-            else c.Response.Redirect("/auth");
+            else if(HostedAuthentication.IsWorkspacePath(c.Request.Path,files))c.Response.Redirect("/auth");
+            else c.Response.StatusCode=404;
             return;
         }
         await next(c);
@@ -3785,7 +3787,6 @@ api.MapGet("/portfolio/risk/statistical/archive",(Func<HttpContext,Task<IResult>
 var asyncReads=new AsyncReads(database,app.Lifetime.ApplicationStopping,hosted is not null,app.Logger,TimeSpan.FromSeconds(processLimits.RequestSeconds));
 asyncReadServices.Add(asyncReads);asyncReads.Map(api,Session,PrepareRead);
 }
-var files=new PhysicalFileProvider(webRoot);
 app.UseDefaultFiles(new DefaultFilesOptions {FileProvider=files});
 app.UseStaticFiles(new StaticFileOptions {FileProvider=files});
 app.Lifetime.ApplicationStarted.Register(()=>Console.WriteLine($"PREVIEW_READY http://127.0.0.1:{port}"));

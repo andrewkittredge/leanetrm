@@ -66,7 +66,7 @@ public sealed record VolSurfaceShockDefault(string Basis, string? Amount)
     private static MarketDataException Invalid(string message) => new("vol_surface_shock_default", message);
 }
 
-/// <summary>Supported model-transport wing rules for sticky-moneyness smile transport (D512 Increment 3 / D521).</summary>
+/// <summary>Supported model-transport wing rules for sticky-moneyness smile transport (D512 Increment 3 / D522).</summary>
 public static class VolTransportWingRules
 {
     public const string ModelContinuation = "model_continuation_v1";
@@ -82,7 +82,7 @@ public static class VolTransportWingRules
     }
 }
 
-/// <summary>Explicit option volatility dynamics choices for surface-backed risk and P&amp;L attribution (D512 Increment 3 / D521).</summary>
+/// <summary>Explicit option volatility dynamics choices for surface-backed risk and P&amp;L attribution (D512 Increment 3 / D522).</summary>
 public static class VolSurfaceDynamics
 {
     public const string StickyStrike = "sticky_strike_v1";

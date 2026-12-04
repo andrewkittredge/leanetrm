@@ -172,12 +172,12 @@ volatility-layered `PriceSteps` refresh are **merged on `master`** (PR #461)
 ([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
 not yet deployed). Scheduled close-triggered fitting (Phase B) is pending review
 in PR #462 on branch `vol-surface-close-sweep`
-([D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 not yet merged or deployed). Smooth-model sticky-moneyness dynamics, explicit
 transport wing rules, dynamics-named Greeks and explicit opt-in fixed-strike
 versus fixed-moneyness option volatility P&L attribution (Increment 3) are
 implemented locally on branch `vol-surface-sticky-moneyness`
-([D521](decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
 not yet merged or deployed). Model-parameter/per-slice vegas and fuller
 vomma/skew-slope/rate/correlation P&L explain remain planned work in
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
@@ -1489,12 +1489,15 @@ selection and coverage-derived dependency analysis remain future work. See
 Gas native, browser and preview consumers run as three independently prepared
 jobs to keep the existing complete workload within each job's time budget.
 
-The default public page and hosted gateway route contract are available
-separately from the authenticated workspace (D163). An owned nginx check exercises
-static routes, native application routing and a synthetic sign-in upstream.
-This is gateway routing qualification, not verification of a real installation's
-identity service or authorization. Landing/gateway activation remains an explicit
-operator step outside automatic application-image updates.
+The default public page, `robots.txt` and hosted gateway route contract are
+available separately from the authenticated workspace (D163, D520), including
+optional operator `sitemap.xml` and `pages/` subpages, 404 answers for unknown
+paths, and `noindex, nofollow` on `/auth` and workspace routes. An owned nginx
+check exercises static routes, native application routing and a synthetic
+sign-in upstream. This is gateway routing qualification, not verification of a
+real installation's identity service or authorization. Landing/gateway
+activation remains an explicit operator step outside automatic
+application-image updates.
 
 The implemented trading workspace now has a shared Blotter with individual trade
 rows, managed pivots, account-saved layouts, exact-data exports and shared charts.
@@ -3267,8 +3270,8 @@ curves that have none. Remaining, each its own increment with its own checks:
 2. **Volatility surfaces as priced market objects and volatility defaults
    (D512; Increments 1 and 2 merged on `master` under D513 and D514;
    Increment 4 merged on `master` under D518; Phase B scheduled close-triggered
-   fitting pending review in PR #462 under D520; Increment 3 sticky-moneyness
-   dynamics local on branch `vol-surface-sticky-moneyness` under D521).**
+   fitting pending review in PR #462 under D521; Increment 3 sticky-moneyness
+   dynamics local on branch `vol-surface-sticky-moneyness` under D522).**
    Approved in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
    ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
    [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md);
@@ -3313,7 +3316,7 @@ curves that have none. Remaining, each its own increment with its own checks:
      tree solves, `PriceSteps` refresh under volatility layers, and Workbench
      UI controls and separate `Vega` / `Relative vega` displays.
    - **Phase B — Scheduled close-triggered fitting (pending review in PR #462 on
-     branch `vol-surface-close-sweep`, [D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+     branch `vol-surface-close-sweep`, [D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
      migration `0472_vol_surface_close_sweeps.sql`; not yet merged or deployed):**
      dedicated `vol_surface_close_sweep_v1` close-sweep enrollments per session
      and exact-version published surface definition list under minimal
@@ -3326,7 +3329,7 @@ curves that have none. Remaining, each its own increment with its own checks:
      Volatility surface close sweep** UI. Hosted scheduler provisioning and
      default cutover to `vol_surface_bound_v1` remain separate release steps.
    - **Increment 3 (implemented locally on branch `vol-surface-sticky-moneyness`,
-     [D521](decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+     [D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
      migration `0473_vol_surface_sticky_moneyness.sql`, stacked on pending
      PR #462; not yet merged or deployed):** nullable `transport_wing_rule`
      (`model_continuation_v1` | `refuse`, zero backfill), smooth-model
