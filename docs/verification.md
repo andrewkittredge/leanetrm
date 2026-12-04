@@ -11031,7 +11031,7 @@ ordering passed. Cleanup removed the owned disposable database.
 
 Integrated D523 (`0474_settlement_documents.sql`, merged in PR #463) and
 single-pass permission dispatch (`0475_single_pass_permission_dispatch.sql`,
-PR #476), renumbering the lifecycle dispatch and EOD status migrations to
+merged in PR #476), renumbering the lifecycle dispatch and EOD status migrations to
 `0476_lifecycle_dispatch.sql` and `0477_end_of_day_status.sql` and moving the
 `/end-of-day.css` checks in `tools/check_public_routes.py` after the public-route
 zero-upstream assertion so private stylesheet checks do not trip Linux CI's
