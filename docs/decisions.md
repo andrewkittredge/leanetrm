@@ -11205,7 +11205,7 @@ proxy or local evaluator receipts as official clearing statements; adding
 unconsumed PostgreSQL connector/margin tables before a persisted consumer is
 selected; or bypassing exact scope/UTC/checksum verification on wire intake.
 
-## D520 — Persisted exchange settlement and clearing-statement intake, reviewed native observation promotion and shared-table workspace
+## D527 — Persisted exchange settlement and clearing-statement intake, reviewed native observation promotion and shared-table workspace
 
 Date: 2026-12-03. Status: implemented locally on branch `exchange-intake-workspace`
 (stacked over pending PR #468 / D519).

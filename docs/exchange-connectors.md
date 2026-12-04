@@ -9,7 +9,7 @@ Status:
   reviewed atomic promotion into native `market_data.observations` (with linked
   `corrects_id` chains), clearing-statement reconciliation endpoints and the
   `Markets → Exchange intake` shared-table workspace are **implemented locally
-  on stacked branch `exchange-intake-workspace`** (D520), verified against stock
+  on stacked branch `exchange-intake-workspace`** (D527), verified against stock
   PostgreSQL 19.0 and headless Chrome.
 - Persisted trade-capture STP staging and reviewed trade booking, live
   book-position clearing reconciliation, persistent FIX sessions, live exchange
@@ -129,7 +129,7 @@ for both built-in adapters and future installation-owned plugins:
    than inventing zero; mismatches never silently substitute an internal estimate
    for an external statement.
 
-## Persisted exchange intake, native promotion and workspace (D520, local)
+## Persisted exchange intake, native promotion and workspace (D527, local)
 
 Migration [`0472_exchange_intake.sql`](../db/migrations/0472_exchange_intake.sql),
 [`ExchangeIntakeStore`](../src/OpenEtrm.Api/ExchangeIntakeStore.cs),
@@ -191,7 +191,7 @@ the `Markets → Exchange intake` workspace:
   in the managed backend while passing raw numeric values alongside formatted
   `displayRows` for clean numeric sorting and filtering.
 
-### API routes (D520)
+### API routes (D527)
 
 | Method & route | Required authority | Purpose |
 | --- | --- | --- |
@@ -217,7 +217,7 @@ the `Markets → Exchange intake` workspace:
 - **New clearing house:** implement `IClearingStatementConnector` and reconcile
   explicitly with `ClearingStatementReconciler.Reconcile`.
 
-## Remaining work (not implemented by D519–D520)
+## Remaining work (not implemented by D519–D527)
 
 - Persisted trade-capture STP staging tables (`IExchangeTradeCaptureConnector`),
   external-account-to-book mapping and reviewed trade-booking workflows.

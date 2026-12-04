@@ -402,7 +402,7 @@ statement reconciliation and financial-accounting work for each.
   and assisted external lookup remain separate work. See
   [reference data](docs/reference-data.md) and
   [workspace scope](docs/reference-data-workspace.md).
-- **Exchange connectors, persisted intake workspace and margin adapters (D519 pending PR #468; D520 local):**
+- **Exchange connectors, persisted intake workspace and margin adapters (D519 pending PR #468; D527 local):**
   unified managed interfaces, centralized contract-enforcement facades
   (`ExchangeConnectors`, `MarginAssessment`) and clean-room wire adapters for CME
   STP (FIXML), ICE Trade Capture (FIX 4.4), generic broker drop-copy, CME/ICE
@@ -413,7 +413,7 @@ statement reconciliation and financial-accounting work for each.
   standardized schedule—each paired with explicitly labelled synthetic loopback
   proxies (`SyntheticProxy`), an offline CLI demo (`tools/OpenEtrm.ExchangeDemo`),
   and zero proprietary SDKs or parameter files. On stacked branch
-  `exchange-intake-workspace` (D520), `Markets → Exchange intake` and migration
+  `exchange-intake-workspace` (D527), `Markets → Exchange intake` and migration
   `0472_exchange_intake.sql` persist CME/ICE settlement revisions and clearing
   statements in private RLS tables with D375 temporal visibility, D238
   idempotency, explicit contract mappings, atomic reviewed promotion into native

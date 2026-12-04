@@ -80,7 +80,7 @@ determinants, formulas, versions and source rights differ by market and method.
   promotion into native `market_data.observations`, clearing-statement
   reconciliation endpoints and the `Markets → Exchange intake` shared-table
   workspace are implemented locally on branch `exchange-intake-workspace`
-  (D520). Persisted trade-capture STP booking, live internal-book clearing
+  (D527). Persisted trade-capture STP booking, live internal-book clearing
   reconciliation and live exchange qualification remain planned.
 - [ISO settlement modules](iso-settlement-charges.md): statements, charge codes,
   billing determinants, supported estimates, resettlement, disputes and cash
@@ -93,7 +93,7 @@ determinants, formulas, versions and source rights differ by market and method.
   and offline `tools/OpenEtrm.ExchangeDemo`), clean-room local SPAN risk-array /
   BCBS–IOSCO schedule / SIMM evaluators and CME SPAN 2, ICE IRM 1/2 and external
   SIMM HTTP proxy clients with synthetic loopback proxies exist on pending PR
-  #468 (D519), and D520 exposes local synthetic CME SPAN 2 / ICE IRM 2
+  #468 (D519), and D527 exposes local synthetic CME SPAN 2 / ICE IRM 2
   clearing-statement reconciliation inside `Markets → Exchange intake` (disabled
   in hosted mode). Persisted margin calls, collateral and official clearing
   conformance remain planned.

@@ -103,12 +103,12 @@ explicit. Planned delivery areas include:
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
 - [Exchange and clearing connectors](exchange-connectors.md) (D519 pending PR
-  #468; D520 implemented locally on branch `exchange-intake-workspace`):
+  #468; D527 implemented locally on branch `exchange-intake-workspace`):
   D519 provides managed interfaces, clean-room wire adapters and synthetic
   loopback proxies for trade capture STP (CME FIXML, ICE FIX 4.4, generic
   broker drop-copy), CME/ICE settlements, unified ISO power interval and
   reference-capture wrappers, and clearing statement intake/reconciliation.
-  D520 adds migration `0472_exchange_intake.sql` (private RLS staging for
+  D527 adds migration `0472_exchange_intake.sql` (private RLS staging for
   settlements, contract mappings, promotions and clearing statements), atomic
   reviewed promotion into native `market_data.observations` with `corrects_id`
   revision chains, clearing-statement reconciliation routes and the
@@ -123,7 +123,7 @@ explicit. Planned delivery areas include:
   (`NativeScenarioScanMarginAdapter` and offline `tools/OpenEtrm.ExchangeDemo`),
   clean-room local SPAN risk-array / BCBS–IOSCO schedule / SIMM evaluators,
   external CME SPAN 2 / ICE IRM 1–2 / SIMM proxy clients and synthetic loopback
-  proxies; D520 exposes local synthetic CME SPAN 2 / ICE IRM 2 statement
+  proxies; D527 exposes local synthetic CME SPAN 2 / ICE IRM 2 statement
   reconciliation inside `Markets → Exchange intake` (gated off in hosted mode).
   Persisted bilateral/cleared margin sets, calls, collateral and official
   clearing conformance remain planned.

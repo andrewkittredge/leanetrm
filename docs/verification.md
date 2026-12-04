@@ -1,6 +1,6 @@
 # Local verification and continuous integration
 
-## Persisted exchange intake, native observation promotion and workspace (D520, local)
+## Persisted exchange intake, native observation promotion and workspace (D527, local)
 
 Verified on 3 December 2026 on stacked branch `exchange-intake-workspace` over
 PR #468 (`e796c04`, D519). Adds migration `db/migrations/0472_exchange_intake.sql`,

@@ -3486,7 +3486,7 @@ header>div:first-child{flex:1 1 160px}
 
 .netting-table-section{min-width:0}.netting-table-section h4{margin:0 0 14px}.netting-content .netting-table-section{margin-top:28px}.netting-table-section .table-search{min-width:0}.netting-detail{margin-top:24px;padding:22px;border:1px solid var(--net-line);border-radius:9px;overflow-wrap:anywhere}.netting-detail>h4{margin:0 0 20px}.netting-facts{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,3fr);gap:12px 20px;font-size:12px;margin:22px 0}.netting-facts dt{color:var(--text-3)}.netting-facts dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}@media(max-width:600px){.netting-facts{grid-template-columns:minmax(0,1fr);gap:6px}.netting-facts dd{margin-bottom:10px}.netting-detail{padding:16px}.netting-table-section .table-filters{flex-wrap:wrap}.netting-table-section .table-search{flex:1 1 150px}.netting-table-section .table-row-count{margin-left:0}}
 
-/* Exchange settlement and clearing-statement intake workspace (D520). */
+/* Exchange settlement and clearing-statement intake workspace (D527). */
 .exchange-intake{display:grid;gap:14px;min-width:0}
 .exchange-intake-intro{margin:0;font-size:13px;color:var(--text-2)}
 .exchange-intake-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
