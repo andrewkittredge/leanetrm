@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // Uses the dev container's toolchain paths. See docs/dev-container.md.
+      "label": "Preview (dev container)",
+      "type": "shell",
+      "command": "python3 tools/run_preview.py --pg-bin /usr/lib/postgresql/19/bin --dotnet /usr/bin/dotnet --port 8080",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated" }
+    }
+  ]
+}

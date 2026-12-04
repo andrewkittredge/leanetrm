@@ -1,0 +1,29 @@
+{
+  "name": "LeanETRM",
+  "build": { "dockerfile": "Dockerfile", "context": ".." },
+  "remoteUser": "ubuntu",
+  // Chrome's sandbox creates user namespaces, which Docker's default seccomp
+  // profile allows only with this capability. See docs/dev-container.md.
+  "runArgs": ["--cap-add=SYS_ADMIN"],
+  // The preview accepts only requests addressed to 127.0.0.1:8080, so the
+  // forwarded port must keep that number on the host. See docs/dev-container.md.
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "Preview", "requireLocalPort": true, "onAutoForward": "silent" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  // The Claude Code extension's sign-in and settings, kept in a volume across
+  // rebuilds. See docs/dev-container.md.
+  "mounts": [
+    "source=leanetrm-claude-config,target=/home/ubuntu/.claude,type=volume",
+    // The agent SDKs that VS Code's own chat downloads on first use, kept so a
+    // rebuilt container does not ask for them again.
+    "source=leanetrm-vscode-agent-sdks,target=/home/ubuntu/.vscode-server/data/agent-host/sdk-cache,type=volume"
+  ],
+  "containerEnv": { "CLAUDE_CONFIG_DIR": "/home/ubuntu/.claude" },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-dotnettools.csharp", "ms-python.python", "anthropic.claude-code"]
+    }
+  }
+}
