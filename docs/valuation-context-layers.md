@@ -420,7 +420,7 @@ shifts in exact `SignedRatio`, `RiskEngine.WithLayer` refreshes declared
 `vega` (`CCY / vol pt`) and `relativeVega` (`CCY / 1% vol`). Scheduled
 close-triggered fitting (Phase B) is implemented locally on branch
 `vol-surface-close-sweep`
-([D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 not yet merged or deployed). Smooth-model sticky-moneyness
 transport and model-parameter/per-slice vegas remain planned increments in D512
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).

@@ -1,11 +1,11 @@
 # Local verification and continuous integration
 
-## Scheduled close-triggered volatility surface sweeps (D520, local)
+## Scheduled close-triggered volatility surface sweeps (D521, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-close-sweep`
-(merged with `origin/master` `a1db0df`, migration
+(merged with `origin/master` `993b968`, migration
 `0472_vol_surface_close_sweeps.sql`, decision
-[D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps)),
+[D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Google Chrome. All database, worker and
 browser checks ran against isolated disposable PostgreSQL clusters and synthetic

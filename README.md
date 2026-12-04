@@ -1,4 +1,4 @@
-# LeanETRM
+# LeanETRM: Open Source ETRM (Energy Trading and Risk Management)
 
 **An open source ETRM being built for front-to-back commodity trading.**
 
@@ -504,7 +504,7 @@ statement reconciliation and financial-accounting work for each.
   and sequential additive/multiplicative volatility stress layers with
   volatility-layered `PriceSteps` refresh. On the local branch
   `vol-surface-close-sweep`
-  ([D520](docs/decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  ([D521](docs/decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
   Phase B, not yet merged or deployed),
   **Jobs → Volatility surface close sweep** (`vol_surface_close_sweep_v1`) adds
   explicit per-session close-triggered fitting enrollments that dispatch
@@ -695,7 +695,7 @@ are merged on `master`; parallel `absolute`/`relative` surface volatility shocks
 ([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
 not yet deployed), and scheduled close-triggered fitting (Phase B) is
 implemented locally on branch `vol-surface-close-sweep`
-([D520](docs/decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+([D521](docs/decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 not yet merged or deployed). Sticky-moneyness
 skew/smile dynamics, model-parameter/per-slice vegas and separate volatility,
 correlation and rate effects in P&L explain remain planned increments in

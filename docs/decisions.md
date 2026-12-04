@@ -10549,7 +10549,7 @@ default shocks, dual `vega`/`relativeVega` analytics and volatility-layered
 [D518](#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
 not yet deployed). Scheduled close-triggered fitting (Phase B) is
 **implemented locally on branch `vol-surface-close-sweep`** under
-[D520](#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+[D521](#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)
 (not yet merged or deployed). `option_implied_volatility_held_v1`
 (`base`) remains the default shipped pricing policy; Increment 3 and Increments
 5–8 remain planned work.
@@ -10608,7 +10608,7 @@ product at one close, in the same sense as a price curve:
   `inputsRevised` staleness refusal — merged on `master`, D514) → Increment 4
   (parallel absolute and relative surface shocks, portfolio vega/relative vega,
   D408 relative default and `PriceSteps` refresh — merged on `master`, PR #461, D518) → scheduled close-triggered fitting (reusing the D493
-  close-sweep pattern — implemented locally on branch `vol-surface-close-sweep`, D520,
+  close-sweep pattern — implemented locally on branch `vol-surface-close-sweep`, D521,
   before books adopt surface-backed valuation by default) →
   Increment 3 (sticky moneyness) → Increment 5 (model-parameter and per-slice
   vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC coordinates
@@ -11208,7 +11208,51 @@ proxy or local evaluator receipts as official clearing statements; adding
 unconsumed PostgreSQL connector/margin tables before a persisted consumer is
 selected; or bypassing exact scope/UTC/checksum verification on wire intake.
 
-## D520 — Scheduled close-triggered volatility surface fitting sweeps
+## D520 — Public gateway crawlability, bounded installation pages, 404 on unknown paths and noindex for the hosted workspace
+
+2026-12-03. Extends D163, D382, D385 and D388 so public installations serve
+explicit crawlability metadata and optional static subpages while returning 404
+for unknown paths and keeping sign-in and workspace routes out of search
+indexes.
+
+- **Crawlability files from `LANDING_ROOT`.** `deploy/nginx.conf.template` adds
+  exact `GET`/`HEAD`-only routes for `/robots.txt` (`text/plain; charset=utf-8`)
+  and `/sitemap.xml` (`application/xml; charset=utf-8`) backed by regular files
+  in `${LANDING_ROOT}` with `disable_symlinks on`, `log_not_found off`,
+  `${LANDING_HEADERS}` and five-minute public caching (`public, max-age=300`).
+  Absent files return 404 without reaching the upstream application. The neutral
+  default site in `site/` ships a host-free `site/robots.txt` disallowing
+  `/app`, `/auth`, `/api` and `/examples`; installations supply their own
+  `Sitemap:` line and `sitemap.xml`.
+- **Bounded installation subpages.** Optional operator-installed static pages
+  live as regular files under `${LANDING_ROOT}/pages/<slug>.html` for single
+  lowercase slugs `[a-z0-9][a-z0-9-]*`, served at `/<slug>` (`text/html;
+  charset=utf-8`, `Cache-Control: no-store`, `${LANDING_HEADERS}`, `GET`/`HEAD`
+  only, symlinks refused and absent slugs returning 404 silently). Exact
+  application routes (`/app`, `/auth`, `/api`) always take precedence and cannot
+  be shadowed by a file in `pages/`.
+- **Explicit upstream routing and 404 fallback.** The gateway proxies only the
+  known application entrypoints (`/app`, `/app/` canonicalization),
+  authentication endpoints (`/auth`, `/auth/login`, `/auth/`), built workspace
+  assets (`web/build.mjs` outputs and `/vendor/`) and API routes (`/api`,
+  `/api/`, `/examples/`). Unmatched paths hit `location / { return 404; }`
+  instead of reaching the upstream sign-in redirect. As defense in depth,
+  `OpenEtrm.Api` redirects unauthenticated non-API/non-auth requests to `/auth`
+  only for `/` or existing regular files in `webRoot`
+  (`HostedAuthentication.IsWorkspacePath`), returning 404 otherwise.
+- **`noindex, nofollow` on workspace and sign-in routes.** Server-level
+  `X-Robots-Tag: noindex, nofollow` in `deploy/nginx.conf.template` applies to
+  all proxied application, authentication and API routes while public locations
+  override response headers with `${LANDING_HEADERS}` and remain indexable.
+  `HostedAuthentication.Page` also emits `<meta name="robots" content="noindex,
+  nofollow">` and hosted API responses set `X-Robots-Tag: noindex, nofollow`.
+
+Rejected. Proxying unknown paths through `location /` to the upstream sign-in
+redirect (which caused missing URLs, `/robots.txt` and `/sitemap.xml` to follow
+redirects into 200 HTML sign-in pages). Hardcoding installation-specific
+marketing page slugs in the public gateway template (D385).
+
+## D521 — Scheduled close-triggered volatility surface fitting sweeps
 
 Status: **implemented locally on branch `vol-surface-close-sweep` (2026-12-03)**;
 not yet merged

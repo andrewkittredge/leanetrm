@@ -78,7 +78,7 @@ defaults are **merged on `master`** (PR #461) under
 [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
 and Phase B scheduled close-triggered fitting is implemented locally on branch
 `vol-surface-close-sweep` under
-[D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+[D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 while sticky-moneyness dynamics, model-parameter vegas and P&L volatility/skew
 attribution remain planned). See
 [listed options](futures-options.md), [surfaces](vol-surfaces.md) and

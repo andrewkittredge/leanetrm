@@ -114,7 +114,7 @@ Increment 2 bindings and opt-in `vol_surface_bound_v1` valuation are merged on
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
 Increment 4 is merged on `master` under D518, Phase B scheduled close-triggered
 fitting is local on `vol-surface-close-sweep` under
-[D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+[D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 and Increment 3 / Increments 5–8 remain planned).
 A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be

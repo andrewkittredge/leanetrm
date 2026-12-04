@@ -25,11 +25,34 @@ server {
     proxy_read_timeout ${READ_SECONDS}s;
     proxy_buffering off;
     add_header Cache-Control "no-store" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
     location = / {
         root ${LANDING_ROOT};
         try_files /index.html =404;
         include ${LANDING_HEADERS};
         add_header Cache-Control "no-store" always;
+        limit_except GET HEAD { deny all; }
+    }
+    location = /robots.txt {
+        root ${LANDING_ROOT};
+        try_files /robots.txt =404;
+        disable_symlinks on from=$document_root;
+        log_not_found off;
+        types { }
+        default_type "text/plain; charset=utf-8";
+        include ${LANDING_HEADERS};
+        add_header Cache-Control "public, max-age=300" always;
+        limit_except GET HEAD { deny all; }
+    }
+    location = /sitemap.xml {
+        root ${LANDING_ROOT};
+        try_files /sitemap.xml =404;
+        disable_symlinks on from=$document_root;
+        log_not_found off;
+        types { }
+        default_type "application/xml; charset=utf-8";
+        include ${LANDING_HEADERS};
+        add_header Cache-Control "public, max-age=300" always;
         limit_except GET HEAD { deny all; }
     }
     location = /_landing/site.css {
@@ -58,9 +81,25 @@ server {
         limit_except GET HEAD { deny all; }
     }
     location ^~ /_landing/ { return 404; }
+    # Optional installation-owned public pages live as regular files under pages/<slug>.html (D520).
+    # Exact application routes (/app, /auth, /api) take precedence; absent slugs return 404 without reaching upstream.
+    location ~ "^/(?<page_slug>[a-z0-9][a-z0-9-]*)\z" {
+        root ${LANDING_ROOT};
+        try_files /pages/$page_slug.html =404;
+        disable_symlinks on from=$document_root;
+        log_not_found off;
+        types { }
+        default_type "text/html; charset=utf-8";
+        include ${LANDING_HEADERS};
+        add_header Cache-Control "no-store" always;
+        limit_except GET HEAD { deny all; }
+    }
     location = /app/ { return 308 /app$is_args$args; }
     location = /app {
         rewrite ^ / break;
+        proxy_pass http://$openetrm_backend;
+    }
+    location = /auth {
         proxy_pass http://$openetrm_backend;
     }
     location = /auth/login {
@@ -68,7 +107,14 @@ server {
         proxy_pass http://$openetrm_backend;
         proxy_redirect ~^/$ /app;
     }
-    location / {
+    location ^~ /auth/ {
+        proxy_pass http://$openetrm_backend;
+    }
+    # Built workspace static assets and pop-out windows (web/build.mjs).
+    location ~ "^/(?:app\.(?:js|css)|curve-mark\.css|blotter\.html|blotter-window\.js|position\.html|position-window\.(?:js|css))\z" {
+        proxy_pass http://$openetrm_backend;
+    }
+    location ^~ /vendor/ {
         proxy_pass http://$openetrm_backend;
     }
     # The API's body limits and its answer for a larger body (src/OpenEtrm.Api/Program.cs), so a page can tell
@@ -79,6 +125,9 @@ server {
     }
     location /api/ {
         error_page 413 = @request_too_large;
+        proxy_pass http://$openetrm_backend;
+    }
+    location /examples/ {
         proxy_pass http://$openetrm_backend;
     }
     # Initial Blotter preparation may be silent for its complete workbench read budget.
@@ -119,5 +168,8 @@ server {
         types { }
         default_type "application/json; charset=utf-8";
         return 413 '{"code":"request_too_large","message":"The request body exceeds its ${REVISION_KIB} KiB limit."}';
+    }
+    location / {
+        return 404;
     }
 }
