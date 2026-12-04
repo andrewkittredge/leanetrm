@@ -409,7 +409,7 @@ statement reconciliation and financial-accounting work for each.
   and assisted external lookup remain separate work. See
   [reference data](docs/reference-data.md) and
   [workspace scope](docs/reference-data-workspace.md).
-- **Exchange connectors and margin adapters (managed interfaces & synthetic proxies, D519, local):**
+- **Exchange connectors and margin adapters (managed interfaces & synthetic proxies, D519, merged PR #468):**
   unified managed interfaces, centralized contract-enforcement facades
   (`ExchangeConnectors`, `MarginAssessment`) and clean-room wire adapters for CME
   STP (FIXML), ICE Trade Capture (FIX 4.4), generic broker drop-copy, CME/ICE

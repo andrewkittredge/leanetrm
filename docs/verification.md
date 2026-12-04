@@ -10763,3 +10763,9 @@ tests cover argument/message exclusion, Parse/Bind/Execute records, worker-only
 attribution and the output bound. Independent review findings were reproduced
 and corrected. These local checks do not isolate the failing Linux command or
 establish the cause of its timing difference; no timing benchmark is claimed.
+
+Integration of master PR #468 preserves its D519 connector decision and renumbers
+this branch's dispatch, EOD view and seed decisions to D520–D522. Their references
+and the merged connector documentation status agree. On the combined tree,
+worker/API check builds, all 283 repository Python tests and the complete
+two-market scheduler qualification passed; owned-resource cleanup completed.

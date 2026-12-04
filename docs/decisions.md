@@ -11119,8 +11119,8 @@ explicit user action, or silently admitting volatility surface shocks under
 
 ## D519 — Unified exchange/market connector contracts, margin methodology adapters and synthetic loopback proxies
 
-Status: **implemented locally on branch (2026-12-03)**; not yet merged or
-deployed. Zero database schema migrations and zero new third-party package
+Status: **merged on master in PR #468 (2026-12-03)**; not deployed.
+Zero database schema migrations and zero new third-party package
 dependencies.
 
 Decided and implemented:

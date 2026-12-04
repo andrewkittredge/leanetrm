@@ -75,7 +75,7 @@ owned booked schedules and the existing accounting-policy boundary remain in for
 
 ## Decision and contract record
 
-D519 (**implemented locally on this branch**, pending approval and merge; zero
+D519 (**merged on master in PR #468**, not deployed; zero
 schema migrations or external packages) adds unified managed
 [exchange/market/clearing connector contracts](exchange-connectors.md)
 (`IExchangeTradeCaptureConnector`, `IMarketSettlementConnector`,

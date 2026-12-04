@@ -113,15 +113,15 @@ explicit. Planned delivery areas include:
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
-- [Exchange and clearing connectors](exchange-connectors.md) (D519, implemented
-  locally as managed interfaces, clean-room wire adapters and synthetic loopback
+- [Exchange and clearing connectors](exchange-connectors.md) (D519, merged in
+  PR #468 as managed interfaces, clean-room wire adapters and synthetic loopback
   proxies): trade capture STP (CME FIXML, ICE FIX 4.4, generic broker drop-copy),
   CME/ICE settlements, unified ISO power interval wrapper, unified CME/ICE
   reference-capture wrappers and clearing statement intake/reconciliation.
   Database staging tables, booking/publication workers and live venue
   qualification remain planned.
 - [Margin method integration](margin-adapters.md)
-  ([plan](cross-trade-netting-margin-plan.md)): D519 implements locally the
+  ([plan](cross-trade-netting-margin-plan.md)): D519, merged in PR #468, implements the
   managed adapter interfaces, centralized `MarginAssessment` facade, native
   `RiskEngine` futures PV scenario-scan adapter (`NativeScenarioScanMarginAdapter`
   and offline `tools/OpenEtrm.ExchangeDemo`), clean-room local SPAN risk-array /
