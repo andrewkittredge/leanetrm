@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native PostgreSQL 19 qualification for D512 Increment 3 (D520): optional nullable
+"""Native PostgreSQL 19 qualification for D512 Increment 3 (D521): optional nullable
 transport_wing_rule on volatility surface definitions (zero synthetic backfill), D238 replay
 compatibility, reader echoing, risk.jobs volatilityDynamics admission & summary echo,
 wing-rule & unfitted-expiry refusals, and worker-fenced risk.read_job_vol_surfaces."""

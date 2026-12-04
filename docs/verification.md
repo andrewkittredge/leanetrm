@@ -1,11 +1,11 @@
 # Local verification and continuous integration
 
-## Sticky-moneyness volatility dynamics and P&L option volatility attribution (D520, local)
+## Sticky-moneyness volatility dynamics and P&L option volatility attribution (D521, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-sticky-moneyness`
 (stacked on pending PR #462 `vol-surface-close-sweep` / `origin/master`
-`2b17532`, migration `0473_vol_surface_sticky_moneyness.sql`, decision
-[D520](decisions.md#d520--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)),
+`a1db0df`, migration `0473_vol_surface_sticky_moneyness.sql`, decision
+[D521](decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Playwright Chromium. All database, API,
 worker and browser checks ran against isolated disposable PostgreSQL clusters
@@ -55,12 +55,12 @@ options without closing surface bindings report `closing_volatility_unavailable`
 and stay in Residual; default booked-option valuation remains
 `option_implied_volatility_held_v1`; and Increments 5–8 remain planned work.
 
-## Scheduled close-triggered volatility surface sweeps (D519, local)
+## Scheduled close-triggered volatility surface sweeps (D520, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-close-sweep`
-(merged with `origin/master` `2b17532`, migration
+(merged with `origin/master` `a1db0df`, migration
 `0472_vol_surface_close_sweeps.sql`, decision
-[D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)),
+[D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
 stock PostgreSQL 19.0 and headless Google Chrome. All database, worker and
 browser checks ran against isolated disposable PostgreSQL clusters and synthetic
@@ -122,6 +122,60 @@ new sweep panel through `tools/run_preview.py` (component and live worker
 coverage ran via `vol-surface-sweep-browser.test.mjs` and
 `check_vol_surface_close_sweeps.py`), and hosted Compose/Swarm scheduler
 installation (remains separate from this branch).
+
+## Exchange connectors, margin methodology adapters and synthetic proxies (D519, local)
+
+Verified on 3 December 2026 on branch `exchange-connectors-margin-adapters` over master `9d7eb3c`.
+No PostgreSQL migrations or external package references were added. Runs used a
+Linux x86-64 container with .NET SDK `10.0.402` and Python 3.12, Release builds,
+synthetic future-dated fixtures (`XTS`, `USD`, `EUR`, `JPY`), and in-process
+loopback `HttpMessageHandler` proxies only.
+
+Checks run after the final code edits (all passed with 0 build warnings and 0 errors):
+
+| Check | Result |
+| --- | --- |
+| `dotnet build -c Release src/OpenEtrm.Api/OpenEtrm.Api.csproj` | Passed (0 warnings, 0 errors) |
+| `dotnet build -c Release src/OpenEtrm.Worker/OpenEtrm.Worker.csproj` | Passed (0 warnings, 0 errors) |
+| `dotnet build -c Release tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj` | Passed (0 warnings, 0 errors) |
+| `dotnet build -c Release tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj` | Passed (0 warnings, 0 errors) |
+| `dotnet build -c Release tools/OpenEtrm.ExchangeDemo/OpenEtrm.ExchangeDemo.csproj` | Passed (0 warnings, 0 errors) |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.MarketData.Checks -- --exchange-connectors` | Passed |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.MarketData.Checks -- --margin-adapters` | Passed |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.MarketData.Checks -- --instrument-sides` | Passed |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.MarketData.Checks -- --unit-reuse` | Passed |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.MarketData.Checks -- --futures-margin` | Passed |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.MarketData.Checks -- --execution-commissions` | Passed |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.Api.Checks -- --exchange-connectors` | Passed |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.Api.Checks -- --margin-proxies` | Passed |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.Api.Checks -- --reference-intake` | Passed |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.Api.Checks -- --execution-broker-compatibility` | Passed |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.Api.Checks -- --preview-data` | Passed (45 preview data checks) |
+| `dotnet run -c Release --no-build --project tests/OpenEtrm.Api.Checks -- --schedules` | Passed |
+| `dotnet run -c Release --no-build --project tools/OpenEtrm.ExchangeDemo -- both both` | Passed (CME `80 → 84` = `160 → 168 XTS`, ICE `50 → 55` = `75 → 82.5 XTS`, `SyntheticProxy`) |
+| `dotnet run -c Release --project tests/OpenEtrm.Shared.Checks` | Passed (11 user time + 4 bitemporal + 61 shared temporal + graph/numerics checks) |
+| `dotnet run -c Release --project tests/OpenEtrm.Rates.Checks` | Passed (94 rate convention checks) |
+| `python3 tools/check_standalone.py` | Passed (13 managed projects; zero new package references) |
+| `python3 -m unittest tests.test_check_all tests.test_ci_impact tests.test_ci_dependencies` | Passed (123 tests) |
+
+Two independent adversarial code reviews were conducted across temporal D375
+visibility, transport/loopback/redirect/spoofing isolation, wire-parser
+boundaries, immutable domain records, exact rational/fixed-point numerics,
+gross-vs-net segregation, and public Apache-2.0 hygiene. All 33 actionable
+findings across both passes (23 in pass 1, 10 in pass 2) were resolved and
+locked in with regression checks in `ExchangeConnectorContractChecks`,
+`MarginMethodologyAdapterChecks`, `ExchangeConnectorAdapterChecks`, and
+`MarginProxyAdapterChecks`.
+
+Remaining verification gaps (not run in this container):
+- Stock PostgreSQL database suites, migration checks, owned preview startup
+  (`tools/run_preview.py`), and headless browser suites were not run because
+  PostgreSQL binaries and `web/node_modules` are not installed in this VM; no
+  SQL migrations or frontend files were modified by this change.
+- Live CME STP, ICE Trade Capture, CME SPAN 2, ICE IRM 1/2, and licensed ISDA
+  SIMM sandbox/production qualification require private operator credentials,
+  entitlements, and authorized reference portfolios outside this public
+  repository.
 
 ## Blotter retained program batches (local)
 

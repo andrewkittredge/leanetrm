@@ -5,7 +5,7 @@ using OpenEtrm.Shared.Numerics;
 namespace OpenEtrm.MarketData.Options;
 
 /// <summary>
-/// Scenario-owned smooth smile-transport metadata attached to a surface-backed anchor volatility input (D512 Increment 3 / D520).
+/// Scenario-owned smooth smile-transport metadata attached to a surface-backed anchor volatility input (D512 Increment 3 / D521).
 /// Kept invisible to instruments (Principle 1): pricers read only PricingInputs.Volatility while ConnectedScenario performs transport.
 /// </summary>
 public sealed record SurfaceSliceTransport(
@@ -20,7 +20,7 @@ public sealed record SurfaceSliceTransport(
     string? WingRule);
 
 /// <summary>
-/// Smooth sticky-moneyness smile transport and fixed-strike / fixed-moneyness P&amp;L volatility movement helpers (D512 Increment 3 / D520).
+/// Smooth sticky-moneyness smile transport and fixed-strike / fixed-moneyness P&amp;L volatility movement helpers (D512 Increment 3 / D521).
 /// </summary>
 public static class VolSurfaceTransport
 {

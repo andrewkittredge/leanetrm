@@ -402,6 +402,20 @@ statement reconciliation and financial-accounting work for each.
   and assisted external lookup remain separate work. See
   [reference data](docs/reference-data.md) and
   [workspace scope](docs/reference-data-workspace.md).
+- **Exchange connectors and margin adapters (managed interfaces & synthetic proxies, D519, local):**
+  unified managed interfaces, centralized contract-enforcement facades
+  (`ExchangeConnectors`, `MarginAssessment`) and clean-room wire adapters for CME
+  STP (FIXML), ICE Trade Capture (FIX 4.4), generic broker drop-copy, CME/ICE
+  settlements, unified ISO interval power and reference capture, and CME/ICE
+  clearing statement reconciliation, plus margin methodology adapters for native
+  `RiskEngine` futures PV scenario scans (`NativeScenarioScanMarginAdapter`),
+  legacy SPAN risk arrays, CME SPAN 2, ICE IRM 1/2, ISDA SIMM and BCBS–IOSCO
+  standardized schedule—each paired with explicitly labelled synthetic loopback
+  proxies (`SyntheticProxy`), an offline CLI demo (`tools/OpenEtrm.ExchangeDemo`),
+  and zero proprietary SDKs or parameter files. Database persistence, UI screens
+  and live exchange/clearing qualification remain planned. See
+  [exchange connectors](docs/exchange-connectors.md) and
+  [margin adapters](docs/margin-adapters.md).
 
 ### P&L, scenarios and portfolio risk
 
@@ -490,7 +504,7 @@ statement reconciliation and financial-accounting work for each.
   and sequential additive/multiplicative volatility stress layers with
   volatility-layered `PriceSteps` refresh. Pending review in PR #462 on branch
   `vol-surface-close-sweep`
-  ([D519](docs/decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  ([D520](docs/decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
   Phase B, not yet merged or deployed),
   **Jobs → Volatility surface close sweep** (`vol_surface_close_sweep_v1`) adds
   explicit per-session close-triggered fitting enrollments that dispatch
@@ -498,7 +512,7 @@ statement reconciliation and financial-accounting work for each.
   surface-fitting authority (no `AmendTrade`/`BookTrade`; no agents) while
   unconfigured sessions fit nothing. On the local branch
   `vol-surface-sticky-moneyness`
-  ([D520](docs/decisions.md#d520--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+  ([D521](docs/decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
   Increment 3, stacked on pending PR #462; not yet merged or deployed),
   surface definitions add an explicit nullable `transport_wing_rule`
   (`model_continuation_v1` or `refuse`, zero backfill), opt-in
@@ -693,12 +707,12 @@ are merged on `master`; parallel `absolute`/`relative` surface volatility shocks
 ([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
 not yet deployed), scheduled close-triggered fitting (Phase B) is pending review
 in PR #462 on branch `vol-surface-close-sweep`
-([D519](docs/decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+([D520](docs/decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 not yet merged or deployed), and smooth-model sticky-moneyness dynamics plus
 explicit opt-in first-order fixed-strike / fixed-moneyness option volatility P&L
 attribution (Increment 3) are implemented locally on branch
 `vol-surface-sticky-moneyness`
-([D520](docs/decisions.md#d520--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+([D521](docs/decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
 not yet merged or deployed). Model-parameter/per-slice vegas, SVI/OTC/structured
 bindings, and fuller vomma, skew-slope, correlation and rate effects in P&L
 explain remain planned increments in

@@ -7,7 +7,7 @@ using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
 using OpenEtrm.Shared.Numerics;
 
-// Increment 3 (D512 / D520): sticky_moneyness_model_v1 smooth smile transport,
+// Increment 3 (D512 / D521): sticky_moneyness_model_v1 smooth smile transport,
 // transport wing rules (model_continuation_v1 vs refuse), gap expiry refusal
 // (vol_dynamics_unfitted), combined relative shocks, PriceSteps refresh under
 // curve stress, Scenario.Id continuity, dynamics-named Greeks, and P&L explain

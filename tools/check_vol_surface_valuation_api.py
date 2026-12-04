@@ -512,7 +512,7 @@ def run_checks(url, query, manifest, *, run_worker):
           and Decimal(strat_analyze['strategy']['vega']['amount']) != Decimal(strat_analyze['strategy']['relativeVega']['amount']),
           (strat_setup['offered']['sensitivities'], strat_analyze['strategy']))
 
-    # 6b. D512 Increment 3 (D520): sticky_moneyness_model_v1 sensitivity, joint, worker replay, wing-rule refusals, and P&L option volatility attribution.
+    # 6b. D512 Increment 3 (D521): sticky_moneyness_model_v1 sensitivity, joint, worker replay, wing-rule refusals, and P&L option volatility attribution.
     import check_vol_surface_sticky_moneyness_api
     latest_binding_rev = check_vol_surface_sticky_moneyness_api.run_checks(
         risk=risk, trader=trader, editor=editor, approver=approver,

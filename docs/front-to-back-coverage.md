@@ -71,14 +71,24 @@ ISO settlement charges and recognized margin methodologies are in the intended
 product scope. Their implementation should be modular because eligibility,
 determinants, formulas, versions and source rights differ by market and method.
 
+- [Exchange and clearing connectors](exchange-connectors.md): unified managed
+  interfaces, clean-room CME STP FIXML, ICE Trade Capture FIX 4.4, broker
+  drop-copy, settlement, ISO interval, reference-capture and clearing-statement
+  adapters with synthetic loopback proxies are implemented locally (D519);
+  persisted intake queues and live exchange qualification remain planned.
 - [ISO settlement modules](iso-settlement-charges.md): statements, charge codes,
   billing determinants, supported estimates, resettlement, disputes and cash
   reconciliation. Imported amounts and independently calculated amounts retain
   different coverage labels.
-- [Margin methodology adapters](cross-trade-netting-margin-design.md#margin-methodology-adapters):
-  legacy SPAN, SPAN 2, ICE methods, bilateral methods and intermediary requirements
-  need separate qualified adapters. Native calls, collateral and reconciliation
-  remain ETRM responsibilities even when an external engine supplies IM.
+- [Margin methodology adapters](margin-adapters.md)
+  ([design](cross-trade-netting-margin-design.md#margin-methodology-adapters)):
+  managed adapter interfaces, centralized `MarginAssessment` facade, native
+  `RiskEngine` futures PV scenario-scan adapter (`NativeScenarioScanMarginAdapter`
+  and offline `tools/OpenEtrm.ExchangeDemo`), clean-room local SPAN risk-array /
+  BCBS–IOSCO schedule / SIMM evaluators and CME SPAN 2, ICE IRM 1/2 and external
+  SIMM HTTP proxy clients with synthetic loopback proxies exist locally (D519).
+  Persisted calls, collateral, UI screens and official clearing conformance
+  remain planned.
 - [Parcel and cost consumers](parcel-cargo-accounting.md): reuse ownership,
   quantities and documented cash where their contracts fit, then qualify the
   selected movement, costing and accounting policies independently.

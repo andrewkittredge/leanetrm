@@ -12,7 +12,7 @@ using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 
-// Scheduled close-triggered volatility surface fitting sweeps (D512 Phase B / D519):
+// Scheduled close-triggered volatility surface fitting sweeps (D512 Phase B / D520):
 // explicit per-session enrollment watching one close session in a bounded business-day window and
 // dispatching standard vol_surface_fit_v1 risk jobs for each enrolled published surface definition.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

@@ -10550,12 +10550,12 @@ default shocks, dual `vega`/`relativeVega` analytics and volatility-layered
 [D518](#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
 not yet deployed). Scheduled close-triggered fitting (Phase B) is pending review
 in PR #462 on branch `vol-surface-close-sweep` under
-[D519](#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+[D520](#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps)
 (not yet merged or deployed). Increment 3 (smooth-model sticky-moneyness
 dynamics, explicit transport wing rules, dynamics-named Greeks and explicit
 fixed-strike versus fixed-moneyness option volatility P&L attribution) is
 **implemented locally on branch `vol-surface-sticky-moneyness`** under
-[D520](#d520--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)
+[D521](#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)
 (not yet merged or deployed). `option_implied_volatility_held_v1`
 (`base`) remains the default shipped pricing policy; Increments
 5–8 remain planned work.
@@ -10614,11 +10614,11 @@ product at one close, in the same sense as a price curve:
   `inputsRevised` staleness refusal — merged on `master`, D514) → Increment 4
   (parallel absolute and relative surface shocks, portfolio vega/relative vega,
   D408 relative default and `PriceSteps` refresh — merged on `master`, PR #461, D518) → scheduled close-triggered fitting (reusing the D493
-  close-sweep pattern — pending in PR #462 on branch `vol-surface-close-sweep`, D519,
+  close-sweep pattern — pending in PR #462 on branch `vol-surface-close-sweep`, D520,
   before books adopt surface-backed valuation by default) →
   Increment 3 (sticky moneyness, explicit transport wing rules, dynamics-named
   Greeks and explicit option volatility P&L attribution — implemented locally on
-  branch `vol-surface-sticky-moneyness`, D520) → Increment 5 (model-parameter and
+  branch `vol-surface-sticky-moneyness`, D521) → Increment 5 (model-parameter and
   per-slice vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC
   coordinates and same-underlying time interpolation) → Increment 8 (curve
   volatility marks and explicit structured-transaction extrinsic bindings—gas
@@ -11128,7 +11128,95 @@ enlarged the lattice spacing. Auto-submitting active default shocks without an
 explicit user action, or silently admitting volatility surface shocks under
 `option_implied_volatility_held_v1`.
 
-## D519 — Scheduled close-triggered volatility surface fitting sweeps
+## D519 — Unified exchange/market connector contracts, margin methodology adapters and synthetic loopback proxies
+
+Status: **implemented locally on branch (2026-12-03)**; not yet merged or
+deployed. Zero database schema migrations and zero new third-party package
+dependencies.
+
+Decided and implemented:
+
+- **Unified provider-agnostic connector ports and centralized facade (`OpenEtrm.MarketData.Connectors`).**
+  Defines `IExchangeTradeCaptureConnector`, `IMarketSettlementConnector`,
+  `IIntervalPriceConnector`, `IReferenceDataConnector`,
+  `IClearingStatementConnector` and the centralized `ExchangeConnectors` static
+  validation facade with explicit `ConnectorDescriptor`, `ConnectorProvenanceKind`
+  (`OfficialExchangeApi`, `OperatorRetainedFile`, `SyntheticProxy`),
+  `ConnectorEvidenceDocument`, `ConnectorBatchReceipt` (strict PostgreSQL
+  microsecond UTC bounds `>= 1970-01-01T00:00:00Z`, canonical input/output
+  SHA-256 digests, `TradingEnabled = false`), getter-only immutable domain
+  records, D238 execution deduplication/conflict classification including
+  in-batch revision tracking (`TradeCaptureReconciler.Classify`) and strict
+  account/segregation/currency/position-VM clearing reconciliation
+  (`ClearingStatementReconciler.Reconcile`). Date-only settlement feeds retain
+  `ObservedAtUtc = null` rather than inventing midnight UTC instants; wire UTC
+  instants parse strictly via `TradingInstant.Parse`.
+- **Clean-room exchange/market wire adapters and synthetic loopback proxies
+  (`OpenEtrm.Api.Connectors`).**
+  Implements `CmeStpTradeCaptureAdapter` (XXE-hardened FIXML `TrdCaptRpt`),
+  `IceTradeCaptureAdapter` (FIX 4.4 third-field `35=AE` with canonical positive
+  tags, wire-byte `BodyLength` and mod-256 `CheckSum` verification),
+  `BrokerDropCopyTradeCaptureAdapter` (`openetrm_trade_capture_v1` JSON with
+  cursor forwarding), `CmeSettlementPriceAdapter`, `IceSettlementPriceAdapter`,
+  `CmeClearingStatementAdapter`, `IceClearingStatementAdapter`, plus unifying
+  wrappers over existing `PowerPriceClient` (`IsoPowerIntervalConnector`) and
+  `CmeReferenceCapture` / `IceReferenceCapture` (`CmeReferenceDataConnector`,
+  `IceReferenceDataConnector`). Every wire adapter enforces exact query-scope
+  matching, non-loopback HTTPS for official endpoints, credential hiding and
+  control-character/colon validation, duplicate-JSON-key rejection, bounded
+  response bytes/records, timeout/stream error mapping and anti-spoofing refusal
+  of `X-OpenEtrm-Synthetic-Proxy` in response/content/trailing headers in
+  official mode.
+- **Margin methodology adapter ports, centralized facade, clean-room evaluators,
+  native PV scenario scan and proxy clients (`OpenEtrm.MarketData.Margin`,
+  `OpenEtrm.Api.Margin`, `tools/OpenEtrm.ExchangeDemo`).**
+  Defines `IMarginMethodologyAdapter`, `MarginAssessmentReceipt` (distinct
+  `EffectiveDate` and `PublicationDate`, explicit `MarginResultKind`,
+  `IsOfficialClearingStatement = false` for calculators, exact currency-checked
+  `ExactMoney` totals and signed group offset differences), centralized
+  `MarginAssessment.CalculateAsync` validation and fail-closed
+  `MarginAdapterRegistry`. Implements:
+  - `SpanRiskArrayParser` + `SpanRiskArrayEvaluator` (`clean_room_span_risk_array_v1`):
+    16-scenario risk arrays using exact `SignedRatio` rational math, explicit
+    extreme-move cover fraction, intra-commodity calendar spread tiers,
+    spot/delivery charges, inter-commodity spread credits, net-short Short Option
+    Minimum floor, explicit NOV policy (per-leg isolated in gross accounts),
+    maintenance-to-initial ratio, strict `EffectiveDate`/knowledge-cutoff
+    validation and gross vs net account segregation.
+  - `NativeScenarioScanMarginAdapter` (`native_futures_pv_scenario_scan_v1`) +
+    `SyntheticScenarioMarginDemo` + offline CLI `tools/OpenEtrm.ExchangeDemo`:
+    reprices real `FuturesMarketBinding` / `FuturesMarginState` holdings once
+    through native `RiskEngine.Prepare` + `RiskEngine.CalculateExact` under
+    shared `QuoteBump` shocks across explicit D375 knowledge cutoffs.
+  - `StandardizedScheduleMarginAdapter` (`bcbs_iosco_standardized_schedule_v1`,
+    direction-bound NGR in exact rational `ExactMoney`) and
+    `IsdaSimmMarginAdapter` (`clean_room_simm_sensitivity_v1`, scale-normalized
+    30-digit fixed-point `LatticeDecimal.Sqrt()` Delta sensitivity aggregator
+    without double rounding; explicitly refuses `Vega`/`Curvature` and
+    multi-tenor IR/Credit curve netting).
+  - External HTTP/JSON proxy clients `CmeSpan2MarginAdapter` (`cme_span2_api_v1`),
+    `IceIrmMarginAdapter` (`ice_irm1_api_v1`, `ice_irm2_api_v1`) and
+    `ExternalSimmMarginAdapter` (`isda_simm_external_api_v1`), transmitting
+    explicit UTC valuation/knowledge cutoffs, validating response
+    `publicationDate` and nested JSON structure, and paired with explicitly
+    synthetic loopback `HttpMessageHandler` proxies requiring
+    `AllowSyntheticProxy = true` and stamping `MarginResultKind.SyntheticProxy`.
+- **Clean-room licensing and non-fallback boundary.**
+  Ships zero proprietary exchange SDKs/binaries, restricted schema dictionaries,
+  copyrighted risk-array/parameter files, ISDA calibration weights or real
+  market data. Open-source code grants no exchange API access, data distribution
+  rights or methodology license. Missing credentials, entitlements, parameters
+  or provider availability always raise structured `MarketDataException` errors
+  and never fall back silently to a synthetic proxy or internal scan.
+
+Rejected. Shipping proprietary exchange SDKs or copyrighted SPAN/IRM/SIMM
+parameter files in a public Apache-2.0 repository; allowing a failed official
+margin API call to fall back silently to a synthetic proxy; marking synthetic
+proxy or local evaluator receipts as official clearing statements; adding
+unconsumed PostgreSQL connector/margin tables before a persisted consumer is
+selected; or bypassing exact scope/UTC/checksum verification on wire intake.
+
+## D520 — Scheduled close-triggered volatility surface fitting sweeps
 
 Status: **implemented locally on branch `vol-surface-close-sweep` (2026-12-03)**;
 not yet merged
@@ -11213,11 +11301,11 @@ observations, closes or surface revisions directly instead of submitting
 target-checked, commit-sealed `vol_surface_fit_v1` jobs into `risk.jobs`.
 Decoupling queued child `risk.jobs` from human enrollment owner revocation.
 
-## D520 — Sticky-moneyness volatility dynamics, transport wing rules, dynamics-named Greeks and P&L option volatility attribution
+## D521 — Sticky-moneyness volatility dynamics, transport wing rules, dynamics-named Greeks and P&L option volatility attribution
 
 Status: **implemented locally on branch `vol-surface-sticky-moneyness` (2026-12-03)**;
 not yet merged or deployed (stacked on pending PR #462 /
-[D519](#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)).
+[D520](#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps)).
 Implements Increment 3 of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
 `0473_vol_surface_sticky_moneyness.sql`.

@@ -1,7 +1,7 @@
 # D512 Increment 3: Sticky-Moneyness Volatility Dynamics Implementation Plan
 
-**Status:** Implemented locally on branch `vol-surface-sticky-moneyness` (not yet merged or deployed; stacked on pending PR #462 `0472_vol_surface_close_sweeps.sql` and merged `master` `2b17532`).
-**Decision:** [D520](../../decisions.md#d520--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution).
+**Status:** Implemented locally on branch `vol-surface-sticky-moneyness` (not yet merged or deployed; stacked on pending PR #462 `0472_vol_surface_close_sweeps.sql` and merged `master` `a1db0df`).
+**Decision:** [D521](../../decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution).
 **Design spec:** [2026-12-01-vol-surface-market-objects-design.md](../specs/2026-12-01-vol-surface-market-objects-design.md) (§ Increment 3: sticky moneyness).
 
 ## Goal
@@ -43,7 +43,7 @@ Implement explicit `sticky_moneyness_model_v1` volatility dynamics on surface-ba
    - Risk view: explicit **Option volatility dynamics** selector shown only when `vol_surface_bound_v1` is active (cleared/hidden on switch to held IV), `vol_dynamics_*` refusal handling, dynamics-named Delta/Gamma headings/charts/tables.
    - Trading P&L view: dynamics-named bridge/contribution/factor labels and optional volatility-factors table when present.
    - Independent adversarial review across SQL, C# pricing/scenarios/P&L, API/worker, and TS UI.
-   - Owning documentation updated (`D520`) with zero broken Markdown anchors.
+   - Owning documentation updated (`D521`) with zero broken Markdown anchors.
 
 ## TDD Task Breakdown
 
@@ -75,7 +75,7 @@ Implement explicit `sticky_moneyness_model_v1` volatility dynamics on surface-ba
 3. `risk-report.ts`, `risk-results.ts`, `risk-results-view.ts`, `joint-risk.ts`, `joint-risk-results-view.ts`, `risk-lens.ts`, `pnl-model.ts`, `pnl-report.ts`: dynamics-qualified Delta/Gamma/Vega labels & volatility-factors display.
 4. Unit tests + serial headless Chrome browser tests (`npm run build --prefix web`, `npm test --prefix web`, Chrome suites).
 
-### Task 5: Independent Adversarial Review, Docs (`D520`), Final Verification & PR
+### Task 5: Independent Adversarial Review, Docs (`D521`), Final Verification & PR
 1. Run independent `research` subagent adversarial review; fix and regression-test every finding.
-2. Update all owning documentation (`README.md`, `docs/decisions.md` (`D520`), `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/valuation-context-layers.md`, `docs/trading-pnl.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/verification.md`, spec & plan) and check 0 broken anchors.
+2. Update all owning documentation (`README.md`, `docs/decisions.md` (`D521`), `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/valuation-context-layers.md`, `docs/trading-pnl.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/verification.md`, spec & plan) and check 0 broken anchors.
 3. Verify public-repo hygiene, commit with `git commit -s`, push, and open Increment 3 PR.

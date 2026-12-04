@@ -114,7 +114,7 @@ inputs fixed. Under `vol_surface_bound_v1`, joint named scenarios also admit
 parent-multiplicative relative volatility shifts
 (`relative_annualized_volatility_parent_multiplicative_v1`, D518 merged on
 `master`), and on the local branch `vol-surface-sticky-moneyness`
-([D520](decisions.md#d520--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+([D521](decisions.md#d521--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
 not yet merged or deployed), both named scenarios and joint derivatives admit
 explicit `volatilityDynamics` (`sticky_strike_v1` or `sticky_moneyness_model_v1`),
 emitting dynamics-named `deltaMeasure`, `gammaMeasure` and `mixedGammaMeasure`

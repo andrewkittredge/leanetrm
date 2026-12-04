@@ -12,7 +12,7 @@ using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
 using OpenEtrm.Rates;
 
-// Increment 3 (D520) API-layer contract checks without a database:
+// Increment 3 (D521) API-layer contract checks without a database:
 // - VolSurfaceDefinitionStore.NormalizeSave accepts null, model_continuation_v1, and refuse transportWingRule and rejects invalid values,
 // - VolSurfaceStore.Encode/DecodeContent echo transportWingRule and preserve pre-0473 deserialization,
 // - VolSurfaceBindingStore.RefusalCode / Refusal cover all vol_dynamics_* codes,

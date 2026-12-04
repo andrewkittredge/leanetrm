@@ -5,6 +5,8 @@ using OpenEtrm.Api;
 using OpenEtrm.MarketData;
 using var nativeInputs=NativeReadInputs.Open(args);
 if(args is ["--lng-certified-commands"]){LngCashCommandChecks.Run();return;}
+if(args is ["--exchange-connectors"]){await ExchangeConnectorAdapterChecks.Run();return;}
+if(args is ["--margin-proxies"]){await MarginProxyAdapterChecks.Run();return;}
 if(args is ["--crude-indexed-commands"]){CrudeIndexedCommandChecks.Run();return;}
 if(args is ["--currency-contracts"]){CurrencyContractChecks.Run();TradingBlotterChecks.Run();OptionPositionAnalyticsChecks.Run();return;}
 if(args is ["--currency-pivots"]){TradingBlotterChecks.Run();return;}

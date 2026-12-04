@@ -4,6 +4,8 @@ using OpenEtrm.MarketData;
 using OpenEtrm.Security;
 
 if(args is ["--ordered-calculation"]){OrderedCalculationChecks.Run();return;}
+if(args is ["--exchange-connectors"]){ExchangeConnectorContractChecks.Run();return;}
+if(args is ["--margin-adapters"]){MarginMethodologyAdapterChecks.Run();return;}
 if(args is ["--curve-shock-defaults"]){CurveShockDefaultChecks.Run();return;}
 if(args is ["--vol-surface-definitions"]){VolSurfaceDefinitionChecks.Run();return;}
 if(args is ["--vol-surface-valuation"]){VolSurfaceValuationChecks.Run();return;}
