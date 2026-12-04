@@ -104,6 +104,27 @@ static class HostedConfigurationChecks
         Require(preview.Ends==preview.Created+PreviewSession.Lifetime&&preview.Digest.Length==64&&preview.Digest.All(char.IsAsciiHexDigitLower)
             &&preview.Digest!=other.Digest,"a preview session without a sign-in names itself by a random digest and ends with its lifetime");
         Console.WriteLine("PASS a hosted application session takes its sign-in session's digest and ends no later than it");
+
+        var signInHtml=HostedAuthentication.Page("synthetic-token",15);
+        Require(signInHtml.Contains("<meta name=\"robots\" content=\"noindex, nofollow\">",StringComparison.Ordinal),
+            "the hosted sign-in page must declare noindex, nofollow");
+        var webCheck=Directory.CreateTempSubdirectory("openetrm-hosted-web-paths-");
+        try
+        {
+            File.WriteAllText(Path.Combine(webCheck.FullName,"app.js"),"// synthetic");
+            Directory.CreateDirectory(Path.Combine(webCheck.FullName,"vendor"));
+            File.WriteAllText(Path.Combine(webCheck.FullName,"vendor","tabulator.js"),"// synthetic");
+            using var provider=new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webCheck.FullName);
+            Require(HostedAuthentication.IsWorkspacePath("/",provider),"workspace root redirects to sign-in");
+            Require(HostedAuthentication.IsWorkspacePath("/app.js",provider),"existing workspace asset redirects to sign-in");
+            Require(HostedAuthentication.IsWorkspacePath("/vendor/tabulator.js",provider),"existing vendor asset redirects to sign-in");
+            Require(!HostedAuthentication.IsWorkspacePath("/pilot",provider),"unknown path returns 404 rather than redirecting to sign-in");
+            Require(!HostedAuthentication.IsWorkspacePath("/robots.txt",provider),"missing robots.txt returns 404");
+            Require(!HostedAuthentication.IsWorkspacePath("/vendor",provider),"asset directory returns 404");
+            Require(!HostedAuthentication.IsWorkspacePath("/../app.js",provider),"path traversal returns 404");
+        }
+        finally{webCheck.Delete(true);}
+        Console.WriteLine("PASS hosted sign-in page declares noindex and unknown unauthenticated paths do not redirect to sign-in");
     }
 
     static void Refused(Func<HostedConfiguration> read,string description,string? explanation=null)

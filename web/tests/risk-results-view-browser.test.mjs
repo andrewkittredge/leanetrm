@@ -200,3 +200,73 @@ test('carry-over clears hidden stale volatility inputs when bound surfaces disap
   assert.equal(out.sent.volatilityBumps,undefined);
  });
 });
+
+test('Risk offers explicit Option volatility dynamics under vol_surface_bound_v1, labels Sticky-moneyness delta/gamma, and clears on switch to held IV',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const markup=(await readFile(new URL('../src/index.html',import.meta.url),'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
+ await withBrowserPage(markup,async evaluate=>{
+  const out=await evaluate(`(async()=>{
+   const {setupRisk}=await import('/risk-view.js');
+   const {setupRiskResults}=await import('/risk-results-view.js');
+   const sent=[];
+   const curveTarget={id:'gas:jan',label:'Gas · Jan 2027',coordinate:'market_quote',kind:'contract',unit:'USD/MMBtu',curves:['gas'],deliveryFrom:'2027-01-01',deliveryTo:'2027-02-01',factor:{coordinate:'market_quote',target:{kind:'contract',curve:{revision:'r1',code:'gas'},contract:{revision:'r1',id:'c1'}}}};
+   const volTarget={id:'vol:def1:on',label:'Synthetic Gas Option (on)',target:{definitionRevisionId:'d1',product:{referenceCatalogId:'c1',referenceRevisionId:'r1',code:'on'}},
+    surfaceRevisionId:'s1',bindingId:'b1',bindingRevision:1,productCode:'on',productName:'Synthetic Gas Option',definitionId:'def1',definitionVersion:1,definitionCode:'on_def',definitionName:'ON Def',
+    model:'smile_quadratic_log_moneyness_v1',solverPolicy:'american_futures_option_crr_v1',transportWingRule:'model_continuation_v1',activeSeriesCount:4,shockDefault:{id:'sd1',revision:2,basis:'relative',amount:'0.05'}};
+   let surfaceBound=true,snap='s1';
+   const makeCatalog=()=>({limits:{maxHoldingsBumps:16,maxBooksBumps:64,maxStress:16,maxParts:4},
+    pricingPolicy:{futuresOptions:{scenarioPolicy:surfaceBound?'vol_surface_bound_v1':'option_implied_volatility_held_v1'}},
+    scenarioTargets:[curveTarget],volSurfaceTargets:surfaceBound?[volTarget]:[],
+    volatilityDynamicsChoices:surfaceBound?[{id:'sticky_strike_v1',label:'Sticky strike (v1)'},{id:'sticky_moneyness_model_v1',label:'Sticky moneyness (model v1)'}]:[],
+    volatilityBumpConventions:{absolute:'parallel_vol_surface_absolute_v1',relative:'parallel_vol_surface_relative_v1'},
+    volatilityStressConventions:{absolute:'annualized_volatility_parent_additive_v1',relative:'relative_annualized_volatility_parent_multiplicative_v1'},
+    heldContractTargets:[],heldCurveTargets:[],heldContractsWithoutTarget:[],heldCurvesWithoutTarget:[],excludedPositions:[],
+    bumpConvention:'symmetric_bump_v1',stressConvention:'parent_additive_v1',convention:'portfolio_instrument_repricing_v1',numericalPolicy:'exact_v1',
+    context:{contextId:'c1',effectiveOn:'2026-10-16',knownAt:'2026-10-16T17:00:00Z',knownThrough:1},asOf:'2026-10-16T17:00:00Z'});
+   const val={base:'100',up:'103',down:'97.5',upPnl:'3',downPnl:'-2.5',delta:'22',gamma:'4',display:{base:'100',up:'103',down:'97.5',upPnl:'3',downPnl:'-2.5',delta:'22',gamma:'4'},currency:'USD',currencyReference:{code:'usd'},deltaUnit:'USD / MMBtu',gammaUnit:'USD / MMBtu²'};
+   const smReport={context:{contextId:'c1'},snapshotId:'s1',scenario:{id:'base',depth:0,isBase:true},excludedPositions:[],projectionPolicies:[],
+    scenarioPolicy:'vol_surface_bound_v1',volatilityDynamics:'sticky_moneyness_model_v1',deltaMeasure:'sticky_moneyness_delta',gammaMeasure:'sticky_moneyness_gamma',
+    heldInstruments:1,work:{positionCount:1,uniqueValuations:1,scenarioCount:3,preparationScenarioCount:1,rebuiltCurveNodes:0,reusedCurveNodes:0,repeatedInstrumentReferences:0,quantityApplications:1,unitPricerCalls:3},connectedScenarios:[],
+    factors:[{factor:curveTarget,bump:'0.25',totals:[{bookId:'A',book:'Options desk',measure:'futures_option_pv',measureLabel:'Futures option PV',values:val}],positions:[]}]};
+   const risk=setupRisk({api:async(path,body)=>{if(path==='portfolio/risk/catalog')return makeCatalog();if(path==='portfolio/risk/jobs')return [];if(path==='portfolio/risk'){sent.push(body);return smReport;}throw Error('unexpected '+path);},
+    act:async w=>w(),busy:()=>false,zone:()=>'UTC',profile:()=>'risk',canRun:()=>true,canRecordShockDefaults:()=>false,scope:()=>({context:{snapshotId:snap,contextId:'c1'},bookIds:['A'],portfolioIds:[],tradeIds:null}),onDenied(){},onChange(){}});
+   const mountHost=document.createElement('div');document.body.append(mountHost);risk.mountInto(mountHost);
+   await risk.open();
+   const $=s=>document.querySelector(s);
+   const boxVisible=!$('#risk-vol-dynamics-box').hidden;
+   const initialDynamics=$('#risk-vol-dynamics').value;
+   $('#risk-vol-dynamics').value='sticky_moneyness_model_v1';
+   $('#risk-vol-dynamics').dispatchEvent(new Event('change'));
+   const helpText=$('#risk-vol-dynamics-help').textContent;
+   $('input[name=risk-choice][value=custom]').checked=true;
+   $('input[name=risk-choice][value=custom]').dispatchEvent(new Event('change'));
+   $('#risk-factor').value=curveTarget.id;$('#risk-factor').dispatchEvent(new Event('change'));
+   $('#risk-bump').value='0.25';$('#risk-bump').dispatchEvent(new Event('input'));
+   $('#risk-form').requestSubmit($('#risk-run'));
+   await new Promise(r=>setTimeout(r,30));
+   const resultsHost=document.createElement('div');resultsHost.style.width='1000px';document.body.append(resultsHost);
+   const results=setupRiskResults(resultsHost,()=>'UTC');
+   results.show(risk.current());
+   const metricButtons=[...resultsHost.querySelectorAll('button[data-risk-metric]')].map(b=>b.textContent);
+   // Switching to held IV hides dynamics box and clears volatilityDynamics from subsequent requests.
+   surfaceBound=false;snap='s2';
+   risk.inputsChanged(true);
+   await risk.open();
+   const hiddenAfterSwitch=$('#risk-vol-dynamics-box').hidden&&$('#risk-vol-dynamics').value==='';
+   const carriedNotice=$('#risk-carried').textContent;
+   $('#risk-form').requestSubmit($('#risk-run'));
+   await new Promise(r=>setTimeout(r,30));
+   return {boxVisible,initialDynamics,helpText,firstSent:sent[0],metricButtons,hiddenAfterSwitch,carriedNotice,secondSent:sent[1]};
+  })()`);
+  assert.equal(out.boxVisible,true);
+  assert.equal(out.initialDynamics,'','Option volatility dynamics starts blank (zero silent default)');
+  assert.match(out.helpText,/Model continuation \(v1\)/);
+  assert.equal(out.firstSent.volatilityDynamics,'sticky_moneyness_model_v1');
+  assert.ok(out.metricButtons.includes('Sticky-moneyness delta'));
+  assert.ok(out.metricButtons.includes('Sticky-moneyness gamma'));
+  assert.equal(out.hiddenAfterSwitch,true);
+  assert.match(out.carriedNotice,/Sticky moneyness \(model v1\)/);
+  assert.doesNotMatch(out.carriedNotice,/sticky_moneyness_model_v1/);
+  assert.equal(out.secondSent.volatilityDynamics,undefined);
+ });
+});

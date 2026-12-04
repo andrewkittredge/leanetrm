@@ -19,6 +19,8 @@ internal sealed record PnlEndpointReceipt(JsonElement Frame,ReadInputCoordinates
     ImmutableArray<PnlCashReceipt> Cash,ImmutableArray<Guid>? CashTradeSelection)
 {
     public JsonElement? Commissions{get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public ImmutableArray<RetainedVolSurfaceBinding>? VolSurfaceBindings{get;init;}
 }
 internal sealed record PnlCalculated(JsonElement Report,ImmutableArray<PnlEndpointReceipt> Endpoints)
 {
@@ -217,7 +219,8 @@ internal sealed class PnlReportArtifacts(PreviewDatabase database,IDataProtector
                     tradeSelection=scope.GetProperty("tradeSelection")});
             }
             catch(PreviewDeniedException){}
-            catch(PostgresException e)when(e.SqlState=="42501"){}
+            catch(PostgresException e)when(e.SqlState=="42501"||(e.SqlState=="P0001"&&e.MessageText is "vol_surface_definition_source" or "vol_surface_context")){}
+            catch(MarketDataException e)when(e.Code is "vol_surface_binding_source" or "vol_surface_stale" or "vol_surface_definition_source" or "vol_surface_context"){}
             finally{await using var rollback=ScheduleStore.Command(connection,"ROLLBACK TO SAVEPOINT pnl_list_item; RELEASE SAVEPOINT pnl_list_item");await rollback.ExecuteNonQueryAsync(ct);}
         }
         _=await Owner(connection,ct);return new{reports=visible,more=rows.Length>100};

@@ -989,8 +989,8 @@ def main():
             query(f"SELECT security.initialize_operating_policies('{exchange_manifest['tenantId']}','{exchange_manifest['workspaceId']}');")
             query(catalogue_fixture(exchange_manifest,exchange_manifest['identityIssuer']))
             from seed_vol_surface_definitions import publish_definition as publish_vol_surface_definition
-            publish_vol_surface_definition(query,exchange_manifest,'nymex_on','nymex_on_default','NYMEX Natural Gas Option Surface')
-            publish_vol_surface_definition(query,exchange_manifest,'nymex_lo','nymex_lo_default','NYMEX Crude Oil Option Surface')
+            publish_vol_surface_definition(query,exchange_manifest,'nymex_on','nymex_on_default','NYMEX Natural Gas Option Surface',transport_wing_rule='model_continuation_v1')
+            publish_vol_surface_definition(query,exchange_manifest,'nymex_lo','nymex_lo_default','NYMEX Crude Oil Option Surface',transport_wing_rule='model_continuation_v1')
             if scheduler_enabled:
                 from seed_lifecycle_demo import finish_market,install_close
                 finish_market(query,exchange_manifest,'exchange');install_close(query,exchange_manifest)

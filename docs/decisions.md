@@ -10533,8 +10533,10 @@ Additional source day-roll rules require another supported policy.
 Approved design contract, decided by the owner on 2026-12-01. See the
 [design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md), the
 [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md),
-the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md) and
-the [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md).
+the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md),
+the [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md),
+the [Phase B close-sweep plan](superpowers/plans/2026-12-03-vol-surface-close-sweep.md)
+and the [Increment 3 sticky-moneyness plan](superpowers/plans/2026-12-03-vol-surface-sticky-moneyness.md).
 Increment 1 (surface definitions, dated absolute default shocks and D408 option
 analytics consumption,
 [D513](#d513--volatility-surface-definitions-and-dated-absolute-default-shocks))
@@ -10544,12 +10546,19 @@ surface-backed option valuation,
 are **merged on `master`** (PR #441, with PR #448 integrated). Increment 4
 (parallel `absolute`/`relative` portfolio volatility surface shocks, `relative`
 default shocks, dual `vega`/`relativeVega` analytics and volatility-layered
-`PriceSteps` refresh) is **implemented locally on branch
-`vol-surface-portfolio-vega`** under
-[D518](#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+`PriceSteps` refresh) is **merged on `master`** (PR #461,
+[D518](#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
+not yet deployed). Scheduled close-triggered fitting (Phase B) is pending review
+in PR #462 on branch `vol-surface-close-sweep` under
+[D521](#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+(not yet merged or deployed). Increment 3 (smooth-model sticky-moneyness
+dynamics, explicit transport wing rules, dynamics-named Greeks and explicit
+fixed-strike versus fixed-moneyness option volatility P&L attribution) is
+**implemented locally on branch `vol-surface-sticky-moneyness`** under
+[D522](#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)
 (not yet merged or deployed). `option_implied_volatility_held_v1`
-(`base`) remains the default shipped pricing policy; scheduled close-triggered
-fitting, Increment 3 and Increments 5–8 remain planned work.
+(`base`) remains the default shipped pricing policy; Increments
+5–8 remain planned work.
 
 A volatility surface becomes a versioned market object for one exact futures option
 product at one close, in the same sense as a price curve:
@@ -10604,17 +10613,19 @@ product at one close, in the same sense as a price curve:
   `option_implied_volatility_held_v1` parity, solver-policy parity and
   `inputsRevised` staleness refusal — merged on `master`, D514) → Increment 4
   (parallel absolute and relative surface shocks, portfolio vega/relative vega,
-  D408 relative default and `PriceSteps` refresh — local on branch
-  `vol-surface-portfolio-vega`, D518) → scheduled close-triggered fitting (reusing the D493
-  close-sweep pattern before books adopt surface-backed valuation by default) →
-  Increment 3 (sticky moneyness) → Increment 5 (model-parameter and per-slice
-  vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC coordinates
-  and same-underlying time interpolation) → Increment 8 (curve volatility marks
-  and explicit structured-transaction extrinsic bindings—gas exercise/swing,
-  heat-rate calls, storage and toll extrinsic—sharing `PricingInputs.Volatility`
-  so structured extrinsic positions and listed-option hedges reprice together
-  under one surface shock; inter-month correlations and mean-reversion parameters
-  remain separate explicit inputs).
+  D408 relative default and `PriceSteps` refresh — merged on `master`, PR #461, D518) → scheduled close-triggered fitting (reusing the D493
+  close-sweep pattern — pending in PR #462 on branch `vol-surface-close-sweep`, D521,
+  before books adopt surface-backed valuation by default) →
+  Increment 3 (sticky moneyness, explicit transport wing rules, dynamics-named
+  Greeks and explicit option volatility P&L attribution — implemented locally on
+  branch `vol-surface-sticky-moneyness`, D522) → Increment 5 (model-parameter and
+  per-slice vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC
+  coordinates and same-underlying time interpolation) → Increment 8 (curve
+  volatility marks and explicit structured-transaction extrinsic bindings—gas
+  exercise/swing, heat-rate calls, storage and toll extrinsic—sharing
+  `PricingInputs.Volatility` so structured extrinsic positions and listed-option
+  hedges reprice together under one surface shock; inter-month correlations and
+  mean-reversion parameters remain separate explicit inputs).
 
 Rejected. Baking the default shock into the immutable surface definition version
 (changing a bump would break definition identity for consumers, matching D502's
@@ -11030,8 +11041,8 @@ keeping the hidden PPA reads; reading every page of facts for the trade.
 
 ## D518 — Parallel volatility surface shocks, relative defaults, dual vega analytics and volatility-layered price steps
 
-Status: **implemented locally on branch `vol-surface-portfolio-vega` (2026-12-03)**;
-not yet merged or deployed. Implements Increment 4 of
+Status: **merged on `master` (PR #461, 2026-12-03)**; not yet deployed.
+Implements Increment 4 of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
 `0470_vol_surface_shocks.sql`.
 
@@ -11205,10 +11216,242 @@ proxy or local evaluator receipts as official clearing statements; adding
 unconsumed PostgreSQL connector/margin tables before a persisted consumer is
 selected; or bypassing exact scope/UTC/checksum verification on wire intake.
 
+## D520 — Public gateway crawlability, bounded installation pages, 404 on unknown paths and noindex for the hosted workspace
+
+2026-12-03. Extends D163, D382, D385 and D388 so public installations serve
+explicit crawlability metadata and optional static subpages while returning 404
+for unknown paths and keeping sign-in and workspace routes out of search
+indexes.
+
+- **Crawlability files from `LANDING_ROOT`.** `deploy/nginx.conf.template` adds
+  exact `GET`/`HEAD`-only routes for `/robots.txt` (`text/plain; charset=utf-8`)
+  and `/sitemap.xml` (`application/xml; charset=utf-8`) backed by regular files
+  in `${LANDING_ROOT}` with `disable_symlinks on`, `log_not_found off`,
+  `${LANDING_HEADERS}` and five-minute public caching (`public, max-age=300`).
+  Absent files return 404 without reaching the upstream application. The neutral
+  default site in `site/` ships a host-free `site/robots.txt` disallowing
+  `/app`, `/auth`, `/api` and `/examples`; installations supply their own
+  `Sitemap:` line and `sitemap.xml`.
+- **Bounded installation subpages.** Optional operator-installed static pages
+  live as regular files under `${LANDING_ROOT}/pages/<slug>.html` for single
+  lowercase slugs `[a-z0-9][a-z0-9-]*`, served at `/<slug>` (`text/html;
+  charset=utf-8`, `Cache-Control: no-store`, `${LANDING_HEADERS}`, `GET`/`HEAD`
+  only, symlinks refused and absent slugs returning 404 silently). Exact
+  application routes (`/app`, `/auth`, `/api`) always take precedence and cannot
+  be shadowed by a file in `pages/`.
+- **Explicit upstream routing and 404 fallback.** The gateway proxies only the
+  known application entrypoints (`/app`, `/app/` canonicalization),
+  authentication endpoints (`/auth`, `/auth/login`, `/auth/`), built workspace
+  assets (`web/build.mjs` outputs and `/vendor/`) and API routes (`/api`,
+  `/api/`, `/examples/`). Unmatched paths hit `location / { return 404; }`
+  instead of reaching the upstream sign-in redirect. As defense in depth,
+  `OpenEtrm.Api` redirects unauthenticated non-API/non-auth requests to `/auth`
+  only for `/` or existing regular files in `webRoot`
+  (`HostedAuthentication.IsWorkspacePath`), returning 404 otherwise.
+- **`noindex, nofollow` on workspace and sign-in routes.** Server-level
+  `X-Robots-Tag: noindex, nofollow` in `deploy/nginx.conf.template` applies to
+  all proxied application, authentication and API routes while public locations
+  override response headers with `${LANDING_HEADERS}` and remain indexable.
+  `HostedAuthentication.Page` also emits `<meta name="robots" content="noindex,
+  nofollow">` and hosted API responses set `X-Robots-Tag: noindex, nofollow`.
+
+Rejected. Proxying unknown paths through `location /` to the upstream sign-in
+redirect (which caused missing URLs, `/robots.txt` and `/sitemap.xml` to follow
+redirects into 200 HTML sign-in pages). Hardcoding installation-specific
+marketing page slugs in the public gateway template (D385).
+
+## D521 — Scheduled close-triggered volatility surface fitting sweeps
+
+Status: **merged on `master` via PR #466**; not yet deployed.
+Implements Phase B ("Scheduled close-triggered fitting") of
+[D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
+`0472_vol_surface_close_sweeps.sql`.
+
+Decided and implemented:
+
+- **Dedicated `vol_surface_close_sweep_v1` operation with minimal authority and
+  no trade mutation.** Reuses the D493 close-sweep pattern on a dedicated
+  operation rather than `lifecycle_action_v1`, requiring strictly
+  `RunJobs`, `ReadMarketData`, `ReadTrades` and `PublishMarketData` on both the
+  enrolling/owning human principal and the executing scoped service principal
+  (never `AmendTrade`, `BookTrade` or gas holdings permissions). Both
+  `kind = 'agent'` and `delegation_id IS NOT NULL` are refused at choices,
+  enrollment, scheduling, context issuance, report reads and commit triggers.
+  `security.has_permission` and `security.authority_until` are wrapped (guarded
+  by exact SHA-256 upgrade checks alongside `automation.*` and
+  `risk.authorized(risk.jobs)`) so a sweep run context exposes only those four
+  permissions even if the service principal holds wider grants.
+- **Strict write-scope and deferred-seal boundaries.** Inside a sweep run
+  context, statement-level `BEFORE INSERT` triggers block non-fit
+  `PublishMarketData` writes (`market_data.market_closes`,
+  `market_data.observations`, `trading.vol_surface_revisions`),
+  `save_vol_surface_sweep_enrollment` refuses self-enrollment
+  (`vol_surface_sweep_enrollment_scope`), `vol_surface_sweep_fit_guard`
+  (`BEFORE INSERT ON risk.jobs`) enforces that any submitted job is
+  `vol_surface_fit_v1` for the waiting close, enrolled exact-version target and
+  exact profile sensitivity policy/bump settings, and the deferred commit
+  trigger `vol_surface_sweep_fit_sealed` requires every inserted `risk.jobs` row
+  to be paired with a sealed `vol_surface_sweep_children` +
+  `vol_surface_sweep_scan_results` receipt in the same transaction.
+  `risk.authorized(risk.jobs)` is wrapped so any queued child fit in
+  `vol_surface_sweep_children` stays bound to live human enrollment owner
+  authority and non-cancelled sweep state.
+- **Explicit exact-version enrollment and D493 close cursor.**
+  `automation.vol_surface_sweep_profiles`, `vol_surface_sweep_enrollments`,
+  `vol_surface_sweep_targets` (exact-version FK to
+  `market_data.vol_surface_definition_versions(catalog_id, definition_id, version)`),
+  `vol_surface_sweep_progress`, `vol_surface_sweep_scan_results`,
+  `vol_surface_sweep_dispatches`, `vol_surface_sweep_children`,
+  `vol_surface_sweep_admissions` and `vol_surface_sweep_commands` (all owned by
+  `openetrm_security_owner` with forced RLS and immutability triggers except
+  cursor progress) persist explicit session, `[from_day, to_day)` (`≤ 366` days),
+  targets (`1..64` published definitions), sensitivity policy
+  (`option_sensitivities_layers_v1`) and bump parameters, `page_limit` (`1..8`),
+  `dispatch_limit` (`1..page_limit`) and polling interval (`60..3600` seconds).
+  Enrollment saves are D238-idempotent with catalog-scoped payload replay and
+  `job_conflict` on changed payloads; generic `automation.update_job` is refused
+  via `edit_reason`; same-session revisions preserve `swept_order` while
+  changing sessions resets it to `0`.
+- **Unconfigured sessions fit nothing; replacement closes refit; standard
+  `risk.jobs` execution.** `automation.vol_surface_sweep_close(profile)` selects
+  current committed in-force closes for the enrolled session and window with
+  `publication_order > swept_order` (without being blinded by a single-day bound
+  `market_context_id` when chaining across business days). Unconfigured
+  sessions never match; superseding a close with a replacement close mints a
+  higher `publication_order` in force and triggers fresh `vol_surface_fit_v1`
+  dispatches into `risk.jobs`, executed by the existing `openetrm_risk_worker`.
+  Per-target savepoints record deterministic target refusals (for example
+  `vol_surface_shock_default_required`) as `refused` without blocking sibling
+  targets, while failed or cancelled child risk jobs expose
+  `priorFailedAttempts` so subsequent pages retry cleanly with a new
+  deterministic D238 request id. Mid-flight job pause raises `job_paused` and
+  preserves `state = 'paused'` on `finish_run`.
+- **API and Workbench presentation.** `GET /api/vol-surfaces/sweeps/choices`,
+  `POST /api/vol-surfaces/sweeps/enroll` (D238 `503 job_outcome_unknown` on
+  uncertain attempts) and `GET /api/jobs/vol-surface-sweeps/{id}` back
+  **Jobs → Volatility surface close sweep** (`web/src/vol-surface-sweep.ts`,
+  `web/src/vol-surface-sweep-report.ts`), with blank initial inputs (zero silent
+  defaults), explicit published definition selection, retained uncertain-request
+  reconciliation, and shared filterable tables (`regular-table.ts`) for swept
+  closes and dispatched `vol_surface_fit_v1` jobs.
+
+Rejected. Running volatility surface sweeps through `lifecycle_action_v1` (which
+couples fitting to `AmendTrade` / `BookTrade`). Allowing `kind = 'agent'` or
+delegated contexts to enroll or read surface sweeps. Fitting unconfigured
+sessions or silently selecting default sessions, surface definitions or shock
+defaults. Letting a sweep run context write arbitrary `PublishMarketData`
+observations, closes or surface revisions directly instead of submitting
+target-checked, commit-sealed `vol_surface_fit_v1` jobs into `risk.jobs`.
+Decoupling queued child `risk.jobs` from human enrollment owner revocation.
+
+## D522 — Sticky-moneyness volatility dynamics, transport wing rules, dynamics-named Greeks and P&L option volatility attribution
+
+Status: **merged on `master` via PR #466**; not yet deployed (including PR #462 /
+[D521](#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)).
+Implements Increment 3 of
+[D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
+`0473_vol_surface_sticky_moneyness.sql`.
+
+Decided and implemented:
+
+- **Explicit nullable `transport_wing_rule` on surface definitions (zero
+  backfill).** Migration `0473_vol_surface_sticky_moneyness.sql` (guarded by all
+  12 exact pre-0473 function/trigger SHA-256 digests) adds nullable
+  `transport_wing_rule text CHECK (transport_wing_rule IN ('model_continuation_v1', 'refuse'))`
+  to `market_data.vol_surface_definition_versions` without backfilling any
+  existing row. `security.save_vol_surface_definition` omits `transportWingRule`
+  from the canonical D238 command digest when omitted or null so pre-0473
+  retries remain byte-compatible. `read_vol_surface_definitions`,
+  `read_bound_vol_surface`, `read_vol_surface_fit_definition` and worker-fenced
+  `risk.read_job_vol_surfaces` echo `transportWingRule` explicitly.
+- **Smooth-model sticky-moneyness transport keeping `FuturesOptionInstrument`
+  surface-unaware.** Under `vol_surface_bound_v1`, sensitivity, joint-scenario,
+  joint-derivative and trading P&L callers may select explicit
+  `volatilityDynamics` (`sticky_strike_v1` or `sticky_moneyness_model_v1`).
+  When `sticky_moneyness_model_v1` is selected and an underlying futures price
+  moves from `F₀` to `F′` (`k = ln(K / F₀)`, `k′ = ln(K / F′)`),
+  `ConnectedScenario` / `VolSurfaceTransport` computes
+  `σ_transport = σ_base + σ̂(k′) − σ̂(k)` (and
+  `(σ_base + σ̂(k′) − σ̂(k)) · (1 + h)` when combined with parent-multiplicative
+  volatility shifts) in exact `SignedRatio`, rounding once half-even to 30
+  places at `LatticeDecimal` before passing the transported volatility through
+  `PricingInputs.Volatility`. `FuturesOptionInstrument` stays completely unaware
+  of surface construction or smile transport. At base (`F′ = F₀`), `k′ = k` so
+  base PV matches sticky strike bit-for-bit on fitted expiries. `Scenario.Id`
+  omits `volatilityDynamics` from the base SHA-256 hash when null or
+  `sticky_strike_v1` and includes it under `sticky_moneyness_model_v1`.
+- **Zero silent fallback on missing wing rules, gap expiries or wing breaches.**
+  Missing or unsupported dynamics refuse (`vol_dynamics`); supplying
+  `volatilityDynamics` outside `vol_surface_bound_v1` or on unsupported risk
+  methods (`parametric`, `historical`, `monteCarlo`, `economic`) refuses
+  (`vol_dynamics_policy`); a bound surface definition with
+  `transport_wing_rule IS NULL` refuses (`vol_dynamics_wing_rule_missing`) across
+  both interactive and queued admission/worker replay (even when held series are
+  `at_intrinsic`); any solved anchor on an unfitted/gap expiry (`status != 'fitted'`)
+  refuses (`vol_dynamics_unfitted`) even at base PV without falling back to
+  sticky strike; moving outside `[k_min, k_max]` under `wingRule = 'refuse'`
+  refuses (`vol_dynamics_wing_refused`); and non-positive continuation under
+  `model_continuation_v1` refuses (`vol_dynamics_nonpositive`).
+  `risk.retain_vol_surfaces` and `risk.read_job_vol_surfaces` validate every
+  solved `optionCalibrations` entry as an object carrying a valid pinned UUID
+  `surface.surfaceRevisionId`.
+- **Curve-stress and vol-stress `DeclaredPriceSteps` refresh and synchronous
+  stress admission.** `RiskEngine.WithLayer` re-resolves `DeclaredPriceSteps`
+  under curve stress layers when `sticky_moneyness_model_v1` is active (alongside
+  D518 volatility stress layers), and `PortfolioRiskPreview` validates curve and
+  volatility stress layers synchronously before queuing even on vol-only or
+  joint-derivative runs, applying `DeclaredPriceStep.AtPrice` once without
+  double-scaling.
+- **Dynamics-named Delta, Gamma and Cross-gamma.** Whenever options are valued
+  under `vol_surface_bound_v1`, sensitivity, joint-derivative and P&L reports
+  emit explicit `volatilityDynamics`, `deltaMeasure` (`sticky_strike_delta` |
+  `sticky_moneyness_delta`), `gammaMeasure` (`sticky_strike_gamma` |
+  `sticky_moneyness_gamma`) and `mixedGammaMeasure` (`sticky_strike_mixed_gamma`
+  | `sticky_moneyness_mixed_gamma`), refusing to merge or compare parts with
+  conflicting volatility dynamics.
+- **Explicit fixed-strike versus fixed-moneyness option volatility P&L
+  attribution.** Under `vol_surface_bound_v1` and opt-in
+  `opening_central_greeks_with_volatility_v1` (legacy `null` requests remain
+  unchanged), `TradingPnlAttribution.Explain` evaluates dynamics-qualified
+  opening price Greeks plus per-series opening vega sized by each bound surface
+  definition's active default shock (`absolute` or `relative` in exact
+  `SignedRatio`), and computes volatility moves per continuing solved option
+  series: fixed-strike `Δσ = σ_close − σ_open` under `sticky_strike_v1` versus
+  fixed-moneyness `Δσ = σ_close − (σ_open + σ̂_open(k_close) − σ̂_open(k_open))`
+  under `sticky_moneyness_model_v1` so a pure smile slide attributes ~0 to vega
+  without double-counting skew P&L. `PnlEndpointReceipt` retains bound surface
+  pins and `TradingPnlReport.Reauthorize` verifies per-definition source frames,
+  pin match, model and solver policy on saved reads while `PnlReportArtifacts.List`
+  skips visibility-refused saved reports without failing the list. Closed options
+  without closing surface bindings explicitly record
+  `closing_volatility_unavailable` (remaining in Residual).
+- **Workbench presentation.** **Surface definitions** adds an explicit
+  blank-initial **Transport wing rule** selector (`Model continuation` / `Refuse
+  outside fitted strikes`) and grid column; **Risk** adds a blank-initial
+  **Option volatility dynamics** selector shown only when `vol_surface_bound_v1`
+  is active with bound surface targets (cleared when switching back to held IV),
+  dynamics-named Delta/Gamma/Cross-gamma labels and dynamics-mismatch guards on
+  multi-part display and download; and **Trading P&L** adds explicit opt-in
+  **Option volatility attribution** consuming backend-supplied
+  `surfaceBoundPricingPolicy` / `volatilityAttribution` policies and presenting
+  the **Option volatility** table (opening/closing volatilities, smile slide,
+  effective move, opening vega and vega P&L) alongside dynamics-named bridge
+  labels.
+
+Rejected. Backfilling `transport_wing_rule` on pre-0473 surface definitions or
+silently preselecting `sticky_strike_v1` or `sticky_moneyness_model_v1` in the
+Risk UI. Falling back to sticky strike on gap expiries or missing wing rules.
+Allowing `FuturesOptionInstrument` to read fitted smiles directly instead of
+receiving transported volatility through `PricingInputs.Volatility`. Reporting
+sticky-moneyness delta/gamma under plain `delta`/`gamma` labels or attributing
+fixed-strike volatility moves on top of sticky-moneyness delta (which
+double-counts skew P&L). Constructing or mutating opaque `pricingPolicy` objects
+in TypeScript.
+
 ## D524 — Fair lifecycle dispatch and observed permission waits
 
 Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
-merge. Migration 0472 changes queue traversal; it does not activate a hosted worker.
+merge. Migration 0474 changes queue traversal; it does not activate a hosted worker.
 
 Each registered scheduler keeps its own bounded traversal observations. A task
 that its current service or owner cannot authorize advances that scheduler's
@@ -11235,7 +11478,7 @@ while holding a job lock.
 ## D525 — Operational end-of-day status with explicit enrollment scope
 
 Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
-merge. Migration 0473 and `POST /api/jobs/end-of-day` provide a current operational
+merge. Migration 0475 and `POST /api/jobs/end-of-day` provide a current operational
 read for an explicitly selected business day; they do not retain financial sign-off.
 
 The backend reports registered sessions, their published calendar/cutoff, the

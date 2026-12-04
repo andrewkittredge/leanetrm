@@ -22,6 +22,8 @@ public sealed record VolatilityInput
             surfaceId=value;
         }
     }
+    [JsonIgnore]
+    public Options.SurfaceSliceTransport? Transport{get;init;}
     public VolatilityInput(Guid id,string value,string convention)
     {
         if(id==Guid.Empty||convention!=Annualized||value is null||value.Length>60||

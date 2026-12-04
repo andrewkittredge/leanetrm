@@ -81,7 +81,7 @@ public static partial class CustomCurves
         PreviewData data,InputFrame frame,MarketSnapshot snapshot,ScheduleContext context,
         ImmutableArray<Instrument> instruments,ImmutableArray<CurveRequest> dependencies,MarketPreparation purpose,CancellationToken ct,
         ConnectedMarketEvidence? retained=null,ImmutableArray<SchedulePriceTerm>? activePrices=null,ContractObservationSamples.History? sourceHistories=null,PreparationScope? preparationScope=null,
-        SavedVersions? savedVersions=null,ResolvedCalculationContext? calculationContext=null,ImmutableArray<PreparedMarket> linkedMarkets=default)
+        SavedVersions? savedVersions=null,ResolvedCalculationContext? calculationContext=null,ImmutableArray<PreparedMarket> linkedMarkets=default,string? volatilityDynamics=null)
     {
         if(purpose is not(MarketPreparation.ValuationDependencies or MarketPreparation.ScenarioUniverse))
             throw Invalid("Select the connected preparation purpose explicitly.");
@@ -105,7 +105,7 @@ public static partial class CustomCurves
             linked.Any(m=>m.Valuation.Snapshot.Definitions==snapshot.Definitions))
             throw Invalid("Each explicitly linked market requires one distinct original native source.");
         var ordinary=calculationContext is null&&linked.IsEmpty&&purpose==MarketPreparation.ValuationDependencies&&retained is null&&custom.Length==0&&
-            prices.All(price=>price.ContractObservation is null&&price.Assessment is null);
+            volatilityDynamics is null&&prices.All(price=>price.ContractObservation is null&&price.Assessment is null);
         ct.ThrowIfCancellationRequested();
         if(ordinary&&preparationScope?.Find(connection,database,data,snapshot,exact,dependencies) is {} reused)
         {
@@ -258,7 +258,7 @@ public static partial class CustomCurves
                 .ThenBy(sample=>sample.At).ThenBy(sample=>sample.ContractId).ThenBy(sample=>sample.FreezeObservation).ThenBy(sample=>sample.SnapshotId).ToImmutableArray());
         if(retained is not null&&JsonSerializer.Serialize(evidence,RiskJobs.Json)!=JsonSerializer.Serialize(retained,RiskJobs.Json))
             throw new MarketDataException("risk_graph_manifest","The rebuilt graph differs from its admitted recipe, sample or topology manifest.");
-        var valuation=ConnectedValuation.Prepare(ConnectedScenario.Base(plan,database.Calculations,ct),snapshot,
+        var valuation=ConnectedValuation.Prepare(ConnectedScenario.Base(plan,database.Calculations,ct,volatilityDynamics),snapshot,
             samples.Select(s=>snapshot.Knowledge is null?s.Snapshot:
                 MarketSnapshotBinding.Bind(s.Snapshot,exact.ContextId!.Value,SchedulePreview.ParseAt(exact.KnownAt))).Concat(observationSamples.Select(sample=>sample.Snapshot))
                 .Concat(linked.SelectMany(m=>m.Valuation.SourceSnapshots.Prepend(m.Valuation.Snapshot))).Distinct().ToImmutableArray(),ct);

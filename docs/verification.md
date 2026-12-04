@@ -1,5 +1,128 @@
 # Local verification and continuous integration
 
+## Sticky-moneyness volatility dynamics and P&L option volatility attribution (D522, local)
+
+Verified on 3 December 2026 on local branch `vol-surface-sticky-moneyness`
+(stacked on pending PR #462 `vol-surface-close-sweep` / `origin/master`
+`993b968`, migration `0473_vol_surface_sticky_moneyness.sql`, decision
+[D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Playwright Chromium. All database, API,
+worker and browser checks ran against isolated disposable PostgreSQL clusters
+and synthetic examples after all 11 adversarial-review fixes were applied.
+
+| Check | Result |
+| --- | --- |
+| Debug & Release builds (`dotnet build src/OpenEtrm.Api`, `src/OpenEtrm.Worker`, `OpenEtrm.MarketData.Checks`, `OpenEtrm.Api.Checks`) | Passed, 0 warnings, 0 errors (re-verified on the renumbered `0473` tree) |
+| Managed market-data checks (`OpenEtrm.MarketData.Checks --vol-surface-sticky-moneyness`, `--vol-surface-shocks`, `--vol-surface-valuation`, `--pnl-attribution`) | All suites passed (8/8 sticky-moneyness, 8/8 shocks, 7/7 valuation, 2/2 P&L attribution: `Scenario.Id` continuity, `[JsonIgnore]` `UnitPricingContract` purity, bit-for-bit base PV parity, finite-difference Delta/Gamma shifts, exact `SignedRatio` combined smile-slide + parent-multiplicative volatility folding, `vol_dynamics_wing_rule_missing` / `vol_dynamics_unfitted` / `vol_dynamics_wing_refused` / `vol_dynamics_nonpositive` refusals, `RiskEngine.WithLayer` curve-stress `DeclaredPriceSteps` refresh, dynamics-named Greeks, and pure smile-slide ~0 fixed-moneyness vega P&L) |
+| Managed API checks (`OpenEtrm.Api.Checks --vol-surface-sticky-moneyness`) | 6/6 passed (`transportWingRule` normalization & D238 null-omission compatibility, `VolSurfaceStore.Encode`/`DecodeContent` `SurfaceDefinitionRef.TransportWingRule` parity & pre-0473 omission decode compatibility, all `vol_dynamics_*` refusal mappings, `PortfolioRiskRequest` wire round-trip, `PortfolioJointRisk.Resolve` curve-only/stressed-parent/multi-partition sticky-moneyness queue admission, `TradingPnlReport.Admit` pairing & `PnlEndpointReceipt` bound-surface retention) |
+| Native PostgreSQL 19 migration & SQL suite (`python3 tools/check_vol_surface_sticky_moneyness.py --pg-bin /usr/lib/postgresql/19/bin`) | **19/19 passed (exit 0)** on the renumbered `0473_vol_surface_sticky_moneyness.sql` tree stacked on `0471` + `0472`: clean apply over pre-0473 definitions with zero synthetic backfill, D238 exact replay/conflict, CHECK constraint refusal, branched v2 wing rule, `transportWingRule` echo on definition/fit/bound/worker-fenced reads, queued admission validation (`vol_dynamics`, `vol_dynamics_policy`, `vol_dynamics_wing_rule_missing` even for `at_intrinsic`, `vol_dynamics_unfitted` on gap expiries), F2 malformed/unpinned `optionCalibrations` `surfaceRevisionId` refusals, and summary echo |
+| Native PostgreSQL 19 regressions (`check_vol_surface_bindings.py`, `check_vol_surface_shocks.py`, `check_reference_schema.py --market --security`) | 33/33 bindings passed; 17/17 shocks passed; 173/173 combined-schema checks passed |
+| Repository Python unit tests & standalone boundary (`python3 -m unittest discover -s tests -p 'test_*.py'`, `python3 tools/check_standalone.py`) | 247/247 unit tests passed (including `test_migration_identity.py` with `0473_vol_surface_sticky_moneyness.sql` and `test_check_all.py`); standalone boundary passed |
+| Live Release HTTP API + `--risk-worker once` end-to-end suite (`tools/check_vol_surface_valuation_api.py` + `tools/check_vol_surface_sticky_moneyness_api.py`, executed across Phases 1 and 2a–2d on disposable PG19) | **All checks passed**: 21/21 Increment 2 + Increment 4 valuation/shock checks (including `CalibrationTreePrices == 0`, pinned worker replay, vol-only/mixed shocks, joint validation, options positions/strategies) plus all Increment 3 steps: `transportWingRule` 422 refusal & echo, catalog `volatilityDynamicsChoices` gating under `vol_surface_bound_v1`, `vol_dynamics` / `vol_dynamics_policy` refusals, `sticky_moneyness_model_v1` vs `sticky_strike_v1` bit-for-bit base PV + shifted Delta/Gamma + dynamics-named measures + 0 calibration solves, combined curve+vol stress/bumps, joint derivatives & named scenarios, queued worker replay bit-for-bit, NULL-wing `vol_dynamics_wing_rule_missing`, `refuse`-wing small move success vs out-of-range curve move & synchronous vol-only stressed admission refusal (`vol_dynamics_wing_refused`), 2-close Trading P&L Explain legacy vs fixed-strike vs fixed-moneyness option volatility attribution with exact smile-slide decomposition (`opening + smileSlide + change == closing`), save/list/reload bound-surface reauthorization, observation-revision `vol_surface_stale`, and D375 historical readability |
+| Frontend build, Node unit tests & Playwright Chromium browser checks (`npm run build --prefix web`, `npm test --prefix web`, `vol-surface-definitions.test.mjs`, `risk-results-view-browser.test.mjs`, `pnl-view-browser.test.mjs`) | Build passed; 1,893/1,893 Node unit tests passed, 0 failed; all 5 `vol-surface-definitions`, all 6 `risk-results-view-browser`, and the new Increment 3 `pnl-view-browser` checks passed (zero silent defaults on Transport wing rule & Option volatility dynamics, dynamics-named Delta/Gamma/Cross-gamma labels, dynamics-mismatch guards, opt-in P&L Option volatility attribution table) |
+
+Independent adversarial review inspected the migration, SQL admission/pinning
+guards, `VolSurfaceTransport`, `ConnectedScenario`/`ConnectedPortfolioRisk`,
+`TradingPnlAttribution`, API/worker wiring, and Workbench UI, surfacing 11
+findings across SQL, domain pricing, API and frontend. Every finding was
+resolved and regression-tested above:
+
+- **SQL pinning & null-wing admission hardening (F1, F2):** Enforced
+  `vol_dynamics_wing_rule_missing` at admission even when held series are
+  `at_intrinsic`, and hardened `risk.retain_vol_surfaces` and
+  `risk.read_job_vol_surfaces` to verify every solved `optionCalibrations` entry
+  is an object carrying a valid pinned UUID `surface.surfaceRevisionId`.
+- **Single-scale curve-stress `PriceSteps`, synchronous stress admission & wing
+  safety (F3, F4, F5, F6, F7):** Verified fitted strike bounds strictly from
+  `FitPoint` series alongside `Grid` consistency; enforced `DeclaredPriceStep.AtPrice`
+  once without double-scaling when curve `stress` layers are active; validated
+  curve and volatility stress layers synchronously before queuing vol-only and
+  joint-derivative jobs; rejected `sticky_moneyness_model_v1` on non-surface
+  volatility inputs; and guarded `PnlReportArtifacts.List` against visibility
+  refusals on saved reports.
+- **UI & P&L presentation hardening (F8–F11):** Kept `transportWingRule` and
+  `volatilityDynamics` strictly blank-initial without silent defaults; gated
+  saved/interactive P&L option volatility attribution on explicit backend policy
+  tokens; added dynamics-mismatch guards when combining or downloading multi-part
+  risk results; and explicitly documented/surfaced `closing_volatility_unavailable`
+  for closed options lacking closing surface bindings (left in Residual).
+
+Remaining limits noted explicitly: live HTTP end-to-end runs executed across
+five sequential phases against the Release API on this 2-vCPU VM (each full
+131-series American CRR `vol_surface_fit_v1` takes ~280 s in Release); closed
+options without closing surface bindings report `closing_volatility_unavailable`
+and stay in Residual; default booked-option valuation remains
+`option_implied_volatility_held_v1`; and Increments 5–8 remain planned work.
+
+## Scheduled close-triggered volatility surface sweeps (D521, local)
+
+Verified on 3 December 2026 on local branch `vol-surface-close-sweep`
+(merged with `origin/master` `993b968`, migration
+`0472_vol_surface_close_sweeps.sql`, decision
+[D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Google Chrome. All database, worker and
+browser checks ran against isolated disposable PostgreSQL clusters and synthetic
+examples after all 16 adversarial-review fixes were applied.
+
+| Check | Result |
+| --- | --- |
+| Debug & Release builds (`dotnet build src/OpenEtrm.Worker`, `dotnet build -c Release src/OpenEtrm.Worker`, `dotnet build -c Release src/OpenEtrm.Api`) | Passed, 0 warnings, 0 errors |
+| Managed API checks (`OpenEtrm.Api.Checks -c Release --vol-surface-close-sweeps`) | Passed (canonical enrollment target sorting & tolerance normalization, deterministic D238 request id with `priorFailedAttempts`, sensitivity/window/limit validation, `occurrence_` failure code classification) |
+| Native PostgreSQL 19 + live managed worker & risk-worker suite (`python3 tools/check_vol_surface_close_sweeps.py --pg-bin /usr/lib/postgresql/19/bin`) | **55 passed (exit 0)**: all 9 wrapped helper SHA-256 upgrade guards (including `risk.authorized(risk.jobs)`) and both `automation.jobs` CHECK guards; minimal authority (`RunJobs`, `ReadMarketData`, `ReadTrades`, `PublishMarketData` without `AmendTrade`/`BookTrade`; sweep run context denies `AmendTrade` even when service principal holds it); agent/delegation refusal on choices, enroll and job result; enrollment input/window/target/sensitivity/interval rejections; D238 exact replay, catalog-scoped alias replay, `job_conflict`, `edit_reason` update refusal and deferred commit trigger expiry refusal; unconfigured session fits nothing; backpressure paging (`dispatchLimit=1`) & `existing_job` reuse; same-session revision preserving `swept_order` vs session change resetting to `0`; replacement close triggering fresh refit; adversarial hardening regressions (human owner revocation & sweep cancellation denying `risk.authorized` on queued child fit, non-fit write triggers, `vol_surface_sweep_fit_guard` rejecting mismatched sensitivity ticks, deferred `vol_surface_sweep_fit_sealed` rejecting unsealed `risk.jobs` commit, self-enrollment refusal inside sweep context, mid-flight pause preserving `paused`, failed child retry exposing `priorFailedAttempts=1` without `23505`, Day 1 bound market context detecting waiting Day 2 close with `more=true`); and live end-to-end `OpenEtrm.Worker --once` + `OpenEtrm.Api --risk-worker once` calibrating and publishing a real fitted surface for close C3, ignoring an unconfigured session close, and refitting replacement close C4 |
+| D493 close-sweep regression (`DOTNET=$HOME/.dotnet/dotnet python3 tools/check_close_sweeps.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed all 4 full PG19 + real worker passes (exit 0) with `0472_vol_surface_close_sweeps.sql` applied |
+| Stock database schema & `0470` shocks regressions (`check_reference_schema.py --market --security`, `check_vol_surface_shocks.py` on PG19) | 173 combined-schema checks passed after merge with `0471_blotter_retained_program_batches.sql` and renumbering to `0472_vol_surface_close_sweeps.sql`; 17 volatility surface shock checks passed |
+| Repository Python unit tests & standalone boundary (`python3 -m unittest discover -s tests -p 'test_*.py'`, `python3 tools/check_standalone.py`) | Passed (`test_migration_identity.py` with `0472_vol_surface_close_sweeps.sql` and `test_check_all.py` with `test_vol_surface_close_sweep_checks_run_in_gate`) |
+| Frontend build, Node tests & headless Chrome browser checks (`npm run build --prefix web`, `npm test --prefix web`, `CHROME_BIN=/usr/bin/google-chrome node --test --test-concurrency=1 web/tests/vol-surface-sweep-browser.test.mjs web/tests/close-sweep-browser.test.mjs`) | Build passed; 1,892 Node unit tests passed, 0 failed; 5/5 headless Chrome checks passed (zero silent defaults, enrollment save/revise & D238 retry/discard, post-mutate actor-switch stale guard, retry-scheduled empty scan label, D493 close-sweep regression) |
+
+Independent adversarial review inspected the migration, SQL authority/scope
+triggers, scheduler/worker processor, HTTP routes and TypeScript workbench,
+surfacing 16 findings (2 Critical, 6 High, 5 Medium, 3 Low). Every finding was
+resolved and regression-tested above:
+
+- **Retry-safe child tracking & multi-enrollment deduplication (F1):** Keyed
+  `automation.vol_surface_sweep_children` by `(run_id, definition_id, definition_version)`
+  with `UNIQUE(profile_id, risk_job_id)` and `priorFailedAttempts` in
+  `capture_vol_surface_sweep_source()` / `DeterministicRequestId` so failed or
+  cancelled child fits retry without `23505` collisions and concurrent
+  enrollments never collide on deduplicated `risk.jobs` rows.
+- **Write-scope triggers, deferred fit sealing & full dispatch verification (F2):**
+  Added `automation.vol_surface_sweep_context()`, statement-level `BEFORE INSERT`
+  guards blocking non-fit `PublishMarketData` writes (`market_closes`,
+  `observations`, `vol_surface_revisions`), `vol_surface_sweep_fit_guard`
+  (`BEFORE INSERT ON risk.jobs`), deferred `vol_surface_sweep_fit_sealed`
+  commit trigger on `risk.jobs`, and tightened `publish_vol_surface_sweep_result`
+  checks (`actor_id`, `delegation_id IS NULL`, `valuation_at`, `revision_id`,
+  `businessDate`, exact profile sensitivities, monotonic `deferred` with
+  `dispatch_limit`, refusal allowlist, `requested_more = has_more_targets`).
+- **Multi-day close chaining, owner revocation & finish-run locking (F3, F6, F7, F14):**
+  Queried current committed in-force closes directly in `vol_surface_sweep_close`
+  so Day 1's bound `market_context_id` never blinds Day 2 close discovery;
+  wrapped `risk.authorized(risk.jobs)` (guarded by exact SHA-256) so queued
+  child fits stay bound to live human owner authority and non-cancelled sweep
+  state; re-checked service authority after `finish_run` row locks; and
+  preserved `state = 'paused'` on mid-flight `job_paused`.
+- **Scope/oracle hardening, D238 canonicalization & UI/API polish (F4, F5, F8–F13, F15–F16):**
+  Restricted `42501` target refusal capture strictly to
+  `vol_surface_shock_default_source`; tightened `(tenant_id, workspace_id, owner_id)`
+  enrollment scoping, `jsonb_typeof` guards and catalog-scoped D238 payload
+  replay with canonical target sorting and decimal tolerance normalization;
+  refused agent/delegated reads in `require_vol_surface_sweep_result`, filtered
+  historical dispatches by `vol_surface_definition_visible` and bounded
+  `authorityUntil`; relaxed `admit_occurrence_inputs` retry check for shifted
+  business days; wired `automation_attempted` (`503 job_outcome_unknown`) and
+  `42501` mappings in `Program.cs`; removed unused `closeDatabase`; added
+  post-mutate stale-async guards, all missing target refusal labels, retry
+  status differentiation and the readable `Volatility surface close sweep` label
+  in `jobs-view.ts`.
+
+Not run locally on this 2-vCPU VM: full live preview HTTP browser run of the
+new sweep panel through `tools/run_preview.py` (component and live worker
+coverage ran via `vol-surface-sweep-browser.test.mjs` and
+`check_vol_surface_close_sweeps.py`), and hosted Compose/Swarm scheduler
+installation (remains separate from this branch).
+
 ## Exchange connectors, margin methodology adapters and synthetic proxies (D519, local)
 
 Verified on 3 December 2026 on branch `exchange-connectors-margin-adapters` over master `9d7eb3c`.
@@ -10771,3 +10894,25 @@ two-market scheduler qualification passed; owned-resource cleanup completed.
 
 Integration of PR #472's D520 public-routing decision subsequently moves these
 three decisions to D524–D526, preserving both contracts and their references.
+
+### Integration with public routing and volatility sweeps (4 December 2026)
+
+Integrated master `f0873696`, preserving D520–D522 and moving the lifecycle
+dispatch/EOD migrations to 0474/0475. These numbers follow current master;
+pending PR #463 also uses 0474 and must be reconciled when either PR merges.
+Worker/API check builds, all 286 repository Python tests, five focused EOD/Jobs/
+surface-sweep web tests, native PostgreSQL 19 dispatch and EOD checks (including
+the renumbered upgrade guard), and managed hosted-configuration checks passed.
+
+Independent integration review found the hosted gateway blocked the new EOD
+stylesheet. An owned-nginx regression reproduced its 404 before the correction;
+the corrected allowlist passes both signed-out redirect and signed-in upstream
+checks, retaining `noindex`. The complete local routing run then stops at the
+existing `/Upper` subpage case check (expected 404, observed 200), also observed
+before this correction. No complete local routing pass is claimed.
+
+The complete two-market PostgreSQL 19 scheduler qualification also passed on
+this merged tree: both markets completed their enrolled EOD work, option
+exercise and the later successor-future margin review matched the selected
+policies, seed replay was idempotent, and both readiness jobs and activation
+ordering passed. Cleanup removed the owned disposable database.

@@ -175,26 +175,39 @@ install it and reload nginx. The previous rendered file is the rollback.
 The image updater does not install gateway configuration; an image-only or
 browser-only maintenance update cannot qualify this longer first-load path.
 
-Only `/`, `/_landing/site.css`, `/_landing/favicon.svg` and the bounded images
-folder `/_landing/images/` serve public files, with GET/HEAD, restrictive
-public-content headers and no JavaScript (D382, D388). An image name is one
-lowercase segment with a listed extension, and only a regular file is served:
-folders answer 404 and symbolic links inside the folder 403. Other methods are
-refused with 403 whatever the name. Images are operator content installed under
-`LANDING_ROOT`; they are not in the repository. A request for an absent image
-writes nothing to the gateway's log, and error answers carry the same
-five-minute public cache period as successful ones, so install an image before
-the page names it. Unknown paths under `/_landing/` return 404.
+Only `/`, `/robots.txt`, optional `/sitemap.xml`, optional single-slug subpages
+under `pages/<slug>.html`, `/_landing/site.css`, `/_landing/favicon.svg` and the
+bounded images folder `/_landing/images/` serve public files, with GET/HEAD,
+restrictive public-content headers and no JavaScript (D382, D388, D520).
+`/robots.txt` (`text/plain`) and `/sitemap.xml` (`application/xml`) are served
+as regular files from `LANDING_ROOT` with five-minute public caching and answer
+404 when absent. Optional public subpages under `pages/<slug>.html` use one
+lowercase segment (`[a-z0-9][a-z0-9-]*`), answer `text/html; charset=utf-8` with
+`Cache-Control: no-store`, refuse symlinks and answer 404 silently when absent.
+An image name is one lowercase segment with a listed extension, and only a
+regular file is served: folders answer 404 and symbolic links inside the folder
+403. Other methods are refused with 403 whatever the name. Images, subpages and
+sitemaps are operator content installed under `LANDING_ROOT`; they are not in
+the repository. A request for an absent image or subpage writes nothing to the
+gateway's log, and image error answers carry the same five-minute public cache
+period as successful ones, so install an image before the page names it. Unknown
+paths under `/_landing/` and unknown top-level paths return 404 without reaching
+the application.
 
 The gateway serves no films. A page shows a film as a poster image from the
 images folder that links to the film on an outside video host; the page plays
-nothing itself (D388). `/app` proxies to the application's existing
-root, preserving the raw query; `/app/` redirects to `/app`. Successful login's
+nothing itself (D388). `/app` proxies to the application's existing root,
+preserving the raw query; `/app/` redirects to `/app`. Successful login's
 upstream `Location: /` becomes `/app` only on the exact `/auth/login` endpoint.
 Failed login and other upstream redirects retain their original destinations.
-All remaining application assets, authentication and API routes use the existing
-upstream, including its account checks and overwritten trusted forwarding headers.
-No application authentication or business operation moves into the public page.
+Only the explicit workspace assets (`web/build.mjs` outputs and `/vendor/`),
+authentication endpoints (`/auth`, `/auth/`) and API routes (`/api`, `/api/`,
+`/examples/`) proxy to the upstream, with account checks, overwritten trusted
+forwarding headers and `X-Robots-Tag: noindex, nofollow`. The hosted sign-in
+HTML also includes `<meta name="robots" content="noindex, nofollow">`, and the
+API returns 404 for unknown unauthenticated paths rather than redirecting them
+to `/auth`. No application authentication or business operation moves into the
+public page.
 API routes keep the API's request body limits, 8 MiB for `/api/interval-series/revise`
 and 32 KiB otherwise, and the gateway answers a larger API body with 413 and the API's
 `request_too_large` code and message, so a page can tell that nothing was written.

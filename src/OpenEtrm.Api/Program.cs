@@ -361,6 +361,12 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="risk_job_conflict" => (409,p.MessageText,"This request identity already belongs to different risk inputs."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "vol_surface_product" or "vol_surface_context" or "vol_surface_input" or "vol_model_unknown"
         => (422,p.MessageText,"Name an option product of this market, the context's business date and a supported vol model."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "vol_surface_sweep_enrollment_changed" or "vol_surface_sweep_running"
+        => (409,p.MessageText,"This volatility surface close sweep changed or has a run in progress. Refresh Jobs before saving."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText=="vol_surface_sweep_target"
+        => (422,p.MessageText,"Each selected volatility surface definition must be published and visible in this market."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "vol_surface_sweep_enrollment" or "vol_surface_sweep_result"
+        => (422,p.MessageText,"Choose one close session, a bounded business-day window, explicit published surface definitions, option sensitivity bump settings, and polling limits."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("risk_",StringComparison.Ordinal) => (422,p.MessageText,"The risk job does not meet its retained context, input or execution contract."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="swap_amendment_locked" => (422,p.MessageText,"A month of this swap that has started would change. An amendment changes only months that start after its effective date."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="swap_amendment_backdated" => (422,p.MessageText,"This swap has settlement activity after the working As of. Amend it at an As of at or after that activity; an earlier one needs the Amend behind settlement permission."),
@@ -438,6 +444,10 @@ const string malformed="The request is incomplete or malformed.";
         => (422,p.MessageText,"The job occurrence requires its admitted inputs before it can execute."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="read_source_limit"
         => (422,p.MessageText,"This operation requests too many distinct input selections. Reduce its scope."),
+    PostgresException p when p.SqlState=="42501" && p.MessageText=="vol_surface_sweep_authority"
+        => (403,p.MessageText,"Current authority does not permit enrolling this volatility surface close sweep, or changed before commit. Reload and try again."),
+    PostgresException p when p.SqlState=="42501" && p.MessageText=="vol_surface_sweep_enrollment_scope"
+        => (403,p.MessageText,"Volatility surface close sweeps cannot be enrolled from inside an automated run context."),
     PostgresException p when p.SqlState=="42501" => (403,"access_denied","Database permissions rejected this operation."),
     PostgresException p when p.SqlState is "23514" or "55000" => (422,"definition_rejected","The value or operation violates an explicit database specification."),
     Exception when context.Items.ContainsKey("rec_inventory_attempted") && e is NpgsqlException or OperationCanceledException
@@ -489,7 +499,7 @@ app.Use(async (context,next)=>
     { context.Response.StatusCode=403; return; }
     context.Response.Headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
     context.Response.Headers["X-Content-Type-Options"]="nosniff"; context.Response.Headers["Referrer-Policy"]=hosted is null?"no-referrer":"same-origin";
-    if(hosted is not null){context.Response.Headers.CacheControl="no-store";context.Response.Headers["Strict-Transport-Security"]="max-age=31536000";}
+    if(hosted is not null){context.Response.Headers.CacheControl="no-store";context.Response.Headers["Strict-Transport-Security"]="max-age=31536000";context.Response.Headers["X-Robots-Tag"]="noindex, nofollow";}
     if (apiPath.StartsWithSegments("/api")) context.Response.Headers.CacheControl="no-store";
     // A route that must tell the client leaving apart from the request deadline reads the client's own token here.
     context.Items["client_aborted"]=context.RequestAborted;
@@ -571,6 +581,7 @@ app.Use((context,next)=>
     return next(context);
 });
 
+using var files=new PhysicalFileProvider(webRoot);
 if(hostedAuthentication is not null){app.UseAuthentication();app.UseRateLimiter();}
 if(hostedAuthentication is not null)
 {
@@ -580,7 +591,8 @@ if(hostedAuthentication is not null)
         if(c.User.Identity?.IsAuthenticated!=true)
         {
             if(c.Request.Path.StartsWithSegments("/api")||c.Request.Path.StartsWithSegments("/examples")){c.Response.StatusCode=401;await c.Response.WriteAsJsonAsync(new{code="sign_in_required",message="Sign in to this private workspace."});}
-            else c.Response.Redirect("/auth");
+            else if(HostedAuthentication.IsWorkspacePath(c.Request.Path,files))c.Response.Redirect("/auth");
+            else c.Response.StatusCode=404;
             return;
         }
         await next(c);
@@ -2488,6 +2500,16 @@ api.MapPost("/lifecycle/sweeps/enroll",(HttpContext c,CloseSweepEnrollmentReques
  if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Enroll a close sweep in the current workspace.");
  return database.WithIdentity(Profile(session),"RunJobs",async(connection,ct)=>Results.Ok((await CloseSweepJobs.Save(connection,database,body,ct)).Outcome),c.RequestAborted);
 }));
+api.MapGet("/vol-surfaces/sweeps/choices",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>
+ database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>Results.Ok(await VolSurfaceCloseSweepJobs.Choices(connection,database,ct)),c.RequestAborted))));
+api.MapPost("/vol-surfaces/sweeps/enroll",(HttpContext c,VolSurfaceSweepEnrollmentRequest body)=>Locked(c,session=>
+{
+ if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Enroll a volatility surface close sweep in the current workspace.");
+ c.Items["automation_attempted"]=true;
+ return database.WithIdentity(Profile(session),"RunJobs",async(connection,ct)=>Results.Ok((await VolSurfaceCloseSweepJobs.Save(connection,database,body,ct)).Outcome),c.RequestAborted);
+}));
+api.MapGet("/jobs/vol-surface-sweeps/{id:guid}",(HttpContext c,Guid id)=>Locked(c,session=>
+ database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>Results.Ok((await VolSurfaceCloseSweepJobs.Read(connection,database,id,ct)).Outcome),c.RequestAborted)));
 api.MapPost("/gas/billing/read",(HttpContext c,GasBillingReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_billing_context","Supply the selected billing context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasBilling.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
 api.MapPost("/gas/billing/preview",(HttpContext c,GasBillingPreviewRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_billing_context","Supply the selected billing context."),
@@ -3767,7 +3789,6 @@ api.MapGet("/portfolio/risk/statistical/archive",(Func<HttpContext,Task<IResult>
 var asyncReads=new AsyncReads(database,app.Lifetime.ApplicationStopping,hosted is not null,app.Logger,TimeSpan.FromSeconds(processLimits.RequestSeconds));
 asyncReadServices.Add(asyncReads);asyncReads.Map(api,Session,PrepareRead);
 }
-var files=new PhysicalFileProvider(webRoot);
 app.UseDefaultFiles(new DefaultFilesOptions {FileProvider=files});
 app.UseStaticFiles(new StaticFileOptions {FileProvider=files});
 app.Lifetime.ApplicationStarted.Register(()=>Console.WriteLine($"PREVIEW_READY http://127.0.0.1:{port}"));

@@ -8,8 +8,14 @@ real lifecycle scheduler to interactive previews and explicit close-sweep
 enrollments for futures margin, option expiry and swap determination. Enrollments
 select books, close session, day window, action policies and physical-delivery
 participation. Jobs displays assessed occurrence outcomes; replaced closes and
-pending/retried children retain their explicit rules. Hosted Compose/Swarm
-scheduler installation remains separate from these merged preview capabilities.
+pending/retried children retain their explicit rules. On `master` (PR #466) ([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+not yet deployed),
+**Jobs → Volatility surface close sweep** adds dedicated close-triggered
+volatility surface fitting enrollments (`vol_surface_close_sweep_v1`) that
+dispatch standard `vol_surface_fit_v1` jobs into `risk.jobs` under minimal
+surface-fitting authority (`RunJobs`, `ReadMarketData`, `ReadTrades`,
+`PublishMarketData`; no `AmendTrade`/`BookTrade`; no agents). Hosted
+Compose/Swarm scheduler installation remains separate from these capabilities.
 
 Jobs & Infrastructure manages scheduled jobs and, when registered, a risk
 worker pool. The pool has been exercised on a disposable three-VM Swarm,
@@ -35,6 +41,9 @@ The managed API exposes:
 | `POST /api/jobs/update` | Amend an idle active/paused job's name, next due time, expiry, interval and run limits, with its expected version |
 | `POST /api/jobs/lifecycle/create` | One exact source-derived lifecycle occurrence, saved product and action-policy versions, and explicit one-off execution terms |
 | `GET /api/jobs/lifecycle/{id}` | Current authorized read of the task’s retained source, mode, proposal or actual outcome |
+| `GET /api/vol-surfaces/sweeps/choices` | Visible close sessions, published exact-version surface definitions and caller enrollment eligibility (D521, local branch) |
+| `POST /api/vol-surfaces/sweeps/enroll` | Create or revise a D238-idempotent `vol_surface_close_sweep_v1` enrollment with explicit session, window, published definitions, sensitivity settings and schedule limits (D521, local branch) |
+| `GET /api/jobs/vol-surface-sweeps/{id}` | Current authorized read of a volatility surface close sweep's enrollment, swept-through close, recent scan receipts and dispatched `vol_surface_fit_v1` risk jobs (D521, local branch) |
 | `POST /api/jobs/control` | Pause, resume, cancel or run again, with expected job version |
 | `POST /api/jobs/collection/update` | Amend an existing collection job's name, schedule switch and inclusive delivery-day offsets, with its exact generation |
 | `POST /api/infrastructure/availability` | Pause/resume scheduling or drain an idle approved worker node, with exact node version |
@@ -737,3 +746,64 @@ D525 (implemented locally, pending merge) adds a calendar-aware end-of-day
 status view with missing closes, enrollment coverage and visible processing
 exceptions. Remaining: book/desk setup coverage, broader recurring adapters,
 live worker health and retained sign-off. See [end of day](end-of-day.md).
+
+## Close-triggered volatility surface sweeps (D521)
+
+Status: **merged on `master` via PR #466** (not yet deployed; migration
+`0472_vol_surface_close_sweeps.sql`).
+
+**Jobs → Volatility surface close sweep** enrolls one close session, a
+business-day window of at most 366 days, an explicit list of 1–64 published
+exact-version volatility surface definitions
+(`market_data.vol_surface_definition_versions`), explicit D408 sensitivity
+settings (`option_sensitivities_layers_v1` plus bump ticks, price steps and
+tolerances), page and dispatch limits (`1..8`), and a polling interval of 60 to
+3,600 seconds. `GET /api/vol-surfaces/sweeps/choices` lists visible sessions,
+published definitions and enrollment eligibility;
+`POST /api/vol-surfaces/sweeps/enroll` saves through
+`automation.save_vol_surface_sweep_enrollment` (D238-idempotent with
+catalog-scoped payload replay and `503 job_outcome_unknown` on uncertain
+attempts); and `GET /api/jobs/vol-surface-sweeps/{id}` reads the swept-through
+close, recent scan receipts and dispatched `vol_surface_fit_v1` risk jobs via
+`automation.vol_surface_sweep_job_result`. Generic `automation.update_job` is
+refused via `edit_reason`; same-session revisions continue after `swept_order`
+while session changes reset the cursor to `0`.
+
+The scheduler claims due `vol_surface_close_sweep_v1` enrollments via
+`automation.claim_vol_surface_sweep_next`, admits the waiting close's business
+day (`automation.admit_occurrence_inputs`), and runs
+`VolSurfaceCloseSweepProcessor`:
+
+- **Dedicated minimal authority; no trade mutation; no agents.** Both the human
+  owner and the executing service principal require strictly `RunJobs`,
+  `ReadMarketData`, `ReadTrades` and `PublishMarketData` (never `AmendTrade`,
+  `BookTrade` or gas holdings permissions). Both `kind = 'agent'` and delegated
+  contexts are refused across choices, enrollment, scheduling, context issuance,
+  report reads and commit triggers.
+- **Unconfigured sessions fit nothing; replacement closes refit.**
+  `automation.vol_surface_sweep_close(profile)` selects the in-progress close
+  while still in force, else the oldest current committed in-force close for the
+  enrolled session and window with `publication_order > swept_order` (unaffected
+  by a single-day bound `market_context_id` when chaining across days).
+  Unconfigured sessions never match; superseding a close mints a higher
+  `publication_order` in force and dispatches fresh `vol_surface_fit_v1` jobs.
+- **Standard `risk.jobs` dispatch with strict write-scope and deferred sealing.**
+  Each target executes inside a `SAVEPOINT`: active prior jobs record
+  `existing_job`; failed/cancelled prior jobs increment `priorFailedAttempts` so
+  retries generate a fresh deterministic D238 request id without `23505`
+  conflicts; deterministic target refusals (for example
+  `vol_surface_shock_default_required`) record `refused` without halting sibling
+  targets; `dispatchLimit` defers the rest (`60s` backpressure); and
+  `automation.publish_vol_surface_sweep_result` seals the scan and children in
+  one transaction. Statement-level `BEFORE INSERT` triggers block non-fit
+  `PublishMarketData` writes (`market_closes`, `observations`,
+  `vol_surface_revisions`) inside sweep run contexts, `vol_surface_sweep_fit_guard`
+  and deferred `vol_surface_sweep_fit_sealed` restrict `risk.jobs` inserts to
+  sealed enrolled targets, and wrapped `risk.authorized(risk.jobs)` keeps queued
+  child fits bound to live human owner authority and non-cancelled sweep state.
+  Existing `openetrm_risk_worker` calibrates and publishes the surfaces.
+
+Remaining work: hosted Compose/Swarm scheduler provisioning (shared with D492),
+preview service-role provisioning for `PublishMarketData` where operators opt
+into running surface sweeps in local previews, and unclaimed-task starvation
+shared with D492/D493.
