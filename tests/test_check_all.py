@@ -1080,6 +1080,15 @@ class CheckAllTests(unittest.TestCase):
             self.assertEqual(native, [[sys.executable, 'tools/check_vol_surface_sticky_moneyness.py', '--pg-bin', '/pg']]
                 if group in ('all', 'database') else [], group)
 
+    def test_single_pass_permission_dispatch_check_runs_in_gate(self):
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                       run=lambda command, **options: commands.append(command))
+            native = [command for command in commands if 'tools/check_permission_dispatch.py' in command]
+            self.assertEqual(native, [[sys.executable, 'tools/check_permission_dispatch.py', '--pg-bin', '/pg']]
+                if group in ('all', 'database') else [], group)
+
 
 if __name__ == '__main__':
     unittest.main()

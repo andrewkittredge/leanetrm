@@ -26,6 +26,12 @@ application. See [current implementation](../docs/implementation.md) and
 
 Recent schema groups and their contracts:
 
+- [0474](migrations/0474_single_pass_permission_dispatch.sql) consolidates the
+  stacked `0056`/`0279`/`0472` pilot/lifecycle/volatility-sweep wrappers on
+  `security.has_permission(text)` into a single `security.request_contexts`
+  lookup and dispatch pass, preserving exact semantics, owner, `SECURITY DEFINER`,
+  `VOLATILE`, `search_path=pg_catalog` and runtime ACL while eliminating three
+  repeated lookups per RLS check.
 - [0471](migrations/0471_blotter_retained_program_batches.sql) lets the Blotter
   read the retained programs and schedule content of up to 64 PPA instruments in
   one call, each through the unchanged instrument read, returning a missing or
