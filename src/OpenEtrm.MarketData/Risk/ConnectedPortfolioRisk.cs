@@ -68,6 +68,8 @@ public sealed record ConnectedScenarioReceipt(string Id,string? ParentId,int Dep
     public DateTimeOffset CalculationAt{get;init;}
     public ClockChange? Clock{get;init;}
     public ImmutableArray<VolatilityShift> Volatility{get;init;}=[];
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? VolatilityDynamics{get;init;}
 }
 public sealed record ConnectedBookRiskFactor(ConnectedRiskBump Bump,ImmutableArray<ExactRiskBookTotal> Totals,
     ConnectedScenarioReceipt UpScenario,ConnectedScenarioReceipt DownScenario,ConnectedScenarioWork UpWork,ConnectedScenarioWork DownWork)
@@ -81,6 +83,7 @@ public sealed record ConnectedBookRiskRun(Guid SnapshotId,string NumericalPolicy
     public ImmutableArray<BookValueMeasures> BaseMeasures{get;init;}=[];
     public RiskDetail Detail{get;init;}=RiskDetail.Books;
     public ImmutableArray<ExactRiskPositionValue> BasePositions{get;init;}=[];
+    public string? VolatilityDynamics=>Scenario.VolatilityDynamics;
 }
 public sealed record ConnectedGroupedRiskRun(Guid SnapshotId,ImmutableArray<ConnectedBookRiskRun> Groups,ConnectedRiskWork Work,GraphWork GraphWork);
 public sealed record ConnectedHoldingIdentity(int Group,Guid TradeId,Guid BindingId,Guid BookId,Guid ValuationId,ReferenceKey Currency)
@@ -113,6 +116,8 @@ public sealed class PreparedConnectedPortfolioRisk
     // The live price inputs each holding's unit valuation reaches through its declared dependencies. Dependencies
     // identify the repricing a factor can affect; they assign no exposure.
     public ImmutableDictionary<(AccountingOwnerKey Owner,Guid BindingId),ImmutableHashSet<InputKey>> DeclaredPriceInputs=>declaredPriceInputs.Value;
+    private readonly Lazy<ImmutableDictionary<(AccountingOwnerKey Owner,Guid BindingId),ImmutableHashSet<Guid>>> declaredVolatilityInputs;
+    public ImmutableDictionary<(AccountingOwnerKey Owner,Guid BindingId),ImmutableHashSet<Guid>> DeclaredVolatilityInputs=>declaredVolatilityInputs.Value;
     private readonly Lazy<ImmutableDictionary<InputKey,ExactDecimal>> declaredPriceSteps;
     // For each directly quoted live price input, the largest price step the held valuations declare for it. A step is a
     // model's own resolution in that price; it identifies no repricing and assigns no exposure.
@@ -136,6 +141,7 @@ public sealed class PreparedConnectedPortfolioRisk
         this.inputDependencies=parent?.inputDependencies??(inputDependencies.IsDefault?[]:inputDependencies);
         this.factors=new(parent is null?()=>baseFactors:ResolveFactors);
         declaredPriceInputs=parent?.declaredPriceInputs??new(ResolveDeclaredPriceInputs);
+        declaredVolatilityInputs=parent?.declaredVolatilityInputs??new(ResolveDeclaredVolatilityInputs);
         declaredPriceSteps=parent is null||!contracts.Equals(parent.Contracts)?new(ResolveDeclaredPriceSteps):parent.declaredPriceSteps;
     }
     private ImmutableDictionary<InputKey,ExactDecimal> ResolveDeclaredPriceSteps()
@@ -161,6 +167,17 @@ public sealed class PreparedConnectedPortfolioRisk
             var portfolio=Portfolios[group];
             var reached=Contracts[group].Select(contract=>Market.Factors(contract.Dependencies,default).Select(factor=>factor.Input).ToImmutableHashSet()).ToArray();
             foreach(var position in portfolio.Positions)holdings.Add((position.Owner,position.BindingId),reached[portfolio.ScopeIndex(position)]);
+        }
+        return holdings.ToImmutable();
+    }
+    private ImmutableDictionary<(AccountingOwnerKey,Guid),ImmutableHashSet<Guid>> ResolveDeclaredVolatilityInputs()
+    {
+        var holdings=ImmutableDictionary.CreateBuilder<(AccountingOwnerKey,Guid),ImmutableHashSet<Guid>>();
+        for(var group=0;group<Portfolios.Length;group++)
+        {
+            var portfolio=Portfolios[group];
+            var vols=Contracts[group].Select(contract=>contract.Volatility.Select(v=>v.Id).ToImmutableHashSet()).ToArray();
+            foreach(var position in portfolio.Positions)holdings.Add((position.Owner,position.BindingId),vols[portfolio.ScopeIndex(position)]);
         }
         return holdings.ToImmutable();
     }
@@ -232,7 +249,8 @@ public static partial class RiskEngine
         var valuation=prepared.Valuation.WithScenario(scenario);
         var environment=ConnectedValuation.WithScenario(prepared.Market,valuation,prepared.IntervalBasis?.BindConnected(valuation,prepared.Bindings,cancellation));
         environment.RequireInputs(prepared.Contracts.SelectMany(g=>g));
-        var contracts=environment.CalculationAt==prepared.Market.CalculationAt&&volatility.IsEmpty?prepared.Contracts:
+        var contracts=environment.CalculationAt==prepared.Market.CalculationAt&&volatility.IsEmpty
+            &&!(scenario.VolatilityDynamics==VolSurfaceDynamics.StickyMoneynessModel&&!shifts.IsEmpty)?prepared.Contracts:
             prepared.Portfolios.Select((p,n)=>p.ResolvePriceSteps(environment,prepared.Contracts[n],cancellation)).ToImmutableArray();
         return new(valuation,environment,
             prepared.Portfolios,contracts,[],prepared.Bindings,prepared,prepared.IntervalBasis);
@@ -271,6 +289,8 @@ public static partial class RiskEngine
             var downScenario=prepared.Scenario.WithShifts([shift with{Size=default(ExactDecimal)-bump.Size}],cancellation);
             var upMarket=ConnectedValuation.WithScenario(prepared.Market,prepared.Valuation.WithScenario(upScenario),prepared.IntervalBasis?.BindConnected(prepared.Valuation.WithScenario(upScenario),prepared.Bindings,cancellation));
             var downMarket=ConnectedValuation.WithScenario(prepared.Market,prepared.Valuation.WithScenario(downScenario),prepared.IntervalBasis?.BindConnected(prepared.Valuation.WithScenario(downScenario),prepared.Bindings,cancellation));
+            upMarket.RequireInputs(prepared.UnitContracts);
+            downMarket.RequireInputs(prepared.UnitContracts);
             var measurements=calculation.Measure(upMarket,downMarket,bump.Size,bump.Unit,cancellation);
             var upGraph=upScenario.Work;var downGraph=downScenario.Work;
             graph=AddGraphWork(graph,AddGraphWork(upGraph,downGraph));
@@ -337,7 +357,7 @@ public static partial class RiskEngine
         };
     }
     private static ConnectedScenarioReceipt Receipt(ConnectedScenario scenario)=>
-        new(scenario.Id,scenario.ParentId,scenario.Depth,scenario.Plan.ManifestId,scenario.Shifts){CalculationAt=scenario.CalculationAt,Clock=scenario.Clock,Volatility=scenario.VolatilityShifts};
+        new(scenario.Id,scenario.ParentId,scenario.Depth,scenario.Plan.ManifestId,scenario.Shifts){CalculationAt=scenario.CalculationAt,Clock=scenario.Clock,Volatility=scenario.VolatilityShifts,VolatilityDynamics=scenario.VolatilityDynamics};
     private static GraphWork AddGraphWork(GraphWork left,GraphWork right)=>new(left.EvaluatedNodes+right.EvaluatedNodes,left.ReusedReads+right.ReusedReads,
         checked(left.AffectedNodes+right.AffectedNodes),left.TraversedAffectedEdges+right.TraversedAffectedEdges,left.EvaluatedWork+right.EvaluatedWork);
 }

@@ -1,12 +1,19 @@
 # Exchange, market-data and clearing connectors
 
-Status: managed domain interfaces (`OpenEtrm.MarketData.Connectors`), clean-room wire
-adapters (`OpenEtrm.Api.Connectors`), explicitly synthetic loopback proxies and
-managed verification checks are **implemented locally on this branch** (D519).
-Database staging/persistence tables, automated booking/publication workers, UI
-screens, live exchange sandbox qualification and hosted deployment remain
-**planned** work; this implementation adds no schema migrations or external
-runtime dependencies.
+Status:
+- Managed domain interfaces (`OpenEtrm.MarketData.Connectors`), clean-room wire
+  adapters (`OpenEtrm.Api.Connectors`), explicitly synthetic loopback proxies
+  and managed verification checks are **merged on master in PR #468** (D519).
+- Persisted PostgreSQL staging for settlements and clearing statements
+  (`db/migrations/0478_exchange_intake.sql`), explicit contract mappings,
+  reviewed atomic promotion into native `market_data.observations` (with linked
+  `corrects_id` chains), clearing-statement reconciliation endpoints and the
+  `Markets → Exchange intake` shared-table workspace are **implemented on branch
+  `exchange-intake-workspace`** (D527, pending PR #471), verified against stock
+  PostgreSQL 19.0 and headless Chrome.
+- Persisted trade-capture STP staging and reviewed trade booking, live
+  book-position clearing reconciliation, persistent FIX sessions, live exchange
+  sandbox qualification and hosted deployment remain **planned** work.
 
 ## Licensing and clean-room boundary
 
@@ -23,13 +30,15 @@ connectivity or vendor methodology license**.
   intake) alongside wrappers over existing reference and ISO power collectors.
 - **Explicit synthetic loopback proxies:** each connector family ships with an
   in-process synthetic `HttpMessageHandler` proxy (`Synthetic*ProxyHandler`)
-  containing only neutral, explicitly synthetic future-dated examples. Synthetic
-  proxies require explicit opt-in (`AllowSyntheticLoopback: true`), restrict
-  endpoints to loopback hosts (`127.0.0.1` / `localhost`), emit
+  containing only neutral, explicitly synthetic examples. Synthetic proxies
+  require explicit opt-in (`AllowSyntheticLoopback: true`), restrict endpoints
+  to loopback hosts (`127.0.0.1` / `localhost`), emit
   `X-OpenEtrm-Synthetic-Proxy: true` and stamp
   `ConnectorProvenanceKind.SyntheticProxy`. Official-mode adapters refuse any
   response carrying `X-OpenEtrm-Synthetic-Proxy` rather than accepting a proxy
-  as an official exchange feed.
+  as an official exchange feed. In hosted mode (`hosted-pilot`), all synthetic
+  exchange intake and synthetic margin-proxy API routes are disabled
+  (`403 exchange_synthetic_forbidden`) and hidden from the UI.
 - **Non-affiliation:** references to CME, NYMEX, ICE, IFED, IFEU, CME Clearing,
   ICE Clear, PJM and ERCOT identify public markets and venues only; no
   affiliation, endorsement or certification is implied.
@@ -120,6 +129,79 @@ for both built-in adapters and future installation-owned plugins:
    than inventing zero; mismatches never silently substitute an internal estimate
    for an external statement.
 
+## Persisted exchange intake, native promotion and workspace (D527, pending PR #471)
+
+Migration [`0478_exchange_intake.sql`](../db/migrations/0478_exchange_intake.sql),
+[`ExchangeIntakeStore`](../src/OpenEtrm.Api/ExchangeIntakeStore.cs),
+[`ExchangeIntakeRoutes`](../src/OpenEtrm.Api/ExchangeIntakeRoutes.cs) and
+[`web/src/exchange-intake.ts`](../web/src/exchange-intake.ts) provide an
+end-to-end persisted settlement and clearing-statement staging workflow inside
+the `Markets → Exchange intake` workspace:
+
+- **Immutable private relational storage:** six append-only tables in
+  `market_data` (`exchange_contract_mappings`, `exchange_intake_batches`,
+  `exchange_settlement_revisions`, `exchange_settlement_promotions`,
+  `exchange_clearing_statements`, `exchange_intake_requests`) are protected by
+  `ROW LEVEL SECURITY` (`private_storage` denying direct runtime `SELECT`) and
+  immutability triggers refusing `UPDATE` and `DELETE`.
+- **Authority and temporal isolation (D375):** reads require `ReadMarketData`;
+  all writes require `ImportObservations` in an editable working context
+  (historical contexts return `422 exchange_intake_historical`). Every new row
+  allocates a `trading.publications` ordinal so historical knowledge cutoffs
+  (`security.operation_trading` + `security.operation_knowledge` +
+  `trading.knowledge_receipts`) expose only records certified at or before the
+  selected cutoff. Cross-workspace catalog isolation prevents separate
+  workspaces from seeing each other's staged intake.
+- **D238 command and natural-key idempotency:** write routes decouple retries
+  from ephemeral page snapshots (`snapshotId = null` on write pin) and return
+  `503 exchange_intake_outcome_unknown` on transport interruption or
+  cancellation. Replaying an unchanged `requestId` returns the exact first
+  outcome; conflicting payloads for the same `requestId` fail (`409
+  exchange_request_conflict`); re-importing unchanged facts under a new
+  `requestId` returns existing IDs without inserting phantom batch or
+  `trading.publications` rows; revision `N > 1` requires predecessor `N - 1`
+  (`409`).
+- **Explicit contract mappings and atomic native observation promotion:**
+  operators map an external contract key (`providerCode`, `exchangeCode`,
+  `productCode`, `contractCode`, `maturityPeriod`, `instrumentKind`, plus
+  `optionRight` and `strikePrice` for `FuturesOption`) to a sealed native
+  `(definitionRevisionId, seriesId)` and reference `sourceCode` with optimistic
+  concurrency (`expectedRevision`). Promoting a staged settlement requires an
+  explicit non-future UTC cut instant within 1 day of `businessDate` (matching
+  any provider-supplied `observedAtUtc`), verifies quote currency, quote
+  multiplier `= 1`, and quote unit compatibility (`422 exchange_promote_unit`
+  on mismatch), and writes atomically into native `market_data.observations`
+  (invoking native `guard_observation()` clearing-increment and bounds checks).
+  Promoting revision `N > 1` requires revision `N - 1` to be promoted first and
+  links `corrects_id` on the same series, source and observed UTC instant.
+- **Clearing-statement reconciliation API:**
+  `POST /api/exchange-intake/clearing-statements/reconcile` reads a single
+  visible statement (`read_exchange_clearing_statement`) and runs
+  `ClearingStatementReconciler.Reconcile` in `ExplicitInputs` mode or local-only
+  `SyntheticMarginProxy` mode (CME SPAN 2 / ICE IRM 2 synthetic proxies).
+  `SyntheticMarginProxy` requires either explicit `bookPositions` or explicit
+  `useStatementPositionsForMarginProxy: true` (surfacing
+  `positionBasis: "StatementReportedPositionsOnly"` in both API and UI),
+  enforces USD currency and bounded inputs, and binds the D375 margin cutoff to
+  `pin.Context.KnownAt` when pinned.
+- **Shared-table workspace (`Markets → Exchange intake`):** uses the shared
+  `renderDataGrid` component across four tabs (**Settlements**, **Contract
+  mappings**, **Clearing statements**, **Intake batches**), keeping revision
+  deltas (`SignedRatio` / `HalfEven18`), totals, validation and reconciliation
+  in the managed backend while passing raw numeric values alongside formatted
+  `displayRows` for clean numeric sorting and filtering.
+
+### API routes (D527)
+
+| Method & route | Required authority | Purpose |
+| --- | --- | --- |
+| `GET /api/exchange-intake?snapshotId=…` | `ReadMarketData` | Read visible summary counts, contract mappings, batches, staged settlements (with backend revision deltas and promotion receipts), clearing statements and sealed native series/source choices |
+| `POST /api/exchange-intake/mappings/save` | `ImportObservations` (working) | Save/revise an explicit exchange-contract-to-native-series mapping (`expectedRevision` optimistic concurrency) |
+| `POST /api/exchange-intake/synthetic/settlements` | `ImportObservations` (working, local preview only) | Import synthetic CME or ICE settlement batches (Rev 1 or Rev 2 correction) via the loopback proxy adapters (`403` in hosted mode) |
+| `POST /api/exchange-intake/settlements/promote` | `ImportObservations` (working) | Atomically promote a staged settlement revision into native `market_data.observations` (and linked `corrects_id` chain for Rev `N > 1`) |
+| `POST /api/exchange-intake/synthetic/clearing-statements` | `ImportObservations` (working, local preview only) | Import synthetic CME or ICE clearing statements via the loopback proxy adapters (`403` in hosted mode) |
+| `POST /api/exchange-intake/clearing-statements/reconcile` | `ReadMarketData` | Reconcile a visible clearing statement using `ExplicitInputs` or (local preview only) `SyntheticMarginProxy` |
+
 ## Integrating an additional exchange, broker or ISO
 
 - **New execution venue or FCM:** implement `IExchangeTradeCaptureConnector` (or
@@ -128,17 +210,22 @@ for both built-in adapters and future installation-owned plugins:
   and pass batches through `TradeCaptureReconciler.Classify`.
 - **New settlement feed:** implement `IMarketSettlementConnector`, map exact
   `ObservationRole` and `PublicationState`, preserve `null` for date-only feeds,
-  and keep `TradingEnabled = false` until reviewed publication.
+  and keep `TradingEnabled = false` until reviewed promotion through
+  `promote_exchange_settlement`.
 - **New ISO/RTO power market:** implement `IIntervalPriceConnector` reusing
   `PowerClock`, `PriceUnit` and complete DST-aware operating-day interval checks.
 - **New clearing house:** implement `IClearingStatementConnector` and reconcile
   explicitly with `ClearingStatementReconciler.Reconcile`.
 
-## Remaining work (not implemented by this increment)
+## Remaining work (not implemented by D519 / D527)
 
-- Persisted intake queues, reference-code-to-`ReferenceKey` mapping tables and
-  reviewed trade-booking / observation-publication workflows (requires separate
-  PostgreSQL migrations and authorization gates).
+- Persisted trade-capture STP staging tables (`IExchangeTradeCaptureConnector`),
+  external-account-to-book mapping and reviewed trade-booking workflows.
+- Live internal book-position extraction into clearing-statement reconciliation
+  (the UI explicit-input action currently self-checks the statement baseline
+  while custom book positions are accepted via API `ExplicitInputs`).
+- Persisted bilateral/cleared margin calls, collateral inventory/custody and
+  scheduled connector polling jobs.
 - Persistent FIX session management (logon/heartbeat/sequence-gap resend) for
   streaming ICE/CME sessions beyond HTTP batch/file intake.
 - Live qualification against licensed CME/ICE/FCM sandboxes with private

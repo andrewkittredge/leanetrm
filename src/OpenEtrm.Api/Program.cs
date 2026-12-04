@@ -94,8 +94,9 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.SqlState=="42501" && p.MessageText.StartsWith("commission_",StringComparison.Ordinal)=>(403,p.MessageText,"Your current authority does not allow this commission operation."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("commission_",StringComparison.Ordinal)
         =>(p.MessageText is "commission_stale" or "commission_request_conflict"?409:422,p.MessageText,CommissionSchedule.Error(p.MessageText)),
-    PostgresException p when p.SqlState=="P0001" && (p.MessageText.StartsWith("settlement_terms_",StringComparison.Ordinal) || p.MessageText is "settlement_statement_input" or "settlement_statement_limit")
-        =>(422,p.MessageText,SettlementStatementStore.Refusal(p.MessageText)),
+    PostgresException p when p.SqlState=="P0001" && SettlementStatementStore.Owns(p.MessageText)
+        =>(SettlementStatementStore.Conflict(p.MessageText)?409:422,p.MessageText,SettlementStatementStore.Refusal(p.MessageText)),
+    MarketDataException m when SettlementStatementStore.Conflict(m.Code)=>(409,m.Code,m.Message),
     PostgresException p when p.MessageText.StartsWith("desk_",StringComparison.Ordinal)
         =>(p.SqlState=="42501"?403:p.MessageText is "desk_stale" or "desk_request_conflict"?409:422,p.MessageText,BilateralDesk.Error(p.MessageText)),
     PostgresException p when apiPath.StartsWithSegments("/api/desk") && (p.SqlState.StartsWith("22",StringComparison.Ordinal)||p.SqlState.StartsWith("23",StringComparison.Ordinal))
@@ -230,6 +231,15 @@ const string malformed="The request is incomplete or malformed.";
         => (422,p.MessageText,"Check the exact publication references, covered periods and release evidence. The requested change was refused."),
     PostgresException p when apiPath.StartsWithSegments("/api/price-publications") && p.SqlState=="42501" && p.MessageText.StartsWith("publication_",StringComparison.Ordinal)
         => (403,p.MessageText,"This publication operation requires current authorization and an editable working context."),
+    Exception when context.Items.ContainsKey("exchange_intake_attempted") && e is (NpgsqlException and not PostgresException) or OperationCanceledException
+        => (503,"exchange_intake_outcome_unknown","The exchange intake operation outcome is unknown. Retry the unchanged original request ID or reload the workspace to reconcile."),
+    MarketDataException m when m.Code=="exchange_synthetic_forbidden" => (403,m.Code,m.Message),
+    PostgresException p when apiPath.StartsWithSegments("/api/exchange-intake") && p.SqlState=="42501"
+        => (403,p.MessageText.StartsWith("exchange_",StringComparison.Ordinal)?p.MessageText:"exchange_denied",ExchangeIntakeStore.Refusal("exchange_denied")),
+    PostgresException p when apiPath.StartsWithSegments("/api/exchange-intake") && p.SqlState is "40001" or "23505"
+        => (409,p.MessageText.StartsWith("exchange_",StringComparison.Ordinal)?p.MessageText:"exchange_conflict",ExchangeIntakeStore.Refusal(p.MessageText)),
+    PostgresException p when apiPath.StartsWithSegments("/api/exchange-intake") && p.SqlState is "22023" or "23514" or "23503" or "23502" or "22P02" or "22P05" or "22003" or "22007" or "22008" or "55000"
+        => (422,p.MessageText.StartsWith("exchange_",StringComparison.Ordinal)?p.MessageText:"exchange_input",ExchangeIntakeStore.Refusal(p.MessageText)),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("side_schedule_",StringComparison.Ordinal) && p.MessageText.Contains("conflict",StringComparison.Ordinal)
         => (409,p.MessageText,"The request, retained content or trade revision changed. Reconcile the original operation or reload its current revision."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("side_schedule_",StringComparison.Ordinal)
@@ -361,6 +371,12 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="risk_job_conflict" => (409,p.MessageText,"This request identity already belongs to different risk inputs."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "vol_surface_product" or "vol_surface_context" or "vol_surface_input" or "vol_model_unknown"
         => (422,p.MessageText,"Name an option product of this market, the context's business date and a supported vol model."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "vol_surface_sweep_enrollment_changed" or "vol_surface_sweep_running"
+        => (409,p.MessageText,"This volatility surface close sweep changed or has a run in progress. Refresh Jobs before saving."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText=="vol_surface_sweep_target"
+        => (422,p.MessageText,"Each selected volatility surface definition must be published and visible in this market."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "vol_surface_sweep_enrollment" or "vol_surface_sweep_result"
+        => (422,p.MessageText,"Choose one close session, a bounded business-day window, explicit published surface definitions, option sensitivity bump settings, and polling limits."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("risk_",StringComparison.Ordinal) => (422,p.MessageText,"The risk job does not meet its retained context, input or execution contract."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="swap_amendment_locked" => (422,p.MessageText,"A month of this swap that has started would change. An amendment changes only months that start after its effective date."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="swap_amendment_backdated" => (422,p.MessageText,"This swap has settlement activity after the working As of. Amend it at an As of at or after that activity; an earlier one needs the Amend behind settlement permission."),
@@ -438,6 +454,10 @@ const string malformed="The request is incomplete or malformed.";
         => (422,p.MessageText,"The job occurrence requires its admitted inputs before it can execute."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="read_source_limit"
         => (422,p.MessageText,"This operation requests too many distinct input selections. Reduce its scope."),
+    PostgresException p when p.SqlState=="42501" && p.MessageText=="vol_surface_sweep_authority"
+        => (403,p.MessageText,"Current authority does not permit enrolling this volatility surface close sweep, or changed before commit. Reload and try again."),
+    PostgresException p when p.SqlState=="42501" && p.MessageText=="vol_surface_sweep_enrollment_scope"
+        => (403,p.MessageText,"Volatility surface close sweeps cannot be enrolled from inside an automated run context."),
     PostgresException p when p.SqlState=="42501" => (403,"access_denied","Database permissions rejected this operation."),
     PostgresException p when p.SqlState is "23514" or "55000" => (422,"definition_rejected","The value or operation violates an explicit database specification."),
     Exception when context.Items.ContainsKey("rec_inventory_attempted") && e is NpgsqlException or OperationCanceledException
@@ -875,6 +895,7 @@ api.MapCustomCurves(database,CurrentMarketOperation("custom_curve_historical","A
 var priceAuthoringOperation=CurrentMarketOperation("price_authoring_historical","Return to working data to change pricing terms or ingest publication prices.");
 api.MapPricePublications(database,priceAuthoringOperation);
 api.MapContractPriceTerms(database,priceAuthoringOperation);
+api.MapExchangeIntake(database,CurrentMarketOperation("exchange_intake_historical","Return to working data to import exchange settlements, save mappings or promote observations."),hosted is null && database.Manifest.Mode=="local-synthetic-preview");
 api.MapPost("/profile",(HttpContext c,ProfileRequest body)=>Locked(c,async session=>
 {
     if(hosted is not null)throw new PreviewDeniedException();
@@ -1843,6 +1864,24 @@ api.MapPost("/desk/settlement-terms",(HttpContext c,DeskCommand body)=>Locked(c,
         return Results.Ok(await LifecycleNative.Read(connection,"SELECT desk.save_settlement_terms($1,$2,$3::jsonb)::text",ct,database.Manifest.CatalogId,body.OperationId,body.Record.GetRawText()));
     },c.RequestAborted);
 }));
+// Counterparty document series and billing details (D523): the settlement administrator's, on working data.
+foreach(var (path,permission,save,directory) in new[]{("document-series","ManageDocumentSeries","desk.save_document_series","desk.document_series_directory"),
+    ("billing-details","ManageBillingDetails","desk.save_billing_details","desk.billing_details_directory")})
+{
+    api.MapPost($"/desk/{path}/read",(HttpContext c,DeskReadRequest body)=>Locked(c,session=>
+        database.WithIdentity(Profile(session),"ReadTradeParties",async(connection,ct)=>{
+            await DeskAdmission.Capture(database,connection,"ReadTradeParties",ct);
+            await BindDeskRead(connection,session,body.SnapshotId,ct);
+            return Results.Ok(await LifecycleNative.Read(connection,$"SELECT {directory}($1)::text",ct,database.Manifest.CatalogId));
+        },c.RequestAborted)));
+    api.MapPost($"/desk/{path}",(HttpContext c,DeskCommand body)=>Locked(c,session=>{
+        if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Return to working data before recording settlement document setup.");
+        return database.WithIdentity(Profile(session),permission,async(connection,ct)=>{
+            await DeskAdmission.Capture(database,connection,permission,ct);
+            return Results.Ok(await LifecycleNative.Read(connection,$"SELECT {save}($1,$2,$3::jsonb)::text",ct,database.Manifest.CatalogId,body.OperationId,body.Record.GetRawText()));
+        },c.RequestAborted);
+    }));
+}
 api.MapPost("/desk/eligibility",(HttpContext c,DeskEligibility body)=>Locked(c,session=>{
     if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Select working data to check a proposed booking.");
     return database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>Results.Ok(await LifecycleNative.Read(connection,
@@ -2490,6 +2529,16 @@ api.MapPost("/lifecycle/sweeps/enroll",(HttpContext c,CloseSweepEnrollmentReques
  if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Enroll a close sweep in the current workspace.");
  return database.WithIdentity(Profile(session),"RunJobs",async(connection,ct)=>Results.Ok((await CloseSweepJobs.Save(connection,database,body,ct)).Outcome),c.RequestAborted);
 }));
+api.MapGet("/vol-surfaces/sweeps/choices",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>
+ database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>Results.Ok(await VolSurfaceCloseSweepJobs.Choices(connection,database,ct)),c.RequestAborted))));
+api.MapPost("/vol-surfaces/sweeps/enroll",(HttpContext c,VolSurfaceSweepEnrollmentRequest body)=>Locked(c,session=>
+{
+ if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Enroll a volatility surface close sweep in the current workspace.");
+ c.Items["automation_attempted"]=true;
+ return database.WithIdentity(Profile(session),"RunJobs",async(connection,ct)=>Results.Ok((await VolSurfaceCloseSweepJobs.Save(connection,database,body,ct)).Outcome),c.RequestAborted);
+}));
+api.MapGet("/jobs/vol-surface-sweeps/{id:guid}",(HttpContext c,Guid id)=>Locked(c,session=>
+ database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>Results.Ok((await VolSurfaceCloseSweepJobs.Read(connection,database,id,ct)).Outcome),c.RequestAborted)));
 api.MapPost("/gas/billing/read",(HttpContext c,GasBillingReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_billing_context","Supply the selected billing context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasBilling.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
 api.MapPost("/gas/billing/preview",(HttpContext c,GasBillingPreviewRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_billing_context","Supply the selected billing context."),
@@ -2523,8 +2572,24 @@ api.MapPost("/gas/bills/issue",(HttpContext c,GasBillIssueRequest body)=>Locked(
 var settlementStatements=new SettlementStatementStore(database,gasBills);
 api.MapPost("/settlements/statements/read",(HttpContext c,SettlementStatementReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("settlement_statement_context","Supply the selected statement context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>settlementStatements.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention,
- // The statement is published only while both of its own authorities still hold.
- publicationCheck:async(connection,view,ct)=>{foreach(var permission in new[]{"ReadSettlementStatements","ReadTradeParties"})if(!await PreviewDatabase.HasPermission(connection,permission,ct))throw new PreviewDeniedException();}));
+ publicationCheck:StatementAuthority));
+var settlementDocuments=new SettlementDocumentStore(database,settlementStatements);
+// Statement and document reads are published only while both of the statement's own authorities still hold.
+async Task StatementAuthority(NpgsqlConnection connection,TradingView view,CancellationToken ct)
+{
+    foreach(var permission in new[]{"ReadSettlementStatements","ReadTradeParties"})if(!await PreviewDatabase.HasPermission(connection,permission,ct))throw new PreviewDeniedException();
+}
+api.MapPost("/settlements/documents/preview",(HttpContext c,SettlementDocumentPreviewRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("settlement_document_input","Supply the working context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>settlementDocuments.Preview(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention,
+ publicationCheck:StatementAuthority));
+api.MapPost("/settlements/documents/read",(HttpContext c,SettlementDocumentReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("settlement_statement_context","Supply the selected statement context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>settlementDocuments.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention,
+ publicationCheck:StatementAuthority));
+api.MapPost("/settlements/documents/issue",(HttpContext c,SettlementDocumentIssueRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"IssueSettlementDocuments",async(connection,ct)=>{
+ if(body.Preview?.Context is not {} selected||!TradingReadSelection.IsWorking(session,selected))throw new MarketDataException("historical_read_only","Return to working data before issuing a document.");
+ await DeskAdmission.Capture(database,connection,"IssueSettlementDocuments",ct);
+ return Results.Ok(await settlementDocuments.Issue(connection,Frame(session,selected.SnapshotId),body,ct));
+},c.RequestAborted)));
 var gasOperations=new GasDeliveryOperationsStore(database);
 api.MapPost("/gas/operations/read",(HttpContext c,GasOperationsReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_operations_context","Supply the header context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasOperations.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
@@ -3331,6 +3396,8 @@ api.MapPost("/vol-surfaces/library",(HttpContext c,VolSurfaceLibraryRequest body
     (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>VolSurfaceStore.Library(connection,database,view,body,ct),ct),expectedConvention:FuturesOptionStore.Convention));
 api.MapGet("/jobs",(HttpContext c,int? page,int? collectionPage)=>Locked(c,session=>database.WithIdentity(Profile(session),null,
     async(connection,ct)=>Results.Ok(await CollectionJobs.Directory(connection,ct,page??0,collectionPage??0)),c.RequestAborted)));
+api.MapPost("/jobs/end-of-day",(HttpContext c,EndOfDayRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadJobs",
+    async(connection,ct)=>Results.Ok(await EndOfDayStatus.Read(connection,database,body,ct)),c.RequestAborted)));
 api.MapPost("/jobs/collection/update",(HttpContext c,CollectionJobUpdate body)=>Locked(c,session=>database.WithIdentity(Profile(session),null,
     async(connection,ct)=>{c.Items["automation_attempted"]=true;return Results.Ok(await CollectionJobs.Update(connection,body,ct));},c.RequestAborted)));
 api.MapPost("/infrastructure/pool/scale",(HttpContext c,PoolScaleRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),null,

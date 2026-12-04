@@ -72,7 +72,11 @@ public sealed partial record FuturesOptionInstrument : Instrument
     }
     private ImmutableArray<VolatilityInput> ReferenceVolatility(FuturesOptionMarketBinding binding,LatticeDecimal? volatility)=>
         volatility is {} sigma
-            ?[new(binding.Id,sigma.ToString(),VolatilityInput.Annualized){SurfaceId=binding.Surface?.SurfaceRevisionId??VolSurfaceDefinitions.ProductTargetId(Series.Product)}]
+            ?[new(binding.Id,sigma.ToString(),VolatilityInput.Annualized)
+            {
+                SurfaceId=binding.Surface?.SurfaceRevisionId??VolSurfaceDefinitions.ProductTargetId(Series.Product),
+                Transport=binding.Calibration is SurfaceAnchorVolatility anchor?anchor.Transport:null
+            }]
             :[];
     // Where the event-free interval of a solved valuation ends. An American holder's rights change at a stated
     // instruction cutoff, so the interval ends at one still ahead. A European series is exercised only at expiry.
@@ -334,7 +338,33 @@ public static class FuturesOptionPricing
             if (surfaceEntry.Series.MarketVolatility is not { } vol || vol.CompareTo(LatticeDecimal.Parse("0")) <= 0)
                 throw FuturesOptionInstrument.Error("vol_surface_stale",
                     $"{label}: the bound volatility surface records a solved anchor without a positive volatility.");
-            calibration = new SurfaceAnchorVolatility(vol, surface.Source);
+            LatticeDecimal? minK = null, maxK = null;
+            if (surfaceExpiry.Status == "fitted")
+            {
+                var fitRows = surface.Result.Series
+                    .Where(s => s.FitPoint && s.Series.ExpiryAt == surfaceExpiry.ExpiryAt &&
+                        s.Series.UnderlyingCode == surfaceExpiry.UnderlyingCode)
+                    .ToArray();
+                if (fitRows.Length == 0 || fitRows.Any(s => s.LogMoneyness is null))
+                    throw FuturesOptionInstrument.Error("vol_surface_stale",
+                        $"{label}: the bound volatility surface marks expiry fitted without valid fit-point log-moneyness coordinates.");
+                var fitKs = fitRows.Select(s => s.LogMoneyness!.Value).ToArray();
+                minK = fitKs.Min();
+                maxK = fitKs.Max();
+                if (!surfaceExpiry.Grid.IsDefaultOrEmpty)
+                {
+                    for (var i = 1; i < surfaceExpiry.Grid.Length; i++)
+                        if (surfaceExpiry.Grid[i].LogMoneyness.CompareTo(surfaceExpiry.Grid[i - 1].LogMoneyness) < 0)
+                            throw FuturesOptionInstrument.Error("vol_surface_stale",
+                                $"{label}: the bound volatility surface grid is not monotonically ordered by log-moneyness.");
+                    if (surfaceExpiry.Grid[0].LogMoneyness != minK || surfaceExpiry.Grid[^1].LogMoneyness != maxK)
+                        throw FuturesOptionInstrument.Error("vol_surface_stale",
+                            $"{label}: the bound volatility surface grid bounds do not match its fitted strike range.");
+                }
+            }
+            var transport = new SurfaceSliceTransport(underlying, futures, series.Terms.Strike, surface.ModelId,
+                surfaceExpiry.Status, surfaceExpiry.Parameters, minK, maxK, surface.TransportWingRule);
+            calibration = new SurfaceAnchorVolatility(vol, surface.Source) { Transport = transport };
         }
         else if (outcome == "at_intrinsic")
         {

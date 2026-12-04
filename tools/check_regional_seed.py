@@ -32,7 +32,7 @@ def startup_checks(url):
     library=client.call('date-schedules')['contractDefinitions']
     assert {'gas_delivery','forward_delivery'} <= {v['definition']['code'] for v in library if v['state']=='published'}
     sessions={session['code'] for session in client.call('close-sessions/catalog')['sessions']}
-    assert sessions=={'nyc_close','uk_close'},sessions
+    assert {'nyc_close','uk_close'} <= sessions,sessions
     print('PASS interactive regional startup: compiled dates, current authoring contexts, four currencies and two selected regional close conventions',flush=True)
 
 

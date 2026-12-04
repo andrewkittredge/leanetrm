@@ -50,24 +50,37 @@ public sealed class ConnectedScenario
     public int Depth=>Parent is null?0:Parent.Depth+1;
     public ClockChange? Clock {get;}
     public ImmutableArray<VolatilityShift> VolatilityShifts{get;}
+    public string? VolatilityDynamics{get;}
     internal bool HasVolatilityShifts=>hasVolatilityShifts;
     public ExactDecimal VolatilityOffset(Guid id)
     {
+        if(VolatilityDynamics==Options.VolSurfaceDynamics.StickyMoneynessModel)
+            throw Error("scenario_volatility","Use ApplyVolatility when sticky-moneyness volatility dynamics is active.");
         if(VolatilityShifts.Any(v=>v.ParallelSurface||v.Convention!=VolatilityShift.ParentAdditive))
             throw Error("scenario_volatility","Use ApplyVolatility when multiplicative or parallel-surface volatility shifts are present.");
         return (Parent?.VolatilityOffset(id)??default)+
             VolatilityShifts.Where(v=>v.InputId==id).Aggregate(default(ExactDecimal),(sum,v)=>sum+v.Size);
     }
-    // Applies all matching direct and parallel-surface volatility shifts sequentially from root to leaf in exact rational
-    // arithmetic so non-commuting additive and multiplicative layers retain exact order without intermediate rounding.
-    public SignedRatio ApplyVolatility(VolatilityInput input)
+    // Applies sticky-moneyness smooth smile transport (when selected) followed by all matching direct and parallel-surface
+    // volatility shifts sequentially from root to leaf in exact rational arithmetic without intermediate rounding.
+    public SignedRatio ApplyVolatility(VolatilityInput input)=>ApplyVolatility(input,null);
+    internal SignedRatio ApplyVolatility(VolatilityInput input,Func<CurveRequest,ExactUnitPrice>? price)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if(!hasVolatilityShifts)return input.Ratio;
+        SignedRatio value;
+        if(VolatilityDynamics==Options.VolSurfaceDynamics.StickyMoneynessModel)
+        {
+            var transport=Options.VolSurfaceTransport.RequireStickyMoneyness(input.Transport);
+            if(price is null)
+                throw Error("instrument_context","Sticky-moneyness volatility evaluation requires the active scenario price resolver.");
+            var scenarioFutures=Options.LatticeDecimal.From(price(transport.Underlying).ToUnitPriceExact().Value);
+            value=Options.VolSurfaceTransport.TransportVolatility(input,scenarioFutures);
+        }
+        else value=input.Ratio;
+        if(!hasVolatilityShifts)return value;
         var chain=new List<ConnectedScenario>(Depth);
         for(var current=this;current is not null&&current.hasVolatilityShifts;current=current.Parent)
             if(!current.VolatilityShifts.IsEmpty)chain.Add(current);
-        var value=input.Ratio;
         var basePositive=value.Numerator.Sign>0;
         for(var i=chain.Count-1;i>=0;i--)
         {
@@ -99,16 +112,20 @@ public sealed class ConnectedScenario
     internal TargetIndex Targets=>targets;
 
     private ConnectedScenario(ConnectedCurvePlan plan,GraphSession<ExactUnitPrice> session,TargetIndex targets,
-        string id,ConnectedScenario? parent,ImmutableArray<ResolvedCurveShift> shifts,ImmutableArray<ImmutableArray<ResolvedCurveShift>> layers,ClockChange? clock=null,ImmutableArray<VolatilityShift> volatility=default)
-    {VolatilityShifts=volatility.IsDefault?[]:volatility;hasVolatilityShifts=!VolatilityShifts.IsEmpty||(parent?.hasVolatilityShifts??false);Clock=clock;CalculationAt=clock?.At??parent?.CalculationAt??plan.Context.ValuationAt;Plan=plan;this.session=session;this.targets=targets;Id=id;Parent=parent;ParentId=parent?.Id;Shifts=shifts;Layers=layers;}
+        string id,ConnectedScenario? parent,ImmutableArray<ResolvedCurveShift> shifts,ImmutableArray<ImmutableArray<ResolvedCurveShift>> layers,ClockChange? clock=null,ImmutableArray<VolatilityShift> volatility=default,string? volatilityDynamics=null)
+    {VolatilityShifts=volatility.IsDefault?[]:volatility;hasVolatilityShifts=!VolatilityShifts.IsEmpty||(parent?.hasVolatilityShifts??false);VolatilityDynamics=volatilityDynamics??parent?.VolatilityDynamics;Clock=clock;CalculationAt=clock?.At??parent?.CalculationAt??plan.Context.ValuationAt;Plan=plan;this.session=session;this.targets=targets;Id=id;Parent=parent;ParentId=parent?.Id;Shifts=shifts;Layers=layers;}
 
-    public static ConnectedScenario Base(ConnectedCurvePlan plan,ConnectedCalculationCache? cache=null,CancellationToken cancellation=default)
+    public static ConnectedScenario Base(ConnectedCurvePlan plan,ConnectedCalculationCache? cache=null,CancellationToken cancellation=default,string? volatilityDynamics=null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         cancellation.ThrowIfCancellationRequested();
-        var id=Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
-        {version=IdentityVersion,plan=plan.ManifestId,context=plan.Context,policy=ConnectedCurves.NumericalPolicy})));
-        try{return new(plan,cache?.Bind(plan,cancellation)??plan.CreateSession(),new(plan),id,null,[],[]);}
+        var dynamics=Options.VolSurfaceDynamics.ValidateOptional(volatilityDynamics);
+        // Omit volatilityDynamics from the base digest when null or sticky_strike_v1 so pre-0473 scenario IDs stay byte-identical.
+        var id=Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+            dynamics==Options.VolSurfaceDynamics.StickyMoneynessModel
+                ?(object)new{version=IdentityVersion,plan=plan.ManifestId,context=plan.Context,policy=ConnectedCurves.NumericalPolicy,volatilityDynamics=dynamics}
+                :new{version=IdentityVersion,plan=plan.ManifestId,context=plan.Context,policy=ConnectedCurves.NumericalPolicy})));
+        try{return new(plan,cache?.Bind(plan,cancellation)??plan.CreateSession(),new(plan),id,null,[],[],volatilityDynamics:dynamics);}
         catch(CalculationException error){throw new MarketDataException(error.Code,error.Message);}
     }
 
@@ -172,7 +189,7 @@ public sealed class ConnectedScenario
             ?new{v.InputId,size=v.Size.ToString(),v.Convention,v.ParallelSurface}
             :new{v.InputId,size=v.Size.ToString(),v.Convention}),
             prices=ordered.Select(s=>new{s.Coordinate,s.Point,size=s.Size.ToString(),currency=s.Unit.Currency,quantity=s.Unit.Quantity,multiplier=s.Unit.Multiplier.ToString(),s.Input,s.Observation})})));
-        return new(Plan,child,targets,id,this,ordered,Layers.Add(ordered),clock,vol);
+        return new(Plan,child,targets,id,this,ordered,Layers.Add(ordered),clock,vol,VolatilityDynamics);
     }
 
     internal ImmutableArray<ResolvedCurveShift> ResolveShifts(ImmutableArray<CurveShift> shifts,Func<CurvePointKey,ExactUnitPrice> price,CancellationToken cancellation)

@@ -49,6 +49,12 @@ public sealed partial class PortfolioRiskPreview
         IEnumerable<KeyValuePair<InputKey,ExactDecimal>> MarketSteps(PortfolioValuation.MarketPartition market)
         {
             var connected=market.Connected;
+            if(connected.Scenario.VolatilityDynamics==OpenEtrm.MarketData.Options.VolSurfaceDynamics.StickyMoneynessModel)
+            {
+                foreach(var shift in stress)
+                    if(CurveRiskAxes.InMarket(shift.Axis,market,ct) is {} axis)
+                        connected=RiskEngine.WithShifts(connected,[new(axis.Coordinate,axis.Target,axis.Unit,shift.Size,CurveShift.ParentAdditive)],ct);
+            }
             if(!volStress.IsDefaultOrEmpty)
             {
                 var declared=connected.UnitContracts.SelectMany(c=>c.Volatility).Where(v=>v.SurfaceId is not null).Select(v=>v.SurfaceId!.Value).ToHashSet();
@@ -78,5 +84,27 @@ public sealed partial class PortfolioRiskPreview
                 var step=stressed.TryGetValue(input,out var price)&&price.CompareTo(default)>0?DeclaredPriceStep.AtPrice(steps[input],factor.BaseValue,price):steps[input];
                 return new DeclaredStep(CurveRiskAxes.Quote(portfolio,factor,ct).Label,factor.TradingTick,step);
             })]);
+    }
+
+    // Validates curve and volatility stress layers synchronously during Prepare for requests without curve bumps
+    // (volatility-only sensitivity and joint derivatives) so out-of-wing or non-positive stressed scenarios refuse before queuing.
+    internal static void ValidateStressLayers(PortfolioValuation.Prepared portfolio,ImmutableArray<PortfolioCurveShift> stress,
+        ImmutableArray<PortfolioVolSurfaceShift> volStress,CancellationToken ct)
+    {
+        foreach(var market in portfolio.Markets)
+        {
+            var connected=market.Connected;
+            if(!stress.IsDefaultOrEmpty)
+                foreach(var shift in stress)
+                    if(CurveRiskAxes.InMarket(shift.Axis,market,ct) is {} axis)
+                        connected=RiskEngine.WithShifts(connected,[new(axis.Coordinate,axis.Target,axis.Unit,shift.Size,CurveShift.ParentAdditive)],ct);
+            if(!volStress.IsDefaultOrEmpty)
+            {
+                var declared=connected.UnitContracts.SelectMany(c=>c.Volatility).Where(v=>v.SurfaceId is not null).Select(v=>v.SurfaceId!.Value).ToHashSet();
+                foreach(var shift in volStress)
+                    if(shift.Target.DefinitionRevisionId==market.Snapshot.Definitions.RevisionId&&declared.Contains(shift.Target.SurfaceRevisionId))
+                        connected=RiskEngine.WithLayer(connected,[],null,[shift.ToShift()],ct);
+            }
+        }
     }
 }

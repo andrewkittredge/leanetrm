@@ -35,7 +35,7 @@ public static partial class RiskEngine
 {
     public const int MaxSensitivityAxes=16,MaxMixedSensitivities=16;
     public const string CentralDelta="central_first_difference_v1",CentralGamma="central_diagonal_second_difference_v1",
-        CentralMixedGamma="central_mixed_second_difference_v1";
+        CentralMixedGamma="central_mixed_second_difference_v1",CentralVega="central_first_volatility_difference_v1";
 
     public static ConnectedFiniteDifferenceRun CalculateFiniteDifferences(PreparedConnectedPortfolioRisk prepared,
         ConnectedFiniteDifferenceRequest request,string numericalPolicy,CancellationToken cancellation=default,RiskDetail detail=RiskDetail.Books)

@@ -169,36 +169,58 @@ public sealed class IceClearingStatementAdapter : IClearingStatementConnector
 
 public sealed class SyntheticCmeClearingStatementProxyHandler : HttpMessageHandler
 {
+    private readonly int revisionNumber;
+
+    public SyntheticCmeClearingStatementProxyHandler(int revisionNumber = 1)
+    {
+        if (revisionNumber is < 1 or > 2)
+            throw new MarketDataException("connector_configuration", "Synthetic CME clearing statement proxy supports revision 1 or 2.");
+        this.revisionNumber = revisionNumber;
+    }
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (request.Headers.Authorization is null)
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+
+        var q = SyntheticProxyQueryHelper.ParseQuery(request.RequestUri);
+        var bizDate = SyntheticProxyQueryHelper.ResolveDate(q, new DateOnly(2040, 11, 15));
+        if (!SyntheticProxyQueryHelper.TryNextMonth(bizDate, out var next))
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
+        var dateText = bizDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var dateCompact = bizDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var firm = q.TryGetValue("clearingFirm", out var f) && ConnectorValidation.IsCode(f) ? f : "FCM-01";
+        var acct = q.TryGetValue("account", out var a) && ConnectorValidation.IsCode(a) ? a : "ACCT-01";
+        var front = bizDate;
+        var stmtId = $"CME-STMT-{dateCompact}-01";
+
         var payload = JsonSerializer.Serialize(new
         {
             statements = new[]
             {
                 new
                 {
-                    statementId = "CME-STMT-20401115-01",
-                    revisionNumber = 1,
+                    statementId = stmtId,
+                    revisionNumber,
+                    predecessorStatementId = revisionNumber == 2 ? stmtId : (string?)null,
                     clearingHouseCode = "CME_CLEARING",
-                    clearingFirmCode = "FCM-01",
-                    accountCode = "ACCT-01",
+                    clearingFirmCode = firm,
+                    accountCode = acct,
                     accountClass = "CustomerSegregated",
-                    businessDate = "2040-11-15",
-                    asOfUtc = "2040-11-15T22:00:00Z",
+                    businessDate = dateText,
+                    asOfUtc = $"{dateText}T22:00:00Z",
                     sourceVersion = "cme_clear_synth_1.0",
                     positions = new[]
                     {
-                        new { exchangeCode = "NYMEX", productCode = "SYN_NG", contractCode = "SYN_NG_204011", maturityPeriod = "2040-11", instrumentKind = "Future", longLots = "10", shortLots = "0", settlementPrice = "3.275", currencyCode = "USD", variationMarginAmount = "2500.00" },
-                        new { exchangeCode = "NYMEX", productCode = "SYN_NG", contractCode = "SYN_NG_204012", maturityPeriod = "2040-12", instrumentKind = "Future", longLots = "0", shortLots = "6", settlementPrice = "3.400", currencyCode = "USD", variationMarginAmount = "-900.00" }
+                        new { exchangeCode = "NYMEX", productCode = "SYN_NG", contractCode = $"SYN_NG_{front:yyyyMM}", maturityPeriod = $"{front:yyyy-MM}", instrumentKind = "Future", longLots = "10", shortLots = "0", settlementPrice = revisionNumber == 1 ? "3.275" : "3.295", currencyCode = "USD", variationMarginAmount = revisionNumber == 1 ? "2500.00" : "2700.00" },
+                        new { exchangeCode = "NYMEX", productCode = "SYN_NG", contractCode = $"SYN_NG_{next:yyyyMM}", maturityPeriod = $"{next:yyyy-MM}", instrumentKind = "Future", longLots = "0", shortLots = "6", settlementPrice = revisionNumber == 1 ? "3.400" : "3.420", currencyCode = "USD", variationMarginAmount = revisionNumber == 1 ? "-900.00" : "-1020.00" }
                     },
                     requirements = new[]
                     {
                         new { component = "InitialMargin", currencyCode = "USD", amount = "27071.00", methodCode = "cme_span2_api_v1", programCode = "ENERGY_SPAN2" },
                         new { component = "MaintenanceMargin", currencyCode = "USD", amount = "24610.00", methodCode = "cme_span2_api_v1", programCode = "ENERGY_SPAN2" },
-                        new { component = "VariationMargin", currencyCode = "USD", amount = "1600.00", methodCode = "cme_vm", programCode = "ENERGY_SPAN2" }
+                        new { component = "VariationMargin", currencyCode = "USD", amount = revisionNumber == 1 ? "1600.00" : "1680.00", methodCode = "cme_vm", programCode = "ENERGY_SPAN2" }
                     }
                 }
             }
@@ -211,35 +233,57 @@ public sealed class SyntheticCmeClearingStatementProxyHandler : HttpMessageHandl
 
 public sealed class SyntheticIceClearingStatementProxyHandler : HttpMessageHandler
 {
+    private readonly int revisionNumber;
+
+    public SyntheticIceClearingStatementProxyHandler(int revisionNumber = 1)
+    {
+        if (revisionNumber is < 1 or > 2)
+            throw new MarketDataException("connector_configuration", "Synthetic ICE clearing statement proxy supports revision 1 or 2.");
+        this.revisionNumber = revisionNumber;
+    }
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (request.Headers.Authorization is null)
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+
+        var q = SyntheticProxyQueryHelper.ParseQuery(request.RequestUri);
+        var bizDate = SyntheticProxyQueryHelper.ResolveDate(q, new DateOnly(2040, 11, 15));
+        if (!SyntheticProxyQueryHelper.TryNextMonth(bizDate, out var next))
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
+        var dateText = bizDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var dateCompact = bizDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var firm = q.TryGetValue("clearingFirm", out var f) && ConnectorValidation.IsCode(f) ? f : "FCM-02";
+        var acct = q.TryGetValue("account", out var a) && ConnectorValidation.IsCode(a) ? a : "ACCT-ICE-01";
+        var front = bizDate;
+        var stmtId = $"ICE-STMT-{dateCompact}-01";
+
         var payload = JsonSerializer.Serialize(new
         {
             statements = new[]
             {
                 new
                 {
-                    statementId = "ICE-STMT-20401115-01",
-                    revisionNumber = 1,
+                    statementId = stmtId,
+                    revisionNumber,
+                    predecessorStatementId = revisionNumber == 2 ? stmtId : (string?)null,
                     clearingHouseCode = "ICE_CLEAR_US",
-                    clearingFirmCode = "FCM-02",
-                    accountCode = "ACCT-ICE-01",
+                    clearingFirmCode = firm,
+                    accountCode = acct,
                     accountClass = "CustomerSegregated",
-                    businessDate = "2040-11-15",
-                    asOfUtc = "2040-11-15T22:00:00Z",
+                    businessDate = dateText,
+                    asOfUtc = $"{dateText}T22:00:00Z",
                     sourceVersion = "ice_clear_synth_1.0",
                     positions = new[]
                     {
-                        new { exchangeCode = "IFED", productCode = "SYN_H", contractCode = "SYN_H_204011", maturityPeriod = "2040-11", instrumentKind = "Future", longLots = "8", shortLots = "0", settlementPrice = "3.185", currencyCode = "USD", variationMarginAmount = "800.00" },
-                        new { exchangeCode = "IFED", productCode = "SYN_H", contractCode = "SYN_H_204012", maturityPeriod = "2040-12", instrumentKind = "Future", longLots = "0", shortLots = "4", settlementPrice = "3.260", currencyCode = "USD", variationMarginAmount = "-300.00" }
+                        new { exchangeCode = "IFED", productCode = "SYN_H", contractCode = $"SYN_H_{front:yyyyMM}", maturityPeriod = $"{front:yyyy-MM}", instrumentKind = "Future", longLots = "8", shortLots = "0", settlementPrice = revisionNumber == 1 ? "3.185" : "3.215", currencyCode = "USD", variationMarginAmount = revisionNumber == 1 ? "800.00" : "920.00" },
+                        new { exchangeCode = "IFED", productCode = "SYN_H", contractCode = $"SYN_H_{next:yyyyMM}", maturityPeriod = $"{next:yyyy-MM}", instrumentKind = "Future", longLots = "0", shortLots = "4", settlementPrice = revisionNumber == 1 ? "3.260" : "3.285", currencyCode = "USD", variationMarginAmount = revisionNumber == 1 ? "-300.00" : "-360.00" }
                     },
                     requirements = new[]
                     {
                         new { component = "InitialMargin", currencyCode = "USD", amount = "14628.00", methodCode = "ice_irm2_api_v1", programCode = "ICE_ENERGY" },
-                        new { component = "VariationMargin", currencyCode = "USD", amount = "500.00", methodCode = "ice_vm", programCode = "ICE_ENERGY" }
+                        new { component = "VariationMargin", currencyCode = "USD", amount = revisionNumber == 1 ? "500.00" : "560.00", methodCode = "ice_vm", programCode = "ICE_ENERGY" }
                     }
                 }
             }
