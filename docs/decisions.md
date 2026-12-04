@@ -11205,7 +11205,7 @@ proxy or local evaluator receipts as official clearing statements; adding
 unconsumed PostgreSQL connector/margin tables before a persisted consumer is
 selected; or bypassing exact scope/UTC/checksum verification on wire intake.
 
-## D520 — Fair lifecycle dispatch and observed permission waits
+## D524 — Fair lifecycle dispatch and observed permission waits
 
 Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
 merge. Migration 0472 changes queue traversal; it does not activate a hosted worker.
@@ -11232,7 +11232,7 @@ one another; taking a financial run merely to diagnose missing permission;
 disabling a job that another worker could execute; and waiting for a run lock
 while holding a job lock.
 
-## D521 — Operational end-of-day status with explicit enrollment scope
+## D525 — Operational end-of-day status with explicit enrollment scope
 
 Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
 merge. Migration 0473 and `POST /api/jobs/end-of-day` provide a current operational
@@ -11264,7 +11264,7 @@ explicit demonstration policies; installation provisioning, trade-level setup
 completeness, heartbeats and retained sign-off remain separate work. See
 [end-of-day.md](end-of-day.md) for the product setup matrix and remaining scope.
 
-## D522 — Executable synthetic end-of-day seed
+## D526 — Executable synthetic end-of-day seed
 
 Status: implemented and qualified locally on `codex/lifecycle-eod`, pending
 merge. This extends D492's explicit demo setup, not installation defaults or

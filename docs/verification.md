@@ -10653,7 +10653,7 @@ An independent review found seven defects, all fixed in the branch:
 Not run: a benchmark, a browser check (there is no screen yet), and the other CI
 groups.
 
-## Lifecycle dispatch and end-of-day status (D520–D521)
+## Lifecycle dispatch and end-of-day status (D524–D525)
 
 Run on 3 December 2026 on the local `codex/lifecycle-eod` branch with .NET SDK
 10.0.402, stock PostgreSQL 18.7 and 19.0, Node 24.22.0 and Chrome for Testing
@@ -10688,12 +10688,12 @@ async identity changes. Reported findings were corrected and the final scoped
 review found no remaining actionable issues. Not run: the full frontend suite,
 other native CI groups, a large-portfolio benchmark or hosted deployment checks.
 
-## Executable example-market EOD seed (D522)
+## Executable example-market EOD seed (D526)
 
 Run locally on 3 December 2026 with stock PostgreSQL 19.0, .NET SDK 10.0.402
 and the pinned Node 24.22.0. Each preview owned its disposable database, API,
 workers and synthetic data. Nothing was deployed or run against an existing
-application. These results extend the earlier D492/D521 readiness-only seed checks.
+application. These results extend the earlier D492 readiness-only seed checks.
 
 | Check | Result |
 | --- | --- |
@@ -10764,8 +10764,10 @@ attribution and the output bound. Independent review findings were reproduced
 and corrected. These local checks do not isolate the failing Linux command or
 establish the cause of its timing difference; no timing benchmark is claimed.
 
-Integration of master PR #468 preserves its D519 connector decision and renumbers
-this branch's dispatch, EOD view and seed decisions to D520–D522. Their references
-and the merged connector documentation status agree. On the combined tree,
-worker/API check builds, all 283 repository Python tests and the complete
+Integration of master PR #468 preserved its D519 connector decision and initially
+renumbered this branch's dispatch, EOD view and seed decisions to D520–D522.
+On that combined tree, worker/API check builds, all 283 repository Python tests and the complete
 two-market scheduler qualification passed; owned-resource cleanup completed.
+
+Integration of PR #472's D520 public-routing decision subsequently moves these
+three decisions to D524–D526, preserving both contracts and their references.

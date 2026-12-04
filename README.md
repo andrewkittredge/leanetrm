@@ -147,9 +147,9 @@ are included in the implemented inventory.
   adds visual close/session status, missing enrollments and exception drill-downs;
   fair worker-specific polling and scoped waiting reasons address stalled jobs.
   See [end-of-day operations and setup coverage](docs/end-of-day.md).
-  The local D522 seed connects both synthetic markets to this workflow with
+  The local D526 seed connects both synthetic markets to this workflow with
   automatic listed-gas expiry and margin, swap and daily gas billing reviews;
-  see the [seed walkthrough](docs/end-of-day.md#seeded-end-of-day-walkthrough-d522-pending-merge).
+  see the [seed walkthrough](docs/end-of-day.md#seeded-end-of-day-walkthrough-d526-pending-merge).
 
 ### Gas trading, scheduling and storage
 
