@@ -11648,7 +11648,7 @@ financial sign-off remain separate work.
 
 Date: 2026-12-03. Status: implemented on branch `exchange-intake-workspace`
 (pending PR #471; over merged PR #468 / D519, PR #462 / D521, PR #466 / D522,
-PR #463 / D523, and stacked on pending PR #476 / `0475` and PR #469 / D524–D526).
+PR #463 / D523, PR #476 / `0475`, and stacked on pending PR #469 / D524–D526).
 
 Context. D519 introduced managed exchange/clearing connector contracts, clean-room
 wire adapters, clearing-statement reconciliation and margin methodology proxies,

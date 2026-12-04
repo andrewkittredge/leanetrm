@@ -6,7 +6,7 @@ independent adversarial review. The owner then selected the eight policies under
 Phase A's terms, statement read and screens are implemented and merged under D515
 (PR #455); see [the contract](../../settlement-statements.md). Phase B's first
 slice (series, billing details, issuing and reading documents) is implemented on
-its branch under D523, pending review; see [the documents
+`master` under D523 in PR #463; see [the documents
 contract](../../settlement-documents.md). Everything else here is proposed: names
 in later phases are not APIs, and each phase needs its own checks and review before
 publication.
