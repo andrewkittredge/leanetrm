@@ -10652,3 +10652,78 @@ An independent review found seven defects, all fixed in the branch:
 
 Not run: a benchmark, a browser check (there is no screen yet), and the other CI
 groups.
+
+## Counterparty document series, billing details and documents (D523)
+
+The current decision is D523. Earlier dated qualification below used D519;
+those original decision and migration labels are retained as history.
+
+Run on 3 December 2026 in a Linux container, with .NET SDK 10.0.402, PostgreSQL
+19.0 from the PostgreSQL apt repository, Node 24.22 and an unprivileged check
+user. All data is synthetic. These are local results on the feature branch, not
+production activation.
+
+| Check | Result |
+| --- | --- |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --counterparty-statement` | Passed ten times in a row: documented and adjustment states, the next document per procedure and currency, the ordinal-1 completeness refusal, later documents and changed elections. Before its trades had fixed ids it failed intermittently, because lines are listed by trade and the expected order assumed one |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks` | Passed: 819 managed core checks |
+| `tools/run_preview.py --check --settlement-statements-check` | Passed: 112 printed checks, of which 97 are the physical gas preview checks, six the statement checks and nine the document checks. The document checks cover permissions and roles; series validation, idempotency, immutability and clock coverage at its end instant; billing details revisions; preview; issue against the reviewed digest and predecessor, with retries and identical reviews; read-back and earlier knowledge and business time; a changed election; concurrent issues for one statement and in one series; document dates, the late flag and backdated details |
+| `tools/check_all.py --group repository` | Passed: 244 and 36 repository unit tests and the owned-process cleanup checks |
+| `web/tests/settlement-statements-browser`, `settlement-documents-browser`, `document-setup-browser`, `navigation-groups`, `party-view-browser`, `theme` | Passed. The due-precision and backend-numbering tests failed before their fixes |
+| Full web suite (`npm test`) | 2,751 of 2,761 passed. The ten failures are the `deal-ticket-browser.test.mjs` typed day-quantity tests, whose module and styles this change does not touch; they failed identically on unmodified master in this container on 2 December |
+
+After merging master `1baf348` (migrations 0468 to 0470 and decisions D516 to
+D518), with this migration renumbered 0471 and the decision D519, the integration
+check passed again (112 printed checks), as did the `--counterparty-statement`
+domain check and 56 Settlements, navigation, parties, account-refresh and theme
+web tests. The full web suite and the managed core checks were not rerun after
+that merge.
+
+Master `2b17532` then took migration 0471 for the Blotter's retained program
+batches, so this migration is 0472; the two define no common object. On that
+merged tree `tools/check_all.py --group repository` passed (245 and 36 unit
+tests, including the contiguous migration chain), the integration check passed
+again with 112 printed checks, and so did the `--counterparty-statement` domain
+check. No web tests were rerun; that merge changed no web code.
+
+The full web suite run before review found two fixtures that did not know the new
+page, both fixed: the account-refresh module list, and print colours that were not
+theme tokens.
+
+An independent review found no blocking defect. It found these, all fixed in the
+branch:
+
+- the document clock excluded its capture's end instant, which the statement's
+  clock includes, so a statement could offer a document no issue could place;
+- the digest did not bind the printed code of a payment not included;
+- the document read's bound counted documents the view cannot see;
+- series and billing details saves read the party evidence before the lock;
+- document assembly selected its trades with its own filter rather than the
+  statement read's;
+- due instants were shown to milliseconds, and a series' printed first number
+  was formatted in the browser;
+- the contract overstated what the conservation trigger checks.
+
+The new clock-boundary check was written before its fix but first run after it.
+The digest, read-bound, lock-order and membership fixes have no dedicated check:
+each would need an amended trade instrument, more than 500 documents or a timed
+race, and membership now comes from the statement read's own function.
+
+Not run: a benchmark, a browser layout check of the new pages, and the other CI
+groups.
+
+### PR #463 integration with the merged connector work
+
+The original PR head `09473019` passed every CI verification group and DCO;
+its remaining merge conflict was the decision record. Integration with master
+PR #468 preserves its D519 connector record and records counterparty documents
+as D523, avoiding the pending lifecycle decisions D520–D522. Earlier dated
+qualification labels above remain historical evidence. Financial behavior is
+unchanged by the integration and reference renumbering.
+
+On the combined tree, the API check-project build, counterparty-statement domain
+checks, all 269 repository Python tests, 54 focused browser/navigation/theme
+checks and the complete PostgreSQL 19.0 statement/document integration passed.
+The database was disposable and synthetic; cleanup completed. Independent
+integration review found no actionable issues. This does not deploy the feature
+or claim a new benchmark or fresh audit of the original financial implementation.

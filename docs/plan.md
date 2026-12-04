@@ -98,19 +98,22 @@ explicit. Planned delivery areas include:
   cash application and received-invoice matching. Gas is the first consumer.
   Phase A (D515, merged) adds [settlement terms and the gas statement
   read](settlement-statements.md) with a Settlements → Statements page and a terms
-  editor; documents follow.
+  editor. Phase B's first slice (D523, on its branch, pending review) adds
+  [document series, billing details and issued invoices and net
+  statements](settlement-documents.md) with a Documents page; remittance
+  instructions, the full credit note and replacement, and dispatch evidence remain.
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
-- [Exchange and clearing connectors](exchange-connectors.md) (D519, implemented
-  locally as managed interfaces, clean-room wire adapters and synthetic loopback
+- [Exchange and clearing connectors](exchange-connectors.md) (D519, merged in
+  PR #468 as managed interfaces, clean-room wire adapters and synthetic loopback
   proxies): trade capture STP (CME FIXML, ICE FIX 4.4, generic broker drop-copy),
   CME/ICE settlements, unified ISO power interval wrapper, unified CME/ICE
   reference-capture wrappers and clearing statement intake/reconciliation.
   Database staging tables, booking/publication workers and live venue
   qualification remain planned.
 - [Margin method integration](margin-adapters.md)
-  ([plan](cross-trade-netting-margin-plan.md)): D519 implements locally the
+  ([plan](cross-trade-netting-margin-plan.md)): D519, merged in PR #468, implements the
   managed adapter interfaces, centralized `MarginAssessment` facade, native
   `RiskEngine` futures PV scenario-scan adapter (`NativeScenarioScanMarginAdapter`
   and offline `tools/OpenEtrm.ExchangeDemo`), clean-room local SPAN risk-array /
@@ -3680,8 +3683,9 @@ The read needs P46's `ReadSettlementStatements` with the reader permissions its
 roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
 `ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. P46 Phase A
 (D515, merged) adds that permission and the `settlement_officer`
-role, and its screens add the Settlements group with its Statements page. S1 adds
-its read to that group as the Cash page. Authority is workspace-wide.
+role, and its screens add the Settlements group with its Statements page; Phase B
+(D523, pending) adds the Documents page. S1 adds its read to that group as the
+Cash page. Authority is workspace-wide.
 
 Rejected. A unified cash ledger that products write to: a second copy can
 disagree with the first, and immutable records would need conversion. A derived

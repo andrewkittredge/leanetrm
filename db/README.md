@@ -1934,3 +1934,26 @@ trades, admitted agreements and visible terms under `ReadSettlementStatements`,
 bounded to 256 trades. The migration adds the opt-in `settlement_officer` role.
 
 See [settlement statements](../docs/settlement-statements.md).
+
+## Migration 0472 — counterparty document series, billing details and documents
+
+`settlement_data.document_series` retains one legal entity's immutable numbering
+format and the exact published clock capture that dates its documents.
+`desk.legal_entity_billing_details` and `desk.counterparty_billing_details` retain
+revisioned, effective-dated addresses, contacts and optional tax registrations,
+each pinning the party revision it was recorded against.
+`settlement_data.counterparty_documents` retains each numbered invoice or net
+statement of an agreement, delivery month, exact currency revision and kind, with
+its ordinal and predecessor, governing terms, series, party and billing details
+revisions, totals, document date and content digest. Its gas bills, lines, due rows,
+exclusions and command receipts are child tables; a bill direction is on at most
+one document, and a deferred trigger checks that each document's lines, due rows,
+totals, label, number format, date, predecessor and digest are consistent with the
+bills it covers and the references it pins.
+`security.preview_counterparty_document`, `security.issue_counterparty_document`
+and `security.read_counterparty_documents` assemble, issue and read documents;
+`desk.save_document_series` and `desk.save_billing_details` record setup. The
+migration adds `IssueSettlementDocuments` to `settlement_officer` and the opt-in
+`settlement_administrator` role.
+
+See [counterparty documents](../docs/settlement-documents.md).
