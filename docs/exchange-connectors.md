@@ -2,7 +2,7 @@
 
 Status: managed domain interfaces (`OpenEtrm.MarketData.Connectors`), clean-room wire
 adapters (`OpenEtrm.Api.Connectors`), explicitly synthetic loopback proxies and
-managed verification checks are **implemented locally on this branch** (D519).
+managed verification checks are **merged on master in PR #468** (D519).
 Database staging/persistence tables, automated booking/publication workers, UI
 screens, live exchange sandbox qualification and hosted deployment remain
 **planned** work; this implementation adds no schema migrations or external

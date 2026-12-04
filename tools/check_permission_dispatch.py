@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Native PostgreSQL 19 qualification for single-pass security.has_permission dispatch
-(0474_single_pass_permission_dispatch.sql)."""
+(0475_single_pass_permission_dispatch.sql)."""
 import argparse
 import os
 from pathlib import Path
@@ -12,7 +12,7 @@ import tempfile
 from uuid import uuid4
 
 SOURCE = Path(__file__).resolve().parents[1]
-MIGRATION = '0474_single_pass_permission_dispatch.sql'
+MIGRATION = '0475_single_pass_permission_dispatch.sql'
 
 GUARDED_FUNCTIONS = (
     'security.has_permission(text)',
@@ -22,7 +22,7 @@ GUARDED_FUNCTIONS = (
     'security.principal_has_permission(uuid,uuid,uuid,text,timestamp with time zone)',
 )
 
-parser = argparse.ArgumentParser(description='Qualify 0474 single-pass permission dispatch.')
+parser = argparse.ArgumentParser(description='Qualify 0475 single-pass permission dispatch.')
 parser.add_argument('--pg-bin', type=Path, required=True)
 PG = parser.parse_args().pg_bin.resolve()
 sys.path.insert(0, str(SOURCE / 'tools'))
@@ -56,7 +56,7 @@ def check(name, condition, actual=None):
 def expect_guard_failure(mutation, label, body):
     r = query(f'BEGIN;{mutation}\n{body}\nROLLBACK;', checked=False)
     assert r.returncode != 0 and 'permission_dispatch_upgrade' in r.stderr, f'{label}: rc={r.returncode} stderr={r.stderr!r}'
-    print('PASS migration 0474 refuses ' + label, flush=True)
+    print('PASS migration 0475 refuses ' + label, flush=True)
 
 
 def assert_zero_wrappers(label, expected_fn=None):
@@ -99,21 +99,21 @@ try:
     query((SOURCE / 'db/bootstrap.sql').read_text() + '\n' + '\n'.join(p.read_text() for p in prior))
 
     # 1. Upgrade guards: config/body, ACL, owner, attributes and missing helper tampering.
-    sql_0474 = target_path.read_text()
-    body_0474 = migration_body(sql_0474)
-    check_guard(query, sql_0474, '0474', 'permission_dispatch_upgrade',
+    sql_0475 = target_path.read_text()
+    body_0475 = migration_body(sql_0475)
+    check_guard(query, sql_0475, '0475', 'permission_dispatch_upgrade',
                 [(f"ALTER FUNCTION {sig} SET work_mem='64kB';", sig) for sig in GUARDED_FUNCTIONS])
-    expect_guard_failure('GRANT EXECUTE ON FUNCTION security.has_permission(text) TO PUBLIC;', 'PUBLIC execute grant', body_0474)
-    expect_guard_failure('REVOKE EXECUTE ON FUNCTION security.has_permission(text) FROM openetrm_runtime;', 'revoked runtime grant', body_0474)
-    expect_guard_failure('ALTER FUNCTION security.has_permission(text) OWNER TO CURRENT_USER;', 'owner drift', body_0474)
-    expect_guard_failure('ALTER FUNCTION security.has_permission(text) SECURITY INVOKER;', 'SECURITY INVOKER drift', body_0474)
-    expect_guard_failure('ALTER FUNCTION security.has_permission(text) STRICT;', 'STRICT attribute drift', body_0474)
-    expect_guard_failure('ALTER FUNCTION security.has_permission(text) STABLE;', 'volatility drift', body_0474)
-    expect_guard_failure('ALTER FUNCTION security.has_permission(text) PARALLEL SAFE;', 'parallelism drift', body_0474)
-    expect_guard_failure('CREATE OR REPLACE FUNCTION security.has_permission_pre_lifecycle_jobs(permission text) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$ SELECT false $$;', 'predecessor body drift', body_0474)
-    expect_guard_failure('DROP FUNCTION security.has_permission_pre_vol_surface_sweeps(text);', 'missing guarded predecessor', body_0474)
+    expect_guard_failure('GRANT EXECUTE ON FUNCTION security.has_permission(text) TO PUBLIC;', 'PUBLIC execute grant', body_0475)
+    expect_guard_failure('REVOKE EXECUTE ON FUNCTION security.has_permission(text) FROM openetrm_runtime;', 'revoked runtime grant', body_0475)
+    expect_guard_failure('ALTER FUNCTION security.has_permission(text) OWNER TO CURRENT_USER;', 'owner drift', body_0475)
+    expect_guard_failure('ALTER FUNCTION security.has_permission(text) SECURITY INVOKER;', 'SECURITY INVOKER drift', body_0475)
+    expect_guard_failure('ALTER FUNCTION security.has_permission(text) STRICT;', 'STRICT attribute drift', body_0475)
+    expect_guard_failure('ALTER FUNCTION security.has_permission(text) STABLE;', 'volatility drift', body_0475)
+    expect_guard_failure('ALTER FUNCTION security.has_permission(text) PARALLEL SAFE;', 'parallelism drift', body_0475)
+    expect_guard_failure('CREATE OR REPLACE FUNCTION security.has_permission_pre_lifecycle_jobs(permission text) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$ SELECT false $$;', 'predecessor body drift', body_0475)
+    expect_guard_failure('DROP FUNCTION security.has_permission_pre_vol_surface_sweeps(text);', 'missing guarded predecessor', body_0475)
 
-    query(sql_0474 + '\n' + '\n'.join(p.read_text() for p in later))
+    query(sql_0475 + '\n' + '\n'.join(p.read_text() for p in later))
 
     # 2. Exact metadata and ACL preservation on security.has_permission(text).
     meta = query("""
@@ -391,7 +391,7 @@ try:
     res = query(f"BEGIN; UPDATE security.role_grants SET revoked=true WHERE principal_id='{human}'; SET LOCAL SESSION AUTHORIZATION perm_dispatch_runtime; SELECT security.use_context('{tok_lc}'); SELECT security.has_permission('RunJobs') || '|' || security.has_permission('ReadMarketData'); ROLLBACK;")
     check('lifecycle_action_v1 denies permissions on owner revocation without ordinary fallthrough', res == 'false|false', res)
 
-    print('PASS 0474 single-pass security.has_permission dispatch checks completed', flush=True)
+    print('PASS 0475 single-pass security.has_permission dispatch checks completed', flush=True)
 finally:
     if startup_attempted:
         subprocess.run([str(PG / 'pg_ctl'), '-D', str(data), '-m', 'fast', 'stop'], capture_output=True, env=env)

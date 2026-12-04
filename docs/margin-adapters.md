@@ -3,7 +3,7 @@
 Status: managed margin adapter interfaces, clean-room local evaluators
 (`OpenEtrm.MarketData.Margin`), external HTTP/JSON proxy clients and
 explicitly synthetic loopback proxies (`OpenEtrm.Api.Margin`) are
-**implemented locally on this branch** (D519). This fulfills the managed adapter
+**merged on master in PR #468** (D519), without hosted deployment. This fulfills the managed adapter
 boundary proposed in
 [cross-trade netting and cross margining](cross-trade-netting-margin-design.md#margin-methodology-adapters).
 Database persistence of margin agreements, clearing accounts, assessments,
