@@ -520,7 +520,7 @@ through the evidence and acceptance criteria in the plan.
 | P43 | Execute D253's booked schedules directly with dynamic inputs under one resolved context | [side-plans.md](side-plans.md): answers D253's row-node question for D258's retained schedules. Rows are retained relationally but are not individual calculation-graph nodes. The owner's 2026-10-29 amendment supersedes compilation per calculation: booking retains the complete executable schedule, and valuation directly reads its price, quantity and discount inputs under one context with explicit per-role cutoffs. Independent authorized source reads run concurrently in bounded batches; source selection and evaluated row states vary with context while the stored instructions do not. Scenarios recompute affected terms and report no per-node amount. No cross-calculation value cache. Accepted for the local implementation trial on 2026-10-28, amended 2026-10-29; direct-execution implementation and qualification remain pending |
 | P44 | Compose typed physical lifecycle and cash objects around trade bindings | Proposed implementation of D303: [ownership, capabilities, lineage, valuation and staged consumers](physical-lifecycle-design.md). Preserve existing crude/swap behavior, prove a selected gas consumer and a distinct power geometry, and extract only matching mechanisms. Proposed ledger/schedule, constraint-assessment and lifecycle types are not current APIs. Qualify native-interval conservation, measured-breach preservation, enforced-plan races and scoped idempotent notifications for the facility consumer; no universal invoice/finality/rounding/title/operating-limit rule or LNG/NGL model is selected. |
 | P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python-terminal execution is a separate in-progress workstream as of 2026-11-30; see the delivery status update above. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
-| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Phase A (settlement terms, the statement read and its screens) is implemented under D515 and merged (PR #455), not deployed; later phases have not started |
+| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Phase A (settlement terms, the statement read and its screens) is implemented under D515 and merged (PR #455), not deployed. Phase B's first slice (document series, billing details, issuing invoices and net statements, the Documents page) is implemented under D523 and merged (PR #463), not deployed; remittance instructions, the full credit note and dispatch remain |
 | P47 | Add one cross-product read of determined obligations and recorded cash to the Settlements group | Proposed implementation of D507 beside P46: [line contract, counting rules, source inventory, phases and acceptance cases](plan.md#settlements-view-d507). It shares P46 Phase C's typed product adapters and adds the sources that design does not list: futures variation margin, listed-option premium, commissions, owned gas and net-settlement cash. External cash and its gross applications are separate measures; superseding payment revisions count once at the knowledge cutoff; each response states its coverage. It adds no table, role or document store of its own. Validate with the plan's independent examples and a stated read workload before widening beyond the first sources |
 
 ### Local proposal — structured power products
@@ -11448,10 +11448,103 @@ fixed-strike volatility moves on top of sticky-moneyness delta (which
 double-counts skew P&L). Constructing or mutating opaque `pricingPolicy` objects
 in TypeScript.
 
+## D523 — Counterparty document series, billing details and issued documents
+
+Implements the first slice of P46 Phase B for physical gas, over the D515
+statement read. The [contract](settlement-documents.md) states the operations,
+refusals and screens.
+
+**Series.** A document series belongs to one legal entity and holds a permanent
+code, a prefix, a zero-padded width, a first number and one exact published clock
+capture that dates its documents. Series never change; the same series stated
+again returns it, and a changed format under the same code is refused. Numbers are
+allocated inside the issuing transaction as the series' largest number plus one,
+under the billing lock, so they are consecutive and a rolled-back issue consumes
+none. Document dates follow numbers: an issue dated before the series' latest
+document is refused.
+
+**Billing details.** Two typed, revisioned records, one for legal entities and one
+for counterparties, each effective-dated with knowledge time: address lines, a
+country code, an invoice contact and an optional tax registration. A document
+pins the revisions in force at its effective time among those its context knows;
+a party without one refuses the issue. Remittance instructions are not part of
+this slice.
+
+**Documents.** The statement read names each scope's issued documents and, per
+currency, the next one: an `invoice` of receive lines under the gross procedure, a
+`net_statement` of both directions under `net_we_issue_v1`, and none when the
+counterparty issues. Ordinal 1 needs every trade's monthly bill. Each later
+ordinal covers every in-scope bill direction no document covers yet and names its
+predecessor. A bill direction is on at most one document.
+
+- **Preview** reads working data only and returns the canonical model, the number
+  the series would allocate, a content digest and a preview hash.
+- **The digest** binds the kind, agreement revision, month, currency revision,
+  terms revision, series, document date, both parties' revisions and printed
+  billing details revisions, the covered bill directions and the payments not
+  included with their printed codes. Covered bills are immutable, so the set binds
+  their amounts.
+- **Issue** needs `IssueSettlementDocuments` on working data and is refused to
+  scheduled runs. Under the billing lock it replays a retried operation or an
+  identical request, prepares the preview again under a pinned context, refuses a
+  changed hash or digest as stale and a different predecessor as a conflict, and
+  assembles the document once more in the database before inserting it. A
+  deferred conservation trigger requires each covered bill direction's lines to
+  equal its determinations and re-derives the due rows, totals, label, late flag,
+  kind, number format, date, predecessor link and digest from them and the pinned
+  references. Coverage, completeness and number allocation are the issue's, under
+  the lock.
+- **Document dates** follow the working business time the document is issued at,
+  as the design states. Only series chronology and clock coverage bound an earlier
+  selected business time; a further bound is an open policy question.
+- **States.** A statement with documents is `documented` when nothing remains
+  and `adjustment_due` otherwise. A view older than one of the month's documents
+  is refused (`settlement_statement_later_document`), as are terms whose election
+  differs from that of the issued documents
+  (`settlement_terms_changed_after_issue`).
+- **The document read** returns a month's documents visible at the selected
+  business time and knowledge cutoff exactly as issued, and names agreements whose
+  known documents take effect later.
+
+**Screens.** The Statements page previews and issues the next document with an
+explicit series and evidence, retrying under the same operation. A Documents page
+lists a month's documents in the shared table and lays out and prints each from
+its model under `counterparty_document_layout_v1`. The Parties page gains series
+and billing details editors whose fields start empty.
+
+**Authority.** Migration 0474 adds `IssueSettlementDocuments`,
+`ManageDocumentSeries` and `ManageBillingDetails`. `settlement_officer` gains
+`IssueSettlementDocuments`; a new opt-in `settlement_administrator` role holds the
+two setup permissions, `ReadSettlementStatements` and the human trade-reader
+prerequisites. No principal receives it automatically.
+
+**Departures from the P46 draft**, recorded in the design and the contract:
+
+- a series dates by an exact published clock capture rather than a zone name;
+- a document pins its one governing terms revision, since terms take effect by
+  month;
+- a net statement keeps its label whatever its sign;
+- refusal codes keep their operation's prefix;
+- the preview names the series;
+- previews read working data only;
+- bill coverage is unique outright until the full credit note makes documents
+  non-current.
+
+Rejected:
+
+- Reserving the previewed number. A reservation either leaves gaps when a review
+  is abandoned or blocks the series; the preview shows the number the series
+  would allocate and the issue allocates it.
+- Printing the billing details current at read time. A document prints, and pins,
+  the revision in force when it was issued, so a later or backdated revision never
+  changes it.
+- Allowing a historical preview. Its digest could not be issued, and a review of
+  data that is not the issue's would be misleading.
+
 ## D524 — Fair lifecycle dispatch and observed permission waits
 
 Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
-merge. Migration 0474 changes queue traversal; it does not activate a hosted worker.
+merge. Migration 0476 changes queue traversal; it does not activate a hosted worker.
 
 Each registered scheduler keeps its own bounded traversal observations. A task
 that its current service or owner cannot authorize advances that scheduler's
@@ -11478,7 +11571,7 @@ while holding a job lock.
 ## D525 — Operational end-of-day status with explicit enrollment scope
 
 Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
-merge. Migration 0475 and `POST /api/jobs/end-of-day` provide a current operational
+merge. Migration 0477 and `POST /api/jobs/end-of-day` provide a current operational
 read for an explicitly selected business day; they do not retain financial sign-off.
 
 The backend reports registered sessions, their published calendar/cutoff, the

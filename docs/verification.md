@@ -1,5 +1,22 @@
 # Local verification and continuous integration
 
+## Single-pass permission dispatch consolidation (`0475`, local)
+
+Verified on 4 December 2026 on branch `fix/single-pass-permission-dispatch`
+(merged with `master` `bebb683`, migration
+`0475_single_pass_permission_dispatch.sql`), in a Linux x86-64 virtual machine
+with 2 vCPUs, .NET SDK 10.0.402 and stock PostgreSQL 19.0. All database and API
+checks ran against isolated disposable PostgreSQL clusters and synthetic
+examples after all five adversarial-review findings were resolved.
+
+| Check | Result |
+| --- | --- |
+| Native PostgreSQL 19 permission dispatch suite (`python3 tools/check_permission_dispatch.py --pg-bin /usr/lib/postgresql/19/bin`) | **45/45 passed (exit 0)**: all 11 upgrade guard tamper tests (`work_mem` config, `PUBLIC` grant, revoked `openetrm_runtime` grant, owner, `SECURITY INVOKER`, `STRICT`, `STABLE`, `PARALLEL SAFE`, body drift, missing predecessor, independent caller `search_path`); metadata/ACL preservation; unbound, mismatched `runtime_login`, expired context, disabled principal/membership, revoked/expired/future grants; delegated agent valid/revoked/expired/future/wrong-agent/missing-delegation/missing-`CreateDelegations`/missing-delegator-permission/NULL and non-agent delegation refusal; rename safety (`ALTER FUNCTION ... RENAME TO` under agent caller); all three `automation.pilot_run_contexts` dispatch paths (`generated_pilot_close_v1` `pilot_publication` false/true & expired lease, `vol_surface_close_sweep_v1` & owner revocation without fallthrough, `lifecycle_action_v1` & owner revocation without fallthrough); and `pg_stat_user_functions` proving zero stacked wrapper calls across every path |
+| Stock database security & schema regression (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173/173 checks passed |
+| Live physical-crude preview & grant-expiry barrier (`python3 tools/run_preview.py --pg-bin /usr/lib/postgresql/19/bin --dotnet $HOME/.dotnet/dotnet --check --physical-crude-check`) | Passed (`check_publication_expiry` verified independent market grant expiring during `Rights` refused `trading/positions` with `403`, plus all native crude and risk-worker checks) |
+| 40-swap scheduled blotter benchmark (disposable PG19, `track_functions=all`, 40 booked 2-period scheduled swaps) | Reduced `trading/blotter` from **14,581 ms** (`security.has_permission` 7,939 ms over 54,775 calls after `0472`) to **9,334 ms** (`security.has_permission` 4,009 ms over 56,312 calls, −36%), recovering the `0472` wrapper regression that pushed `check_scheduled_swaps.py` past the 15 s `requestSeconds` deadline |
+| Repository Python unit tests & standalone boundary (`python3 -m unittest discover -s tests -p 'test_*.py'`, `python3 tools/check_standalone.py`) | Passed (`test_migration_identity.py` with `0475_single_pass_permission_dispatch.sql` and `test_check_all.py` gate registration for `tools/check_permission_dispatch.py` under `database`) |
+
 ## Sticky-moneyness volatility dynamics and P&L option volatility attribution (D522, local)
 
 Verified on 3 December 2026 on local branch `vol-surface-sticky-moneyness`
@@ -10776,6 +10793,100 @@ An independent review found seven defects, all fixed in the branch:
 Not run: a benchmark, a browser check (there is no screen yet), and the other CI
 groups.
 
+## Counterparty document series, billing details and documents (D523)
+
+The current decision is D523 and the current migration is
+`0474_settlement_documents.sql`. Earlier dated qualification below used D519
+and migrations `0471`/`0472`; those original decision and migration labels are
+retained as history.
+
+Run on 3 December 2026 in a Linux container, with .NET SDK 10.0.402, PostgreSQL
+19.0 from the PostgreSQL apt repository, Node 24.22 and an unprivileged check
+user. All data is synthetic. These are local results on the feature branch, not
+production activation.
+
+| Check | Result |
+| --- | --- |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --counterparty-statement` | Passed ten times in a row: documented and adjustment states, the next document per procedure and currency, the ordinal-1 completeness refusal, later documents and changed elections. Before its trades had fixed ids it failed intermittently, because lines are listed by trade and the expected order assumed one |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks` | Passed: 819 managed core checks |
+| `tools/run_preview.py --check --settlement-statements-check` | Passed: 112 printed checks, of which 97 are the physical gas preview checks, six the statement checks and nine the document checks. The document checks cover permissions and roles; series validation, idempotency, immutability and clock coverage at its end instant; billing details revisions; preview; issue against the reviewed digest and predecessor, with retries and identical reviews; read-back and earlier knowledge and business time; a changed election; concurrent issues for one statement and in one series; document dates, the late flag and backdated details |
+| `tools/check_all.py --group repository` | Passed: 244 and 36 repository unit tests and the owned-process cleanup checks |
+| `web/tests/settlement-statements-browser`, `settlement-documents-browser`, `document-setup-browser`, `navigation-groups`, `party-view-browser`, `theme` | Passed. The due-precision and backend-numbering tests failed before their fixes |
+| Full web suite (`npm test`) | 2,751 of 2,761 passed. The ten failures are the `deal-ticket-browser.test.mjs` typed day-quantity tests, whose module and styles this change does not touch; they failed identically on unmodified master in this container on 2 December |
+
+After merging master `1baf348` (migrations 0468 to 0470 and decisions D516 to
+D518), with this migration renumbered 0471 and the decision D519, the integration
+check passed again (112 printed checks), as did the `--counterparty-statement`
+domain check and 56 Settlements, navigation, parties, account-refresh and theme
+web tests. The full web suite and the managed core checks were not rerun after
+that merge.
+
+Master `2b17532` then took migration 0471 for the Blotter's retained program
+batches, so this migration was renumbered 0472 at that point; the two define no
+common object. On that
+merged tree `tools/check_all.py --group repository` passed (245 and 36 unit
+tests, including the contiguous migration chain), the integration check passed
+again with 112 printed checks, and so did the `--counterparty-statement` domain
+check. No web tests were rerun; that merge changed no web code.
+
+The full web suite run before review found two fixtures that did not know the new
+page, both fixed: the account-refresh module list, and print colours that were not
+theme tokens.
+
+An independent review found no blocking defect. It found these, all fixed in the
+branch:
+
+- the document clock excluded its capture's end instant, which the statement's
+  clock includes, so a statement could offer a document no issue could place;
+- the digest did not bind the printed code of a payment not included;
+- the document read's bound counted documents the view cannot see;
+- series and billing details saves read the party evidence before the lock;
+- document assembly selected its trades with its own filter rather than the
+  statement read's;
+- due instants were shown to milliseconds, and a series' printed first number
+  was formatted in the browser;
+- the contract overstated what the conservation trigger checks.
+
+The new clock-boundary check was written before its fix but first run after it.
+The digest, read-bound, lock-order and membership fixes have no dedicated check:
+each would need an amended trade instrument, more than 500 documents or a timed
+race, and membership now comes from the statement read's own function.
+
+Not run: a benchmark, a browser layout check of the new pages, and the other CI
+groups.
+
+### PR #463 integration with the merged connector work
+
+The original PR head `09473019` passed every CI verification group and DCO;
+its remaining merge conflict was the decision record. Integration with master
+PR #468 preserved its D519 connector record and recorded counterparty documents
+as D523 (then avoiding D520–D522). Earlier dated
+qualification labels above remain historical evidence. Financial behavior is
+unchanged by the integration and reference renumbering.
+
+On that combined tree, the API check-project build, counterparty-statement domain
+checks, all 269 repository Python tests, 54 focused browser/navigation/theme
+checks and the complete PostgreSQL 19.0 statement/document integration passed.
+The database was disposable and synthetic; cleanup completed. Independent
+integration review found no actionable issues. This does not deploy the feature
+or claim a new benchmark or fresh audit of the original financial implementation.
+
+### PR #463 integration with master `f087369` (D520–D522, migrations `0472`–`0473`)
+
+Merging `origin/master` (`f087369`, which merged PR #472 / D520, PR #462 / D521
+migration `0472_vol_surface_close_sweeps.sql` and PR #466 / D522 migration
+`0473_vol_surface_sticky_moneyness.sql`) keeps D523 in order after D520–D522 and
+renumbers `db/migrations/0472_settlement_documents.sql` to
+`db/migrations/0474_settlement_documents.sql` with unchanged SQL body and updated
+contract references. On the merged tree (.NET SDK 10.0.402, PostgreSQL 19.0,
+headless Chrome, disposable synthetic database):
+
+- `python3 -m unittest tests/test_migration_identity.py tests/test_check_all.py tests/test_migration_spliced_conditions.py tests/test_public_routes.py tests/test_public_site.py` and `python3 tools/check_standalone.py`: passed.
+- `npm run build --prefix web` and 54 focused frontend/browser tests (`account-read-refresh`, `navigation-groups`, `settlement-documents-browser`, `settlement-statements-browser`, `document-setup-browser`, `party-view-browser`, `theme`): passed (54/54).
+- `dotnet build` (`OpenEtrm.Api`, `OpenEtrm.MarketData.Checks`: 0 warnings, 0 errors) and `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --counterparty-statement`: passed.
+- `python3 tools/run_preview.py --no-build --check --settlement-statements-check`: passed (all 474 migrations, upgrade invariants, and settlement statement/document integration checks; disposable database removed).
+- Independent integration review verified zero SQL/authorization/temporal/merge regressions and resolved the `docs/verification.md` status and `docs/decisions.md` spacing items above. Full CI runs on GitHub Actions; this does not deploy the feature or claim a benchmark.
+
 ## Lifecycle dispatch and end-of-day status (D524–D525)
 
 Run on 3 December 2026 on the local `codex/lifecycle-eod` branch with .NET SDK
@@ -10898,8 +11009,7 @@ three decisions to D524–D526, preserving both contracts and their references.
 ### Integration with public routing and volatility sweeps (4 December 2026)
 
 Integrated master `f0873696`, preserving D520–D522 and moving the lifecycle
-dispatch/EOD migrations to 0474/0475. These numbers follow current master;
-pending PR #463 also uses 0474 and must be reconciled when either PR merges.
+dispatch/EOD migrations to 0474/0475.
 Worker/API check builds, all 286 repository Python tests, five focused EOD/Jobs/
 surface-sweep web tests, native PostgreSQL 19 dispatch and EOD checks (including
 the renumbered upgrade guard), and managed hosted-configuration checks passed.
@@ -10916,3 +11026,35 @@ this merged tree: both markets completed their enrolled EOD work, option
 exercise and the later successor-future margin review matched the selected
 policies, seed replay was idempotent, and both readiness jobs and activation
 ordering passed. Cleanup removed the owned disposable database.
+
+### Integration with settlement documents and permission dispatch (4 December 2026)
+
+Integrated D523 (`0474_settlement_documents.sql`, merged in PR #463) and
+single-pass permission dispatch (`0475_single_pass_permission_dispatch.sql`,
+PR #476), renumbering the lifecycle dispatch and EOD status migrations to
+`0476_lifecycle_dispatch.sql` and `0477_end_of_day_status.sql` and moving the
+`/end-of-day.css` checks in `tools/check_public_routes.py` after the public-route
+zero-upstream assertion so private stylesheet checks do not trip Linux CI's
+public isolation gate.
+
+Verified locally on Ubuntu 24.04 with stock PostgreSQL 19.0, .NET SDK 10.0.402,
+Node 22.23.5 and Google Chrome (disposable databases and synthetic data):
+
+- Repository Python unit suite (`287` tests), `tools/check_standalone.py`,
+  `tools/check_deployment.py`, and focused route/migration/check-all tests (`79`
+  tests): passed.
+- `.NET` builds (`OpenEtrm.Api`, `OpenEtrm.Worker`, `OpenEtrm.Api.Checks`):
+  passed with zero warnings.
+- Native PostgreSQL 19.0 checks: `tools/check_lifecycle_dispatch.py` (including
+  the `0476` upgrade guard and fair dispatch checks), `tools/check_end_of_day.py`
+  (including timed management-grant fault injection), and
+  `tools/check_permission_dispatch.py` (45 checks): passed.
+- Web build (`npm run build --prefix web`) and focused browser/navigation suites
+  (`account-read-refresh`, `navigation-groups`, `end-of-day-browser`,
+  `settlement-documents-browser`, `vol-surface-sweep-browser`, `theme`): passed
+  (`38/38` re-run after final `app.ts` status-line update).
+- Owned-nginx public route check (`tools/check_public_routes.py`): `126/126`
+  route assertions (including public zero-upstream isolation and both
+  unauthenticated/authenticated `/end-of-day.css` checks) passed against local
+  Ubuntu nginx 1.24.0 with only `http2 on;` stripped in memory; unmodified
+  nginx 1.25.1+ verification and full 20-group matrix run in Linux CI.

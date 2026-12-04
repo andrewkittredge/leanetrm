@@ -144,7 +144,7 @@ credential is included in the repository.
 | Risk reports | Retained risk workers and selected existing-close jobs | Separate worker/profile and exact close inputs; not an automatic EOD sign-off stage |
 | Market/interval collection | Explicit source-specific collection | Entitled source configuration; synthetic marks are not an official live feed |
 | Physical delivery, elections and cash payment | Evidence-based product operations | An elapsed timer cannot invent a nomination, receipt, title transfer, assignment notice or payment |
-| Volatility surfaces | Explicit fit jobs | Scheduled close-triggered fitting remains separate work |
+| Volatility surfaces | Explicit fit jobs and D521 close-triggered sweep enrollments | Surface sweeps stay in Jobs and their sweep reports; they do not enter EOD totals |
 
 Remaining work includes trade-level setup completeness by book, a deployment
 provisioning workflow, live worker heartbeats, additional qualified recurring

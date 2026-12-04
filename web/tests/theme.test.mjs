@@ -47,6 +47,9 @@ test('marks, focus rings and the text of unavailable choices are 3:1 or better o
  for(const mark of ['--accent','--focus','--gas','--power','--gain','--loss','--spread','--side-cash','--side-fee','--side-neutral','--text-disabled'])holds(mark,surfaces,3);
  holds('--focus',['--sidebar','--sidebar-2','--sidebar-active'],3);
 });
+test('a printed document\'s ink and rules read on its paper',()=>{
+ holds('--ink',['--paper'],7);holds('--paper-rule',['--paper'],2.5);
+});
 test('volatility rich and cheap are 4.5:1 or better on every surface',()=>{
  for(const tone of ['--vol-rich','--vol-cheap'])holds(tone,surfaces,4.5);
 });
