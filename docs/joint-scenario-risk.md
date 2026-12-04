@@ -113,9 +113,9 @@ with `sticky_strike_v1`, ordinary price-only scenarios keep those volatility
 inputs fixed. Under `vol_surface_bound_v1`, joint named scenarios also admit
 parent-multiplicative relative volatility shifts
 (`relative_annualized_volatility_parent_multiplicative_v1`, D518 merged on
-`master`), and on the local branch `vol-surface-sticky-moneyness`
+`master`), and on the merged on `master` via PR #466
 ([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
-not yet merged or deployed), both named scenarios and joint derivatives admit
+not yet deployed), both named scenarios and joint derivatives admit
 explicit `volatilityDynamics` (`sticky_strike_v1` or `sticky_moneyness_model_v1`),
 emitting dynamics-named `deltaMeasure`, `gammaMeasure` and `mixedGammaMeasure`
 (`sticky_strike_mixed_gamma` versus `sticky_moneyness_mixed_gamma`) whenever

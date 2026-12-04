@@ -111,7 +111,7 @@ server {
         proxy_pass http://$openetrm_backend;
     }
     # Built workspace static assets and pop-out windows (web/build.mjs).
-    location ~ "^/(?:app\.(?:js|css)|curve-mark\.css|blotter\.html|blotter-window\.js|position\.html|position-window\.(?:js|css))\z" {
+    location ~ "^/(?:app\.(?:js|css)|end-of-day\.css|curve-mark\.css|blotter\.html|blotter-window\.js|position\.html|position-window\.(?:js|css))\z" {
         proxy_pass http://$openetrm_backend;
     }
     location ^~ /vendor/ {

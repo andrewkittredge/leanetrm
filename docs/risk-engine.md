@@ -102,12 +102,12 @@ parallel `absolute` (`vega`, `CCY / vol pt`) and `relative` (`relativeVega`,
 additive/multiplicative volatility stress layers (`volatilityStress`), re-resolving
 declared `PriceSteps` under volatility stress layers before curve bump validation
 and refusing surface volatility shocks under `option_implied_volatility_held_v1`
-(`vol_surface_shock_policy`). On the local branch `vol-surface-sticky-moneyness`
+(`vol_surface_shock_policy`). On `master` (PR #466)
 ([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
 Increment 3 of [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects),
-stacked on pending PR #462 /
+including PR #462 /
 [D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps);
-not yet merged or deployed), `vol_surface_bound_v1` portfolio Risk (both
+not yet deployed), `vol_surface_bound_v1` portfolio Risk (both
 sensitivity and joint scenarios/derivatives, interactive and queued) also admits
 explicit `volatilityDynamics` (`sticky_strike_v1` or
 `sticky_moneyness_model_v1`), transporting each solved anchor volatility along
@@ -129,9 +129,9 @@ Increment 2 bindings and opt-in `vol_surface_bound_v1` valuation are merged on
 `master` under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
 Increment 4 is merged on `master` under D518, Phase B scheduled close-triggered
-fitting is pending review in PR #462 under
+fitting is merged on `master` via PR #466 under
 [D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
-Increment 3 is local on `vol-surface-sticky-moneyness` under D522, and
+Increment 3 is merged on `master` via PR #466 under D522, and
 Increments 5–8 remain planned).
 A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be
@@ -354,10 +354,9 @@ parallel `absolute` (`vega`, `CCY / vol pt`) and `relative` (`relativeVega`,
 `CCY / 1% vol`) `volatilityBumps` and sequential additive/multiplicative
 `volatilityStress` layers under `vol_surface_bound_v1` (re-resolving declared
 `PriceSteps` before curve bump checks and refusing surface shocks under
-`option_implied_volatility_held_v1` with `vol_surface_shock_policy`). On the
-local branch `vol-surface-sticky-moneyness`
+`option_implied_volatility_held_v1` with `vol_surface_shock_policy`). On `master` (PR #466)
 ([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
-Increment 3, not yet merged or deployed), `portfolio/risk` and queued `risk.jobs`
+Increment 3, not yet deployed), `portfolio/risk` and queued `risk.jobs`
 also admit explicit `volatilityDynamics` (`sticky_strike_v1` or
 `sticky_moneyness_model_v1`) with curve-stress `PriceSteps` refresh and
 dynamics-named Delta/Gamma/Cross-gamma measures. Moving the remaining curve

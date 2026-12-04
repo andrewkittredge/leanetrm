@@ -10886,3 +10886,189 @@ headless Chrome, disposable synthetic database):
 - `dotnet build` (`OpenEtrm.Api`, `OpenEtrm.MarketData.Checks`: 0 warnings, 0 errors) and `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --counterparty-statement`: passed.
 - `python3 tools/run_preview.py --no-build --check --settlement-statements-check`: passed (all 474 migrations, upgrade invariants, and settlement statement/document integration checks; disposable database removed).
 - Independent integration review verified zero SQL/authorization/temporal/merge regressions and resolved the `docs/verification.md` status and `docs/decisions.md` spacing items above. Full CI runs on GitHub Actions; this does not deploy the feature or claim a benchmark.
+
+## Lifecycle dispatch and end-of-day status (D524–D525)
+
+Run on 3 December 2026 on the local `codex/lifecycle-eod` branch with .NET SDK
+10.0.402, stock PostgreSQL 18.7 and 19.0, Node 24.22.0 and Chrome for Testing
+158.0.8127.88 on macOS arm64. Databases, service identities, prices and trades
+were disposable and synthetic. These results do not activate a hosted scheduler
+or qualify an installation for financial sign-off.
+
+| Check | Result |
+| --- | --- |
+| Worker and API check-project builds; TypeScript and web asset build | Passed |
+| `tools/check_lifecycle_dispatch.py` on PostgreSQL 18.7 and 19.0 | Passed: 32 permission waits cannot starve eligible work; differently authorized workers traverse independently; waiting reasons invalidate on authority change; restored permission recovers work; a held run lock does not block polling; expiry fences a running attempt after the worker's market mapping is removed |
+| Migration 0472 upgrade checks | Passed: altered helper bodies, owner, ACL, security mode and configuration are refused; the supported caller search paths work |
+| `tools/check_end_of_day.py` on PostgreSQL 18.7 and 19.0 | Passed: actual/missing closes, holiday, absent enrollment, private job scope, refused child dispatch, reason-only exceptions without trade-read authority and original publication deadline |
+| Timed management-grant fault injection in the end-of-day check | Passed: a grant activates before row selection and expires before publication without widening the admitted scope. Removing the frozen scope predicates reproduces disclosure in the disposable fixture |
+| `tools/check_close_sweeps.py`, including all three regression fixtures, on PostgreSQL 18.7 | Passed: replacement closes, deferred cursors, revised enrollments, real scheduled option exercise, subsequent futures margin and physical-delivery exclusions |
+| `tools/run_preview.py --scheduler-check --no-build` on PostgreSQL 18.7 and 19.0 | Passed: both synthetic markets seed policies idempotently, start their own scheduler, complete readiness work and expose their registered scheduler and missing enrollments through the EOD HTTP route |
+| EOD, account refresh, navigation, Jobs paging, lifecycle report and close-sweep web tests | Passed: 42 tests, including detail paging and late success/error replies after an identity change |
+| Existing lifecycle view and scheduling browser tests | Passed: 22 tests |
+| Existing Jobs and infrastructure browser tests | Passed: 8 tests |
+| Dashboard at 1280 px and 390 px | Visually inspected; responsive cards, lanes and shared detail tables; no page-level horizontal overflow at phone width |
+| Repository group | 245 repository unit tests, 36 independent settlement specification checks, dependency boundary, owned-process cleanup and 59 browser-readiness tests passed. The final hosted diagnostic guard group has four failures |
+| The four hosted browser-fence failures repeated from an untouched `2b175325` snapshot | Same four failures: the synthetic `browser_ui` target is rejected by the existing browser fence. The failing files and helper are unchanged in this branch |
+
+The dispatch regression failed before the dispatch fix, and the EOD check failed
+before its native operation existed. A browser regression also failed when a
+superseded access-denied reply could surface after an identity change; the final
+handler ignores both superseded successes and superseded failures.
+
+Independent adversarial review covered queue traversal, run/job lock order,
+fencing, current authorization, close visibility, retained scan evidence and
+async identity changes. Reported findings were corrected and the final scoped
+review found no remaining actionable issues. Not run: the full frontend suite,
+other native CI groups, a large-portfolio benchmark or hosted deployment checks.
+
+## Executable example-market EOD seed (D526)
+
+Run locally on 3 December 2026 with stock PostgreSQL 19.0, .NET SDK 10.0.402
+and the pinned Node 24.22.0. Each preview owned its disposable database, API,
+workers and synthetic data. Nothing was deployed or run against an existing
+application. These results extend the earlier D492 readiness-only seed checks.
+
+| Check | Result |
+| --- | --- |
+| Updated `tools/run_preview.py --scheduler-check --no-build` | Passed on the complete interactive financial mix: eight baseline futures, sixteen ordinary swaps and eight heat-rate swaps; thirteen exchange futures and two listed gas calls |
+| Baseline configuration and execution | Eight futures adopted, 48 swap payment profiles, recurring daily gas review; every enrolled close item finished and the EOD scope reached review required |
+| Exchange configuration and execution | Twelve supported original futures adopted; the lower-strike call exercised against the independently supplied dated 3.25 settlement and the higher-strike call expired with native outcome `abandoned` |
+| Exercise continuation | Exactly one one-lot future booked at strike 3.15 with margin adoption; its own succeeded margin-review result is linked to the 1 December close. Thirteen futures adoptions include this generated future |
+| Review boundaries | Zero futures-margin determinations, swap determinations or gas cash determinations; automatic option expiry creates no owned physical lot |
+| Repeated seed from new client sessions | Passed: unchanged counts for trades, policies, profiles, adoptions, financial command receipts, quantities, option events, enrollments and jobs. Frame-first writes reconcile through public status operations; context-bearing configuration replays its native receipt |
+| Scheduler readiness and activation order | Both real schedulers completed readiness jobs. The first run starts no earlier than the last scheduler service grant; all catalogs finish setup before activation |
+| Repository Python unit suite | 249 tests passed before the final actor-fence check was added |
+| Final seed unit checks | Five passed: owner/API health before session creation, accepted status replay across sessions, preserving unresolved requests, exact timed bodies and rejecting a changed command actor |
+| Independent adversarial review and whitespace checks | Passed after correcting the timeout limits, interactive agreement coverage, enrollment response shape, cross-session replay and qualification assertions |
+
+The original check failed because no EOD enrollment existed. The full-mix
+qualification also exposed a `lifecycle_schedule_authority` failure with workers
+started between catalogs' provisioning phases. Setup and activation are now
+separate phases; the final qualification checks their real grant/run timestamps.
+No native permission, epoch, lease or deadline fence was relaxed.
+
+The physical crude future remains an explicit unsupported-continuation gap;
+it is not adopted to a gas profile or a cash-settled policy. General installation
+provisioning, other recurring product adapters, financial sign-off and hosted
+deployment remain outside this qualification. The full frontend and other
+native CI groups were not rerun for this seed-only increment.
+
+The first PR #469 trading CI run exposed a stale regional startup assertion:
+it required the entire session catalog to contain only the two regional sessions,
+rejecting the additional synthetic sessions now supplied by the EOD seed. The
+check now requires both regional sessions and preserves its independent selected
+NYC convention check. The full `--regional-seed-startup-check --no-build` passed
+locally on the same pinned toolchain and PostgreSQL 19.0 after this correction;
+its owned disposable database was removed.
+
+The next CI run passed every other verification group, then the EOD scheduler
+qualification rejected ready occurrences temporarily deferred by `owner_quota`.
+Native sweep quota recovery had already passed in that same run. The poller now
+waits only for supported ready/`owner_quota` or ready/`dispatch_limit` deferrals;
+zero issues, full scan evidence and completed children remain mandatory within
+the original 900-second deadline. Configuration refusals and terminal failures
+still fail immediately. The scheduler gate now runs before the other lifecycle
+integration checks, after its required builds.
+
+After this correction, the complete two-market PostgreSQL 19.0 scheduler check
+passed locally, including replay, both readiness jobs and activation order;
+the owned database was removed. Four new polling regressions pass, including
+quota recovery and deadline checks that failed before the correction. All 254
+repository Python checks passed, and all
+57 runner-selection checks passed again after moving the gate. Independent
+adversarial review found no remaining issues with the retry boundary or ordering.
+After integrating the concurrent master documentation/CI merge, all 277
+repository Python checks passed on the combined tree.
+
+A subsequent Linux run reached the strict terminal-job check and reported
+`lease_expired` children alongside Npgsql failures. Startup now runs ordinary
+`ANALYZE` after bulk fixture loading and both catalogs' configuration, before
+activating either worker. The five-second command budgets, 30-second occurrence
+deadlines, permissions and financial modes are unchanged. Scheduler-check
+failures can report bounded worker-only SQL phase summaries; worker warnings
+include the immediate exception type without messages or statements.
+
+With this initialization, the complete two-market PostgreSQL 19.0 scheduler
+qualification passed locally, including review boundaries, option exercise,
+replay, readiness and activation order; cleanup removed the owned database.
+The worker build and all 282 repository Python tests passed. Ten diagnostic
+tests cover argument/message exclusion, Parse/Bind/Execute records, worker-only
+attribution and the output bound. Independent review findings were reproduced
+and corrected. These local checks do not isolate the failing Linux command or
+establish the cause of its timing difference; no timing benchmark is claimed.
+
+Integration of master PR #468 preserved its D519 connector decision and initially
+renumbered this branch's dispatch, EOD view and seed decisions to D520–D522.
+On that combined tree, worker/API check builds, all 283 repository Python tests and the complete
+two-market scheduler qualification passed; owned-resource cleanup completed.
+
+Integration of PR #472's D520 public-routing decision subsequently moves these
+three decisions to D524–D526, preserving both contracts and their references.
+
+### Integration with public routing and volatility sweeps (4 December 2026)
+
+Integrated master `f0873696`, preserving D520–D522 and moving the lifecycle
+dispatch/EOD migrations to 0474/0475. At this qualification these numbers followed master; then-pending PR #463
+also used 0474. The later integrations below supersede this numbering.
+Worker/API check builds, all 286 repository Python tests, five focused EOD/Jobs/
+surface-sweep web tests, native PostgreSQL 19 dispatch and EOD checks (including
+the renumbered upgrade guard), and managed hosted-configuration checks passed.
+
+Independent integration review found the hosted gateway blocked the new EOD
+stylesheet. An owned-nginx regression reproduced its 404 before the correction;
+the corrected allowlist passes both signed-out redirect and signed-in upstream
+checks, retaining `noindex`. The complete local routing run then stops at the
+existing `/Upper` subpage case check (expected 404, observed 200), also observed
+before this correction. No complete local routing pass is claimed.
+
+The complete two-market PostgreSQL 19 scheduler qualification also passed on
+this merged tree: both markets completed their enrolled EOD work, option
+exercise and the later successor-future margin review matched the selected
+policies, seed replay was idempotent, and both readiness jobs and activation
+ordering passed. Cleanup removed the owned disposable database.
+
+### Integration after invoice PR #463 merged (4 December 2026)
+
+Integrated master `bebb6834`, preserving the invoice and EOD pages, permission
+checks and identity-refresh resets. The unchanged lifecycle SQL followed
+invoice migration 0474 as 0475/0476 at that commit, with its upgrade guard updated accordingly.
+The API check build, all 286 repository Python tests, 44 focused EOD/invoice/
+navigation/account-refresh browser tests, and stock PostgreSQL 19 dispatch and
+EOD checks passed. Independent integration review found no remaining issues.
+The earlier full two-market scheduler qualification above was not repeated for
+this shared-UI and migration-order integration. No deployment was performed.
+
+### Integration with settlement documents and permission dispatch (4 December 2026)
+
+Integrated D523 (`0474_settlement_documents.sql`, merged in PR #463) and
+single-pass permission dispatch (`0475_single_pass_permission_dispatch.sql`,
+merged in PR #476 at `f2b917a`), renumbering the lifecycle dispatch and EOD
+status migrations to `0476_lifecycle_dispatch.sql` and
+`0477_end_of_day_status.sql`, restoring the `'end-of-day'` active-nav highlight
+and `loadIdentity` page hide alongside `pageStatus()` in `web/src/app.ts`, and
+moving the `/end-of-day.css` checks in `tools/check_public_routes.py` after the
+public-route zero-upstream assertion so private stylesheet checks do not trip
+Linux CI's public isolation gate.
+
+Verified locally on Ubuntu 24.04 with stock PostgreSQL 19.0, .NET SDK 10.0.402,
+Node 22.23.5 and Google Chrome (disposable databases and synthetic data):
+
+- Repository Python unit suite (`287` tests), `tools/check_standalone.py`,
+  `tools/check_deployment.py`, and focused route/migration/check-all tests (`79`
+  tests): passed.
+- `.NET` builds (`OpenEtrm.Api`, `OpenEtrm.Worker`, `OpenEtrm.Api.Checks`):
+  passed with zero warnings.
+- Native PostgreSQL 19.0 checks: `tools/check_lifecycle_dispatch.py` (including
+  the `0476` upgrade guard and fair dispatch checks), `tools/check_end_of_day.py`
+  (including timed management-grant fault injection), and
+  `tools/check_permission_dispatch.py` (45 checks): passed.
+- Web build (`npm run build --prefix web`) and focused browser/navigation suites
+  (`account-read-refresh`, `navigation-groups`, `end-of-day-browser`,
+  `settlement-documents-browser`, `vol-surface-sweep-browser`, `theme`): passed
+  (`38/38` re-run after final `app.ts` status-line update).
+- Owned-nginx public route check (`tools/check_public_routes.py`): `126/126`
+  route assertions (including public zero-upstream isolation and both
+  unauthenticated/authenticated `/end-of-day.css` checks) passed against local
+  Ubuntu nginx 1.24.0 with only `http2 on;` stripped in memory; unmodified
+  nginx 1.25.1+ verification and full 20-group matrix run in Linux CI.

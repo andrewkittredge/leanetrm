@@ -186,10 +186,9 @@ through `PricingInputs.Volatility`. Under
 (merged on `master`, PR #461), `vol_surface_bound_v1` also admits parallel
 `absolute` (`vega`) and `relative` (`relativeVega`) volatility surface shocks
 and additive/multiplicative volatility stress layers (refused under
-`option_implied_volatility_held_v1` with `vol_surface_shock_policy`). On the
-local branch `vol-surface-sticky-moneyness`
+`option_implied_volatility_held_v1` with `vol_surface_shock_policy`). On `master` (PR #466)
 ([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
-not yet merged or deployed), `vol_surface_bound_v1` additionally admits an
+not yet deployed), `vol_surface_bound_v1` additionally admits an
 explicit `volatilityDynamics` choice (`sticky_strike_v1` or
 `sticky_moneyness_model_v1`). Under `sticky_moneyness_model_v1`,
 `ConnectedScenario` transports each solved anchor volatility along the bound
@@ -578,10 +577,9 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   single-axis dual `vega` and `relativeVega` analytics, parallel portfolio
   surface shocks (`vega` and `relativeVega`), additive/multiplicative volatility
   stress layers and volatility-layered `PriceSteps` refresh are implemented.
-  Scheduled close-triggered fitting (Phase B) is implemented locally on branch
-  `vol-surface-close-sweep`
+  Scheduled close-triggered fitting (Phase B) is merged on `master` via PR #466
   ([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
-  not yet merged or deployed). Sticky-moneyness dynamics,
+  not yet deployed). Sticky-moneyness dynamics,
   model-parameter vegas and interpolated values for unsettled series remain
   planned increments in
   [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)

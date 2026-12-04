@@ -19,16 +19,16 @@ trees. Under
 and `relativeVega` from one parallel surface axis, and `vol_surface_bound_v1`
 portfolio Risk admits parallel `absolute`/`relative` surface shocks (`vega` and
 `relativeVega`) and sequential additive/multiplicative volatility stress layers.
-Pending review in PR #462 on branch `vol-surface-close-sweep`
+Merged on `master` via PR #466
 ([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
-Phase B, not yet merged or deployed),
+Phase B, not yet deployed),
 **Jobs → Volatility surface close sweep** (`vol_surface_close_sweep_v1`) adds
 explicit per-session recurring enrollments that dispatch standard
 `vol_surface_fit_v1` jobs into `risk.jobs` whenever a close in force is recorded
 or superseded by a replacement close, while unconfigured sessions fit nothing.
-On the local branch `vol-surface-sticky-moneyness`
+On `master` (PR #466)
 ([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
-Increment 3, stacked on pending PR #462; not yet merged or deployed),
+Increment 3, including PR #462; not yet deployed),
 surface definitions gain an explicit nullable `transport_wing_rule`
 (`model_continuation_v1` or `refuse`, zero backfill on pre-0473 rows), and
 opt-in `vol_surface_bound_v1` portfolio Risk (sensitivity, joint
@@ -56,10 +56,9 @@ surface bindings remain open. See
 
 Status: Increments 1 and 2 are merged on `master` (not yet deployed); Increment 4
 is merged on `master` (PR #461, D518); Phase B scheduled
-close-triggered fitting is pending review in PR #462 on branch
-`vol-surface-close-sweep` (not yet merged or deployed); Increment 3 sticky
-moneyness is implemented locally on branch `vol-surface-sticky-moneyness`
-(not yet merged or deployed), verified as recorded in
+close-triggered fitting is merged on `master` via PR #466 (not yet deployed); Increment 3 sticky
+moneyness is merged on `master` via PR #466
+(not yet deployed), verified as recorded in
 [D522 verification](verification.md#sticky-moneyness-volatility-dynamics-and-pl-option-volatility-attribution-d522-local),
 [D521 verification](verification.md#scheduled-close-triggered-volatility-surface-sweeps-d521-local),
 [D518 verification](verification.md#parallel-volatility-surface-shocks-and-relative-defaults-d518-local),
@@ -83,10 +82,10 @@ valuation and immutable worker-fenced surface pinning on retained risk jobs;
 `vega`/`relativeVega` analytics, parallel portfolio surface shocks/stress and
 volatility-layered `PriceSteps` refresh;
 [D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)
-(pending PR #462 on branch `vol-surface-close-sweep`, Phase B of D512) adds
+(merged via PR #466, Phase B of D512) adds
 scheduled close-triggered fitting sweeps (`vol_surface_close_sweep_v1`);
 [D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)
-(local branch `vol-surface-sticky-moneyness`, Increment 3 of D512) adds explicit
+(merged on `master` via PR #466, Increment 3 of D512) adds explicit
 `transport_wing_rule`, smooth-model `sticky_moneyness_model_v1` dynamics,
 dynamics-named Greeks and opt-in option volatility P&L attribution.
 
@@ -577,10 +576,10 @@ cache.
 - The Risk page's job list reads portfolio risk jobs by their convention, so fit jobs
   do not appear there.
 
-On `master`, there is no scheduled fit: a job is submitted when someone asks,
-from the page or through the same operation. Scheduled close-triggered fitting
-is pending review in PR #462
-([D521](#scheduled-close-triggered-fitting-d521)).
+On `master`, a fit can be requested from the page or through the same operation.
+Scheduled close-triggered fitting is also merged via PR #466
+([D521](#scheduled-close-triggered-fitting-d521)); it runs only for explicitly
+enrolled sessions and definitions.
 
 ## Reading
 
@@ -726,7 +725,7 @@ observations, not a performance qualification; see
 
 ## Scheduled close-triggered fitting (D521)
 
-Pending review in PR #462 on branch `vol-surface-close-sweep` (not yet merged or
+Merged on `master` via PR #466 (not yet
 deployed), **Jobs → Volatility surface close sweep** enrolls one close
 session, a business-day window (`[from, to)`, at most 366 days), an explicit
 list of 1–64 published exact-version surface definitions
@@ -781,14 +780,14 @@ volatility stress layers, `relative` `(0, 0.5)` default shocks, D408 dual
 volatility-layered `PriceSteps` refresh) is **merged on `master`** (PR #461) under
 [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
 (not yet deployed). **Phase B scheduled close-triggered fitting** is
-**pending review in PR #462** on branch `vol-surface-close-sweep` under
+**merged on `master` via PR #466** under
 [D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)
-(not yet merged or deployed). **Increment 3** (nullable `transport_wing_rule`,
+(not yet deployed). **Increment 3** (nullable `transport_wing_rule`,
 smooth-model `sticky_moneyness_model_v1` dynamics, dynamics-named Greeks and
 opt-in fixed-strike versus fixed-moneyness option volatility P&L attribution) is
-**implemented locally on branch `vol-surface-sticky-moneyness`** under
+**merged on `master` via PR #466** under
 [D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)
-(not yet merged or deployed). Default Risk, close
+(not yet deployed). Default Risk, close
 automation and lifecycle projections continue to use
 `option_implied_volatility_held_v1`; Increments 5–8 remain planned work:
 
@@ -796,10 +795,10 @@ automation and lifecycle projections continue to use
   shocks (`vega` and `relativeVega`) and explicit additive/multiplicative
   volatility stress layers are merged on `master` under D518, and smooth-model
   sticky-moneyness dynamics plus opt-in first-order option volatility P&L
-  attribution are implemented locally under D522 for opt-in
+  attribution are merged on `master` via PR #466 under D522 for opt-in
   `vol_surface_bound_v1`. Model-parameter and per-slice vegas,
   volatility-history VaR, higher-order vomma / skew-slope attribution and closed-option closing volatility capture remain open.
-- **Default adoption of surface-backed valuation (planned, after D521 merges
+- **Default adoption of surface-backed valuation (planned, after D521 installation qualification
   and hosted scheduler provisioning).** Switching books and close reports from
   `option_implied_volatility_held_v1` to `vol_surface_bound_v1` by default
   awaits hosted scheduler installation and explicit cutover qualification.

@@ -520,7 +520,7 @@ through the evidence and acceptance criteria in the plan.
 | P43 | Execute D253's booked schedules directly with dynamic inputs under one resolved context | [side-plans.md](side-plans.md): answers D253's row-node question for D258's retained schedules. Rows are retained relationally but are not individual calculation-graph nodes. The owner's 2026-10-29 amendment supersedes compilation per calculation: booking retains the complete executable schedule, and valuation directly reads its price, quantity and discount inputs under one context with explicit per-role cutoffs. Independent authorized source reads run concurrently in bounded batches; source selection and evaluated row states vary with context while the stored instructions do not. Scenarios recompute affected terms and report no per-node amount. No cross-calculation value cache. Accepted for the local implementation trial on 2026-10-28, amended 2026-10-29; direct-execution implementation and qualification remain pending |
 | P44 | Compose typed physical lifecycle and cash objects around trade bindings | Proposed implementation of D303: [ownership, capabilities, lineage, valuation and staged consumers](physical-lifecycle-design.md). Preserve existing crude/swap behavior, prove a selected gas consumer and a distinct power geometry, and extract only matching mechanisms. Proposed ledger/schedule, constraint-assessment and lifecycle types are not current APIs. Qualify native-interval conservation, measured-breach preservation, enforced-plan races and scoped idempotent notifications for the facility consumer; no universal invoice/finality/rounding/title/operating-limit rule or LNG/NGL model is selected. |
 | P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python-terminal execution is a separate in-progress workstream as of 2026-11-30; see the delivery status update above. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
-| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Phase A (settlement terms, the statement read and its screens) is implemented under D515 and merged (PR #455), not deployed. Phase B's first slice (document series, billing details, issuing invoices and net statements, the Documents page) is implemented on its branch under D523, pending review; remittance instructions, the full credit note and dispatch remain |
+| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Phase A (settlement terms, the statement read and its screens) is implemented under D515 and merged (PR #455), not deployed. Phase B's first slice (document series, billing details, issuing invoices and net statements, the Documents page) is implemented under D523 and merged (PR #463), not deployed; remittance instructions, the full credit note and dispatch remain |
 | P47 | Add one cross-product read of determined obligations and recorded cash to the Settlements group | Proposed implementation of D507 beside P46: [line contract, counting rules, source inventory, phases and acceptance cases](plan.md#settlements-view-d507). It shares P46 Phase C's typed product adapters and adds the sources that design does not list: futures variation margin, listed-option premium, commissions, owned gas and net-settlement cash. External cash and its gross applications are separate measures; superseding payment revisions count once at the knowledge cutoff; each response states its coverage. It adds no table, role or document store of its own. Validate with the plan's independent examples and a stated read workload before widening beyond the first sources |
 
 ### Local proposal — structured power products
@@ -11262,9 +11262,8 @@ marketing page slugs in the public gateway template (D385).
 
 ## D521 — Scheduled close-triggered volatility surface fitting sweeps
 
-Status: **implemented locally on branch `vol-surface-close-sweep` (2026-12-03)**;
-not yet merged
-or deployed. Implements Phase B ("Scheduled close-triggered fitting") of
+Status: **merged on `master` via PR #466**; not yet deployed.
+Implements Phase B ("Scheduled close-triggered fitting") of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
 `0472_vol_surface_close_sweeps.sql`.
 
@@ -11347,8 +11346,7 @@ Decoupling queued child `risk.jobs` from human enrollment owner revocation.
 
 ## D522 — Sticky-moneyness volatility dynamics, transport wing rules, dynamics-named Greeks and P&L option volatility attribution
 
-Status: **implemented locally on branch `vol-surface-sticky-moneyness` (2026-12-03)**;
-not yet merged or deployed (stacked on pending PR #462 /
+Status: **merged on `master` via PR #466**; not yet deployed (including PR #462 /
 [D521](#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)).
 Implements Increment 3 of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
@@ -11542,3 +11540,106 @@ Rejected:
   changes it.
 - Allowing a historical preview. Its digest could not be issued, and a review of
   data that is not the issue's would be misleading.
+
+## D524 — Fair lifecycle dispatch and observed permission waits
+
+Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
+merge. Migration 0476 changes queue traversal; it does not activate a hosted worker.
+
+Each registered scheduler keeps its own bounded traversal observations. A task
+that its current service or owner cannot authorize advances that scheduler's
+32-task inspection window without taking a run. Another scheduler's traversal
+does not move this window. Due financial execution stays inside the worker's
+registered catalog; expired jobs in its workspace can be reconciled after that
+catalog mapping is removed. Expiry and exhausted lease fencing precede financial
+execution eligibility. Polling skips a run held by a runtime instead of waiting
+while holding its job, preserving the runtime's run-to-job completion order.
+
+Jobs exposes the observing worker's display name, observation time and missing
+owner/delegator or service authority. These are operational observations, scoped
+by the existing job reader, never financial results or assertions that every
+worker failed. Job revision and security generation changes invalidate diagnoses;
+a successful claim clears their reasons. Current authority can recover an active
+job without recreating it. Original deadlines, attempts, fences and financial
+admission checks remain authoritative.
+
+Rejected: shared traversal order that lets differently authorized workers reset
+one another; taking a financial run merely to diagnose missing permission;
+disabling a job that another worker could execute; and waiting for a run lock
+while holding a job lock.
+
+## D525 — Operational end-of-day status with explicit enrollment scope
+
+Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
+merge. Migration 0477 and `POST /api/jobs/end-of-day` provide a current operational
+read for an explicitly selected business day; they do not retain financial sign-off.
+
+The backend reports registered sessions, their published calendar/cutoff, the
+visible recorded close in force, current enrollments and their scan/child outcomes.
+A recorded fact remains separate from subsequent calendar configuration. An
+inaccessible head close is unavailable, never replaced by an older visible close.
+Only jobs in the reader's existing owner/workspace management scope enter the
+job results and totals. Management scope is frozen at admission; timed grants
+cannot widen it mid-read. Exception details omit trade identifiers. Exact current-profile scan receipts must support a scan
+watermark: copying progress to a revised enrollment cannot prove it was scanned.
+Latest refused/deferred dispatches remain exceptions, with their reasons.
+
+The native read captures its original permission deadline and checks authority
+before returning. Managed commit admission repeats that check before publication.
+The view requires `ReadJobs` and market-scoped `ReadMarketData`, rejects a bound
+financial historical context, and labels itself current operations. Sessions are
+paged at 50, with page-scoped totals. The TypeScript page renders backend states
+as cards, progress lanes and shared filterable detail tables; it does not calculate
+readiness. Identity changes clear details and invalidate outstanding replies.
+
+An assessed enrolled scope is distinct from complete trade setup, review approval,
+physical evidence, payment and financial sign-off. Scheduler registrations prove
+configuration, not liveness. The open-source product owns scheduling, explicit
+enrollment, diagnostics and this status contract. Synthetic seed choices remain
+explicit demonstration policies; installation provisioning, trade-level setup
+completeness, heartbeats and retained sign-off remain separate work. See
+[end-of-day.md](end-of-day.md) for the product setup matrix and remaining scope.
+
+## D526 — Executable synthetic end-of-day seed
+
+Status: implemented and qualified locally on `codex/lifecycle-eod`, pending
+merge. This extends D492's explicit demo setup, not installation defaults or
+hosted scheduler deployment.
+
+Both example catalogs seed supported product configuration and EOD enrollment
+through the existing authenticated operations. Baseline futures adopt dated
+margin policies; swap payment periods retain native determination contracts;
+one fixed-entry gas day has explicitly supplied scheduled and final allocated
+quantity evidence and a recurring billing enrollment. Exchange futures use
+separate synthetic settlement curves where their original curves are trader
+marks. Synthetic daily, final and index-fixing evidence remains explicitly
+labelled and temporally selected; original observations are not relabelled.
+
+The selected action modes remain automatic listed-option expiry and review for
+futures margin, swap determination and daily gas billing. Two December gas calls
+straddle the separately supplied 3.25 expiry settlement: strike 3.15 exercises
+into one future and strike 3.35 expires. An earlier expiry close precedes the
+later EOD close, so the later sweep can discover the newly created future.
+Physical continuation retains its independently owned gas account, exact delivery
+profile and manual evidence policy. Neither exercise nor a review proposal
+establishes title or paid cash.
+
+The seed states its own V2 margin occurrences, immediate due instants, 0.01
+half-even payment rounding and existing swap determination policies. These are
+executable synthetic examples, not inferred conventions for imported trades.
+The seed retains timed request bodies and request IDs in private owned-preview
+files. Bookings and quantity commands reconcile through public status operations;
+configuration retries use their native receipts. A mismatched live owner/socket
+or API instance is refused before business writes. Runtime permissions remain
+separate from the synthetic configuration author's permissions.
+
+The demo uses the supported eight-item scan/dispatch limit, 60-second recurrence
+and 30-second attempt limit. Reviews remain outstanding for operator action.
+Both catalogs finish provisioning and configuration before either worker starts;
+the shared authorization epoch is not deliberately changed during a first sweep.
+Ordinary `ANALYZE` refreshes the bulk-loaded fixture's planner statistics before
+activation, with the existing worker connection budgets and job deadlines intact.
+Unqualified crude futures continuation is reported as a setup gap, not mapped to
+gas or silently treated as cash settlement. Deployment provisioning, other
+recurring product adapters, full installation setup coverage and retained
+financial sign-off remain separate work.

@@ -117,6 +117,8 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
     worker_project='src/OpenEtrm.Worker/OpenEtrm.Worker.csproj'
     check('locked worker restore',[str(dotnet),'restore',worker_project,'--locked-mode'], suite='managed')
     check('independent worker build',[str(dotnet),'build',worker_project,'--no-restore'], suite='managed')
+    check('running lifecycle schedulers and explicit demo policies',
+          [sys.executable,'tools/run_preview.py','--pg-bin',str(pg_bin),'--dotnet',str(dotnet),'--no-build','--scheduler-check'],suite='lifecycle')
     check('isolated database login boundaries',[sys.executable,'tools/check_database_login_boundaries.py',
           '--pg-bin',str(pg_bin),'--dotnet',str(dotnet),'--no-build'], suite='database')
     check('managed automation contracts',[str(dotnet),'run','--no-restore','--project','tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj','--','--automation'], suite='managed')
@@ -174,6 +176,8 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
         ('check_lifecycle_scheduling','lifecycle scheduler source admission and replay'),
         ('check_lifecycle_scheduled_bookings','scheduled native bookings retain exact lifecycle policies'),
         ('check_close_sweeps','close-triggered lifecycle sweeps across closes, replacements, limits and physical delivery'),
+        ('check_lifecycle_dispatch','fair lifecycle polling, expiry and scoped waiting reasons'),
+        ('check_end_of_day','end-of-day calendar, enrollment and authority status'),
         ('check_gas_source_ancestors','applied gas corrections, pending financial writes and captured source ancestry'),
         ('check_gas_physical_known','captured physical gas delivery dependencies'),
         ('check_gas_cashout_projection','cashout profiles, native valuation and retained economic workers'),
@@ -380,7 +384,6 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
     preview_check('isolated exchange futures, option reference storage, option booking and browser', [*preview, '--exchange-check', '--browser-check', '--browser', str(browser)], suite='exchange')
     preview_check('isolated hosted authentication and browser', [*preview, '--hosted-check', '--browser-check', '--browser', str(browser)])
     preview_check('isolated jobs and infrastructure browser', [*preview, '--jobs-check', '--historical-pool-check', '--browser-check', '--browser', str(browser)])
-    preview_check('running lifecycle schedulers and explicit demo policies', [*preview, '--scheduler-check'], suite='lifecycle')
     preview_check('additive reference demo and exact-version discounting',[*preview,'--reference-demo-check'], suite='reference')
     preview_check('regional closes and independent currency pricing seed',[*preview,'--regional-seed-check'],suite='reference')
     check('interactive regional and date seed startup',[sys.executable,'tools/run_preview.py','--pg-bin',str(pg_bin),

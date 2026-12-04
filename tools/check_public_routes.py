@@ -283,7 +283,7 @@ def run_checks(nginx):
         assert upstream.requests[-1][1] == '/?' + query, 'Application query must reach its native root unchanged.'
         api_unauth = expect('private API', '/api/private', 401, b'sign_in_required')
         assert api_unauth.get('X-Robots-Tag') == 'noindex, nofollow'
-        for asset in ['/app.js', '/app.css', '/curve-mark.css', '/blotter.html', '/blotter-window.js',
+        for asset in ['/app.js', '/app.css', '/curve-mark.css', '/end-of-day.css', '/blotter.html', '/blotter-window.js',
                       '/position.html', '/position-window.js', '/position-window.css', '/vendor/tabulator.js']:
             asset_headers = expect('private application asset ' + asset, asset, 302, location='/auth')
             assert asset_headers.get('X-Robots-Tag') == 'noindex, nofollow', asset + ': private route must carry noindex'
@@ -307,7 +307,7 @@ def run_checks(nginx):
         app_ok = expect('authenticated application', '/app?synthetic=1', 200, b'SYNTHETIC PRIVATE APPLICATION', headers={**private, **untrusted})
         assert app_ok.get('X-Robots-Tag') == 'noindex, nofollow'
         forwarded_as('authenticated application', '/?synthetic=1')
-        for asset in ['/app.js', '/blotter.html', '/position.html', '/vendor/tabulator.js']:
+        for asset in ['/app.js', '/end-of-day.css', '/blotter.html', '/position.html', '/vendor/tabulator.js']:
             expect('authenticated application asset ' + asset, asset, 200, b'SYNTHETIC PRIVATE APPLICATION', headers=private)
         expect('application redirect is unchanged', '/api/redirect', 302, location='/', headers=private)
         expect('unknown nested path returns 404 even when authenticated', '/app/other?synthetic=1', 404, headers=private)

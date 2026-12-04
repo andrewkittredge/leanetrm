@@ -3386,6 +3386,8 @@ api.MapPost("/vol-surfaces/library",(HttpContext c,VolSurfaceLibraryRequest body
     (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>VolSurfaceStore.Library(connection,database,view,body,ct),ct),expectedConvention:FuturesOptionStore.Convention));
 api.MapGet("/jobs",(HttpContext c,int? page,int? collectionPage)=>Locked(c,session=>database.WithIdentity(Profile(session),null,
     async(connection,ct)=>Results.Ok(await CollectionJobs.Directory(connection,ct,page??0,collectionPage??0)),c.RequestAborted)));
+api.MapPost("/jobs/end-of-day",(HttpContext c,EndOfDayRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadJobs",
+    async(connection,ct)=>Results.Ok(await EndOfDayStatus.Read(connection,database,body,ct)),c.RequestAborted)));
 api.MapPost("/jobs/collection/update",(HttpContext c,CollectionJobUpdate body)=>Locked(c,session=>database.WithIdentity(Profile(session),null,
     async(connection,ct)=>{c.Items["automation_attempted"]=true;return Results.Ok(await CollectionJobs.Update(connection,body,ct));},c.RequestAborted)));
 api.MapPost("/infrastructure/pool/scale",(HttpContext c,PoolScaleRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),null,

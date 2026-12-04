@@ -8,9 +8,8 @@ real lifecycle scheduler to interactive previews and explicit close-sweep
 enrollments for futures margin, option expiry and swap determination. Enrollments
 select books, close session, day window, action policies and physical-delivery
 participation. Jobs displays assessed occurrence outcomes; replaced closes and
-pending/retried children retain their explicit rules. On the local branch
-`vol-surface-close-sweep` ([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
-not yet merged or deployed),
+pending/retried children retain their explicit rules. On `master` (PR #466) ([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+not yet deployed),
 **Jobs → Volatility surface close sweep** adds dedicated close-triggered
 volatility surface fitting enrollments (`vol_surface_close_sweep_v1`) that
 dispatch standard `vol_surface_fit_v1` jobs into `risk.jobs` under minimal
@@ -632,6 +631,11 @@ rows. It then starts `OpenEtrm.Worker` with private connection files and that
 catalog's manifest, and waits until the worker's host has started; a worker
 that exits during startup stops the preview with its log. A scheduler that stops
 later is reported with its log. Ctrl+C stops the schedulers with the preview.
+After bulk loading and configuring both catalogs, startup runs ordinary database
+`ANALYZE` before either worker starts. Planner statistics are initialization
+metadata; financial facts and authorization epochs are unchanged. Worker SQL
+commands retain their five-second bound and saved occurrences retain their
+original deadlines.
 
 The service role holds only the permissions lifecycle occurrences execute with:
 `RunJobs`, `ReadMarketData`, `ReadTrades`, `AmendTrade`, `BookTrade`,
@@ -655,20 +659,37 @@ API's own operations. Worker-only source edits are not detected, as with any
 other `--no-build` output. This applies to interactive standard previews,
 `--regional-seed-startup-check` and `--scheduler-check`.
 
-Qualified so far: `--scheduler-check` confirms, for both catalogs, the stated
-policies, an idempotent repeated seed, exactly one scheduler with a lifecycle
-runtime, and a readiness job completed by that scheduler. The native
-option-expiry check runs the built worker binary with the same service identity
-for an automatic expiry. A review-mode task and a task saved through the
-preview's HTTP or browser path have not yet been run by the preview scheduler.
+D526 on the local branch adds the complete supported synthetic EOD setup:
+margin policies/adoption, swap payment profiles, automatic listed-gas expiry,
+explicit settlement evidence and enrolled close sweeps, plus a recurring daily
+gas billing review. The two exchange closes let the later scan see the future
+created by the earlier option expiry. The physical crude continuation remains an
+explicit setup gap. See the [seed walkthrough](end-of-day.md#seeded-end-of-day-walkthrough-d526-pending-merge).
+
+`--scheduler-check` exercises the same agreement coverage as interactive startup.
+It checks the stated modes, actual worker outcomes and EOD scan completion,
+receipt replay from a new client, separate exact option settlements and the
+absence of unapproved financial or title events, alongside readiness. Execution
+results are recorded separately in [verification.md](verification.md).
+The qualification waits through ready occurrences deferred by the owner quota
+or dispatch limit, within its original 15-minute deadline. Passing still requires
+no outstanding occurrence issues, complete scan evidence and completed child
+jobs; configuration refusals and terminal job failures fail immediately.
+This gate runs after the required builds and before the other lifecycle
+integration checks, so a failure surfaces without waiting for the full group.
+On failure, the check summarizes at most 16 SQL diagnostic groups for its four
+worker connections: public function name, SQL state, logged record count and
+maximum logged protocol-phase duration. Parse, Bind and Execute timings are
+separate records, not total command latency. Parameters, messages and connection
+identities stay in the owned private logs. Worker warnings identify the outer
+and immediate inner exception types without their messages.
 
 Remaining work:
 
-- A task whose service or owner lacks a required capability is never claimed:
-  `automation.claim_lifecycle_next` skips it before its expiry and reconciliation
-  steps, so it stays active, counts toward the owner's quota and is not expired.
-  Thirty-two such tasks in a workspace fill the claim window and starve eligible
-  lifecycle tasks. Correcting this needs a reviewed migration.
+- D524 (implemented locally, pending merge) fixes the stalled lifecycle queue:
+  worker-specific bounded traversal, non-waiting run locks, expiry independent
+  of financial permissions and scoped, security-epoch-fenced waiting reasons.
+  See [stalled tasks](end-of-day.md#stalled-tasks).
 - The hosted compose file has no scheduler, and the Swarm scheduler has no
   lifecycle runtime files. Enabling either is a separately reviewed release step.
 - The lifecycle runtime is still configured through variables named for pilot
@@ -721,14 +742,14 @@ holdings permissions when it dispatches physical delivery; a child inherits that
 capability set. The job's lifecycle outcome states the session, window, actions
 and close swept through, and lists every assessed occurrence in a table.
 
-Remaining work: book- or desk-level policies in place of per-trade configuration,
-a report of business days whose cutoff passed without a recorded close, an
-end-of-day status view across sessions, and the unclaimed-task starvation recorded
-under D492, which applies to sweep children too.
+D525 (implemented locally, pending merge) adds a calendar-aware end-of-day
+status view with missing closes, enrollment coverage and visible processing
+exceptions. Remaining: book/desk setup coverage, broader recurring adapters,
+live worker health and retained sign-off. See [end of day](end-of-day.md).
 
 ## Close-triggered volatility surface sweeps (D521)
 
-Status: **implemented locally on branch `vol-surface-close-sweep`** (not yet merged or deployed; migration
+Status: **merged on `master` via PR #466** (not yet deployed; migration
 `0472_vol_surface_close_sweeps.sql`).
 
 **Jobs → Volatility surface close sweep** enrolls one close session, a

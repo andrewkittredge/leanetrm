@@ -211,7 +211,7 @@ sealed class Scheduler(JobWorkerStore store, int pollSeconds, int leaseSeconds, 
             try { await Tick(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception e) when (e is NpgsqlException or AutomationException or HttpRequestException or OperationCanceledException)
-            { logger?.LogWarning("Scheduler tick did not complete ({ErrorType}); durable state will be reconciled.", e.GetType().Name); }
+            { logger?.LogWarning("Scheduler tick did not complete ({ErrorType}, cause {CauseType}); durable state will be reconciled.", e.GetType().Name,e.InnerException?.GetType().Name??"none"); }
             await Task.Delay(TimeSpan.FromSeconds(pollSeconds), stoppingToken);
         }
     }

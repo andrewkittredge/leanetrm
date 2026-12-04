@@ -52,9 +52,9 @@ adjustments, estimates opening primitive-price delta/gamma and selected mixed
 price effects, provides the explicitly selected time diagnostic, and—when a
 caller explicitly opts into `vol_surface_bound_v1` with
 `opening_central_greeks_with_volatility_v1` and an explicit `volatilityDynamics`
-selection on local branch `vol-surface-sticky-moneyness`
+selection on merged on `master` via PR #466
 ([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
-not yet merged or deployed)—attributes first-order listed-option volatility
+not yet deployed)—attributes first-order listed-option volatility
 moves under fixed-strike (`sticky_strike_v1`) or fixed-moneyness
 (`sticky_moneyness_model_v1`) dynamics. Unavailable estimates stay unavailable
 and unexplained changes remain in the residual. Separate vomma, skew-slope /
@@ -68,7 +68,7 @@ ordinary curve up/down PV holds that volatility; a new base close can have a new
 calibration so volatility movement affects actual close-to-close P&L without
 being separately explained. Under explicit opt-in `vol_surface_bound_v1` with
 `opening_central_greeks_with_volatility_v1` and explicit `volatilityDynamics`
-(D522, local on `vol-surface-sticky-moneyness`):
+(D522, merged on `master` via PR #466):
 
 - **Dynamics-qualified opening Greeks and surface-default vega.** Opening
   finite differences measure dynamics-named price delta, gamma and mixed gamma
@@ -111,12 +111,10 @@ sticky-strike option valuation are merged on `master` under
 Increment 4 parallel `absolute`/`relative` surface shocks and `relative`
 defaults are **merged on `master`** (PR #461) under
 [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-Phase B scheduled close-triggered fitting is pending review in PR #462 on branch
-`vol-surface-close-sweep` under
+Phase B scheduled close-triggered fitting is merged on `master` via PR #466 under
 [D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 and Increment 3 sticky-moneyness dynamics and opt-in fixed-strike /
-fixed-moneyness option volatility attribution are implemented locally on branch
-`vol-surface-sticky-moneyness` under
+fixed-moneyness option volatility attribution are merged on `master` via PR #466 under
 [D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
 while model-parameter/per-slice vegas and broader skew/rate/correlation explain
 remain planned). See
@@ -324,8 +322,7 @@ from 17:00 on Saturday 2026-10-31, a close only a calendar with Saturdays has,
 it is 25 hours on that clock and 24 on UTC.
 
 The default report (`opening_central_greeks_v1`) attributes opening
-primitive-price delta, gamma and mixed gamma only; on the local branch
-`vol-surface-sticky-moneyness` (D522), explicitly opting into
+primitive-price delta, gamma and mixed gamma only; on the merged on `master` via PR #466 (D522), explicitly opting into
 `opening_central_greeks_with_volatility_v1` with `vol_surface_bound_v1` and an
 explicit `volatilityDynamics` choice additionally attributes first-order
 continuing listed-option volatility moves (fixed-strike or fixed-moneyness).

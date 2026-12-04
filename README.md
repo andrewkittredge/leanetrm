@@ -143,6 +143,13 @@ are included in the implemented inventory.
   futures margin, option expiry and swap determinations, with occurrence outcomes
   in Jobs. Interactive previews start the lifecycle worker; hosted scheduler
   installation remains separate. See [close-driven sweeps](docs/automation.md#close-triggered-lifecycle-sweeps-d493).
+  On branch `codex/lifecycle-eod` (pending merge), Administration → End of day
+  adds visual close/session status, missing enrollments and exception drill-downs;
+  fair worker-specific polling and scoped waiting reasons address stalled jobs.
+  See [end-of-day operations and setup coverage](docs/end-of-day.md).
+  The local D526 seed connects both synthetic markets to this workflow with
+  automatic listed-gas expiry and margin, swap and daily gas billing reviews;
+  see the [seed walkthrough](docs/end-of-day.md#seeded-end-of-day-walkthrough-d526-pending-merge).
 
 ### Gas trading, scheduling and storage
 
@@ -509,18 +516,16 @@ statement reconciliation and financial-accounting work for each.
   `vol_surface_bound_v1` portfolio Risk admits parallel `absolute` (`vega`,
   `CCY / vol pt`) and `relative` (`relativeVega`, `CCY / 1% vol`) surface shocks
   and sequential additive/multiplicative volatility stress layers with
-  volatility-layered `PriceSteps` refresh. Pending review in PR #462 on branch
-  `vol-surface-close-sweep`
+  volatility-layered `PriceSteps` refresh. Merged on `master` via PR #466
   ([D521](docs/decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
-  Phase B, not yet merged or deployed),
+  Phase B, not yet deployed),
   **Jobs → Volatility surface close sweep** (`vol_surface_close_sweep_v1`) adds
   explicit per-session close-triggered fitting enrollments that dispatch
   standard `vol_surface_fit_v1` jobs into `risk.jobs` under minimal
   surface-fitting authority (no `AmendTrade`/`BookTrade`; no agents) while
-  unconfigured sessions fit nothing. On the local branch
-  `vol-surface-sticky-moneyness`
+  unconfigured sessions fit nothing. On `master` (PR #466)
   ([D522](docs/decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
-  Increment 3, stacked on pending PR #462; not yet merged or deployed),
+  Increment 3, including PR #462; not yet deployed),
   surface definitions add an explicit nullable `transport_wing_rule`
   (`model_continuation_v1` or `refuse`, zero backfill), opt-in
   `vol_surface_bound_v1` portfolio Risk (sensitivity, joint
@@ -712,15 +717,13 @@ option valuation (`vol_surface_bound_v1` / `surface-bound-v1`,
 are merged on `master`; parallel `absolute`/`relative` surface volatility shocks,
 `relative` defaults and dual `vega`/`relativeVega` analytics are **merged on `master`** (PR #461)
 ([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
-not yet deployed), scheduled close-triggered fitting (Phase B) is pending review
-in PR #462 on branch `vol-surface-close-sweep`
+not yet deployed), scheduled close-triggered fitting (Phase B) is merged on `master` via PR #466
 ([D521](docs/decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
-not yet merged or deployed), and smooth-model sticky-moneyness dynamics plus
+not yet deployed), and smooth-model sticky-moneyness dynamics plus
 explicit opt-in first-order fixed-strike / fixed-moneyness option volatility P&L
-attribution (Increment 3) are implemented locally on branch
-`vol-surface-sticky-moneyness`
+attribution (Increment 3) are merged on `master` via PR #466
 ([D522](docs/decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
-not yet merged or deployed). Model-parameter/per-slice vegas, SVI/OTC/structured
+not yet deployed). Model-parameter/per-slice vegas, SVI/OTC/structured
 bindings, and fuller vomma, skew-slope, correlation and rate effects in P&L
 explain remain planned increments in
 [D512](docs/decisions.md#d512--volatility-surfaces-as-priced-market-objects).
