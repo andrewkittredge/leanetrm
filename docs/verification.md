@@ -1,5 +1,40 @@
 # Local verification and continuous integration
 
+## Concurrent verification lanes (D520, local)
+
+Verified on 3 December 2026 on local branch `test-cleanup`, for decision
+[D520](decisions.md#d520--concurrent-verification-lanes-inside-a-job-local-branch).
+The groups ran in a Linux x86-64 container limited to 4 processors, with .NET
+SDK 10.0.402, Node 24.22.0, stock PostgreSQL 19.0 and headless Google Chrome
+158, from a disposable repository holding a copy of the working tree. Every
+database check created its own disposable cluster with synthetic data. No hosted
+runner has run this change.
+
+| Check | Result |
+| --- | --- |
+| Runner unit tests (`python3 -m unittest tests.test_check_all`, Linux) | 61 passed, including the six lane tests |
+| `tools/check_all.py --group repository --jobs 3` | Passed in 78 s: 6 checks in three lanes, including 249 repository unit tests |
+| `tools/check_all.py --group managed --jobs 3` | Passed in 859 s: 92 checks in three lanes. Not shorter than the sequential hosted job of about 13.5 minutes; its two MarketData checks each took about 530 s side by side |
+| `tools/check_all.py --group lifecycle --jobs 3`, with a second container building on the same host | Failed after 1,506 s. 29 of 37 checks passed, `check_physical_option_value.py` failed with `synthetic_read_was_accepted`, and the runner started none of the remaining 7 |
+| `tools/check_physical_option_value.py` alone, before the fixture change | Passed in 193 s |
+| `tools/check_all.py --group lifecycle --jobs 3`, alone on the host, before the fixture change | Passed in 1,651 s: all 37 checks in three lanes, after about 5 minutes of preparation per lane without an npm download cache |
+| `tools/check_physical_option_value.py` alone, after the fixture change | Passed in 135 s, 29 printed checks |
+
+The failed run exposed a wall-clock dependency, not shared state between lanes.
+The physical option admission fixture let a 60-second grant run down to its last
+second and then opened a new session that had to bind the grant before it
+expired. Under load the session bound the successor grant. The fixture now
+starts the probe with five seconds left and waits on the deadline itself.
+
+Not established:
+
+- The duration of a sequential `lifecycle` run in the same container. The
+  hosted sequential job takes about 50 minutes, on different hardware.
+- A three-lane `lifecycle` run after the fixture change, or any three-lane run of
+  the other database and integration groups.
+- Behavior on hosted runners, including whether other short wall-clock windows
+  in the native helpers miss under three lanes.
+
 ## Exchange connectors, margin methodology adapters and synthetic proxies (D519, local)
 
 Verified on 3 December 2026 on branch `exchange-connectors-margin-adapters` over master `9d7eb3c`.

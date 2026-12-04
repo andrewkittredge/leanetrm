@@ -80,12 +80,16 @@ def check(query,manifest,login,packet,foreign,original_until):
     assert remaining>2,'The initial grant must still be live before the original-deadline probe binds.'
     # Natural successor activation changes no security generation and cannot
     # extend an already-bound attempt. Each wait stays short and bounded.
-    while remaining>1:
-        time.sleep(min(remaining-1,10))
+    # The probe opens its own session, so it starts with several seconds of the
+    # grant left and then waits past the deadline itself. A fixed sleep after a
+    # one-second lead bound the successor instead whenever the host was busy.
+    lead=5
+    while remaining>lead:
+        time.sleep(min(remaining-lead,10))
         remaining=float(query(f"SELECT extract(epoch FROM '{original_until}'::timestamptz-clock_timestamp());"))
     query(f"SET SESSION AUTHORIZATION {login};BEGIN;DO $probe${declaration}"+setup
           +"captured=security.capture_physical_valuation_read();IF(captured->>'allowed')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'synthetic_original_gas_missing';END IF;"
-          +"PERFORM pg_sleep(2);"
+          +f"PERFORM pg_sleep(greatest(extract(epoch FROM '{original_until}'::timestamptz-clock_timestamp()),0)+1);"
           +refuses("security.require_physical_valuation_read((captured->>'authorityUntil')::timestamptz)")
           +refuses(invocation())+"END$probe$;ROLLBACK;")
     assert query(f"SELECT security.principal_has_permission(w.principal_id,w.tenant_id,w.workspace_id,'ReadGasOwnedHoldings',clock_timestamp()) FROM risk.workers w WHERE login='{login}';")=='t'

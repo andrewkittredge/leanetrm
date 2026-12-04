@@ -11263,7 +11263,16 @@ builds, marked `prepares` in the gate), and then takes unstarted checks from a
 queue shared by the lanes. Every check runs exactly once, in a tree where checks
 run one at a time. A lane's output is printed whole when its command ends. A
 failure lets running checks finish, starts no further check and fails the group.
-CI passes `--jobs 3`.
+CI passes `--jobs 3` to the database and integration jobs. The `repository`,
+`frontend` and `managed` jobs keep one checkout: in local qualification three
+lanes did not shorten `managed`, whose time is two processor-bound checks.
+
+Lanes share the runner's processors, so a check that depends on a short
+wall-clock window is more exposed. One such window, in the physical option
+admission fixture, missed under load and now waits on the deadline itself. Other
+windows of a few seconds remain in the native helpers; the
+[verification record](verification.md#concurrent-verification-lanes-d520-local)
+states what was run.
 
 Lanes are separate checkouts because disposable databases are not the only
 resource a check uses: many checks rebuild, run or publish the API check project

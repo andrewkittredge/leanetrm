@@ -1144,7 +1144,10 @@ class CheckAllTests(unittest.TestCase):
                     self.assertEqual(check_all.main(), 0)
                     self.assertEqual(selected.call_args.kwargs['jobs'], expected)
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
-        self.assertRegex(workflow, r'tools/check_all\.py --group "\$\{\{ matrix\.group \}\}" --jobs [2-4] \\\n')
+        # Groups without a database queue keep one checkout; the others run three lanes.
+        self.assertIn("LANES: ${{ (matrix.group == 'repository' || matrix.group == 'frontend' || matrix.group == 'managed')"
+                      " && '1' || '3' }}\n", workflow)
+        self.assertIn('tools/check_all.py --group "${{ matrix.group }}" --jobs "$LANES" \\\n', workflow)
 
     def test_lane_checkout_copies_source_without_build_outputs_or_history(self):
         with tempfile.TemporaryDirectory(prefix='openetrm-ci-tools-') as temporary:
