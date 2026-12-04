@@ -1144,9 +1144,9 @@ class CheckAllTests(unittest.TestCase):
                     self.assertEqual(check_all.main(), 0)
                     self.assertEqual(selected.call_args.kwargs['jobs'], expected)
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
-        # Groups without a database queue keep one checkout; the others run three lanes.
+        # Groups without a database queue keep one checkout; the others run two lanes.
         self.assertIn("LANES: ${{ (matrix.group == 'repository' || matrix.group == 'frontend' || matrix.group == 'managed')"
-                      " && '1' || '3' }}\n", workflow)
+                      " && '1' || '2' }}\n", workflow)
         self.assertIn('tools/check_all.py --group "${{ matrix.group }}" --jobs "$LANES" \\\n', workflow)
 
     def test_lane_checkout_copies_source_without_build_outputs_or_history(self):

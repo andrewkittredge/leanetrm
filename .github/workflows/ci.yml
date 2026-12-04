@@ -113,7 +113,7 @@ jobs:
         shell: bash
         env:
           # Lanes repeat the preparation, which pays off only for a queue of database checks.
-          LANES: ${{ (matrix.group == 'repository' || matrix.group == 'frontend' || matrix.group == 'managed') && '1' || '3' }}
+          LANES: ${{ (matrix.group == 'repository' || matrix.group == 'frontend' || matrix.group == 'managed') && '1' || '2' }}
         run: |
           python3 tools/check_all.py --group "${{ matrix.group }}" --jobs "$LANES" \
             --pg-bin /usr/lib/postgresql/19/bin \

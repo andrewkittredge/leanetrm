@@ -7,8 +7,8 @@ Verified on 3 December 2026 on local branch `test-cleanup`, for decision
 The groups ran in a Linux x86-64 container limited to 4 processors, with .NET
 SDK 10.0.402, Node 24.22.0, stock PostgreSQL 19.0 and headless Google Chrome
 158, from a disposable repository holding a copy of the working tree. Every
-database check created its own disposable cluster with synthetic data. A hosted
-run followed; see [the hosted run](#hosted-run) below.
+database check created its own disposable cluster with synthetic data. Hosted
+runs followed; see [the hosted runs](#hosted-runs) below.
 
 | Check | Result |
 | --- | --- |
@@ -30,7 +30,10 @@ Not established locally: the duration of a sequential `lifecycle` run in the
 same container, and a three-lane run of any integration group other than
 `lifecycle`.
 
-### Hosted run
+### Hosted runs
+
+CI now uses two lanes for `database` and the integration groups. Both runs below
+used three, and no hosted run has yet used two.
 
 On 4 December 2026 a manually dispatched full gate ran on GitHub-hosted
 `ubuntu-24.04` runners in a fork, on commit `c70763eb` (run 47253987891). That
@@ -64,9 +67,21 @@ upstream repository, so the runners may not be identical.
 `exchange` is now the longest job. It holds a single check, which lanes do not
 split.
 
-Not established: repeatability. This is one passing run. Other wall-clock
-windows of a few seconds remain in the native helpers and are more exposed to
-load under three lanes.
+The same day a pull request run on the upstream repository, on commit `87b935cf`
+with the same three lanes (run 47260502846), failed. Sixteen groups passed. Four
+groups each lost one check to a time limit, and every other check in those
+groups passed:
+
+| Group | Check | Limit exceeded |
+| --- | --- | --- |
+| `reference` | custom curve graphs and editor | 180 s for the browser suite, after a cancelled query (SQLSTATE 57014) in a market-closes read |
+| `risk` | large retained report custody and exact reconstruction | Monte Carlo job submission returned 503 `risk_job_outcome_unknown`, after a cancelled query (SQLSTATE 57014) |
+| `portfolio` | generated pilot close, actual worker and immutable report | 90 s for `dotnet publish` of the worker |
+| `gas-browser` | `check_gas_balance_fee_browser` | 900 s for the browser script |
+
+Not established: that two lanes keep these checks inside their limits, and how
+long the groups take with two. Other wall-clock windows of a few seconds remain
+in the native helpers.
 
 ## Exchange connectors, margin methodology adapters and synthetic proxies (D519, local)
 

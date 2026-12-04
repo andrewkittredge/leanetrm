@@ -161,7 +161,7 @@ and the runner exits with the failure.
 A new restore, install or build that later checks rely on must be marked
 `prepares=True`, or only one lane will have it.
 
-CI uses three lanes for `database` and the integration groups. `repository`,
+CI uses two lanes for `database` and the integration groups. `repository`,
 `frontend` and `managed` keep one checkout, because lanes repeat the preparation
 and those groups have no queue of database checks to gain from it.
 

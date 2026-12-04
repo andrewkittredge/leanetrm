@@ -87,13 +87,14 @@ installation; other jobs preserve pinned verified package acquisition and caches
 The complete local gate retains every command in the same order.
 
 D521 (local branch) runs the checks of the database and integration jobs in up
-to three concurrent lanes with `tools/check_all.py --jobs 3`. Each lane prepares
+to two concurrent lanes with `tools/check_all.py --jobs 2`. Each lane prepares
 its own copy of the checkout with the same locked restores, installs and builds,
 and each check still runs exactly once. The `repository`, `frontend` and
 `managed` jobs keep one checkout: lanes repeat the preparation, and those jobs
 have no queue of database checks to gain from it. Selection, groups and the
-required aggregate check are unchanged. One hosted full run has passed with
-lanes; see [the verification record](verification.md#hosted-run).
+required aggregate check are unchanged. Three lanes passed one hosted full run
+and then timed out four checks in another, so CI uses two; no hosted run has yet
+used two. See [the verification record](verification.md#hosted-runs).
 See [the tools guide](../tools/README.md#concurrent-lanes).
 
 Gas qualification runs in three independently prepared jobs: `gas-native` owns
