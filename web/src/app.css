@@ -44,6 +44,8 @@
   /* Shadows are black: --shade under what is raised a little, --shade-deep under what covers the page, which --backdrop dims.
      Selected text is washed in the brand's cool colour. */
   --shade:rgb(0 0 0/.4);--shade-deep:rgb(0 0 0/.6);--backdrop:rgb(3 5 10/.72);--selection:rgb(139 182 255/.35);
+  /* A printed counterparty document is black ink on white paper, with grey rules, whatever the screen theme. */
+  --paper:#fff;--ink:#000;--paper-rule:#999;
   --radius:8px;--radius-sm:6px;--radius-lg:12px;--shadow:0 1px 2px var(--shade);
   --sidebar-width:224px;
   font-family:var(--font);font-size:14px;line-height:1.5;color:var(--text);background:var(--bg);font-synthesis:none;-webkit-font-smoothing:antialiased;
@@ -3485,3 +3487,31 @@ header>div:first-child{flex:1 1 160px}
 .netting-table-scroll{max-width:100%;overflow-x:auto}.netting-review{min-width:0;box-sizing:border-box}
 
 .netting-table-section{min-width:0}.netting-table-section h4{margin:0 0 14px}.netting-content .netting-table-section{margin-top:28px}.netting-table-section .table-search{min-width:0}.netting-detail{margin-top:24px;padding:22px;border:1px solid var(--net-line);border-radius:9px;overflow-wrap:anywhere}.netting-detail>h4{margin:0 0 20px}.netting-facts{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,3fr);gap:12px 20px;font-size:12px;margin:22px 0}.netting-facts dt{color:var(--text-3)}.netting-facts dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}@media(max-width:600px){.netting-facts{grid-template-columns:minmax(0,1fr);gap:6px}.netting-facts dd{margin-bottom:10px}.netting-detail{padding:16px}.netting-table-section .table-filters{flex-wrap:wrap}.netting-table-section .table-search{flex:1 1 150px}.netting-table-section .table-row-count{margin-left:0}}
+
+/* Counterparty documents (D523): one document laid out for reading on screen and for printing alone. On screen it keeps the
+   theme; the printout is black on white whatever the theme, and hides every other part of the page. */
+.counterparty-document{border:1px solid var(--border);border-radius:8px;background:var(--surface-2);padding:20px;margin:12px 0;display:grid;gap:14px}
+.counterparty-document .document-heading h3{margin:0 0 4px}
+.counterparty-document .document-heading p{margin:2px 0;color:var(--text-2)}
+.counterparty-document .document-late{color:var(--warn)}
+.counterparty-document .document-parties{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.counterparty-document .document-party h4{margin:0 0 4px;color:var(--text-3);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.counterparty-document .document-party p{margin:1px 0}
+.counterparty-document .document-party-name{font-weight:600}
+.counterparty-document .document-table{width:100%;border-collapse:collapse}
+.counterparty-document .document-table caption{text-align:left;font-weight:600;padding-bottom:4px}
+.counterparty-document .document-table th,.counterparty-document .document-table td{border-bottom:1px solid var(--border);padding:4px 8px;text-align:left}
+.counterparty-document .document-table .numeric{text-align:right;font-variant-numeric:tabular-nums}
+.counterparty-document .document-totals{display:grid;grid-template-columns:max-content max-content;gap:2px 16px;justify-content:end;margin:0}
+.counterparty-document .document-totals dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.counterparty-document .document-footer{color:var(--text-3);font-size:12px;margin:0}
+.statements-next,.statements-issue{display:grid;gap:8px;margin-top:12px}
+.statements-issue{grid-template-columns:minmax(200px,320px) max-content;align-items:end}
+#print-document{display:none}
+@media print{
+  body.printing-document>*:not(#print-document){display:none!important}
+  body.printing-document{background:var(--paper)}
+  body.printing-document #print-document{display:block;color:var(--ink)}
+  #print-document .counterparty-document{background:var(--paper);border:0;padding:0;color:var(--ink)}
+  #print-document .counterparty-document *{color:var(--ink)!important;border-color:var(--paper-rule)!important}
+}
