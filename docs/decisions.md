@@ -11117,7 +11117,7 @@ enlarged the lattice spacing. Auto-submitting active default shocks without an
 explicit user action, or silently admitting volatility surface shocks under
 `option_implied_volatility_held_v1`.
 
-## D519 — Fair lifecycle dispatch and observed permission waits
+## D520 — Fair lifecycle dispatch and observed permission waits
 
 Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
 merge. Migration 0472 changes queue traversal; it does not activate a hosted worker.
@@ -11144,7 +11144,7 @@ one another; taking a financial run merely to diagnose missing permission;
 disabling a job that another worker could execute; and waiting for a run lock
 while holding a job lock.
 
-## D520 — Operational end-of-day status with explicit enrollment scope
+## D521 — Operational end-of-day status with explicit enrollment scope
 
 Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
 merge. Migration 0473 and `POST /api/jobs/end-of-day` provide a current operational
@@ -11176,7 +11176,7 @@ explicit demonstration policies; installation provisioning, trade-level setup
 completeness, heartbeats and retained sign-off remain separate work. See
 [end-of-day.md](end-of-day.md) for the product setup matrix and remaining scope.
 
-## D521 — Executable synthetic end-of-day seed
+## D522 — Executable synthetic end-of-day seed
 
 Status: implemented and qualified locally on `codex/lifecycle-eod`, pending
 merge. This extends D492's explicit demo setup, not installation defaults or

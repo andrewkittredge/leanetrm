@@ -1,10 +1,10 @@
 # Architecture and domain contracts
 
-D519 and D520 (implemented locally, pending merge) add worker-specific lifecycle
+D520 and D521 (implemented locally, pending merge) add worker-specific lifecycle
 polling and an authorized [end-of-day status view](end-of-day.md). Calendar-aware
 close status and visible enrolled processing remain separate from financial sign-off.
 
-D521 (local implementation, pending merge) connects the two synthetic example
+D522 (local implementation, pending merge) connects the two synthetic example
 markets to those operations with explicit product configuration, settlement
 evidence and enrollment. Seed preparation does not supply production defaults
 or qualify unsupported physical adapters. See the [walkthrough](end-of-day.md).

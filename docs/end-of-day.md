@@ -76,12 +76,12 @@ Hosted scheduler activation remains a separate deployment qualification.
 The interactive seed supplies disposable service identities and synthetic action
 policies: option expiry automatic; margin, swap determination and daily gas
 billing on review. These are demonstration choices, not installation defaults.
-The local D521 seed now configures supported seeded futures and swap periods,
+The local D522 seed now configures supported seeded futures and swap periods,
 two listed gas options and a daily fixed-entry gas billing example, and enrolls
 their work. The ordinary public product contains this seed code; its instances
 remain private, disposable synthetic previews. It changes no hosted installation.
 
-### Seeded end-of-day walkthrough (D521, pending merge)
+### Seeded end-of-day walkthrough (D522, pending merge)
 
 Start a standard preview with `--with-exchange`. In Administration → End of day,
 inspect **1 February 2021** in the baseline example and **1 December 2026** in

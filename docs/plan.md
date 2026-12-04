@@ -1,11 +1,11 @@
 # Delivery plan and acceptance criteria
 
-D519/D520 are implemented locally on `codex/lifecycle-eod`, pending review: fair
+D520/D521 are implemented locally on `codex/lifecycle-eod`, pending review: fair
 lifecycle traversal, expiry independent of financial execution permissions, scoped
 waiting reasons and a visual [end-of-day status page](end-of-day.md). Remaining:
 trade-level setup completeness, deployment provisioning and retained sign-off.
 
-D521 wires both synthetic example markets through the real EOD scheduler under
+D522 wires both synthetic example markets through the real EOD scheduler under
 the existing modes, including post-exercise future discovery and recurring daily
 gas review. Implemented and qualified locally on the branch, pending merge. Physical
 crude futures continuation remains an explicit adapter gap; general installation

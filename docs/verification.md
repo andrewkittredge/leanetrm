@@ -10599,7 +10599,7 @@ An independent review found seven defects, all fixed in the branch:
 Not run: a benchmark, a browser check (there is no screen yet), and the other CI
 groups.
 
-## Lifecycle dispatch and end-of-day status (D519–D520)
+## Lifecycle dispatch and end-of-day status (D520–D521)
 
 Run on 3 December 2026 on the local `codex/lifecycle-eod` branch with .NET SDK
 10.0.402, stock PostgreSQL 18.7 and 19.0, Node 24.22.0 and Chrome for Testing
@@ -10634,12 +10634,12 @@ async identity changes. Reported findings were corrected and the final scoped
 review found no remaining actionable issues. Not run: the full frontend suite,
 other native CI groups, a large-portfolio benchmark or hosted deployment checks.
 
-## Executable example-market EOD seed (D521)
+## Executable example-market EOD seed (D522)
 
 Run locally on 3 December 2026 with stock PostgreSQL 19.0, .NET SDK 10.0.402
 and the pinned Node 24.22.0. Each preview owned its disposable database, API,
 workers and synthetic data. Nothing was deployed or run against an existing
-application. These results extend the earlier D492/D520 readiness-only seed checks.
+application. These results extend the earlier D492/D521 readiness-only seed checks.
 
 | Check | Result |
 | --- | --- |

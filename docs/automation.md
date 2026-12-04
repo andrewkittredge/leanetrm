@@ -650,12 +650,12 @@ API's own operations. Worker-only source edits are not detected, as with any
 other `--no-build` output. This applies to interactive standard previews,
 `--regional-seed-startup-check` and `--scheduler-check`.
 
-D521 on the local branch adds the complete supported synthetic EOD setup:
+D522 on the local branch adds the complete supported synthetic EOD setup:
 margin policies/adoption, swap payment profiles, automatic listed-gas expiry,
 explicit settlement evidence and enrolled close sweeps, plus a recurring daily
 gas billing review. The two exchange closes let the later scan see the future
 created by the earlier option expiry. The physical crude continuation remains an
-explicit setup gap. See the [seed walkthrough](end-of-day.md#seeded-end-of-day-walkthrough-d521-pending-merge).
+explicit setup gap. See the [seed walkthrough](end-of-day.md#seeded-end-of-day-walkthrough-d522-pending-merge).
 
 `--scheduler-check` exercises the same agreement coverage as interactive startup.
 It checks the stated modes, actual worker outcomes and EOD scan completion,
@@ -677,7 +677,7 @@ and immediate inner exception types without their messages.
 
 Remaining work:
 
-- D519 (implemented locally, pending merge) fixes the stalled lifecycle queue:
+- D520 (implemented locally, pending merge) fixes the stalled lifecycle queue:
   worker-specific bounded traversal, non-waiting run locks, expiry independent
   of financial permissions and scoped, security-epoch-fenced waiting reasons.
   See [stalled tasks](end-of-day.md#stalled-tasks).
@@ -733,7 +733,7 @@ holdings permissions when it dispatches physical delivery; a child inherits that
 capability set. The job's lifecycle outcome states the session, window, actions
 and close swept through, and lists every assessed occurrence in a table.
 
-D520 (implemented locally, pending merge) adds a calendar-aware end-of-day
+D521 (implemented locally, pending merge) adds a calendar-aware end-of-day
 status view with missing closes, enrollment coverage and visible processing
 exceptions. Remaining: book/desk setup coverage, broader recurring adapters,
 live worker health and retained sign-off. See [end of day](end-of-day.md).
