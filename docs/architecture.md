@@ -1041,7 +1041,7 @@ consumers. Unknown/shared changes and unavailable comparison history require the
 full gate. Master publication retains the exact-head release contract and the
 complete same-commit gate, except that a documentation push is published on the
 gate of the last verified push whose runtime inputs it shares. Integration jobs retain independent builds and disposable state.
-D520 (local branch) runs a job's checks in concurrent lanes; each lane builds
+D521 (local branch) runs a job's checks in concurrent lanes; each lane builds
 and runs in its own copy of the checkout, so that independence holds per lane.
 
 A neutral default public page and `robots.txt` live in `site/` (D385, D520),

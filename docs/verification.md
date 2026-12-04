@@ -1,14 +1,14 @@
 # Local verification and continuous integration
 
-## Concurrent verification lanes (D520, local)
+## Concurrent verification lanes (D521, local)
 
 Verified on 3 December 2026 on local branch `test-cleanup`, for decision
-[D520](decisions.md#d520--concurrent-verification-lanes-inside-a-job-local-branch).
+[D521](decisions.md#d521--concurrent-verification-lanes-inside-a-job-local-branch).
 The groups ran in a Linux x86-64 container limited to 4 processors, with .NET
 SDK 10.0.402, Node 24.22.0, stock PostgreSQL 19.0 and headless Google Chrome
 158, from a disposable repository holding a copy of the working tree. Every
-database check created its own disposable cluster with synthetic data. No hosted
-runner has run this change.
+database check created its own disposable cluster with synthetic data. A hosted
+run followed; see [the hosted run](#hosted-run) below.
 
 | Check | Result |
 | --- | --- |
@@ -26,14 +26,47 @@ second and then opened a new session that had to bind the grant before it
 expired. Under load the session bound the successor grant. The fixture now
 starts the probe with five seconds left and waits on the deadline itself.
 
-Not established:
+Not established locally: the duration of a sequential `lifecycle` run in the
+same container, and a three-lane run of any integration group other than
+`lifecycle`.
 
-- The duration of a sequential `lifecycle` run in the same container. The
-  hosted sequential job takes about 50 minutes, on different hardware.
-- A three-lane `lifecycle` run after the fixture change, or any three-lane run of
-  the other database and integration groups.
-- Behavior on hosted runners, including whether other short wall-clock windows
-  in the native helpers miss under three lanes.
+### Hosted run
+
+On 4 December 2026 a manually dispatched full gate ran on GitHub-hosted
+`ubuntu-24.04` runners in a fork, on commit `c70763eb` (run 47253987891). That
+commit carries the lanes, the fixture change and three lanes for `database` and
+the integration groups only. All 20 groups passed, and the gate completed in
+40 minutes from dispatch.
+
+The comparison is with four sequential full runs of 3 December 2026 on the
+upstream repository, so the runners may not be identical.
+
+| Group | Hosted run with lanes | Earlier sequential runs |
+| --- | --- | --- |
+| `gas` | 34 min | 62–90 min |
+| `lifecycle` | 31 min | 50–75 min |
+| `physical` | 30 min | 37–38 min |
+| `gas-native` | 27 min | 38–51 min |
+| `gas-browser` | 27 min | 31–47 min |
+| `standard` | 27 min | 26–29 min |
+| `portfolio` | 25 min | 40–58 min |
+| `trading` | 21 min | 35–54 min |
+| `risk` | 20 min | 30–41 min |
+| `ppa` | 15 min | 29–41 min |
+| `reference` | 14 min | 24–28 min |
+| `workspace` | 14 min | 22–33 min |
+| `assistant` | 12 min | 17–21 min |
+| `database` | 11 min | 18–26 min |
+| `exchange`, one check | 40 min | 40–64 min |
+| `settlement`, one check | 17 min | 14–23 min |
+| `managed`, one checkout | 18 min | 10–17 min |
+
+`exchange` is now the longest job. It holds a single check, which lanes do not
+split.
+
+Not established: repeatability. This is one passing run. Other wall-clock
+windows of a few seconds remain in the native helpers and are more exposed to
+load under three lanes.
 
 ## Exchange connectors, margin methodology adapters and synthetic proxies (D519, local)
 

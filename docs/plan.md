@@ -1482,8 +1482,9 @@ selection and coverage-derived dependency analysis remain future work. See
 [CI impact selection](ci-impact.md) for implemented boundaries and qualification.
 Gas native, browser and preview consumers run as three independently prepared
 jobs to keep the existing complete workload within each job's time budget.
-D520 (local branch) runs a job's checks in concurrent lanes, each in its own
-prepared copy of the checkout. Its qualification on hosted runners is pending;
+D521 (local branch) runs a job's checks in concurrent lanes, each in its own
+prepared copy of the checkout. One hosted full run has passed with lanes, in 40
+minutes; repeatability under load is not yet established, and
 splitting the longest single checks and narrower path selection remain future work.
 
 The default public page, `robots.txt` and hosted gateway route contract are

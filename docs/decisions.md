@@ -11271,7 +11271,7 @@ Lanes share the runner's processors, so a check that depends on a short
 wall-clock window is more exposed. One such window, in the physical option
 admission fixture, missed under load and now waits on the deadline itself. Other
 windows of a few seconds remain in the native helpers; the
-[verification record](verification.md#concurrent-verification-lanes-d520-local)
+[verification record](verification.md#concurrent-verification-lanes-d521-local)
 states what was run.
 
 Lanes are separate checkouts because disposable databases are not the only
