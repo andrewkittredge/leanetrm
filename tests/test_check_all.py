@@ -980,7 +980,7 @@ class CheckAllTests(unittest.TestCase):
                      '--side-observation-check', '--demo-instruments-check', '--close-out-drafts-check', '--unified-trading-check'):
             self.assertEqual(group_of(flag), 'trading', flag)
         for flag in ('--swap-risk-holdings-check', '--pilot-close-check', '--connected-portfolio-check',
-                     '--valuation-status-check', '--desk-fields-check'):
+                     '--valuation-status-check', '--desk-fields-check', '--exchange-intake-check'):
             self.assertEqual(group_of(flag), 'portfolio', flag)
 
     def test_branch_pushes_rely_on_their_pull_request_run(self):

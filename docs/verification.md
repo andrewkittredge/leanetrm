@@ -1,5 +1,76 @@
 # Local verification and continuous integration
 
+## Persisted exchange intake, native observation promotion and workspace (D527, local)
+
+Verified on 3 December 2026 on branch `exchange-intake-workspace` over
+PR #468 (`e796c04`, D519; initially numbered `0472_exchange_intake.sql` / D520,
+renumbered to `0478_exchange_intake.sql` / D527 upon integration with D520–D526).
+Adds `ExchangeIntakeStore` / `ExchangeIntakeRoutes` and the
+`Markets → Exchange intake` shared-table workspace (`web/src/exchange-intake.ts`).
+Runs used a Linux x86-64 container with stock PostgreSQL `19.0`, .NET SDK
+`10.0.402`, Node.js `22`, Python `3.12`, and headless Google Chrome on a fresh
+owned disposable preview database with synthetic offline fixtures.
+
+Checks run after the final code edits (all passed with 0 build warnings and 0 errors):
+
+| Check | Result |
+| --- | --- |
+| `npm run build --prefix web` (`tsc && node build.mjs`) | Passed |
+| `CHROME_BIN=/usr/bin/google-chrome node --test web/tests/navigation-groups.test.mjs web/tests/exchange-intake-browser.test.mjs` | Passed (32/32 tests, 0 skips; includes numeric `Delta`/`Prev price` sort, `FuturesOption` mapping, explicit `positionBasis`, short request tag and hosted VM gating) |
+| `dotnet build src/OpenEtrm.Api/OpenEtrm.Api.csproj -c Release` | Passed (0 warnings, 0 errors) |
+| `dotnet build src/OpenEtrm.Api/OpenEtrm.Api.csproj` | Passed (0 warnings, 0 errors) |
+| `dotnet run --project tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj -c Release -- --exchange-connectors` | Passed |
+| `dotnet run --project tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj -c Release -- --margin-proxies` | Passed |
+| `python3 tools/check_standalone.py` | Passed (13 managed projects; zero new package references) |
+| `python3 -m unittest tests/test_check_all.py -q` | Passed (59 tests; `--exchange-intake-check` scheduled in `portfolio` partition) |
+| `python3 tools/run_preview.py --no-build --pg-bin /usr/lib/postgresql/19/bin --dotnet "$HOME/.dotnet/dotnet" --browser /usr/bin/google-chrome --exchange-intake-check --browser-check` | Passed (all 472 migrations at that commit + schema-upgrade invariants, all 9 PostgreSQL/API checks in `tools/check_exchange_intake.py`, and all 10 owned Chrome E2E browser checks in `tests/browser/exchange-intake.mjs`) |
+
+Two independent adversarial code reviews were conducted across SQL RLS, D238
+command/natural-key idempotency, D375 commit-certified visibility, unit/currency/
+date-proximity promotion guards, clearing-statement reconciliation bounds and
+determinism, API error mapping, and presentation-only shared-grid/async UI state.
+All 15 first-pass findings (H1–H7, M1–M5, L1–L3) and all 4 second-pass low-severity
+polish items were resolved and re-verified with the full suite above.
+
+Remaining verification gaps (not run locally):
+- Hosted-mode (`--hosted-check`) preview check against `exchange-intake` synthetic
+  routes was verified in browser unit tests (`syntheticImportEnabled: false`) and
+  code review (`RequireSyntheticMode()`), not as a separate `--hosted-check` run.
+- Live CME/ICE settlement feeds, clearing statements, CME SPAN 2 and ICE IRM 2
+  endpoints require private operator credentials, entitlements and licensed
+  sandbox access outside this public repository.
+
+### Integration with `0472`–`0477` and D527 renumbering (4 December 2026)
+
+Integrated `0472`–`0477` (`D520`–`D526` and single-pass permission dispatch
+`0475`), renumbered `0478_exchange_intake.sql` / `D527`, added `'exchangeIntake'`
+to `web/tests/account-read-refresh.test.mjs`, and verified locally on Ubuntu
+24.04 with stock PostgreSQL `19.0`, .NET SDK `10.0.402`, Node `22.23.5` and
+Google Chrome (disposable databases and synthetic fixtures):
+
+- `python3 -m unittest discover -s tests -p 'test_*.py'` (`287` tests,
+  including `test_migration_identity.py` across `0001`–`0478` and
+  `test_check_all.py`), `python3 tools/check_standalone.py`, and
+  `python3 tools/check_deployment.py`: passed.
+- `npm run build --prefix web` and focused browser/navigation/theme tests
+  (`account-read-refresh`, `navigation-groups`, `exchange-intake-browser`,
+  `end-of-day-browser`, `settlement-documents-browser`, `theme`): `50/50`
+  passed.
+- `dotnet build` (Debug and Release for `OpenEtrm.Api`, 0 warnings / 0 errors)
+  and `OpenEtrm.Api.Checks -c Release` (`--exchange-connectors`,
+  `--margin-proxies`): passed.
+- `python3 tools/run_preview.py --no-build --pg-bin /usr/lib/postgresql/19/bin --dotnet "$HOME/.dotnet/dotnet" --check --exchange-intake-check --browser-check --browser /usr/bin/google-chrome`:
+  passed (all 478 migrations + schema-upgrade invariants, `9/9` PostgreSQL/API
+  checks in `tools/check_exchange_intake.py`, and `10/10` owned Chrome E2E
+  checks in `tests/browser/exchange-intake.mjs`; owned disposable database
+  removed).
+- `python3 tools/check_permission_dispatch.py --pg-bin /usr/lib/postgresql/19/bin`:
+  `45/45` passed on the full 478-migration tree.
+- Independent adversarial integration review inspected `0478` interactions with
+  `0472`–`0477`, frontend conflict resolution, `Program.cs` route/exception
+  wiring, static asset allowlisting and docs, reporting zero Critical/High
+  issues.
+
 ## Single-pass permission dispatch consolidation (`0475`, local)
 
 Verified on 4 December 2026 on branch `fix/single-pass-permission-dispatch`
@@ -11072,3 +11143,43 @@ Node 22.23.5 and Google Chrome (disposable databases and synthetic data):
   unauthenticated/authenticated `/end-of-day.css` checks) passed against local
   Ubuntu nginx 1.24.0 with only `http2 on;` stripped in memory; unmodified
   nginx 1.25.1+ verification and full 20-group matrix run in Linux CI.
+
+## Exchange intake integration and frontend CI (D527)
+
+On 4 December 2026, integrated current master `bebb6834` through pending PR #469
+(`79942023`) into `exchange-intake-workspace`. D519 and invoice PR #463 are
+merged; D527 intake remains pending review. Its unchanged SQL followed the
+EOD migration chain as `0477_exchange_intake.sql` at that commit (subsequently
+renumbered to `0478_exchange_intake.sql` after PR #476 merged `0475`). The former D520 identifier is
+retained above only as dated qualification history. Merge PR #469 first.
+
+The CI failure in the account-refresh check reproduced both before and after
+integration. Its isolated view setup omitted `exchangeIntake`; adding its reset
+spy restores the fresh-access read and explicitly checks that the prior account's
+intake state is reset and hidden while access is pending. Existing real async-read
+cancellation and late-response assertions still pass.
+
+Checks used macOS arm64, .NET SDK 10.0.402, Node 24.22.0, Python 3.13, stock
+PostgreSQL 19.0 and Chrome for Testing 158.0.8127.88 with disposable synthetic data:
+
+- API check and worker builds passed with zero warnings/errors. The worker build
+  passed with one MSBuild node after parallel child nodes exited prematurely.
+- All 286 repository Python checks passed, including the contiguous migration chain.
+- The account-refresh file passed all three tests after its original failure was
+  reproduced. Merged CSS parsed without warnings.
+- Managed exchange connector and margin proxy checks passed.
+- The complete intake PostgreSQL/API check passed, including all 477 migrations,
+  private storage, authorization, immutable revisions, replay, native promotion,
+  historical visibility and clearing-statement reconciliation. All ten owned
+  intake browser checks passed; cleanup removed the disposable database.
+- The full local frontend run reported 2,803 tests: 2,790 passed, ten failed and
+  three were cancelled after timeouts. All three cancelled cases passed when
+  rerun. All ten day-quantity native-keyboard failures also reproduced on the
+  unchanged `79942023` EOD base. The full local frontend gate is therefore not
+  recorded as passing; fresh Linux CI remains the integration gate.
+- Independent integration review found no actionable authorization, temporal,
+  identity-reset, hosted synthetic-fence or migration-order findings.
+
+Hosted activation, live exchange qualification and production financial sign-off
+were not performed. Existing implementation limits in the connector and margin
+contracts remain in force.

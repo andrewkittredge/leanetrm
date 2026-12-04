@@ -117,21 +117,31 @@ explicit. Planned delivery areas include:
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
 - [Exchange and clearing connectors](exchange-connectors.md) (D519, merged in
-  PR #468 as managed interfaces, clean-room wire adapters and synthetic loopback
-  proxies): trade capture STP (CME FIXML, ICE FIX 4.4, generic broker drop-copy),
-  CME/ICE settlements, unified ISO power interval wrapper, unified CME/ICE
-  reference-capture wrappers and clearing statement intake/reconciliation.
-  Database staging tables, booking/publication workers and live venue
-  qualification remain planned.
+  PR #468; D527 implemented on branch `exchange-intake-workspace`, pending
+  PR #471):
+  D519 provides managed interfaces, clean-room wire adapters and synthetic
+  loopback proxies for trade capture STP (CME FIXML, ICE FIX 4.4, generic
+  broker drop-copy), CME/ICE settlements, unified ISO power interval and
+  reference-capture wrappers, and clearing statement intake/reconciliation.
+  D527 adds migration `0478_exchange_intake.sql` (private RLS staging for
+  settlements, contract mappings, promotions and clearing statements), atomic
+  reviewed promotion into native `market_data.observations` with `corrects_id`
+  revision chains, clearing-statement reconciliation routes and the
+  `Markets → Exchange intake` shared-table workspace. Persisted trade-capture
+  STP staging/booking, live internal book-position reconciliation, scheduled
+  polling workers, persistent FIX sessions and live venue qualification remain
+  planned.
 - [Margin method integration](margin-adapters.md)
-  ([plan](cross-trade-netting-margin-plan.md)): D519, merged in PR #468, implements the
-  managed adapter interfaces, centralized `MarginAssessment` facade, native
-  `RiskEngine` futures PV scenario-scan adapter (`NativeScenarioScanMarginAdapter`
-  and offline `tools/OpenEtrm.ExchangeDemo`), clean-room local SPAN risk-array /
-  BCBS–IOSCO schedule / SIMM evaluators, external CME SPAN 2 / ICE IRM 1–2 /
-  SIMM proxy clients and synthetic loopback proxies. Persisted bilateral/cleared
-  margin sets, calls, collateral, UI tables and official clearing conformance
-  remain planned.
+  ([plan](cross-trade-netting-margin-plan.md)): D519, merged in PR #468,
+  implements the managed adapter interfaces, centralized `MarginAssessment`
+  facade, native `RiskEngine` futures PV scenario-scan adapter
+  (`NativeScenarioScanMarginAdapter` and offline `tools/OpenEtrm.ExchangeDemo`),
+  clean-room local SPAN risk-array / BCBS–IOSCO schedule / SIMM evaluators,
+  external CME SPAN 2 / ICE IRM 1–2 / SIMM proxy clients and synthetic loopback
+  proxies; D527 (pending PR #471) exposes local synthetic CME SPAN 2 / ICE IRM 2
+  statement reconciliation inside `Markets → Exchange intake` (gated off in
+  hosted mode). Persisted bilateral/cleared margin sets, calls, collateral and
+  official clearing conformance remain planned.
 - [Settlements view](#settlements-view-d507) (D507, P47): one cross-product read
   of determined obligations and recorded cash in P46's Settlements group, then
   agent-proposed extraction from received documents and futures broker statements.

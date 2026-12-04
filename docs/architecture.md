@@ -75,6 +75,22 @@ owned booked schedules and the existing accounting-policy boundary remain in for
 
 ## Decision and contract record
 
+D527 (**implemented on branch `exchange-intake-workspace`**,
+pending PR #471; migration `0478_exchange_intake.sql`) adds
+immutable private PostgreSQL staging for exchange settlement revisions,
+explicit exchange-contract-to-native-series mappings, atomic reviewed promotion
+into native `market_data.observations` (with linked `corrects_id` chains,
+currency/unit/date-proximity checks and native `guard_observation()` clearing
+increment enforcement), persisted clearing-statement intake and reconciliation
+(`ExplicitInputs` and local-only `SyntheticMarginProxy` gated out of hosted
+mode), D375 commit-certified visibility, D238 no-phantom-batch idempotency, and
+the presentation-only shared-table `Markets → Exchange intake` workspace.
+Persisted trade-capture STP staging/booking, live internal book-position
+clearing reconciliation, margin calls, collateral operations and live venue
+qualification remain planned work. See
+[D527](decisions.md#d527--persisted-exchange-settlement-and-clearing-statement-intake-reviewed-native-observation-promotion-and-shared-table-workspace)
+and [exchange connectors](exchange-connectors.md).
+
 D519 (**merged on master in PR #468**, not deployed; zero
 schema migrations or external packages) adds unified managed
 [exchange/market/clearing connector contracts](exchange-connectors.md)
@@ -91,10 +107,8 @@ offline `tools/OpenEtrm.ExchangeDemo`) evaluators, external HTTP/JSON proxy
 clients for CME SPAN 2, ICE IRM 1/2 and external SIMM, and explicitly labelled
 synthetic loopback proxies (`SyntheticProxy`). Official-mode adapters enforce
 HTTPS (blocking loopback hosts), reject synthetic-proxy header spoofing and
-never fall back silently to a proxy or alternate methodology; persisted staging
-queues, margin calls, collateral operations and live exchange qualification
-remain planned work. See
-[D519](decisions.md#d519--unified-exchange-market-connector-contracts-margin-methodology-adapters-and-synthetic-loopback-proxies).
+never fall back silently to a proxy or alternate methodology. See
+[D519](decisions.md#d519--unified-exchangemarket-connector-contracts-margin-methodology-adapters-and-synthetic-loopback-proxies).
 
 D499 adds [bounded retained risk reports](risk-engine.md#large-retained-reports-d499).
 Queued calculations publish immutable, owner-authorized chunks under the same
