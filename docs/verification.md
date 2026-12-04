@@ -64,6 +64,8 @@ Google Chrome (disposable databases and synthetic fixtures):
   checks in `tools/check_exchange_intake.py`, and `10/10` owned Chrome E2E
   checks in `tests/browser/exchange-intake.mjs`; owned disposable database
   removed).
+- `python3 tools/check_permission_dispatch.py --pg-bin /usr/lib/postgresql/19/bin`:
+  `45/45` passed on the full 478-migration tree.
 - Independent adversarial integration review inspected `0478` interactions with
   `0472`–`0477`, frontend conflict resolution, `Program.cs` route/exception
   wiring, static asset allowlisting and docs, reporting zero Critical/High
@@ -11141,3 +11143,43 @@ Node 22.23.5 and Google Chrome (disposable databases and synthetic data):
   unauthenticated/authenticated `/end-of-day.css` checks) passed against local
   Ubuntu nginx 1.24.0 with only `http2 on;` stripped in memory; unmodified
   nginx 1.25.1+ verification and full 20-group matrix run in Linux CI.
+
+## Exchange intake integration and frontend CI (D527)
+
+On 4 December 2026, integrated current master `bebb6834` through pending PR #469
+(`79942023`) into `exchange-intake-workspace`. D519 and invoice PR #463 are
+merged; D527 intake remains pending review. Its unchanged SQL followed the
+EOD migration chain as `0477_exchange_intake.sql` at that commit (subsequently
+renumbered to `0478_exchange_intake.sql` after PR #476 merged `0475`). The former D520 identifier is
+retained above only as dated qualification history. Merge PR #469 first.
+
+The CI failure in the account-refresh check reproduced both before and after
+integration. Its isolated view setup omitted `exchangeIntake`; adding its reset
+spy restores the fresh-access read and explicitly checks that the prior account's
+intake state is reset and hidden while access is pending. Existing real async-read
+cancellation and late-response assertions still pass.
+
+Checks used macOS arm64, .NET SDK 10.0.402, Node 24.22.0, Python 3.13, stock
+PostgreSQL 19.0 and Chrome for Testing 158.0.8127.88 with disposable synthetic data:
+
+- API check and worker builds passed with zero warnings/errors. The worker build
+  passed with one MSBuild node after parallel child nodes exited prematurely.
+- All 286 repository Python checks passed, including the contiguous migration chain.
+- The account-refresh file passed all three tests after its original failure was
+  reproduced. Merged CSS parsed without warnings.
+- Managed exchange connector and margin proxy checks passed.
+- The complete intake PostgreSQL/API check passed, including all 477 migrations,
+  private storage, authorization, immutable revisions, replay, native promotion,
+  historical visibility and clearing-statement reconciliation. All ten owned
+  intake browser checks passed; cleanup removed the disposable database.
+- The full local frontend run reported 2,803 tests: 2,790 passed, ten failed and
+  three were cancelled after timeouts. All three cancelled cases passed when
+  rerun. All ten day-quantity native-keyboard failures also reproduced on the
+  unchanged `79942023` EOD base. The full local frontend gate is therefore not
+  recorded as passing; fresh Linux CI remains the integration gate.
+- Independent integration review found no actionable authorization, temporal,
+  identity-reset, hosted synthetic-fence or migration-order findings.
+
+Hosted activation, live exchange qualification and production financial sign-off
+were not performed. Existing implementation limits in the connector and margin
+contracts remain in force.
