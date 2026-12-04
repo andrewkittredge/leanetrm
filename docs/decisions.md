@@ -11205,3 +11205,47 @@ proxy or local evaluator receipts as official clearing statements; adding
 unconsumed PostgreSQL connector/margin tables before a persisted consumer is
 selected; or bypassing exact scope/UTC/checksum verification on wire intake.
 
+## D520 — Public gateway crawlability, bounded installation pages, 404 on unknown paths and noindex for the hosted workspace
+
+2026-12-03. Extends D163, D382, D385 and D388 so public installations serve
+explicit crawlability metadata and optional static subpages while returning 404
+for unknown paths and keeping sign-in and workspace routes out of search
+indexes.
+
+- **Crawlability files from `LANDING_ROOT`.** `deploy/nginx.conf.template` adds
+  exact `GET`/`HEAD`-only routes for `/robots.txt` (`text/plain; charset=utf-8`)
+  and `/sitemap.xml` (`application/xml; charset=utf-8`) backed by regular files
+  in `${LANDING_ROOT}` with `disable_symlinks on`, `log_not_found off`,
+  `${LANDING_HEADERS}` and five-minute public caching (`public, max-age=300`).
+  Absent files return 404 without reaching the upstream application. The neutral
+  default site in `site/` ships a host-free `site/robots.txt` disallowing
+  `/app`, `/auth`, `/api` and `/examples`; installations supply their own
+  `Sitemap:` line and `sitemap.xml`.
+- **Bounded installation subpages.** Optional operator-installed static pages
+  live as regular files under `${LANDING_ROOT}/pages/<slug>.html` for single
+  lowercase slugs `[a-z0-9][a-z0-9-]*`, served at `/<slug>` (`text/html;
+  charset=utf-8`, `Cache-Control: no-store`, `${LANDING_HEADERS}`, `GET`/`HEAD`
+  only, symlinks refused and absent slugs returning 404 silently). Exact
+  application routes (`/app`, `/auth`, `/api`) always take precedence and cannot
+  be shadowed by a file in `pages/`.
+- **Explicit upstream routing and 404 fallback.** The gateway proxies only the
+  known application entrypoints (`/app`, `/app/` canonicalization),
+  authentication endpoints (`/auth`, `/auth/login`, `/auth/`), built workspace
+  assets (`web/build.mjs` outputs and `/vendor/`) and API routes (`/api`,
+  `/api/`, `/examples/`). Unmatched paths hit `location / { return 404; }`
+  instead of reaching the upstream sign-in redirect. As defense in depth,
+  `OpenEtrm.Api` redirects unauthenticated non-API/non-auth requests to `/auth`
+  only for `/` or existing regular files in `webRoot`
+  (`HostedAuthentication.IsWorkspacePath`), returning 404 otherwise.
+- **`noindex, nofollow` on workspace and sign-in routes.** Server-level
+  `X-Robots-Tag: noindex, nofollow` in `deploy/nginx.conf.template` applies to
+  all proxied application, authentication and API routes while public locations
+  override response headers with `${LANDING_HEADERS}` and remain indexable.
+  `HostedAuthentication.Page` also emits `<meta name="robots" content="noindex,
+  nofollow">` and hosted API responses set `X-Robots-Tag: noindex, nofollow`.
+
+Rejected. Proxying unknown paths through `location /` to the upstream sign-in
+redirect (which caused missing URLs, `/robots.txt` and `/sitemap.xml` to follow
+redirects into 200 HTML sign-in pages). Hardcoding installation-specific
+marketing page slugs in the public gateway template (D385).
+

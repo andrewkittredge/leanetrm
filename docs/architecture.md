@@ -1042,13 +1042,18 @@ full gate. Master publication retains the exact-head release contract and the
 complete same-commit gate, except that a documentation push is published on the
 gate of the last verified push whose runtime inputs it shares. Integration jobs retain independent builds and disposable state.
 
-A neutral default public page lives in `site/` (D385), separately from the authenticated
-workspace assets. The hosted gateway serves only its exact homepage, two public
-assets and one bounded images folder (D382, D388); `/app` forwards to the application's native root with its query intact.
-Only successful sign-in redirects to that native root are rewritten to `/app`.
-All other application and API paths retain the authenticated upstream routing.
-The site and gateway configuration require a separately reviewed installation;
-the application-image updater does not deploy them (D163).
+A neutral default public page and `robots.txt` live in `site/` (D385, D520),
+separately from the authenticated workspace assets. The hosted gateway serves
+only the exact homepage, `robots.txt`, optional `sitemap.xml`, optional bounded
+single-slug subpages under `pages/`, two public assets and one bounded images
+folder (D382, D388, D520); `/app` forwards to the application's native root with
+its query intact. Only successful sign-in redirects to that native root are
+rewritten to `/app`. Explicit workspace assets, `/auth` and API routes retain
+authenticated upstream routing with `X-Robots-Tag: noindex, nofollow` (plus a
+`noindex, nofollow` meta tag on the sign-in page), while unknown paths return
+404 without reaching the application. The site and gateway configuration require
+a separately reviewed installation; the application-image updater does not
+deploy them (D163).
 
 Schema releases retain the immutable reference-intake migration before the
 durable-job and Swarm migrations (D141). Import and scheduling executor roles
