@@ -10,6 +10,7 @@ if(args is ["--curve-shock-defaults"]){CurveShockDefaultChecks.Run();return;}
 if(args is ["--vol-surface-definitions"]){VolSurfaceDefinitionChecks.Run();return;}
 if(args is ["--vol-surface-valuation"]){VolSurfaceValuationChecks.Run();return;}
 if(args is ["--vol-surface-shocks"]){VolSurfaceShockChecks.Run();return;}
+if(args is ["--vol-surface-sticky-moneyness"]){VolSurfaceStickyMoneynessChecks.Run();return;}
 if(args is ["--interval-parallel"]){IntervalParallelChecks.Run();return;}
 
 if(args is ["--crude-indexed-cash"]){CrudeIndexedCashChecks.Run();return;}

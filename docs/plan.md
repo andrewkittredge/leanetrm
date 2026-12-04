@@ -1,5 +1,16 @@
 # Delivery plan and acceptance criteria
 
+D524/D525 are implemented locally on `codex/lifecycle-eod`, pending review: fair
+lifecycle traversal, expiry independent of financial execution permissions, scoped
+waiting reasons and a visual [end-of-day status page](end-of-day.md). Remaining:
+trade-level setup completeness, deployment provisioning and retained sign-off.
+
+D526 wires both synthetic example markets through the real EOD scheduler under
+the existing modes, including post-exercise future discovery and recurring daily
+gas review. Implemented and qualified locally on the branch, pending merge. Physical
+crude futures continuation remains an explicit adapter gap; general installation
+provisioning, full trade-level setup coverage and financial sign-off remain open.
+
 D516, implemented on local branch `d516/unit-instrument-reuse` (pending
 approval and merge), elevates economic equivalence, unit-instrument reuse and
 cross-instrument immutable `Side` sharing to enforced acceptance gates
@@ -98,17 +109,19 @@ explicit. Planned delivery areas include:
   cash application and received-invoice matching. Gas is the first consumer.
   Phase A (D515, merged) adds [settlement terms and the gas statement
   read](settlement-statements.md) with a Settlements → Statements page and a terms
-  editor; documents follow.
+  editor. Phase B's first slice (D523, merged in PR #463) adds
+  [document series, billing details and issued invoices and net
+  statements](settlement-documents.md) with a Documents page; remittance
+  instructions, the full credit note and replacement, and dispatch evidence remain.
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
-- [Exchange and clearing connectors](exchange-connectors.md) (D519 pending PR
-  #468; D527 implemented locally on branch `exchange-intake-workspace`):
+- [Exchange and clearing connectors](exchange-connectors.md) (D519 merged PR #468; D527 implemented locally on branch `exchange-intake-workspace`):
   D519 provides managed interfaces, clean-room wire adapters and synthetic
   loopback proxies for trade capture STP (CME FIXML, ICE FIX 4.4, generic
   broker drop-copy), CME/ICE settlements, unified ISO power interval and
   reference-capture wrappers, and clearing statement intake/reconciliation.
-  D527 adds migration `0472_exchange_intake.sql` (private RLS staging for
+  D527 adds migration `0477_exchange_intake.sql` (private RLS staging for
   settlements, contract mappings, promotions and clearing statements), atomic
   reviewed promotion into native `market_data.observations` with `corrects_id`
   revision chains, clearing-statement reconciliation routes and the
@@ -117,7 +130,7 @@ explicit. Planned delivery areas include:
   polling workers, persistent FIX sessions and live venue qualification remain
   planned.
 - [Margin method integration](margin-adapters.md)
-  ([plan](cross-trade-netting-margin-plan.md)): D519 (pending PR #468)
+  ([plan](cross-trade-netting-margin-plan.md)): D519 (merged PR #468)
   implements the managed adapter interfaces, centralized `MarginAssessment`
   facade, native `RiskEngine` futures PV scenario-scan adapter
   (`NativeScenarioScanMarginAdapter` and offline `tools/OpenEtrm.ExchangeDemo`),
@@ -177,12 +190,17 @@ option valuation (`vol_surface_bound_v1` / `surface-bound-v1`,
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
 are **merged on `master`**. Parallel `absolute`/`relative` portfolio volatility
 surface shocks, `relative` defaults, dual `vega`/`relativeVega` analytics and
-volatility-layered `PriceSteps` refresh are implemented locally on branch
-`vol-surface-portfolio-vega`
-([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-not yet merged or deployed). Scheduled close-triggered fitting, smooth-model
-sticky-moneyness resampling, model-parameter/per-slice vegas and full
-skew/volatility/rate/correlation P&L explain remain planned work in
+volatility-layered `PriceSteps` refresh are **merged on `master`** (PR #461)
+([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
+not yet deployed). Scheduled close-triggered fitting (Phase B) is merged on `master` via PR #466
+([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+not yet deployed). Smooth-model sticky-moneyness dynamics, explicit
+transport wing rules, dynamics-named Greeks and explicit opt-in fixed-strike
+versus fixed-moneyness option volatility P&L attribution (Increment 3) are
+Merged on `master` via PR #466
+([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+not yet deployed). Model-parameter/per-slice vegas and fuller
+vomma/skew-slope/rate/correlation P&L explain remain planned work in
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
 See [currency scope](currency-and-price-units.md),
@@ -1492,12 +1510,15 @@ selection and coverage-derived dependency analysis remain future work. See
 Gas native, browser and preview consumers run as three independently prepared
 jobs to keep the existing complete workload within each job's time budget.
 
-The default public page and hosted gateway route contract are available
-separately from the authenticated workspace (D163). An owned nginx check exercises
-static routes, native application routing and a synthetic sign-in upstream.
-This is gateway routing qualification, not verification of a real installation's
-identity service or authorization. Landing/gateway activation remains an explicit
-operator step outside automatic application-image updates.
+The default public page, `robots.txt` and hosted gateway route contract are
+available separately from the authenticated workspace (D163, D520), including
+optional operator `sitemap.xml` and `pages/` subpages, 404 answers for unknown
+paths, and `noindex, nofollow` on `/auth` and workspace routes. An owned nginx
+check exercises static routes, native application routing and a synthetic
+sign-in upstream. This is gateway routing qualification, not verification of a
+real installation's identity service or authorization. Landing/gateway
+activation remains an explicit operator step outside automatic
+application-image updates.
 
 The implemented trading workspace now has a shared Blotter with individual trade
 rows, managed pivots, account-saved layouts, exact-data exports and shared charts.
@@ -3269,12 +3290,16 @@ curves that have none. Remaining, each its own increment with its own checks:
 
 2. **Volatility surfaces as priced market objects and volatility defaults
    (D512; Increments 1 and 2 merged on `master` under D513 and D514;
-   Increment 4 local on branch `vol-surface-portfolio-vega` under D518).**
+   Increment 4 merged on `master` under D518; Phase B scheduled close-triggered
+   fitting merged on `master` via PR #466 under D521; Increment 3 sticky-moneyness
+   dynamics merged on `master` via PR #466 under D522).**
    Approved in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
    ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
    [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md);
    [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md);
-   [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md)).
+   [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md);
+   [Phase B close-sweep plan](superpowers/plans/2026-12-03-vol-surface-close-sweep.md);
+   [Increment 3 sticky-moneyness plan](superpowers/plans/2026-12-03-vol-surface-sticky-moneyness.md)).
    Delivery sequence:
    - **Increment 1 (merged on `master`, PR #441,
      [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks),
@@ -3297,9 +3322,9 @@ curves that have none. Remaining, each its own increment with its own checks:
      immutable risk-job pinning (`risk.job_vol_surfaces`) and attempt-fenced
      worker replay (`risk.read_job_vol_surfaces`), and **Product bindings** on
      **Surface definitions**.
-   - **Increment 4 (implemented locally on branch `vol-surface-portfolio-vega`,
+   - **Increment 4 (merged on `master`, PR #461,
      [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-     migration `0470_vol_surface_shocks.sql`; not yet merged or deployed):**
+     migration `0470_vol_surface_shocks.sql`; not yet deployed):**
      parallel `absolute` (`vega`, `CCY / vol pt`) and `relative`
      (`relativeVega`, `CCY / 1% vol`,
      `relative_annualized_volatility_parent_multiplicative_v1`) volatility
@@ -3311,11 +3336,32 @@ curves that have none. Remaining, each its own increment with its own checks:
      single-axis dual `vega` and `relativeVega` D408 analytics without doubling
      tree solves, `PriceSteps` refresh under volatility layers, and Workbench
      UI controls and separate `Vega` / `Relative vega` displays.
-   - **Scheduled close-triggered fitting (planned):** close-sweep
-     fitting per session and enrolled product/definition (D493 pattern) before
-     books adopt surface-backed valuation by default.
-   - **Increment 3 (planned):** smooth-model sticky moneyness
-     (`sticky_moneyness_model_v1`), wing rule and dynamics-named Greeks.
+   - **Phase B — Scheduled close-triggered fitting (merged on `master` via PR #466, [D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+     migration `0472_vol_surface_close_sweeps.sql`; not yet deployed):**
+     dedicated `vol_surface_close_sweep_v1` close-sweep enrollments per session
+     and exact-version published surface definition list under minimal
+     surface-fitting authority (`RunJobs`, `ReadMarketData`, `ReadTrades`,
+     `PublishMarketData`; no `AmendTrade`/`BookTrade`; no agents),
+     statement-level non-fit write guards and deferred `risk.jobs` sealing,
+     live owner-authority wrapping on `risk.authorized(risk.jobs)`,
+     unconfigured-session no-op, replacement-close refit, standard
+     `vol_surface_fit_v1` execution by `openetrm_risk_worker`, and **Jobs →
+     Volatility surface close sweep** UI. Hosted scheduler provisioning and
+     default cutover to `vol_surface_bound_v1` remain separate release steps.
+   - **Increment 3 (merged on `master` via PR #466,
+     [D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+     migration `0473_vol_surface_sticky_moneyness.sql`, including
+     PR #462; not yet deployed):** nullable `transport_wing_rule`
+     (`model_continuation_v1` | `refuse`, zero backfill), smooth-model
+     `sticky_moneyness_model_v1` transport in `ConnectedScenario` keeping
+     `FuturesOptionInstrument` surface-unaware, zero fallback on missing wing
+     rules (`vol_dynamics_wing_rule_missing`) or gap expiries
+     (`vol_dynamics_unfitted`), curve-stress `DeclaredPriceSteps` refresh,
+     dynamics-named Delta/Gamma/Cross-gamma measures, explicit opt-in
+     fixed-strike versus fixed-moneyness option volatility P&L attribution
+     (`opening_central_greeks_with_volatility_v1`) with saved-report
+     bound-surface reauthorization, and Workbench controls on Surface
+     definitions, Risk and Trading P&L.
    - **Increments 5–8 (planned):** model-parameter and per-slice
      vegas; SVI with discrete and continuous butterfly checks and
      same-underlying calendar checks; over-the-counter coordinates with
@@ -3689,8 +3735,9 @@ The read needs P46's `ReadSettlementStatements` with the reader permissions its
 roles carry (`ReadMarketData`, `ReadTrades`, `ReadTradeParties`, `ReadPhysical`,
 `ReadRecInventory`, `ReadGasOwnedHoldings`). It adds no role. P46 Phase A
 (D515, merged) adds that permission and the `settlement_officer`
-role, and its screens add the Settlements group with its Statements page. S1 adds
-its read to that group as the Cash page. Authority is workspace-wide.
+role, and its screens add the Settlements group with its Statements page; Phase B
+(D523, merged in PR #463) adds the Documents page. S1 adds its read to that group as the
+Cash page. Authority is workspace-wide.
 
 Rejected. A unified cash ledger that products write to: a second copy can
 disagree with the first, and immutable records would need conversion. A derived

@@ -84,8 +84,10 @@ commit; admission checks verify that no such grants remain.
 The focused reference demo separately qualifies the shared HTTP booking path.
 A separate `--regional-seed-startup-check` in the trading CI group runs the full interactive seed,
 including the compiled date schedules and mappings, checks initial discovery and
-then removes its owned database. Schedule authoring captures a new context after
-selecting its author; no read reference crosses a profile change.
+then removes its owned database. It requires both regional close conventions and
+the selected NYC convention while allowing the additional synthetic close and
+end-of-day sessions supplied by the standard seed. Schedule authoring captures a
+new context after selecting its author; no read reference crosses a profile change.
 Full CI, release packaging and installation activation remain separate gates.
 
 Local qualification passed on .NET SDK 10.0.402 and unmodified PostgreSQL 18.7:

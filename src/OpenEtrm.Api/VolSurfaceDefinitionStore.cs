@@ -13,14 +13,15 @@ public sealed record VolSurfaceProductRef(
     [property: JsonRequired] Guid ReferenceRevisionId,
     [property: JsonRequired] string Code);
 
-/// <summary>Immutable whole-term settings of a volatility surface definition version (D512, Increment 1).</summary>
+/// <summary>Immutable whole-term settings of a volatility surface definition version (D512, Increment 1; D522 optional transport wing rule).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VolSurfaceDefinitionTerms(
     [property: JsonRequired] string Code,
     [property: JsonRequired] string Name,
     [property: JsonRequired] VolSurfaceProductRef Product,
     [property: JsonRequired] string Model,
-    [property: JsonRequired] string SolverPolicy);
+    [property: JsonRequired] string SolverPolicy,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TransportWingRule = null);
 
 /// <summary>Request to save a new draft (version 1), edit an existing draft, or branch a new draft from a published version.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -90,13 +91,14 @@ internal sealed class VolSurfaceDefinitionStore(PreviewDatabase database)
             OptionNumericalPolicies.Black76 => FuturesOptionTerms.European,
             _ => throw new MarketDataException("vol_surface_definition", "Select a supported option solver policy for the product's exercise style.")
         };
-        var validated = VolSurfaceDefinitions.Validate(new VolSurfaceDefinitionDraft(code, name, productCode, model.Id, terms.SolverPolicy), exerciseStyle);
+        var validated = VolSurfaceDefinitions.Validate(new VolSurfaceDefinitionDraft(code, name, productCode, model.Id, terms.SolverPolicy, terms.TransportWingRule), exerciseStyle);
         return body with
         {
             Definition = new VolSurfaceDefinitionTerms(
                 validated.Code!, validated.Name!,
                 terms.Product with { Code = validated.ProductCode! },
-                validated.ModelId!, validated.SolverPolicy!)
+                validated.ModelId!, validated.SolverPolicy!,
+                validated.TransportWingRule)
         };
     }
 

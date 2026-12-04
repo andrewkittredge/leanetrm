@@ -4,6 +4,7 @@ import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-pag
 import {
  volModelLabel,
  solverPolicyLabel,
+ transportWingRuleLabel,
  volShockDefaultText,
  volShockDefaultInput,
  volSurfaceDefinitionRows,
@@ -17,12 +18,18 @@ const DEF_ID='11111111-1111-4111-8111-111111111111';
 const REF_CAT='22222222-2222-4222-8222-222222222222';
 const REF_REV='33333333-3333-4333-8333-333333333333';
 
-test('model and solver policy labels map to readable names and refuse unknown identifiers',()=>{
+test('model, solver policy and transport wing rule labels map to readable names and refuse unknown identifiers',()=>{
  assert.equal(volModelLabel('smile_quadratic_log_moneyness_v1'),'Quadratic log-moneyness smile · version 1');
  assert.equal(solverPolicyLabel('american_futures_option_crr_v1'),'Cox–Ross–Rubinstein binomial tree (American)');
  assert.equal(solverPolicyLabel('european_futures_option_black76_v1'),'Black-76 formula (European)');
+ assert.equal(transportWingRuleLabel(null),'None (sticky strike only)');
+ assert.equal(transportWingRuleLabel(undefined),'None (sticky strike only)');
+ assert.equal(transportWingRuleLabel(''),'None (sticky strike only)');
+ assert.equal(transportWingRuleLabel('model_continuation_v1'),'Model continuation (v1)');
+ assert.equal(transportWingRuleLabel('refuse'),'Refuse outside fitted strikes');
  assert.throws(()=>volModelLabel('unknown_model_v1'),/Unsupported volatility model/);
  assert.throws(()=>solverPolicyLabel('unknown_policy_v1'),/Unsupported option solver policy/);
+ assert.throws(()=>transportWingRuleLabel('flat_extrapolation'),/Unsupported transport wing rule/);
 });
 
 test('volatility shock default text formats exact decimals without float arithmetic and input refuses blank values or bases',()=>{
@@ -45,6 +52,7 @@ test('definition table rows and choice labels present readable fields with zero 
   id:DEF_ID,version:1,generation:1,state:'published',code:'nymex_on_default',name:'NYMEX Natural Gas Option Surface',
   product:{referenceCatalogId:REF_CAT,referenceRevisionId:REF_REV,code:'nymex_on',name:'NYMEX Henry Hub Natural Gas Option',exerciseStyle:'american'},
   model:'smile_quadratic_log_moneyness_v1',solverPolicy:'american_futures_option_crr_v1',
+  transportWingRule:'model_continuation_v1',
   publicationOrder:5,publishedAt:'2026-10-16T16:00:00Z',knownFrom:'2026-10-16T16:00:01Z',
   activeShockDefault:{id:'44444444-4444-4444-8444-444444444444',revision:2,default:{basis:'absolute',amount:'0.02'},effectiveAt:'2026-10-16T16:00:00Z',knownAt:'2026-10-16T16:01:00Z',reason:'Desk step'},
  };
@@ -56,11 +64,12 @@ test('definition table rows and choice labels present readable fields with zero 
   'NYMEX Henry Hub Natural Gas Option',
   'Quadratic log-moneyness smile · version 1',
   'Cox–Ross–Rubinstein binomial tree (American)',
+  'Model continuation (v1)',
   'Published',
   '1',
   '±0.02 (±2.00 vol pts) · rev 2',
  ]);
- assert.doesNotMatch(rows[0].join(' '),/smile_quadratic_log_moneyness_v1|american_futures_option_crr_v1/);
+ assert.doesNotMatch(rows[0].join(' '),/smile_quadratic_log_moneyness_v1|american_futures_option_crr_v1|model_continuation_v1/);
  assert.equal(volSurfaceDefinitionChoiceLabel(def),'NYMEX Natural Gas Option Surface · v1 · ±0.02 (±2.00 vol pts)');
  assert.deepEqual(parseSurfaceDefinitionValue(`${DEF_ID}|1`),{id:DEF_ID,version:1});
  assert.equal(parseSurfaceDefinitionValue(''),null);
@@ -124,7 +133,8 @@ test('Surface definitions renders definitions and product bindings in shared fil
    if(path==='vol-surface-definitions/save'){
     const next={id:body.id??defId,version:1,generation:(body.generation??0)+1,state:'draft',code:body.definition.code,name:body.definition.name,
      product:{...body.definition.product,name:'NYMEX Henry Hub Natural Gas Option',exerciseStyle:'american'},
-     model:body.definition.model,solverPolicy:body.definition.solverPolicy,publicationOrder:null,publishedAt:null,knownFrom:null};
+     model:body.definition.model,solverPolicy:body.definition.solverPolicy,transportWingRule:body.definition.transportWingRule??null,
+     publicationOrder:null,publishedAt:null,knownFrom:null};
     const idx=defs.findIndex(d=>d.id===next.id&&d.version===next.version);
     if(idx>=0)defs[idx]=next;else defs.push(next);
     return {requestId:body.requestId,id:next.id,version:next.version,generation:next.generation,state:'draft'};
@@ -173,18 +183,20 @@ test('Surface definitions renders definitions and product bindings in shared fil
   const $=s=>document.querySelector(s);
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
-  // Editor starts blank: saving without required fields submits nothing.
+  // Editor starts blank: saving without required fields submits nothing, and transport wing rule starts explicitly blank.
   $('#vol-surface-def-new').click();
+  const initialWingBlank=$('#vol-surface-def-wing-rule').value==='';
   $('#vol-surface-def-save').click();await wait(20);
   const blankSaves=calls.filter(c=>c.path==='vol-surface-definitions/save').length;
 
-  // Fill explicit terms and save draft.
+  // Fill explicit terms (including transport wing rule) and save draft.
   $('#vol-surface-def-code').value='nymex_on_desk';
   $('#vol-surface-def-name').value='NYMEX ON Desk';
   $('#vol-surface-def-product').value=refCatalog+'|'+refRevision+'|nymex_on';
   $('#vol-surface-def-product').dispatchEvent(new Event('change'));
   $('#vol-surface-def-model').value='smile_quadratic_log_moneyness_v1';
   $('#vol-surface-def-solver').value='american_futures_option_crr_v1';
+  $('#vol-surface-def-wing-rule').value='model_continuation_v1';
   $('#vol-surface-def-save').click();await wait(50);
   const savedCall=calls.find(c=>c.path==='vol-surface-definitions/save');
   const gridPresent=!!$('#vol-surface-def-list .tabulator');
@@ -266,8 +278,10 @@ test('Surface definitions renders definitions and product bindings in shared fil
   const pendingMeta=$('#vol-surface-def-meta').textContent;
 
   return {
+   initialWingBlank,
    blankSaves,
    savedCode:savedCall?.body?.definition?.code,
+   savedWingRule:savedCall?.body?.definition?.transportWingRule,
    gridPresent,
    publishHiddenForEditor,
    initialShockBlank,
@@ -287,7 +301,8 @@ test('Surface definitions renders definitions and product bindings in shared fil
    bindingFormHiddenOnFail,
    truncationNoticeVisible,
    resetStayedEmpty,
-   hasRawIds:/smile_quadratic_log_moneyness_v1|american_futures_option_crr_v1/.test(pageText),
+   hasRawIds:/smile_quadratic_log_moneyness_v1|american_futures_option_crr_v1|model_continuation_v1/.test(pageText),
+   showsWingRule:pageText.includes('Model continuation (v1)'),
    showsUpdated:pageText.includes('±0.05 (±5.00% relative)'),
    showsBound:pageText.includes('NYMEX ON Desk · v1'),
    refreshNetworkCalls:histCallsAfterRefresh-histCallsBeforeRefresh,
@@ -296,8 +311,10 @@ test('Surface definitions renders definitions and product bindings in shared fil
   };
  })()`);
  assert.deepEqual(result,{
+  initialWingBlank:true,
   blankSaves:0,
   savedCode:'nymex_on_desk',
+  savedWingRule:'model_continuation_v1',
   gridPresent:true,
   publishHiddenForEditor:true,
   initialShockBlank:true,
@@ -318,6 +335,7 @@ test('Surface definitions renders definitions and product bindings in shared fil
   truncationNoticeVisible:true,
   resetStayedEmpty:true,
   hasRawIds:false,
+  showsWingRule:true,
   showsUpdated:true,
   showsBound:true,
   refreshNetworkCalls:0,

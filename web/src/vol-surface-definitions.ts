@@ -13,9 +13,11 @@ import {
  type VolSurfaceShockDefaultRevision,
  type VolSurfaceShockDefaultState,
  type VolSurfaceShockOwner,
+ type VolTransportWingRule,
  parseSurfaceDefinitionValue,
  solverPolicyLabel,
  surfaceDefinitionKey,
+ transportWingRuleLabel,
  volModelLabel,
  volShockDefaultInput,
  volShockDefaultText,
@@ -35,9 +37,11 @@ export {
  type VolSurfaceShockDefaultRevision,
  type VolSurfaceShockDefaultState,
  type VolSurfaceShockOwner,
+ type VolTransportWingRule,
  parseSurfaceDefinitionValue,
  solverPolicyLabel,
  surfaceDefinitionKey,
+ transportWingRuleLabel,
  volModelLabel,
  volShockDefaultInput,
  volShockDefaultText,
@@ -75,7 +79,7 @@ export function setupVolSurfaceDefinitionEditor(o:{
 }){
  const element=el('div');element.className='card vol-surface-definitions-editor';
  const heading=el('h2','Surface definitions');
- const intro=el('p','Versioned volatility surface definitions pin an option product, volatility model and solver policy. Publishing requires an explicit absolute or relative default volatility shock; subsequent default shock changes and certified product surface bindings are recorded as dated revisions.');
+ const intro=el('p','Versioned volatility surface definitions pin an option product, volatility model, solver policy and optional sticky-moneyness transport wing rule. Publishing requires an explicit absolute or relative default volatility shock; subsequent default shock changes and certified product surface bindings are recorded as dated revisions.');
  intro.className='muted';
 
  const toolbar=el('div');toolbar.className='schedule-actions';
@@ -103,6 +107,14 @@ export function setupVolSurfaceDefinitionEditor(o:{
   new Option(solverPolicyLabel('american_futures_option_crr_v1'),'american_futures_option_crr_v1'),
   new Option(solverPolicyLabel('european_futures_option_black76_v1'),'european_futures_option_black76_v1'),
  );
+ const wingRuleSelect=el('select');wingRuleSelect.id='vol-surface-def-wing-rule';
+ wingRuleSelect.append(
+  new Option(transportWingRuleLabel(null),''),
+  new Option(transportWingRuleLabel('model_continuation_v1'),'model_continuation_v1'),
+  new Option(transportWingRuleLabel('refuse'),'refuse'),
+ );
+ const wingRuleHint=el('p','Optional: leave blank if this surface is used for sticky strike only. Sticky-moneyness dynamics requires an explicit wing rule.');
+ wingRuleHint.className='field-help';wingRuleHint.id='vol-surface-def-wing-rule-hint';
 
  const fieldRow=(caption:string,control:HTMLElement,help?:HTMLElement)=>{
   const row=el('div'),label=el('label',caption);label.htmlFor=control.id;row.append(label,control);if(help)row.append(help);return row;
@@ -115,6 +127,7 @@ export function setupVolSurfaceDefinitionEditor(o:{
   fieldRow('Option product',productSelect,productHint),
   fieldRow('Volatility model',modelSelect),
   fieldRow('Solver policy',solverSelect),
+  fieldRow('Transport wing rule',wingRuleSelect,wingRuleHint),
  );
 
  const basisSelect=(id:string)=>{
@@ -297,10 +310,10 @@ export function setupVolSurfaceDefinitionEditor(o:{
   if(!library.definitions.length)return;
   const rows=volSurfaceDefinitionRows(library.definitions,statesByKey);
   renderDataGrid(listHost,'vol-surface-definitions','catalog',
-   ['Name','Code','Product','Model','Solver policy','State','Version','Active default shock'],
-   rows,[6],o.isBusy,
+   ['Name','Code','Product','Model','Solver policy','Transport wing rule','State','Version','Active default shock'],
+   rows,[7],o.isBusy,
    {
-    keys:['name','code','product','model','solver','state','version','shock'],
+    keys:['name','code','product','model','solver','wingRule','state','version','shock'],
     rowKeys:library.definitions.map(d=>surfaceDefinitionKey(d.id,d.version)),
     layout:gridLayout,
     onLayout(next){gridLayout=next;},
@@ -383,6 +396,7 @@ export function setupVolSurfaceDefinitionEditor(o:{
   renderProductOptions(productVal);
   modelSelect.value=def.model;
   solverSelect.value=def.solverPolicy;
+  wingRuleSelect.value=def.transportWingRule??'';
 
   const unavailable=o.authoringUnavailable();
   const canAuthor=library.canEdit&&!unavailable;
@@ -420,12 +434,13 @@ export function setupVolSurfaceDefinitionEditor(o:{
   pendingSave=undefined;pendingPublish=undefined;pendingShock=undefined;
   detail.hidden=false;
   detailTitle.textContent='New volatility surface definition (draft)';
-  detailMeta.textContent='Choose an exact listed option product, volatility model and matching solver policy. Nothing is pre-filled.';
+  detailMeta.textContent='Choose an exact listed option product, volatility model, matching solver policy and optional transport wing rule. Nothing is pre-filled.';
   codeInput.value='';
   nameInput.value='';
   renderProductOptions('');
   modelSelect.value='';
   solverSelect.value='';
+  wingRuleSelect.value='';
   headHasEffectiveAt=false;
   renderDetailControls(true,false,false);
   saveBtn.hidden=false;saveBtn.textContent='Save draft';
@@ -444,12 +459,14 @@ export function setupVolSurfaceDefinitionEditor(o:{
   const code=codeInput.value.trim(),name=nameInput.value.trim();
   const prodParts=productSelect.value.split('|');
   const model=modelSelect.value,solverPolicy=solverSelect.value;
+  const wingRule=wingRuleSelect.value;
   if(!code||!name||prodParts.length!==3||!model||!solverPolicy){
    errorNote.textContent='Complete code, name, option product, volatility model and solver policy before saving.';
    errorNote.hidden=false;return;
   }
   const body={
-   definition:{code,name,product:{referenceCatalogId:prodParts[0],referenceRevisionId:prodParts[1],code:prodParts[2]},model,solverPolicy},
+   definition:{code,name,product:{referenceCatalogId:prodParts[0],referenceRevisionId:prodParts[1],code:prodParts[2]},model,solverPolicy,
+    ...(wingRule?{transportWingRule:wingRule as VolTransportWingRule}:{})},
    id:opened?.id??null,version:opened?.version??null,generation:opened?.generation??null,expectedState:opened?.state??null,
   };
   const key=JSON.stringify(body);
@@ -752,6 +769,7 @@ export function setupVolSurfaceDefinitionEditor(o:{
   nameInput.disabled=busy||!formEditable;
   modelSelect.disabled=busy||!formEditable;
   solverSelect.disabled=busy||!formEditable;
+  wingRuleSelect.disabled=busy||!formEditable;
   publishBasis.disabled=busy;
   publishShock.disabled=busy;
   saveBtn.disabled=busy;
@@ -794,6 +812,7 @@ export function setupVolSurfaceDefinitionEditor(o:{
   products=[];productsTruncated=false;statesByKey=new Map();shockSetup=undefined;bindingStatesByKey=new Map();bindingSetup=undefined;
   pendingSave=undefined;pendingPublish=undefined;pendingShock=undefined;pendingBinding=undefined;
   headHasEffectiveAt=false;bindingHeadHasEffectiveAt=false;renderDetailControls(false,true,true);
+  wingRuleSelect.value='';
   publishBasis.value='';publishShock.value='';syncShockBasisCopy('',publishShock,publishHelp,'Required on publish: ');
   shockBasis.value='';shockAmount.value='';syncShockBasisCopy('',shockAmount,shockHelp,'Explicit shock: ');
   bindingEffective.value='';bindingReason.value='';bindingFromStart.checked=false;bindingEffectiveRow.hidden=false;bindingForm.hidden=true;

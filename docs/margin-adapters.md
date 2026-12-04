@@ -2,8 +2,8 @@
 
 Status: managed margin adapter interfaces, clean-room local evaluators
 (`OpenEtrm.MarketData.Margin`), external HTTP/JSON proxy clients and
-explicitly synthetic loopback proxies (`OpenEtrm.Api.Margin`) are implemented
-on pending PR #468 (D519). This fulfills the managed adapter boundary proposed
+explicitly synthetic loopback proxies (`OpenEtrm.Api.Margin`) are merged
+in PR #468 (D519). This fulfills the managed adapter boundary proposed
 in [cross-trade netting and cross margining](cross-trade-netting-margin-design.md#margin-methodology-adapters).
 On stacked branch `exchange-intake-workspace` (D527), persisted clearing
 statements and local-only synthetic CME SPAN 2 / ICE IRM 2 statement

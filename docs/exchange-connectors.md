@@ -3,14 +3,17 @@
 Status:
 - Managed domain interfaces (`OpenEtrm.MarketData.Connectors`), clean-room wire
   adapters (`OpenEtrm.Api.Connectors`), explicitly synthetic loopback proxies
-  and managed verification checks are implemented on pending PR #468 (D519).
+  and managed verification checks are merged in PR #468 (D519).
 - Persisted PostgreSQL staging for settlements and clearing statements
-  (`db/migrations/0472_exchange_intake.sql`), explicit contract mappings,
+  (`db/migrations/0477_exchange_intake.sql`), explicit contract mappings,
   reviewed atomic promotion into native `market_data.observations` (with linked
   `corrects_id` chains), clearing-statement reconciliation endpoints and the
   `Markets → Exchange intake` shared-table workspace are **implemented locally
   on stacked branch `exchange-intake-workspace`** (D527), verified against stock
   PostgreSQL 19.0 and headless Chrome.
+- This branch includes pending PR #469; its EOD migrations precede intake
+  migration 0477. PRs #468 and #463 are already merged. Merge #469 first; see
+  [integration qualification](verification.md#exchange-intake-integration-and-frontend-ci-d527).
 - Persisted trade-capture STP staging and reviewed trade booking, live
   book-position clearing reconciliation, persistent FIX sessions, live exchange
   sandbox qualification and hosted deployment remain **planned** work.
@@ -131,7 +134,7 @@ for both built-in adapters and future installation-owned plugins:
 
 ## Persisted exchange intake, native promotion and workspace (D527, local)
 
-Migration [`0472_exchange_intake.sql`](../db/migrations/0472_exchange_intake.sql),
+Migration [`0477_exchange_intake.sql`](../db/migrations/0477_exchange_intake.sql),
 [`ExchangeIntakeStore`](../src/OpenEtrm.Api/ExchangeIntakeStore.cs),
 [`ExchangeIntakeRoutes`](../src/OpenEtrm.Api/ExchangeIntakeRoutes.cs) and
 [`web/src/exchange-intake.ts`](../web/src/exchange-intake.ts) provide an

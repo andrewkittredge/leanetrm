@@ -13,6 +13,7 @@ internal static class OccurrenceReadAdmission
         var issueSql=claim.Operation switch
         {
             LifecycleScheduleJobs.Operation=>"SELECT automation.issue_lifecycle_context($1,$2,$3)",
+            VolSurfaceCloseSweepJobs.Operation=>"SELECT automation.issue_vol_surface_sweep_context($1,$2,$3)",
             PilotCloseJobs.Operation=>"SELECT automation.issue_pilot_context($1,$2,$3)",
             _=>throw new AutomationException("job_operation","Select an occurrence with an explicit input-admission policy.")
         };

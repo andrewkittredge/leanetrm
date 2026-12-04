@@ -108,12 +108,23 @@ and signed curve shifts, with optional shifts of supported declared volatility
 inputs. Volatility-only scenarios admit an empty curve-shift list; at least one
 price or volatility shift is required. Listed options, gas rights and heat-rate
 calls consume their declared inputs through the same scenario valuation contract.
-Ordinary price-only scenarios keep those inputs fixed; they do not resample a
-smile or recalibrate implied volatility. See [volatility scope](vol-surfaces.md).
+Under `option_implied_volatility_held_v1` (default) and `vol_surface_bound_v1`
+with `sticky_strike_v1`, ordinary price-only scenarios keep those volatility
+inputs fixed. Under `vol_surface_bound_v1`, joint named scenarios also admit
+parent-multiplicative relative volatility shifts
+(`relative_annualized_volatility_parent_multiplicative_v1`, D518 merged on
+`master`), and on the merged on `master` via PR #466
+([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+not yet deployed), both named scenarios and joint derivatives admit
+explicit `volatilityDynamics` (`sticky_strike_v1` or `sticky_moneyness_model_v1`),
+emitting dynamics-named `deltaMeasure`, `gammaMeasure` and `mixedGammaMeasure`
+(`sticky_strike_mixed_gamma` versus `sticky_moneyness_mixed_gamma`) whenever
+options are valued under `vol_surface_bound_v1`. See
+[volatility scope](vol-surfaces.md).
 
-The HTTP derivative contract remains price-axis-only, even though the shared
-calculation engine has typed volatility sensitivity support. It does not expose
-a general portfolio vega or rate-risk report. Derivative requests supply selected
+The HTTP joint-derivative contract remains price-axis-only (parallel portfolio
+vega and relative vega run through `volatilityBumps` on ordinary sensitivity
+requests under D518). Derivative requests supply selected
 positive bump axes,
 explicit delta/gamma tolerances and selected mixed pairs with their tolerances.
 No default magnitudes, pairs, tolerances or probability model are introduced.
