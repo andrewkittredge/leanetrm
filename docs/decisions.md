@@ -520,7 +520,7 @@ through the evidence and acceptance criteria in the plan.
 | P43 | Execute D253's booked schedules directly with dynamic inputs under one resolved context | [side-plans.md](side-plans.md): answers D253's row-node question for D258's retained schedules. Rows are retained relationally but are not individual calculation-graph nodes. The owner's 2026-10-29 amendment supersedes compilation per calculation: booking retains the complete executable schedule, and valuation directly reads its price, quantity and discount inputs under one context with explicit per-role cutoffs. Independent authorized source reads run concurrently in bounded batches; source selection and evaluated row states vary with context while the stored instructions do not. Scenarios recompute affected terms and report no per-node amount. No cross-calculation value cache. Accepted for the local implementation trial on 2026-10-28, amended 2026-10-29; direct-execution implementation and qualification remain pending |
 | P44 | Compose typed physical lifecycle and cash objects around trade bindings | Proposed implementation of D303: [ownership, capabilities, lineage, valuation and staged consumers](physical-lifecycle-design.md). Preserve existing crude/swap behavior, prove a selected gas consumer and a distinct power geometry, and extract only matching mechanisms. Proposed ledger/schedule, constraint-assessment and lifecycle types are not current APIs. Qualify native-interval conservation, measured-breach preservation, enforced-plan races and scoped idempotent notifications for the facility consumer; no universal invoice/finality/rounding/title/operating-limit rule or LNG/NGL model is selected. |
 | P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python-terminal execution is a separate in-progress workstream as of 2026-11-30; see the delivery status update above. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
-| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Phase A (settlement terms, the statement read and its screens) is implemented under D515 and merged (PR #455), not deployed; later phases have not started |
+| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Phase A (settlement terms, the statement read and its screens) is implemented under D515 and merged (PR #455), not deployed. Phase B's first slice (document series, billing details, issuing invoices and net statements, the Documents page) is implemented under D523 and merged (PR #463), not deployed; remittance instructions, the full credit note and dispatch remain |
 | P47 | Add one cross-product read of determined obligations and recorded cash to the Settlements group | Proposed implementation of D507 beside P46: [line contract, counting rules, source inventory, phases and acceptance cases](plan.md#settlements-view-d507). It shares P46 Phase C's typed product adapters and adds the sources that design does not list: futures variation margin, listed-option premium, commissions, owned gas and net-settlement cash. External cash and its gross applications are separate measures; superseding payment revisions count once at the knowledge cutoff; each response states its coverage. It adds no table, role or document store of its own. Validate with the plan's independent examples and a stated read workload before widening beyond the first sources |
 
 ### Local proposal — structured power products
@@ -5730,6 +5730,45 @@ the current head's release, so a head without one would strand the runtime
 change before it. That needs its own decision on publishing a
 documentation-only head from an earlier complete gate.
 
+This amendment is superseded in part by the 2026-12-03 amendment below, which is
+that decision. Its "full gate of their master push" now excepts a verified
+documentation push.
+
+The 2026-12-03 amendment, owner-directed, supersedes for one case "Every master
+push and manual dispatch requires the full gate", "Publication requires that
+complete plan for the same master push" and "documentation pushes retain that
+path so they cannot strand earlier runtime changes" above. A master push runs
+only the repository group, and is still published, when every change since the
+last verified master push is release-neutral: a named root Markdown document,
+Markdown under `docs/`, `site/` or a root Python test. Those paths are stated
+apart from the pull-request consumer map, so a path later mapped to the
+repository checks is not thereby exempt. The last verified push is the first
+commit, among the workflow's most recent successful pushes to the default
+branch as listed, that is in the pushed history and is not the head. Its gate
+stands for the unchanged runtime inputs. By induction every published head
+either completed the full gate itself or differs in documentation only from a
+head that did, and D135's admission of the current head's successful
+exact-source run is unchanged. Manual dispatches and every other master push
+keep the full gate.
+
+The comparison starts at that verified commit, not at the push's `before`, so a
+runtime push whose run was cancelled or failed is still compared and the next
+push runs everything. This is what keeps a documentation push from stranding an
+earlier runtime change, the reason the original rule gave. No verified ancestor,
+no token, a refused, cut-short or unreadable answer, a submodule pointer, an
+empty comparison, another branch or another checkout selects everything, and
+none of them fails the job. The impact job gains `actions: read` on every event
+to list the workflow's earlier runs; only a master push is given the token, the
+request follows no redirect, and nothing is written.
+
+Rejected in this amendment. Comparing a push with its own `before`: a cancelled
+runtime push followed by a documentation push would then publish runtime inputs
+no gate completed. Skipping publication for a documentation push: the pull
+operator admits only the current head's release. Narrowing a master push that
+has any consumer besides the repository group: only an unchanged runtime lets an
+earlier gate stand for a later head. Trusting a published release as the
+verified commit: publication can be disabled, and the run is the evidence.
+
 ## D406 · Bookable Park and Loan with independent native owners
 
 **Status:** implemented with disposable local qualification; aggregate CI and release qualification remain open.
@@ -10494,8 +10533,10 @@ Additional source day-roll rules require another supported policy.
 Approved design contract, decided by the owner on 2026-12-01. See the
 [design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md), the
 [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md),
-the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md) and
-the [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md).
+the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md),
+the [Increment 4 plan](superpowers/plans/2026-12-03-vol-surface-shocks.md),
+the [Phase B close-sweep plan](superpowers/plans/2026-12-03-vol-surface-close-sweep.md)
+and the [Increment 3 sticky-moneyness plan](superpowers/plans/2026-12-03-vol-surface-sticky-moneyness.md).
 Increment 1 (surface definitions, dated absolute default shocks and D408 option
 analytics consumption,
 [D513](#d513--volatility-surface-definitions-and-dated-absolute-default-shocks))
@@ -10505,12 +10546,19 @@ surface-backed option valuation,
 are **merged on `master`** (PR #441, with PR #448 integrated). Increment 4
 (parallel `absolute`/`relative` portfolio volatility surface shocks, `relative`
 default shocks, dual `vega`/`relativeVega` analytics and volatility-layered
-`PriceSteps` refresh) is **implemented locally on branch
-`vol-surface-portfolio-vega`** under
-[D518](#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+`PriceSteps` refresh) is **merged on `master`** (PR #461,
+[D518](#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
+not yet deployed). Scheduled close-triggered fitting (Phase B) is pending review
+in PR #462 on branch `vol-surface-close-sweep` under
+[D521](#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+(not yet merged or deployed). Increment 3 (smooth-model sticky-moneyness
+dynamics, explicit transport wing rules, dynamics-named Greeks and explicit
+fixed-strike versus fixed-moneyness option volatility P&L attribution) is
+**implemented locally on branch `vol-surface-sticky-moneyness`** under
+[D522](#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)
 (not yet merged or deployed). `option_implied_volatility_held_v1`
-(`base`) remains the default shipped pricing policy; scheduled close-triggered
-fitting, Increment 3 and Increments 5–8 remain planned work.
+(`base`) remains the default shipped pricing policy; Increments
+5–8 remain planned work.
 
 A volatility surface becomes a versioned market object for one exact futures option
 product at one close, in the same sense as a price curve:
@@ -10565,17 +10613,19 @@ product at one close, in the same sense as a price curve:
   `option_implied_volatility_held_v1` parity, solver-policy parity and
   `inputsRevised` staleness refusal — merged on `master`, D514) → Increment 4
   (parallel absolute and relative surface shocks, portfolio vega/relative vega,
-  D408 relative default and `PriceSteps` refresh — local on branch
-  `vol-surface-portfolio-vega`, D518) → scheduled close-triggered fitting (reusing the D493
-  close-sweep pattern before books adopt surface-backed valuation by default) →
-  Increment 3 (sticky moneyness) → Increment 5 (model-parameter and per-slice
-  vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC coordinates
-  and same-underlying time interpolation) → Increment 8 (curve volatility marks
-  and explicit structured-transaction extrinsic bindings—gas exercise/swing,
-  heat-rate calls, storage and toll extrinsic—sharing `PricingInputs.Volatility`
-  so structured extrinsic positions and listed-option hedges reprice together
-  under one surface shock; inter-month correlations and mean-reversion parameters
-  remain separate explicit inputs).
+  D408 relative default and `PriceSteps` refresh — merged on `master`, PR #461, D518) → scheduled close-triggered fitting (reusing the D493
+  close-sweep pattern — pending in PR #462 on branch `vol-surface-close-sweep`, D521,
+  before books adopt surface-backed valuation by default) →
+  Increment 3 (sticky moneyness, explicit transport wing rules, dynamics-named
+  Greeks and explicit option volatility P&L attribution — implemented locally on
+  branch `vol-surface-sticky-moneyness`, D522) → Increment 5 (model-parameter and
+  per-slice vegas) → Increment 6 (SVI and arbitrage checks) → Increment 7 (OTC
+  coordinates and same-underlying time interpolation) → Increment 8 (curve
+  volatility marks and explicit structured-transaction extrinsic bindings—gas
+  exercise/swing, heat-rate calls, storage and toll extrinsic—sharing
+  `PricingInputs.Volatility` so structured extrinsic positions and listed-option
+  hedges reprice together under one surface shock; inter-month correlations and
+  mean-reversion parameters remain separate explicit inputs).
 
 Rejected. Baking the default shock into the immutable surface definition version
 (changing a bump would break definition identity for consumers, matching D502's
@@ -10991,8 +11041,8 @@ keeping the hidden PPA reads; reading every page of facts for the trade.
 
 ## D518 — Parallel volatility surface shocks, relative defaults, dual vega analytics and volatility-layered price steps
 
-Status: **implemented locally on branch `vol-surface-portfolio-vega` (2026-12-03)**;
-not yet merged or deployed. Implements Increment 4 of
+Status: **merged on `master` (PR #461, 2026-12-03)**; not yet deployed.
+Implements Increment 4 of
 [D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
 `0470_vol_surface_shocks.sql`.
 
@@ -11077,3 +11127,600 @@ against unstressed base-volatility tree steps after volatility stress layers
 enlarged the lattice spacing. Auto-submitting active default shocks without an
 explicit user action, or silently admitting volatility surface shocks under
 `option_implied_volatility_held_v1`.
+
+## D519 — Unified exchange/market connector contracts, margin methodology adapters and synthetic loopback proxies
+
+Status: **merged on master in PR #468 (2026-12-03)**; not deployed.
+Zero database schema migrations and zero new third-party package
+dependencies.
+
+Decided and implemented:
+
+- **Unified provider-agnostic connector ports and centralized facade (`OpenEtrm.MarketData.Connectors`).**
+  Defines `IExchangeTradeCaptureConnector`, `IMarketSettlementConnector`,
+  `IIntervalPriceConnector`, `IReferenceDataConnector`,
+  `IClearingStatementConnector` and the centralized `ExchangeConnectors` static
+  validation facade with explicit `ConnectorDescriptor`, `ConnectorProvenanceKind`
+  (`OfficialExchangeApi`, `OperatorRetainedFile`, `SyntheticProxy`),
+  `ConnectorEvidenceDocument`, `ConnectorBatchReceipt` (strict PostgreSQL
+  microsecond UTC bounds `>= 1970-01-01T00:00:00Z`, canonical input/output
+  SHA-256 digests, `TradingEnabled = false`), getter-only immutable domain
+  records, D238 execution deduplication/conflict classification including
+  in-batch revision tracking (`TradeCaptureReconciler.Classify`) and strict
+  account/segregation/currency/position-VM clearing reconciliation
+  (`ClearingStatementReconciler.Reconcile`). Date-only settlement feeds retain
+  `ObservedAtUtc = null` rather than inventing midnight UTC instants; wire UTC
+  instants parse strictly via `TradingInstant.Parse`.
+- **Clean-room exchange/market wire adapters and synthetic loopback proxies
+  (`OpenEtrm.Api.Connectors`).**
+  Implements `CmeStpTradeCaptureAdapter` (XXE-hardened FIXML `TrdCaptRpt`),
+  `IceTradeCaptureAdapter` (FIX 4.4 third-field `35=AE` with canonical positive
+  tags, wire-byte `BodyLength` and mod-256 `CheckSum` verification),
+  `BrokerDropCopyTradeCaptureAdapter` (`openetrm_trade_capture_v1` JSON with
+  cursor forwarding), `CmeSettlementPriceAdapter`, `IceSettlementPriceAdapter`,
+  `CmeClearingStatementAdapter`, `IceClearingStatementAdapter`, plus unifying
+  wrappers over existing `PowerPriceClient` (`IsoPowerIntervalConnector`) and
+  `CmeReferenceCapture` / `IceReferenceCapture` (`CmeReferenceDataConnector`,
+  `IceReferenceDataConnector`). Every wire adapter enforces exact query-scope
+  matching, non-loopback HTTPS for official endpoints, credential hiding and
+  control-character/colon validation, duplicate-JSON-key rejection, bounded
+  response bytes/records, timeout/stream error mapping and anti-spoofing refusal
+  of `X-OpenEtrm-Synthetic-Proxy` in response/content/trailing headers in
+  official mode.
+- **Margin methodology adapter ports, centralized facade, clean-room evaluators,
+  native PV scenario scan and proxy clients (`OpenEtrm.MarketData.Margin`,
+  `OpenEtrm.Api.Margin`, `tools/OpenEtrm.ExchangeDemo`).**
+  Defines `IMarginMethodologyAdapter`, `MarginAssessmentReceipt` (distinct
+  `EffectiveDate` and `PublicationDate`, explicit `MarginResultKind`,
+  `IsOfficialClearingStatement = false` for calculators, exact currency-checked
+  `ExactMoney` totals and signed group offset differences), centralized
+  `MarginAssessment.CalculateAsync` validation and fail-closed
+  `MarginAdapterRegistry`. Implements:
+  - `SpanRiskArrayParser` + `SpanRiskArrayEvaluator` (`clean_room_span_risk_array_v1`):
+    16-scenario risk arrays using exact `SignedRatio` rational math, explicit
+    extreme-move cover fraction, intra-commodity calendar spread tiers,
+    spot/delivery charges, inter-commodity spread credits, net-short Short Option
+    Minimum floor, explicit NOV policy (per-leg isolated in gross accounts),
+    maintenance-to-initial ratio, strict `EffectiveDate`/knowledge-cutoff
+    validation and gross vs net account segregation.
+  - `NativeScenarioScanMarginAdapter` (`native_futures_pv_scenario_scan_v1`) +
+    `SyntheticScenarioMarginDemo` + offline CLI `tools/OpenEtrm.ExchangeDemo`:
+    reprices real `FuturesMarketBinding` / `FuturesMarginState` holdings once
+    through native `RiskEngine.Prepare` + `RiskEngine.CalculateExact` under
+    shared `QuoteBump` shocks across explicit D375 knowledge cutoffs.
+  - `StandardizedScheduleMarginAdapter` (`bcbs_iosco_standardized_schedule_v1`,
+    direction-bound NGR in exact rational `ExactMoney`) and
+    `IsdaSimmMarginAdapter` (`clean_room_simm_sensitivity_v1`, scale-normalized
+    30-digit fixed-point `LatticeDecimal.Sqrt()` Delta sensitivity aggregator
+    without double rounding; explicitly refuses `Vega`/`Curvature` and
+    multi-tenor IR/Credit curve netting).
+  - External HTTP/JSON proxy clients `CmeSpan2MarginAdapter` (`cme_span2_api_v1`),
+    `IceIrmMarginAdapter` (`ice_irm1_api_v1`, `ice_irm2_api_v1`) and
+    `ExternalSimmMarginAdapter` (`isda_simm_external_api_v1`), transmitting
+    explicit UTC valuation/knowledge cutoffs, validating response
+    `publicationDate` and nested JSON structure, and paired with explicitly
+    synthetic loopback `HttpMessageHandler` proxies requiring
+    `AllowSyntheticProxy = true` and stamping `MarginResultKind.SyntheticProxy`.
+- **Clean-room licensing and non-fallback boundary.**
+  Ships zero proprietary exchange SDKs/binaries, restricted schema dictionaries,
+  copyrighted risk-array/parameter files, ISDA calibration weights or real
+  market data. Open-source code grants no exchange API access, data distribution
+  rights or methodology license. Missing credentials, entitlements, parameters
+  or provider availability always raise structured `MarketDataException` errors
+  and never fall back silently to a synthetic proxy or internal scan.
+
+Rejected. Shipping proprietary exchange SDKs or copyrighted SPAN/IRM/SIMM
+parameter files in a public Apache-2.0 repository; allowing a failed official
+margin API call to fall back silently to a synthetic proxy; marking synthetic
+proxy or local evaluator receipts as official clearing statements; adding
+unconsumed PostgreSQL connector/margin tables before a persisted consumer is
+selected; or bypassing exact scope/UTC/checksum verification on wire intake.
+
+## D520 — Public gateway crawlability, bounded installation pages, 404 on unknown paths and noindex for the hosted workspace
+
+2026-12-03. Extends D163, D382, D385 and D388 so public installations serve
+explicit crawlability metadata and optional static subpages while returning 404
+for unknown paths and keeping sign-in and workspace routes out of search
+indexes.
+
+- **Crawlability files from `LANDING_ROOT`.** `deploy/nginx.conf.template` adds
+  exact `GET`/`HEAD`-only routes for `/robots.txt` (`text/plain; charset=utf-8`)
+  and `/sitemap.xml` (`application/xml; charset=utf-8`) backed by regular files
+  in `${LANDING_ROOT}` with `disable_symlinks on`, `log_not_found off`,
+  `${LANDING_HEADERS}` and five-minute public caching (`public, max-age=300`).
+  Absent files return 404 without reaching the upstream application. The neutral
+  default site in `site/` ships a host-free `site/robots.txt` disallowing
+  `/app`, `/auth`, `/api` and `/examples`; installations supply their own
+  `Sitemap:` line and `sitemap.xml`.
+- **Bounded installation subpages.** Optional operator-installed static pages
+  live as regular files under `${LANDING_ROOT}/pages/<slug>.html` for single
+  lowercase slugs `[a-z0-9][a-z0-9-]*`, served at `/<slug>` (`text/html;
+  charset=utf-8`, `Cache-Control: no-store`, `${LANDING_HEADERS}`, `GET`/`HEAD`
+  only, symlinks refused and absent slugs returning 404 silently). Exact
+  application routes (`/app`, `/auth`, `/api`) always take precedence and cannot
+  be shadowed by a file in `pages/`.
+- **Explicit upstream routing and 404 fallback.** The gateway proxies only the
+  known application entrypoints (`/app`, `/app/` canonicalization),
+  authentication endpoints (`/auth`, `/auth/login`, `/auth/`), built workspace
+  assets (`web/build.mjs` outputs and `/vendor/`) and API routes (`/api`,
+  `/api/`, `/examples/`). Unmatched paths hit `location / { return 404; }`
+  instead of reaching the upstream sign-in redirect. As defense in depth,
+  `OpenEtrm.Api` redirects unauthenticated non-API/non-auth requests to `/auth`
+  only for `/` or existing regular files in `webRoot`
+  (`HostedAuthentication.IsWorkspacePath`), returning 404 otherwise.
+- **`noindex, nofollow` on workspace and sign-in routes.** Server-level
+  `X-Robots-Tag: noindex, nofollow` in `deploy/nginx.conf.template` applies to
+  all proxied application, authentication and API routes while public locations
+  override response headers with `${LANDING_HEADERS}` and remain indexable.
+  `HostedAuthentication.Page` also emits `<meta name="robots" content="noindex,
+  nofollow">` and hosted API responses set `X-Robots-Tag: noindex, nofollow`.
+
+Rejected. Proxying unknown paths through `location /` to the upstream sign-in
+redirect (which caused missing URLs, `/robots.txt` and `/sitemap.xml` to follow
+redirects into 200 HTML sign-in pages). Hardcoding installation-specific
+marketing page slugs in the public gateway template (D385).
+
+## D521 — Scheduled close-triggered volatility surface fitting sweeps
+
+Status: **merged on `master` via PR #466**; not yet deployed.
+Implements Phase B ("Scheduled close-triggered fitting") of
+[D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
+`0472_vol_surface_close_sweeps.sql`.
+
+Decided and implemented:
+
+- **Dedicated `vol_surface_close_sweep_v1` operation with minimal authority and
+  no trade mutation.** Reuses the D493 close-sweep pattern on a dedicated
+  operation rather than `lifecycle_action_v1`, requiring strictly
+  `RunJobs`, `ReadMarketData`, `ReadTrades` and `PublishMarketData` on both the
+  enrolling/owning human principal and the executing scoped service principal
+  (never `AmendTrade`, `BookTrade` or gas holdings permissions). Both
+  `kind = 'agent'` and `delegation_id IS NOT NULL` are refused at choices,
+  enrollment, scheduling, context issuance, report reads and commit triggers.
+  `security.has_permission` and `security.authority_until` are wrapped (guarded
+  by exact SHA-256 upgrade checks alongside `automation.*` and
+  `risk.authorized(risk.jobs)`) so a sweep run context exposes only those four
+  permissions even if the service principal holds wider grants.
+- **Strict write-scope and deferred-seal boundaries.** Inside a sweep run
+  context, statement-level `BEFORE INSERT` triggers block non-fit
+  `PublishMarketData` writes (`market_data.market_closes`,
+  `market_data.observations`, `trading.vol_surface_revisions`),
+  `save_vol_surface_sweep_enrollment` refuses self-enrollment
+  (`vol_surface_sweep_enrollment_scope`), `vol_surface_sweep_fit_guard`
+  (`BEFORE INSERT ON risk.jobs`) enforces that any submitted job is
+  `vol_surface_fit_v1` for the waiting close, enrolled exact-version target and
+  exact profile sensitivity policy/bump settings, and the deferred commit
+  trigger `vol_surface_sweep_fit_sealed` requires every inserted `risk.jobs` row
+  to be paired with a sealed `vol_surface_sweep_children` +
+  `vol_surface_sweep_scan_results` receipt in the same transaction.
+  `risk.authorized(risk.jobs)` is wrapped so any queued child fit in
+  `vol_surface_sweep_children` stays bound to live human enrollment owner
+  authority and non-cancelled sweep state.
+- **Explicit exact-version enrollment and D493 close cursor.**
+  `automation.vol_surface_sweep_profiles`, `vol_surface_sweep_enrollments`,
+  `vol_surface_sweep_targets` (exact-version FK to
+  `market_data.vol_surface_definition_versions(catalog_id, definition_id, version)`),
+  `vol_surface_sweep_progress`, `vol_surface_sweep_scan_results`,
+  `vol_surface_sweep_dispatches`, `vol_surface_sweep_children`,
+  `vol_surface_sweep_admissions` and `vol_surface_sweep_commands` (all owned by
+  `openetrm_security_owner` with forced RLS and immutability triggers except
+  cursor progress) persist explicit session, `[from_day, to_day)` (`≤ 366` days),
+  targets (`1..64` published definitions), sensitivity policy
+  (`option_sensitivities_layers_v1`) and bump parameters, `page_limit` (`1..8`),
+  `dispatch_limit` (`1..page_limit`) and polling interval (`60..3600` seconds).
+  Enrollment saves are D238-idempotent with catalog-scoped payload replay and
+  `job_conflict` on changed payloads; generic `automation.update_job` is refused
+  via `edit_reason`; same-session revisions preserve `swept_order` while
+  changing sessions resets it to `0`.
+- **Unconfigured sessions fit nothing; replacement closes refit; standard
+  `risk.jobs` execution.** `automation.vol_surface_sweep_close(profile)` selects
+  current committed in-force closes for the enrolled session and window with
+  `publication_order > swept_order` (without being blinded by a single-day bound
+  `market_context_id` when chaining across business days). Unconfigured
+  sessions never match; superseding a close with a replacement close mints a
+  higher `publication_order` in force and triggers fresh `vol_surface_fit_v1`
+  dispatches into `risk.jobs`, executed by the existing `openetrm_risk_worker`.
+  Per-target savepoints record deterministic target refusals (for example
+  `vol_surface_shock_default_required`) as `refused` without blocking sibling
+  targets, while failed or cancelled child risk jobs expose
+  `priorFailedAttempts` so subsequent pages retry cleanly with a new
+  deterministic D238 request id. Mid-flight job pause raises `job_paused` and
+  preserves `state = 'paused'` on `finish_run`.
+- **API and Workbench presentation.** `GET /api/vol-surfaces/sweeps/choices`,
+  `POST /api/vol-surfaces/sweeps/enroll` (D238 `503 job_outcome_unknown` on
+  uncertain attempts) and `GET /api/jobs/vol-surface-sweeps/{id}` back
+  **Jobs → Volatility surface close sweep** (`web/src/vol-surface-sweep.ts`,
+  `web/src/vol-surface-sweep-report.ts`), with blank initial inputs (zero silent
+  defaults), explicit published definition selection, retained uncertain-request
+  reconciliation, and shared filterable tables (`regular-table.ts`) for swept
+  closes and dispatched `vol_surface_fit_v1` jobs.
+
+Rejected. Running volatility surface sweeps through `lifecycle_action_v1` (which
+couples fitting to `AmendTrade` / `BookTrade`). Allowing `kind = 'agent'` or
+delegated contexts to enroll or read surface sweeps. Fitting unconfigured
+sessions or silently selecting default sessions, surface definitions or shock
+defaults. Letting a sweep run context write arbitrary `PublishMarketData`
+observations, closes or surface revisions directly instead of submitting
+target-checked, commit-sealed `vol_surface_fit_v1` jobs into `risk.jobs`.
+Decoupling queued child `risk.jobs` from human enrollment owner revocation.
+
+## D522 — Sticky-moneyness volatility dynamics, transport wing rules, dynamics-named Greeks and P&L option volatility attribution
+
+Status: **merged on `master` via PR #466**; not yet deployed (including PR #462 /
+[D521](#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)).
+Implements Increment 3 of
+[D512](#d512--volatility-surfaces-as-priced-market-objects) via migration
+`0473_vol_surface_sticky_moneyness.sql`.
+
+Decided and implemented:
+
+- **Explicit nullable `transport_wing_rule` on surface definitions (zero
+  backfill).** Migration `0473_vol_surface_sticky_moneyness.sql` (guarded by all
+  12 exact pre-0473 function/trigger SHA-256 digests) adds nullable
+  `transport_wing_rule text CHECK (transport_wing_rule IN ('model_continuation_v1', 'refuse'))`
+  to `market_data.vol_surface_definition_versions` without backfilling any
+  existing row. `security.save_vol_surface_definition` omits `transportWingRule`
+  from the canonical D238 command digest when omitted or null so pre-0473
+  retries remain byte-compatible. `read_vol_surface_definitions`,
+  `read_bound_vol_surface`, `read_vol_surface_fit_definition` and worker-fenced
+  `risk.read_job_vol_surfaces` echo `transportWingRule` explicitly.
+- **Smooth-model sticky-moneyness transport keeping `FuturesOptionInstrument`
+  surface-unaware.** Under `vol_surface_bound_v1`, sensitivity, joint-scenario,
+  joint-derivative and trading P&L callers may select explicit
+  `volatilityDynamics` (`sticky_strike_v1` or `sticky_moneyness_model_v1`).
+  When `sticky_moneyness_model_v1` is selected and an underlying futures price
+  moves from `F₀` to `F′` (`k = ln(K / F₀)`, `k′ = ln(K / F′)`),
+  `ConnectedScenario` / `VolSurfaceTransport` computes
+  `σ_transport = σ_base + σ̂(k′) − σ̂(k)` (and
+  `(σ_base + σ̂(k′) − σ̂(k)) · (1 + h)` when combined with parent-multiplicative
+  volatility shifts) in exact `SignedRatio`, rounding once half-even to 30
+  places at `LatticeDecimal` before passing the transported volatility through
+  `PricingInputs.Volatility`. `FuturesOptionInstrument` stays completely unaware
+  of surface construction or smile transport. At base (`F′ = F₀`), `k′ = k` so
+  base PV matches sticky strike bit-for-bit on fitted expiries. `Scenario.Id`
+  omits `volatilityDynamics` from the base SHA-256 hash when null or
+  `sticky_strike_v1` and includes it under `sticky_moneyness_model_v1`.
+- **Zero silent fallback on missing wing rules, gap expiries or wing breaches.**
+  Missing or unsupported dynamics refuse (`vol_dynamics`); supplying
+  `volatilityDynamics` outside `vol_surface_bound_v1` or on unsupported risk
+  methods (`parametric`, `historical`, `monteCarlo`, `economic`) refuses
+  (`vol_dynamics_policy`); a bound surface definition with
+  `transport_wing_rule IS NULL` refuses (`vol_dynamics_wing_rule_missing`) across
+  both interactive and queued admission/worker replay (even when held series are
+  `at_intrinsic`); any solved anchor on an unfitted/gap expiry (`status != 'fitted'`)
+  refuses (`vol_dynamics_unfitted`) even at base PV without falling back to
+  sticky strike; moving outside `[k_min, k_max]` under `wingRule = 'refuse'`
+  refuses (`vol_dynamics_wing_refused`); and non-positive continuation under
+  `model_continuation_v1` refuses (`vol_dynamics_nonpositive`).
+  `risk.retain_vol_surfaces` and `risk.read_job_vol_surfaces` validate every
+  solved `optionCalibrations` entry as an object carrying a valid pinned UUID
+  `surface.surfaceRevisionId`.
+- **Curve-stress and vol-stress `DeclaredPriceSteps` refresh and synchronous
+  stress admission.** `RiskEngine.WithLayer` re-resolves `DeclaredPriceSteps`
+  under curve stress layers when `sticky_moneyness_model_v1` is active (alongside
+  D518 volatility stress layers), and `PortfolioRiskPreview` validates curve and
+  volatility stress layers synchronously before queuing even on vol-only or
+  joint-derivative runs, applying `DeclaredPriceStep.AtPrice` once without
+  double-scaling.
+- **Dynamics-named Delta, Gamma and Cross-gamma.** Whenever options are valued
+  under `vol_surface_bound_v1`, sensitivity, joint-derivative and P&L reports
+  emit explicit `volatilityDynamics`, `deltaMeasure` (`sticky_strike_delta` |
+  `sticky_moneyness_delta`), `gammaMeasure` (`sticky_strike_gamma` |
+  `sticky_moneyness_gamma`) and `mixedGammaMeasure` (`sticky_strike_mixed_gamma`
+  | `sticky_moneyness_mixed_gamma`), refusing to merge or compare parts with
+  conflicting volatility dynamics.
+- **Explicit fixed-strike versus fixed-moneyness option volatility P&L
+  attribution.** Under `vol_surface_bound_v1` and opt-in
+  `opening_central_greeks_with_volatility_v1` (legacy `null` requests remain
+  unchanged), `TradingPnlAttribution.Explain` evaluates dynamics-qualified
+  opening price Greeks plus per-series opening vega sized by each bound surface
+  definition's active default shock (`absolute` or `relative` in exact
+  `SignedRatio`), and computes volatility moves per continuing solved option
+  series: fixed-strike `Δσ = σ_close − σ_open` under `sticky_strike_v1` versus
+  fixed-moneyness `Δσ = σ_close − (σ_open + σ̂_open(k_close) − σ̂_open(k_open))`
+  under `sticky_moneyness_model_v1` so a pure smile slide attributes ~0 to vega
+  without double-counting skew P&L. `PnlEndpointReceipt` retains bound surface
+  pins and `TradingPnlReport.Reauthorize` verifies per-definition source frames,
+  pin match, model and solver policy on saved reads while `PnlReportArtifacts.List`
+  skips visibility-refused saved reports without failing the list. Closed options
+  without closing surface bindings explicitly record
+  `closing_volatility_unavailable` (remaining in Residual).
+- **Workbench presentation.** **Surface definitions** adds an explicit
+  blank-initial **Transport wing rule** selector (`Model continuation` / `Refuse
+  outside fitted strikes`) and grid column; **Risk** adds a blank-initial
+  **Option volatility dynamics** selector shown only when `vol_surface_bound_v1`
+  is active with bound surface targets (cleared when switching back to held IV),
+  dynamics-named Delta/Gamma/Cross-gamma labels and dynamics-mismatch guards on
+  multi-part display and download; and **Trading P&L** adds explicit opt-in
+  **Option volatility attribution** consuming backend-supplied
+  `surfaceBoundPricingPolicy` / `volatilityAttribution` policies and presenting
+  the **Option volatility** table (opening/closing volatilities, smile slide,
+  effective move, opening vega and vega P&L) alongside dynamics-named bridge
+  labels.
+
+Rejected. Backfilling `transport_wing_rule` on pre-0473 surface definitions or
+silently preselecting `sticky_strike_v1` or `sticky_moneyness_model_v1` in the
+Risk UI. Falling back to sticky strike on gap expiries or missing wing rules.
+Allowing `FuturesOptionInstrument` to read fitted smiles directly instead of
+receiving transported volatility through `PricingInputs.Volatility`. Reporting
+sticky-moneyness delta/gamma under plain `delta`/`gamma` labels or attributing
+fixed-strike volatility moves on top of sticky-moneyness delta (which
+double-counts skew P&L). Constructing or mutating opaque `pricingPolicy` objects
+in TypeScript.
+
+## D523 — Counterparty document series, billing details and issued documents
+
+Implements the first slice of P46 Phase B for physical gas, over the D515
+statement read. The [contract](settlement-documents.md) states the operations,
+refusals and screens.
+
+**Series.** A document series belongs to one legal entity and holds a permanent
+code, a prefix, a zero-padded width, a first number and one exact published clock
+capture that dates its documents. Series never change; the same series stated
+again returns it, and a changed format under the same code is refused. Numbers are
+allocated inside the issuing transaction as the series' largest number plus one,
+under the billing lock, so they are consecutive and a rolled-back issue consumes
+none. Document dates follow numbers: an issue dated before the series' latest
+document is refused.
+
+**Billing details.** Two typed, revisioned records, one for legal entities and one
+for counterparties, each effective-dated with knowledge time: address lines, a
+country code, an invoice contact and an optional tax registration. A document
+pins the revisions in force at its effective time among those its context knows;
+a party without one refuses the issue. Remittance instructions are not part of
+this slice.
+
+**Documents.** The statement read names each scope's issued documents and, per
+currency, the next one: an `invoice` of receive lines under the gross procedure, a
+`net_statement` of both directions under `net_we_issue_v1`, and none when the
+counterparty issues. Ordinal 1 needs every trade's monthly bill. Each later
+ordinal covers every in-scope bill direction no document covers yet and names its
+predecessor. A bill direction is on at most one document.
+
+- **Preview** reads working data only and returns the canonical model, the number
+  the series would allocate, a content digest and a preview hash.
+- **The digest** binds the kind, agreement revision, month, currency revision,
+  terms revision, series, document date, both parties' revisions and printed
+  billing details revisions, the covered bill directions and the payments not
+  included with their printed codes. Covered bills are immutable, so the set binds
+  their amounts.
+- **Issue** needs `IssueSettlementDocuments` on working data and is refused to
+  scheduled runs. Under the billing lock it replays a retried operation or an
+  identical request, prepares the preview again under a pinned context, refuses a
+  changed hash or digest as stale and a different predecessor as a conflict, and
+  assembles the document once more in the database before inserting it. A
+  deferred conservation trigger requires each covered bill direction's lines to
+  equal its determinations and re-derives the due rows, totals, label, late flag,
+  kind, number format, date, predecessor link and digest from them and the pinned
+  references. Coverage, completeness and number allocation are the issue's, under
+  the lock.
+- **Document dates** follow the working business time the document is issued at,
+  as the design states. Only series chronology and clock coverage bound an earlier
+  selected business time; a further bound is an open policy question.
+- **States.** A statement with documents is `documented` when nothing remains
+  and `adjustment_due` otherwise. A view older than one of the month's documents
+  is refused (`settlement_statement_later_document`), as are terms whose election
+  differs from that of the issued documents
+  (`settlement_terms_changed_after_issue`).
+- **The document read** returns a month's documents visible at the selected
+  business time and knowledge cutoff exactly as issued, and names agreements whose
+  known documents take effect later.
+
+**Screens.** The Statements page previews and issues the next document with an
+explicit series and evidence, retrying under the same operation. A Documents page
+lists a month's documents in the shared table and lays out and prints each from
+its model under `counterparty_document_layout_v1`. The Parties page gains series
+and billing details editors whose fields start empty.
+
+**Authority.** Migration 0474 adds `IssueSettlementDocuments`,
+`ManageDocumentSeries` and `ManageBillingDetails`. `settlement_officer` gains
+`IssueSettlementDocuments`; a new opt-in `settlement_administrator` role holds the
+two setup permissions, `ReadSettlementStatements` and the human trade-reader
+prerequisites. No principal receives it automatically.
+
+**Departures from the P46 draft**, recorded in the design and the contract:
+
+- a series dates by an exact published clock capture rather than a zone name;
+- a document pins its one governing terms revision, since terms take effect by
+  month;
+- a net statement keeps its label whatever its sign;
+- refusal codes keep their operation's prefix;
+- the preview names the series;
+- previews read working data only;
+- bill coverage is unique outright until the full credit note makes documents
+  non-current.
+
+Rejected:
+
+- Reserving the previewed number. A reservation either leaves gaps when a review
+  is abandoned or blocks the series; the preview shows the number the series
+  would allocate and the issue allocates it.
+- Printing the billing details current at read time. A document prints, and pins,
+  the revision in force when it was issued, so a later or backdated revision never
+  changes it.
+- Allowing a historical preview. Its digest could not be issued, and a review of
+  data that is not the issue's would be misleading.
+
+## D524 — Fair lifecycle dispatch and observed permission waits
+
+Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
+merge. Migration 0476 changes queue traversal; it does not activate a hosted worker.
+
+Each registered scheduler keeps its own bounded traversal observations. A task
+that its current service or owner cannot authorize advances that scheduler's
+32-task inspection window without taking a run. Another scheduler's traversal
+does not move this window. Due financial execution stays inside the worker's
+registered catalog; expired jobs in its workspace can be reconciled after that
+catalog mapping is removed. Expiry and exhausted lease fencing precede financial
+execution eligibility. Polling skips a run held by a runtime instead of waiting
+while holding its job, preserving the runtime's run-to-job completion order.
+
+Jobs exposes the observing worker's display name, observation time and missing
+owner/delegator or service authority. These are operational observations, scoped
+by the existing job reader, never financial results or assertions that every
+worker failed. Job revision and security generation changes invalidate diagnoses;
+a successful claim clears their reasons. Current authority can recover an active
+job without recreating it. Original deadlines, attempts, fences and financial
+admission checks remain authoritative.
+
+Rejected: shared traversal order that lets differently authorized workers reset
+one another; taking a financial run merely to diagnose missing permission;
+disabling a job that another worker could execute; and waiting for a run lock
+while holding a job lock.
+
+## D525 — Operational end-of-day status with explicit enrollment scope
+
+Status: implemented on `codex/lifecycle-eod` on 2026-12-03, pending review and
+merge. Migration 0477 and `POST /api/jobs/end-of-day` provide a current operational
+read for an explicitly selected business day; they do not retain financial sign-off.
+
+The backend reports registered sessions, their published calendar/cutoff, the
+visible recorded close in force, current enrollments and their scan/child outcomes.
+A recorded fact remains separate from subsequent calendar configuration. An
+inaccessible head close is unavailable, never replaced by an older visible close.
+Only jobs in the reader's existing owner/workspace management scope enter the
+job results and totals. Management scope is frozen at admission; timed grants
+cannot widen it mid-read. Exception details omit trade identifiers. Exact current-profile scan receipts must support a scan
+watermark: copying progress to a revised enrollment cannot prove it was scanned.
+Latest refused/deferred dispatches remain exceptions, with their reasons.
+
+The native read captures its original permission deadline and checks authority
+before returning. Managed commit admission repeats that check before publication.
+The view requires `ReadJobs` and market-scoped `ReadMarketData`, rejects a bound
+financial historical context, and labels itself current operations. Sessions are
+paged at 50, with page-scoped totals. The TypeScript page renders backend states
+as cards, progress lanes and shared filterable detail tables; it does not calculate
+readiness. Identity changes clear details and invalidate outstanding replies.
+
+An assessed enrolled scope is distinct from complete trade setup, review approval,
+physical evidence, payment and financial sign-off. Scheduler registrations prove
+configuration, not liveness. The open-source product owns scheduling, explicit
+enrollment, diagnostics and this status contract. Synthetic seed choices remain
+explicit demonstration policies; installation provisioning, trade-level setup
+completeness, heartbeats and retained sign-off remain separate work. See
+[end-of-day.md](end-of-day.md) for the product setup matrix and remaining scope.
+
+## D526 — Executable synthetic end-of-day seed
+
+Status: implemented and qualified locally on `codex/lifecycle-eod`, pending
+merge. This extends D492's explicit demo setup, not installation defaults or
+hosted scheduler deployment.
+
+Both example catalogs seed supported product configuration and EOD enrollment
+through the existing authenticated operations. Baseline futures adopt dated
+margin policies; swap payment periods retain native determination contracts;
+one fixed-entry gas day has explicitly supplied scheduled and final allocated
+quantity evidence and a recurring billing enrollment. Exchange futures use
+separate synthetic settlement curves where their original curves are trader
+marks. Synthetic daily, final and index-fixing evidence remains explicitly
+labelled and temporally selected; original observations are not relabelled.
+
+The selected action modes remain automatic listed-option expiry and review for
+futures margin, swap determination and daily gas billing. Two December gas calls
+straddle the separately supplied 3.25 expiry settlement: strike 3.15 exercises
+into one future and strike 3.35 expires. An earlier expiry close precedes the
+later EOD close, so the later sweep can discover the newly created future.
+Physical continuation retains its independently owned gas account, exact delivery
+profile and manual evidence policy. Neither exercise nor a review proposal
+establishes title or paid cash.
+
+The seed states its own V2 margin occurrences, immediate due instants, 0.01
+half-even payment rounding and existing swap determination policies. These are
+executable synthetic examples, not inferred conventions for imported trades.
+The seed retains timed request bodies and request IDs in private owned-preview
+files. Bookings and quantity commands reconcile through public status operations;
+configuration retries use their native receipts. A mismatched live owner/socket
+or API instance is refused before business writes. Runtime permissions remain
+separate from the synthetic configuration author's permissions.
+
+The demo uses the supported eight-item scan/dispatch limit, 60-second recurrence
+and 30-second attempt limit. Reviews remain outstanding for operator action.
+Both catalogs finish provisioning and configuration before either worker starts;
+the shared authorization epoch is not deliberately changed during a first sweep.
+Ordinary `ANALYZE` refreshes the bulk-loaded fixture's planner statistics before
+activation, with the existing worker connection budgets and job deadlines intact.
+Unqualified crude futures continuation is reported as a setup gap, not mapped to
+gas or silently treated as cash settlement. Deployment provisioning, other
+recurring product adapters, full installation setup coverage and retained
+financial sign-off remain separate work.
+
+## D527 — Persisted exchange settlement and clearing-statement intake, reviewed native observation promotion and shared-table workspace
+
+Date: 2026-12-03. Status: implemented on branch `exchange-intake-workspace`
+(pending PR #471; over merged `master` `ba89382` including PR #468 / D519,
+PR #462 / D521, PR #466 / D522, PR #463 / D523, PR #476 / `0475`, and
+PR #469 / D524–D526).
+
+Context. D519 introduced managed exchange/clearing connector contracts, clean-room
+wire adapters, clearing-statement reconciliation and margin methodology proxies,
+but kept all intake in memory without PostgreSQL persistence, native observation
+promotion or a browser workspace. Operators need a persisted, auditable staging
+boundary where raw CME/ICE settlements and EOD clearing statements retain exact
+provenance, enforce D238 idempotency and D375 commit-certified visibility, map
+explicitly to sealed native quoted series, promote into native
+`market_data.observations` (with linked `corrects_id` revision chains) only after
+explicit review, and support clearing-statement reconciliation in the shared
+filterable-table workbench.
+
+Decision.
+- **Immutable private PostgreSQL storage (`db/migrations/0478_exchange_intake.sql`).**
+  Adds six append-only tables in `market_data` (`exchange_contract_mappings`,
+  `exchange_intake_batches`, `exchange_settlement_revisions`,
+  `exchange_settlement_promotions`, `exchange_clearing_statements`,
+  `exchange_intake_requests`) protected by `ROW LEVEL SECURITY` (`private_storage`
+  blocking direct runtime `SELECT`) and immutability triggers forbidding
+  `UPDATE`/`DELETE`. All reads and writes go through `SECURITY DEFINER`
+  functions owned by `openetrm_security_owner` and granted to `openetrm_runtime`
+  under `security.market_access(catalog, 'ReadMarketData')` /
+  `security.custom_curve_actor(catalog, 'ImportObservations')` with
+  `security.epoch FOR SHARE` and transaction-scoped advisory locking.
+- **D375 commit-certified visibility and D238 idempotency.**
+  Every new mapping, batch, promotion or clearing statement allocates a
+  `trading.publications` ordinal so historical contexts (`security.operation_trading`
+  + `security.operation_knowledge` + `trading.knowledge_receipts`) see only
+  records certified at or before the pinned knowledge cutoff and refuse writes
+  (`422 exchange_intake_historical`). Retried requests replay their exact first
+  outcome; conflicting payloads for the same `request_id` fail (`409
+  exchange_request_conflict`); duplicate facts under a new `request_id` are a
+  no-op that returns existing IDs and allocates zero phantom batch or
+  publication rows; revision `N > 1` requires predecessor `N - 1` (`409`).
+- **Explicit contract mapping and atomic native observation promotion.**
+  `save_exchange_contract_mapping` binds an external exchange contract key
+  (including `OptionRight` and `StrikePrice` for `FuturesOption`) to a sealed
+  native `(definition_revision_id, series_id)` and reference `source_code` with
+  optimistic concurrency (`expectedRevision`). `promote_exchange_settlement`
+  requires an explicit non-future UTC cut instant within 1 day of
+  `business_date` (matching any provider-supplied timestamp), verifies matching
+  quote currency (`ref_data.currencies`), quote multiplier `= 1`, and compatible
+  quote unit (`ref_data.quantity_specifications` / `ref_data.units`, raising
+  `422 exchange_promote_unit` on mismatch), inserts into native
+  `market_data.observations` (enforcing native `guard_observation()` clearing
+  increment and bounds checks atomically) using `|`-delimited `source_event_id`,
+  and chains Rev `N` to Rev `N - 1` via `corrects_id` while requiring the same
+  native series, source and observed UTC instant.
+- **Clearing-statement reconciliation and hosted-mode synthetic gate.**
+  `POST /api/exchange-intake/clearing-statements/reconcile` reads a single
+  visible clearing statement (`read_exchange_clearing_statement`) and runs
+  `ClearingStatementReconciler.Reconcile` in either `ExplicitInputs` mode or
+  local-only `SyntheticMarginProxy` mode (CME SPAN 2 / ICE IRM 2 proxies).
+  Hosted mode disables all synthetic import and synthetic margin proxy endpoints
+  (`403 exchange_synthetic_forbidden`). `SyntheticMarginProxy` refuses silent
+  self-comparison unless `useStatementPositionsForMarginProxy: true` is passed
+  explicitly (returning `positionBasis: "StatementReportedPositionsOnly"`),
+  enforces USD currency and bounded inputs, and binds D375 `cutoffAt` to the
+  pinned historical `KnownAt` when pinned.
+- **Presentation-only shared-table workspace (`Markets → Exchange intake`).**
+  `web/src/exchange-intake.ts` renders Settlements (with backend-computed
+  `SignedRatio` revision deltas and raw numeric sort/filter values via
+  `displayRows`), Contract mappings, Clearing statements (with explicit
+  reconciliation status, `positionBasis` notice and margin-proxy summary) and
+  Intake batches in `renderDataGrid`, keeping all pricing, validation, deltas
+  and reconciliation in the managed backend.
+
+Rejected. Writing raw exchange settlements directly into `market_data.observations`
+without explicit mapping and review; silently inventing an `observed_at` UTC
+instant for date-only settlements; promoting across mismatched currencies or
+quote units; creating phantom `trading.publications` or batch rows on duplicate
+D238 imports; silently self-comparing clearing statement positions without
+explicit opt-in; or exposing synthetic loopback import/margin proxy controls in
+hosted mode.

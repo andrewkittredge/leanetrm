@@ -46,7 +46,43 @@ export type RiskWorkReport={heldInstruments:number;work:PricerCallWork&{position
  */
 type ReportBase=RiskWorkReport&{unassessedDays?:number;incomplete?:boolean;projectionPolicies:ProjectionPolicyReceipt[];displayPolicy:unknown;scenario:{depth:number;isBase:boolean};context:{contextId:string};snapshotId:string;tradeIds?:string[]|null;
   detail?:string;inputs?:{positions:{tradeId:string;bindingId:string;bookId:string;measure:string}[];markets:{definitions:{revisionId:string}}[];pricingPolicy?:{futuresOptions?:Partial<OptionValuationPolicy>|null}};
-  excludedPositions?:ExcludedPosition[];scenarioPolicy?:string|null;optionCalibrations?:unknown[]};
+  excludedPositions?:ExcludedPosition[];scenarioPolicy?:string|null;volatilityDynamics?:string|null;deltaMeasure?:string|null;gammaMeasure?:string|null;mixedGammaMeasure?:string|null;optionCalibrations?:unknown[]};
+export function volatilityDynamicsLabel(dynamics:string):string{
+ if(dynamics==='sticky_moneyness_model_v1')return 'Sticky moneyness (model v1)';
+ if(dynamics==='sticky_strike_v1')return 'Sticky strike (v1)';
+ throw Error(`Unsupported option volatility dynamics '${dynamics}'.`);
+}
+export function riskDeltaLabel(dynamics?:string|null):string{
+ if(dynamics==null||dynamics==='')return 'Delta';
+ if(dynamics==='sticky_moneyness_model_v1')return 'Sticky-moneyness delta';
+ if(dynamics==='sticky_strike_v1')return 'Sticky-strike delta';
+ throw Error(`Unsupported option volatility dynamics '${dynamics}'.`);
+}
+export function riskGammaLabel(dynamics?:string|null):string{
+ if(dynamics==null||dynamics==='')return 'Gamma';
+ if(dynamics==='sticky_moneyness_model_v1')return 'Sticky-moneyness gamma';
+ if(dynamics==='sticky_strike_v1')return 'Sticky-strike gamma';
+ throw Error(`Unsupported option volatility dynamics '${dynamics}'.`);
+}
+export function riskMixedGammaLabel(dynamics?:string|null):string{
+ if(dynamics==null||dynamics==='')return 'Cross-gamma';
+ if(dynamics==='sticky_moneyness_model_v1')return 'Sticky-moneyness cross-gamma';
+ if(dynamics==='sticky_strike_v1')return 'Sticky-strike cross-gamma';
+ throw Error(`Unsupported option volatility dynamics '${dynamics}'.`);
+}
+export function validateDynamicsMeasures(report:Pick<ReportBase,'volatilityDynamics'|'deltaMeasure'|'gammaMeasure'|'mixedGammaMeasure'>):void{
+ const d=report.volatilityDynamics??null;
+ if(d!==null)volatilityDynamicsLabel(d);
+ const expected=d==='sticky_moneyness_model_v1'
+  ?{delta:'sticky_moneyness_delta',gamma:'sticky_moneyness_gamma',mixed:'sticky_moneyness_mixed_gamma'}
+  :d==='sticky_strike_v1'
+   ?{delta:'sticky_strike_delta',gamma:'sticky_strike_gamma',mixed:'sticky_strike_mixed_gamma'}
+   :{delta:'delta',gamma:'gamma',mixed:'mixed_gamma'};
+ if(report.deltaMeasure&&report.deltaMeasure!==expected.delta||
+    report.gammaMeasure&&report.gammaMeasure!==expected.gamma||
+    report.mixedGammaMeasure&&report.mixedGammaMeasure!==expected.mixed)
+  throw Error('The risk report Greek measures do not match its option volatility dynamics.');
+}
 export type RiskFactorResult={factor:RiskFactor;bump:string;totals:RiskTotal[];positions:RiskPosition[]};
 export type VolRiskAmounts={base:string;up:string;down:string;upPnl:string;downPnl:string;vega?:string;relativeVega?:string};
 export type VolRiskValues=VolRiskAmounts&{display:VolRiskAmounts;currency:string;currencyReference:import('./desk-model.js').Reference;vegaUnit?:string;relativeVegaUnit?:string};

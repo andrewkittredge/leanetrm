@@ -18,7 +18,7 @@ market-data feed is not a completed product or operating workflow.
 | Trade capture and commercial control | Supported products, agreements, confirmations, credit clearance, amendments and retained terms | Broader product coverage, general novation/termination and legal netting eligibility |
 | Pricing and market risk | Curves, currency-specific discounting, scenario repricing, Greeks, volatility analytics, covariance, VaR/ES and retained jobs | FX-linked products, complete P&L explain, broader lifecycle continuation and stochastic operating flexibility |
 | Physical scheduling and quantity accounting | Gas nominations/allocations, facilities, crude receipt lots/dispatch, LNG certificates and REC ownership within their contracts | External operator interfaces, parcel/voyage/terminal accounting, NGL processing and richer movement reconciliation |
-| Settlement operations | Gas final billing; crude purchase/sales cash; certified LNG cash; native futures VM and swap cash; cross-trade swap payment netting | Numbered counterparty invoices and cash application ([designed](superpowers/specs/2026-12-02-counterparty-statements-design.md); the gas [statement read and its screens](settlement-statements.md) are merged under D515), one cross-product view of determined obligations and recorded cash ([designed, not built](plan.md#settlements-view-d507)), full physical statement/shadow reconciliation, PPA accepted cash, ISO charge-code processing and wider cross-trade netting |
+| Settlement operations | Gas final billing; crude purchase/sales cash; certified LNG cash; native futures VM and swap cash; cross-trade swap payment netting | Numbered counterparty invoices and cash application ([designed](superpowers/specs/2026-12-02-counterparty-statements-design.md); the gas [statement read and its screens](settlement-statements.md) are merged under D515 and [issued gas invoices and net statements](settlement-documents.md) are merged under D523), one cross-product view of determined obligations and recorded cash ([designed, not built](plan.md#settlements-view-d507)), full physical statement/shadow reconciliation, PPA accepted cash, ISO charge-code processing and wider cross-trade netting |
 | Credit, margin and collateral | Booking credit checks and native futures variation-margin lifecycle | Portfolio IM methodologies, bilateral calls, collateral eligibility/custody, broker/clearing statements and cross-margin programs |
 | Inventory and cost accounting | Physical quantity ownership and commercial cash are retained separately for supported consumers | WACOG and other selected inventory-cost methods, landed cost, COGS, in-transit cost and cost-based realised margins |
 | Financial accounting and treasury | Economic value/cash evidence and proposed accounting-policy boundary | Journals, subledger-to-GL reconciliation, AP/AR close, functional-currency FX, hedge accounting, period control and qualified financial reporting |
@@ -71,14 +71,32 @@ ISO settlement charges and recognized margin methodologies are in the intended
 product scope. Their implementation should be modular because eligibility,
 determinants, formulas, versions and source rights differ by market and method.
 
+- [Exchange and clearing connectors](exchange-connectors.md): unified managed
+  interfaces, clean-room CME STP FIXML, ICE Trade Capture FIX 4.4, broker
+  drop-copy, settlement, ISO interval, reference-capture and clearing-statement
+  adapters with synthetic loopback proxies are merged in PR #468 (D519).
+  Persisted PostgreSQL settlement and clearing-statement staging
+  (`0478_exchange_intake.sql`), explicit contract mappings, reviewed atomic
+  promotion into native `market_data.observations`, clearing-statement
+  reconciliation endpoints and the `Markets → Exchange intake` shared-table
+  workspace are implemented on branch `exchange-intake-workspace` (D527,
+  pending PR #471). Persisted trade-capture STP booking, live internal-book
+  clearing reconciliation and live exchange qualification remain planned.
 - [ISO settlement modules](iso-settlement-charges.md): statements, charge codes,
   billing determinants, supported estimates, resettlement, disputes and cash
   reconciliation. Imported amounts and independently calculated amounts retain
   different coverage labels.
-- [Margin methodology adapters](cross-trade-netting-margin-design.md#margin-methodology-adapters):
-  legacy SPAN, SPAN 2, ICE methods, bilateral methods and intermediary requirements
-  need separate qualified adapters. Native calls, collateral and reconciliation
-  remain ETRM responsibilities even when an external engine supplies IM.
+- [Margin methodology adapters](margin-adapters.md)
+  ([design](cross-trade-netting-margin-design.md#margin-methodology-adapters)):
+  managed adapter interfaces, centralized `MarginAssessment` facade, native
+  `RiskEngine` futures PV scenario-scan adapter (`NativeScenarioScanMarginAdapter`
+  and offline `tools/OpenEtrm.ExchangeDemo`), clean-room local SPAN risk-array /
+  BCBS–IOSCO schedule / SIMM evaluators and CME SPAN 2, ICE IRM 1/2 and external
+  SIMM HTTP proxy clients with synthetic loopback proxies are merged in PR #468
+  (D519), and D527 (pending PR #471) exposes local synthetic CME SPAN 2 / ICE
+  IRM 2 clearing-statement reconciliation inside `Markets → Exchange intake`
+  (disabled in hosted mode). Persisted margin calls, collateral and official
+  clearing conformance remain planned.
 - [Parcel and cost consumers](parcel-cargo-accounting.md): reuse ownership,
   quantities and documented cash where their contracts fit, then qualify the
   selected movement, costing and accounting policies independently.

@@ -72,10 +72,22 @@ public sealed partial class PortfolioRiskPreview
         }
         var connected=run.Partitions.Select(p=>new PortfolioConnectedScenario(p.Market.Snapshot.Definitions,p.Run.BaseScenario.ManifestId,p.Run.BaseScenario.Id,
             p.Run.BaseScenario.ParentId,p.Run.BaseScenario.Depth,p.Run.GraphWork,p.Market.Preparation)).ToImmutableArray();
+        var dynamics=EffectiveVolatilityDynamics(prepared);
+        string? DerivativeMeasure(string formula)=>dynamics is null?null:formula switch
+        {
+            RiskEngine.CentralDelta=>OpenEtrm.MarketData.Options.VolSurfaceDynamics.DeltaMeasure(dynamics),
+            RiskEngine.CentralGamma=>OpenEtrm.MarketData.Options.VolSurfaceDynamics.GammaMeasure(dynamics),
+            RiskEngine.CentralMixedGamma=>OpenEtrm.MarketData.Options.VolSurfaceDynamics.MixedGammaMeasure(dynamics),
+            _=>null
+        };
         return new{unassessedDays=run.BaseTotals.Sum(total=>total.UnassessedDays),incomplete=run.BaseTotals.Any(total=>total.Incomplete),detail=prepared.Detail.ToString(),tradeIds=prepared.Request.TradeIds,convention=Convention,numericalPolicy=RiskEngine.ExactNumericalPolicy,
             engineVersion=RiskJobs.EngineVersion,displayPolicy=new{implementation="risk_decimal_display_v1",decimalPlaces=12,tieRule="to_even"},
             run.Work,snapshotId=prepared.Portfolio.SnapshotId,connectedScenarios=connected,scenario=Scenario(prepared),heldInstruments=prepared.Portfolio.Positions.Select(p=>p.InstrumentId).Distinct().Count(),
             excludedPositions=prepared.Portfolio.Excluded,scenarioPolicy=prepared.Portfolio.Options is null?null:prepared.Portfolio.Policy.FuturesOptions!.ScenarioPolicy,
+            volatilityDynamics=dynamics,
+            deltaMeasure=dynamics is null?null:OpenEtrm.MarketData.Options.VolSurfaceDynamics.DeltaMeasure(dynamics),
+            gammaMeasure=dynamics is null?null:OpenEtrm.MarketData.Options.VolSurfaceDynamics.GammaMeasure(dynamics),
+            mixedGammaMeasure=dynamics is null?null:OpenEtrm.MarketData.Options.VolSurfaceDynamics.MixedGammaMeasure(dynamics),
             optionCalibrations=prepared.Portfolio.OptionCalibrations,
             optionWork=prepared.Portfolio.OptionWork is {} work?work with{ScenarioTreePrices=prepared.Portfolio.Options!.TreePrices-before}:null,
             fallbackPositions=prepared.Portfolio.OptionModes.Values.Count(OpenEtrm.MarketData.Options.ImpliedVolatility.IsFallback),
@@ -93,7 +105,7 @@ public sealed partial class PortfolioRiskPreview
                     currency=Currency(markets,v.Value.Currency),currencyReference=v.Value.Currency}),
                 axes=request.Axes.Select(a=>new{a.Id,factor=Factor(markets,a.Bump.Axis),bump=a.Bump.Size.ToString()}),
                 samples=run.Samples.Select(Sample),
-                derivatives=run.Derivatives.Select(d=>new{d.Definition.Id,d.Definition.Formula,d.Definition.Axes,factorUnits=d.Definition.Units.Select(u=>new{unit=Unit(markets,u),priceUnit=PriceUnitReference(u)}),
+                derivatives=run.Derivatives.Select(d=>new{d.Definition.Id,d.Definition.Formula,measure=DerivativeMeasure(d.Definition.Formula),d.Definition.Axes,factorUnits=d.Definition.Units.Select(u=>new{unit=Unit(markets,u),priceUnit=PriceUnitReference(u)}),
                     totals=d.Totals.Select(v=>BookTotal(v.Measure,v.BookId,v.Estimate.Nominal.Currency,Estimate(v.Estimate,d.Definition))),
                     positions=d.Positions.Select(v=>Position(v.Position.Owner,v.Position.BindingId,v.Position.BookId,v.Measure,Estimate(v.Position.Estimate,d.Definition)))}),
                 partitions=run.Partitions.Select(p=>new{definitions=p.Market.Snapshot.Definitions,p.Run.BaseScenario,p.Run.BaseLayers,p.ApplicableAxes,p.Run.Work,p.Run.GraphWork,

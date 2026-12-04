@@ -78,12 +78,16 @@ sealed class Scheduler(JobWorkerStore store, int pollSeconds, int leaseSeconds, 
         if (controller is not null) { await controller.Tick(ct); return; }
         var claim = await store.Claim(id, leaseSeconds, ct);
         if (claim is null) return;
-        if(claim.Operation is PilotCloseJobs.Operation or CloseBookRiskJobs.Operation or LifecycleScheduleJobs.Operation)
+        if(claim.Operation is PilotCloseJobs.Operation or CloseBookRiskJobs.Operation or LifecycleScheduleJobs.Operation or VolSurfaceCloseSweepJobs.Operation)
         {
             if(pilot is null)throw new AutomationException("pilot_configuration","This worker has no qualified pilot runtime and market manifest.");
             if(claim.Operation==LifecycleScheduleJobs.Operation)
             {
                 await Lifecycle(claim,ct);return;
+            }
+            if(claim.Operation==VolSurfaceCloseSweepJobs.Operation)
+            {
+                await VolSurfaceSweep(claim,ct);return;
             }
             if(claim.Operation==CloseBookRiskJobs.Operation)
             {
@@ -130,6 +134,21 @@ sealed class Scheduler(JobWorkerStore store, int pollSeconds, int leaseSeconds, 
         if(failure is not null&&LifecycleScheduleJobs.FailureCode(failure) is {} code)await store.Finish(claim,false,code,ct);
         else if(failure is not null)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
         else throw new AutomationException("job_protocol","The lifecycle occurrence has no committed complete outcome.");
+    }
+
+    private async Task VolSurfaceSweep(JobClaim claim,CancellationToken ct)
+    {
+        Exception? failure=null;
+        try{await pilot!.Process(claim,ct);}
+        catch(Exception error)when(error is NpgsqlException or AutomationException or MarketDataException or OpenEtrm.Shared.Temporal.TemporalException or PreviewDeniedException or OperationCanceledException){failure=error;}
+        // A lost acknowledgement never turns a committed sweep page into a guessed failure.
+        if(await store.VolSurfaceSweepCompleted(claim,ct))
+        {
+            logger?.LogInformation("Volatility surface close sweep completed: {RunId}",claim.Id);return;
+        }
+        if(failure is not null&&VolSurfaceCloseSweepJobs.FailureCode(failure) is {} code)await store.Finish(claim,false,code,ct);
+        else if(failure is not null)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        else throw new AutomationException("job_protocol","The volatility surface close sweep occurrence has no committed scan outcome.");
     }
 
     private async Task ExistingClose(JobClaim claim,CancellationToken ct)
@@ -192,7 +211,7 @@ sealed class Scheduler(JobWorkerStore store, int pollSeconds, int leaseSeconds, 
             try { await Tick(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception e) when (e is NpgsqlException or AutomationException or HttpRequestException or OperationCanceledException)
-            { logger?.LogWarning("Scheduler tick did not complete ({ErrorType}); durable state will be reconciled.", e.GetType().Name); }
+            { logger?.LogWarning("Scheduler tick did not complete ({ErrorType}, cause {CauseType}); durable state will be reconciled.", e.GetType().Name,e.InnerException?.GetType().Name??"none"); }
             await Task.Delay(TimeSpan.FromSeconds(pollSeconds), stoppingToken);
         }
     }

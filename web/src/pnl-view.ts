@@ -9,7 +9,7 @@ type ClockChoice={code:string;kind:string;fixedOffsetSeconds:number|null;ianaZon
 // The price bump of the opening estimates and the agreement they must reach, as a request states them.
 type BumpSelection={ticks:number;priceSteps:number|null;absoluteTolerance:string;deltaRelativeTolerance:string;gammaRelativeTolerance:string};
 type Bounds={min:number;max:number};
-type Policies={accounting:string;attribution:string;factors:string;pricingPolicy?:unknown;factorBump:{offered:BumpSelection;ticks:Bounds;priceSteps:number[]};clockPolicy:string;
+type Policies={accounting:string;attribution:string;volatilityAttribution?:string;volatilityDynamicsChoices?:{id:string;label:string}[];factors:string;pricingPolicy?:unknown;surfaceBoundPricingPolicy?:unknown;factorBump:{offered:BumpSelection;ticks:Bounds;priceSteps:number[]};clockPolicy:string;
  timeModes:{id:string;label:string}[];clocks:ClockChoice[]};
 // A date the person can compare: a recorded close of the header's close convention, named by its business day, or a working
 // snapshot, named by its instant. A working snapshot has no convention.
@@ -22,7 +22,7 @@ type Options={api:<T>(path:string,body?:unknown)=>Promise<T>;act:(work:()=>Promi
 const oneDay='one_calendar_day_model_decay_v1';
 const originalKnowledge='original_endpoints_v1',restatedKnowledge='restated_v1';
 // What the server answers when it refuses a save outright. Such a refusal of a first attempt leaves nothing saved.
-const refused=(code:string|undefined)=>!!code&&(code.startsWith('pnl_')||code==='access_denied'||code==='request_format');
+const refused=(code:string|undefined)=>!!code&&(code.startsWith('pnl_')||code.startsWith('vol_dynamics')||code.startsWith('vol_surface')||code==='access_denied'||code==='request_format');
 
 /** Compare endpoints under original or restated knowledge, then optionally save the exact result. */
 export function setupPnlView(host:HTMLElement,o:Options){
@@ -43,13 +43,14 @@ export function setupPnlView(host:HTMLElement,o:Options){
  controls.append(run);
  // The price bump is an advanced setting: closed until opened, filled with what the backend offers, and sent as selected.
  const advanced=node('details'),selection=node('summary'),bumpFields=node('div'),basis=node('select'),steps=node('select'),ticks=node('input'),absolute=node('input'),deltaAgreement=node('input'),gammaAgreement=node('input'),
-  agreements=[absolute,deltaAgreement,gammaAgreement],ticksName=node('label','Trading ticks'),offer=node('button','Restore offered values');
+  agreements=[absolute,deltaAgreement,gammaAgreement],ticksName=node('label','Trading ticks'),volDynamics=node('select'),volDynamicsField=node('label','Option volatility attribution'),offer=node('button','Restore offered values');
  advanced.className='pnl-advanced';bumpFields.className='pnl-controls';offer.type='button';offer.className='secondary';
  basis.append(new Option('Price steps the pricing models declare','steps'),new Option('Trading ticks','ticks'));
  ticks.type='number';ticks.step='1';
+ volDynamics.append(new Option('Price Greeks only (held IV)',''));volDynamicsField.hidden=true;
  for(const agreement of agreements)agreement.inputMode='decimal';
  for(const [label,input] of [['Price bump',basis],['Price steps',steps],[ticksName,ticks],['Agreement · absolute tolerance',absolute],
-  ['Delta agreement · relative tolerance',deltaAgreement],['Gamma agreement · relative tolerance',gammaAgreement]] as const){
+  ['Delta agreement · relative tolerance',deltaAgreement],['Gamma agreement · relative tolerance',gammaAgreement],[volDynamicsField,volDynamics]] as const){
   const field=typeof label==='string'?node('label',label):label;field.append(input);bumpFields.append(field);
  }
  bumpFields.append(offer);
@@ -72,7 +73,7 @@ export function setupPnlView(host:HTMLElement,o:Options){
  // The amounts the page shows are shown as the shared amount display formats them; the evidence a report carries is not sent
  // for display. A report whose display cannot be prepared is still drawn, with its exact amounts: formatting never hides a result.
  const prepared=async(report:Report)=>{
-  const shown={totals:report.totals,positions:report.positions,factors:report.factors,time:{totals:report.time.totals},commissions:report.commissions?.rows};
+  const shown={totals:report.totals,positions:report.positions,factors:report.factors,volatilityFactors:report.volatilityFactors,time:{totals:report.time.totals},commissions:report.commissions?.rows};
   await prepareAmountDisplay(shown,request=>o.api<string[]>('amounts/display',request)).catch(()=>undefined);return report;
  };
  const action=(text:string,work:()=>void,secondary=false)=>{const control=node('button',text);control.type='button';control.disabled=o.busy();if(secondary)control.className='secondary';control.onclick=work;return control;};
@@ -150,8 +151,9 @@ export function setupPnlView(host:HTMLElement,o:Options){
  function describeBump(){
   const byStep=basis.value==='steps',count=(value:string,unit:string)=>`${value} ${unit}${value==='1'?'':'s'}`;
   steps.parentElement!.hidden=!byStep;ticksName.firstChild!.textContent=byStep?'Trading ticks · where no model declares a step':'Trading ticks';
+  const volLabel=volDynamics.value?` · option vol: ${volDynamics.selectedOptions[0]?.textContent??volDynamics.value}`:'';
   selection.textContent=policies?'Advanced settings · price bump of '+(byStep?`${count(steps.value,'price step')} where a model declares one, otherwise `:'')+count(ticks.value,'tick')+
-   ` · agreement within ${absolute.value.trim()} + ${deltaAgreement.value.trim()} of a delta, ${gammaAgreement.value.trim()} of a gamma`:'Advanced settings';
+   ` · agreement within ${absolute.value.trim()} + ${deltaAgreement.value.trim()} of a delta, ${gammaAgreement.value.trim()} of a gamma${volLabel}`:'Advanced settings';
  }
  // Until the person changes it, the selection is what the backend offers. Its bounds are the backend's.
  function offerBump(){
@@ -174,9 +176,14 @@ export function setupPnlView(host:HTMLElement,o:Options){
  }
  async function loadPolicies(){
   const version=epoch,loaded=await o.api<Policies>('portfolio/pnl/policies');if(!guarded(version))return;
-  policies=loaded;offerBump();const mode=timeMode.value,selectedClock=clock.value;
+  policies=loaded;offerBump();const mode=timeMode.value,selectedClock=clock.value,selectedDynamics=volDynamics.value;
   timeMode.replaceChildren(...loaded.timeModes.map(m=>new Option(m.label,m.id)));timeMode.value=loaded.timeModes.some(m=>m.id===mode)?mode:oneDay;
   clock.replaceChildren(new Option('Choose a clock…',''),...loaded.clocks.map(c=>new Option(c.code,c.code)));clock.value=selectedClock;askClock();
+  const volChoices=loaded.volatilityAttribution&&loaded.surfaceBoundPricingPolicy&&loaded.volatilityDynamicsChoices?.length?loaded.volatilityDynamicsChoices:[];
+  volDynamicsField.hidden=!volChoices.length;
+  volDynamics.replaceChildren(new Option('Price Greeks only (held IV)',''),...volChoices.map(d=>new Option(d.label,d.id)));
+  volDynamics.value=volChoices.some(d=>d.id===selectedDynamics)?selectedDynamics:'';
+  describeBump();
  }
  async function readLibrary(){
   const version=epoch,listed=await o.api<{reports:SavedEntry[];more:boolean}>('portfolio/pnl/saved');if(!guarded(version))return;
@@ -213,9 +220,13 @@ export function setupPnlView(host:HTMLElement,o:Options){
    if(knowledgeMode.value===originalKnowledge&&!priorKnown.value)throw Error('Choose the prior endpoint knowledge cutoff.');
    const openingCutoff=knowledgeMode.value===originalKnowledge?await priorKnownAt.instant():cutoff;if(!guarded(version))return;
    const endpoint=(id:string)=>({snapshotId:id,convention:'trading_workspace_v1',knowledgeMode:'at'});
+   const chosenDynamics=!volDynamicsField.hidden&&volDynamics.value?volDynamics.value:null;
    const response=await o.api<{report:Report;artifact:string|null;saveRefusal:{code:string;message:string}|null}>('portfolio/pnl/run',{...o.scope(),opening:endpoint(opening.value),closing:endpoint(closing.value),
-    knownAt:null,knowledge:{mode:knowledgeMode.value,openingKnownAt:openingCutoff,closingKnownAt:cutoff},accountingPolicy:policies!.accounting,attributionPolicy:policies!.attribution,factorPolicy:policies!.factors,factorBump,
-    pricingPolicy:policies!.pricingPolicy,time:{mode:timeMode.value,policy:policies!.clockPolicy,clock:calendar}});
+    knownAt:null,knowledge:{mode:knowledgeMode.value,openingKnownAt:openingCutoff,closingKnownAt:cutoff},accountingPolicy:policies!.accounting,
+    attributionPolicy:chosenDynamics?policies!.volatilityAttribution!:policies!.attribution,factorPolicy:policies!.factors,factorBump,
+    pricingPolicy:chosenDynamics?policies!.surfaceBoundPricingPolicy!:policies!.pricingPolicy,
+    ...(chosenDynamics?{volatilityDynamics:chosenDynamics}:{}),
+    time:{mode:timeMode.value,policy:policies!.clockPolicy,clock:calendar}});
    if(!guarded(version))return;
    // The result is presented whether or not the backend could keep it for a later Save.
    if(!response.artifact&&!response.saveRefusal)throw Error('The backend P&L result is incomplete.');
@@ -231,11 +242,12 @@ export function setupPnlView(host:HTMLElement,o:Options){
  for(const field of [knownField,priorKnownField])field.addEventListener('change',inputsChanged,true);
  knowledgeMode.onchange=()=>{priorKnownField.hidden=knowledgeMode.value!==originalKnowledge;inputsChanged();};
  for(const field of [basis,steps,ticks,...agreements])field.onchange=()=>{bumpChosen=true;describeBump();inputsChanged();};
+ volDynamics.onchange=()=>{describeBump();inputsChanged();};
  // A selection is one person's: it is dropped for what the backend offers when they ask, and when another person takes over.
  function forgetBump(){bumpChosen=false;if(policies)offerBump();}
  // So is the clock a person chose for a working snapshot: another person is asked again.
- function forgetSelections(){forgetBump();clock.value='';knowledgeMode.value=restatedKnowledge;priorKnownField.hidden=true;priorKnownAt.clear();}
- offer.onclick=()=>{forgetBump();inputsChanged();};
+ function forgetSelections(){forgetBump();clock.value='';volDynamics.value='';knowledgeMode.value=restatedKnowledge;priorKnownField.hidden=true;priorKnownAt.clear();describeBump();}
+ offer.onclick=()=>{forgetBump();volDynamics.value='';describeBump();inputsChanged();};
  describeBump();askClock();
  function refreshFrames(){
   const named=o.convention(),stated=named??'None chosen',before=[opening.value,closing.value];listed=o.frames().slice().sort((a,b)=>a.at.localeCompare(b.at));
@@ -269,7 +281,7 @@ export function setupPnlView(host:HTMLElement,o:Options){
    if(owner!==o.identity()){owner=o.identity();epoch++;current=undefined;pending.clear();restore();knownAt.clear();chosen=false;forgetSelections();draw();}
    knownField.firstChild!.textContent=knownName();knownAt.refresh();if(available)followKnowledge();
    priorKnownField.firstChild!.textContent=priorKnownName();priorKnownAt.refresh();
-   run.disabled=o.busy()||!o.canRun()||!available;for(const field of [opening,closing,known,priorKnown,knowledgeMode,timeMode,clock,basis,steps,ticks,...agreements,offer])field.disabled=o.busy();
+   run.disabled=o.busy()||!o.canRun()||!available;for(const field of [opening,closing,known,priorKnown,knowledgeMode,timeMode,clock,basis,steps,ticks,...agreements,volDynamics,offer])field.disabled=o.busy();
   },
   // A change of scope or market context. The dates a person chose stay chosen; ones they did not follow the header again.
   reset(){epoch++;current=undefined;knownAt.clear();priorKnownAt.clear();setNote('');if(owner!==o.identity()){owner=o.identity();pending.clear();restore();chosen=false;forgetSelections();}draw();},

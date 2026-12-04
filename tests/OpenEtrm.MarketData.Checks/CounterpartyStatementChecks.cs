@@ -19,14 +19,17 @@ internal static class CounterpartyStatementChecks
         WorkedExample();
         DueGrouping();
         Refusals();
-        Console.WriteLine("PASS counterparty statements: governing terms, worked example, due grouping and refusals");
+        Documents();
+        Console.WriteLine("PASS counterparty statements: governing terms, worked example, due grouping, refusals and documents");
     }
 
     static Money M(string value, ReferenceKey? currency = null) => new(ExactDecimal.Parse(value), currency ?? Usd);
 
     static SettlementTermsRevision Terms(string procedure, int revision = 1, DateOnly? from = null, string grouping = SettlementTermsPolicy.DueInstant,
-        string[]? products = null) =>
-        new(Guid.NewGuid(), Code, revision, from ?? new DateOnly(2026, 1, 1), procedure, grouping, [.. products ?? [SettlementTermsPolicy.PhysicalGas]], SettlementTermsPolicy.NoTaxLines);
+        string[]? products = null, ReferenceKey? clock = null) =>
+        new(Guid.NewGuid(), Code, revision, from ?? new DateOnly(2026, 1, 1), procedure, grouping,
+            grouping == SettlementTermsPolicy.DueDateInZone ? clock ?? Clock : null, [.. products ?? [SettlementTermsPolicy.PhysicalGas]], SettlementTermsPolicy.NoTaxLines);
+    static readonly ReferenceKey Clock = new(new(Guid.Parse("00000000-0000-0000-0000-0000000000c1"), Guid.Parse("00000000-0000-0000-0000-0000000000d1")), "synthetic_clock");
 
     // One issued trade document of the month: every day's rounded determination, all in one direction and due instant.
     static ImmutableArray<StatementLineFact> Days(Guid trade, Guid bill, int ordinal, GasBillDirection direction, string daily, int days, DateTimeOffset due, string? code = Code,
@@ -39,9 +42,11 @@ internal static class CounterpartyStatementChecks
     static string? DueGroup(SettlementTermsRevision terms, DateTimeOffset due) =>
         terms.DueGrouping == SettlementTermsPolicy.DueInstant ? due.UtcDateTime.ToString("O") : due.ToOffset(TimeSpan.FromHours(-6)).ToString("yyyy-MM-dd");
 
-    static StatementScope Only(IEnumerable<StatementTradeMonth> trades, params SettlementTermsRevision[] terms)
+    static StatementScope Only(IEnumerable<StatementTradeMonth> trades, params SettlementTermsRevision[] terms) => Only(trades, terms, [], []);
+
+    static StatementScope Only(IEnumerable<StatementTradeMonth> trades, SettlementTermsRevision[] terms, StatementDocument[] documents, string[] later)
     {
-        var scopes = CounterpartyStatement.Assess(November, trades, terms, DueGroup);
+        var scopes = CounterpartyStatement.Assess(November, trades, terms, DueGroup, documents, later.ToImmutableHashSet());
         Equal(scopes.Length.ToString(), "1");
         return scopes[0];
     }
@@ -146,7 +151,7 @@ internal static class CounterpartyStatementChecks
 
         // A bill whose determinations resolve to another agreement refuses both statements.
         var spanning = Issued(t, [.. Days(t, bill, 1, GasBillDirection.Receive, "10.00", 1, December25), .. Days(t, bill, 1, GasBillDirection.Receive, "10.00", 1, December25, "OTHER")]);
-        var spans = CounterpartyStatement.Assess(November, [spanning], [gross, gross with { AgreementCode = "OTHER" }], DueGroup);
+        var spans = CounterpartyStatement.Assess(November, [spanning], [gross, gross with { AgreementCode = "OTHER" }], DueGroup, [], ImmutableHashSet<string>.Empty);
         Equal(string.Join(",", spans.Select(s => $"{s.AgreementCode}:{s.Refusal}")), "OTHER:bill_spans_agreements,SYN-GAS-01:bill_spans_agreements");
 
         // The same currency code under another reference revision is not the same currency.
@@ -156,12 +161,83 @@ internal static class CounterpartyStatementChecks
         Equal($"{mixed.State}:{mixed.Refusal}", "refused:currency_revision_mismatch");
 
         // A due instant the governing clock cannot place refuses its own statement, with no due rows.
-        var unplaced = CounterpartyStatement.Assess(November, [issued], [gross with { DueGrouping = SettlementTermsPolicy.DueDateInZone }], (_, _) => null).Single();
+        var unplaced = CounterpartyStatement.Assess(November, [issued], [gross with { DueGrouping = SettlementTermsPolicy.DueDateInZone, Clock = Clock }],
+            (_, _) => null, [], ImmutableHashSet<string>.Empty).Single();
         Equal($"{unplaced.State}:{unplaced.Refusal}:{unplaced.DueRows.Length}", "refused:settlement_clock_coverage:0");
 
         // Payments monthly bills do not cover are listed with their reason.
         var uncovered = Only([issued with { Uncovered = [new(t, 3, "charge", "payment_kind")] }], gross);
         Equal(string.Join(",", uncovered.NotCovered.Select(p => $"{p.CashSlot}:{p.Reason}")), "3:payment_kind");
+    }
+
+    // A document issued under the terms, covering whole bill directions of one currency.
+    static StatementDocument Document(SettlementTermsRevision terms, string number, int ordinal, params (Guid Bill, GasBillDirection Direction)[] covered) =>
+        new(Guid.NewGuid(), number, Code, Usd, SettlementTermsPolicy.DocumentKind(terms.Procedure)!, ordinal, terms,
+            [.. covered.Select(c => new DocumentCoverage(c.Bill, c.Direction))]);
+
+    static string Next(StatementScope scope) => string.Join(";", scope.Next.Select(n =>
+        $"{n.Currency.Code}:{n.Kind}:{n.Ordinal}:{(n.PreviousId is { } previous ? previous.ToString() : "-")}:{n.Refusal ?? "-"}"));
+
+    static string Numbers(StatementScope scope) => string.Join(",", scope.Lines.Select(l => $"{l.Direction}:{l.DocumentNumber ?? "-"}"));
+
+    static void Documents()
+    {
+        // Lines are listed by trade, then direction, so the expected orders below name trade a's pay line first.
+        Guid a = new("00000000-0000-0000-0000-0000000000a1"), b = new("00000000-0000-0000-0000-0000000000a2"), billA = Guid.NewGuid(), billB = Guid.NewGuid();
+        StatementTradeMonth[] trades =
+        [
+            Issued(a, Days(a, billA, 1, GasBillDirection.Receive, "100.00", 2, December25), Days(a, billA, 1, GasBillDirection.Pay, "-30.00", 2, December25)),
+            Issued(b, Days(b, billB, 1, GasBillDirection.Receive, "5.00", 1, December25)),
+        ];
+        var net = Terms(SettlementTermsPolicy.NetWeIssue);
+        var gross = Terms(SettlementTermsPolicy.Gross);
+
+        // Before any document, the original of each currency is next: a net statement, or our invoice of what we receive.
+        var open = Only(trades, [net], [], []);
+        Equal($"{open.State}|{Next(open)}|{open.Documents.Length}", "ready|USD:net_statement:1:-:-|0");
+        Equal(Next(Only(trades, gross)), "USD:invoice:1:-:-");
+        // When the counterparty issues the net statement, we issue none.
+        var theirs = Only(trades, Terms(SettlementTermsPolicy.NetCounterpartyIssues));
+        Equal($"{theirs.State}|{Next(theirs)}", "ready|");
+
+        // An original covering every bill direction documents the statement; each line names its document.
+        var original = Document(net, "SYN-1", 1, (billA, GasBillDirection.Receive), (billA, GasBillDirection.Pay), (billB, GasBillDirection.Receive));
+        var documented = Only(trades, [net], [original], []);
+        Equal($"{documented.State}|{Next(documented)}|{Numbers(documented)}", "documented||Pay:SYN-1,Receive:SYN-1,Receive:SYN-1");
+        // A gross invoice covers what we receive; what we pay is the counterparty's to invoice.
+        var invoice = Document(gross, "SYN-2", 1, (billA, GasBillDirection.Receive), (billB, GasBillDirection.Receive));
+        var invoiced = Only(trades, [gross], [invoice], []);
+        Equal($"{invoiced.State}|{Next(invoiced)}|{Numbers(invoiced)}", "documented||Pay:-,Receive:SYN-2,Receive:SYN-2");
+
+        // A trade adjustment note after the original makes an adjustment due, following the original.
+        Guid note = Guid.NewGuid();
+        var adjusted = trades.ToArray();
+        adjusted[0] = adjusted[0] with { Lines = [.. adjusted[0].Lines, .. Days(a, note, 2, GasBillDirection.Pay, "3.00", 1, January15)] };
+        var due = Only(adjusted, [net], [original], []);
+        Equal($"{due.State}|{Next(due)}", $"adjustment_due|USD:net_statement:2:{original.Id}:-");
+        // That pay-direction correction is the counterparty's to invoice under gross terms.
+        Equal(Only(adjusted, [gross], [invoice], []).State, "documented");
+
+        // An original waits for every trade's monthly bill; an adjustment does not.
+        var late = new StatementTradeMonth(Guid.NewGuid(), Code, "incomplete", null, [], []);
+        var waiting = Only([.. trades, late], [net], [], []);
+        Equal($"{waiting.State}|{Next(waiting)}", "incomplete|USD:net_statement:1:-:settlement_statement_incomplete");
+        var following = Only([.. adjusted, late], [net], [original], []);
+        Equal($"{following.State}|{Next(following)}", $"incomplete|USD:net_statement:2:{original.Id}:-");
+
+        // A known document after the view's business time refuses the statement.
+        var later = Only(trades, [net], [], [Code]);
+        Equal($"{later.State}|{later.Refusal}|{Next(later)}", "refused|settlement_statement_later_document|");
+        // So do terms that change a documented month's election, until the election is stated again.
+        var changed = Only(trades, [net, Terms(SettlementTermsPolicy.Gross, 2)], [original], []);
+        Equal($"{changed.State}|{changed.Refusal}|{Next(changed)}", "refused|settlement_terms_changed_after_issue|");
+        Equal(Only(trades, [net, Terms(SettlementTermsPolicy.NetWeIssue, 3)], [original], []).State, "documented");
+        // Another clock is another election, even for the same local-date grouping.
+        var zoned = Terms(SettlementTermsPolicy.NetWeIssue, grouping: SettlementTermsPolicy.DueDateInZone);
+        var otherClock = Terms(SettlementTermsPolicy.NetWeIssue, 2, grouping: SettlementTermsPolicy.DueDateInZone,
+            clock: Clock with { Code = "other_clock" });
+        Equal(Only(trades, [zoned, otherClock], [Document(zoned, "SYN-3", 1, (billB, GasBillDirection.Receive))], []).Refusal ?? "-",
+            "settlement_terms_changed_after_issue");
     }
 
     static void Equal(string actual, string expected)

@@ -1,4 +1,4 @@
-# LeanETRM
+# LeanETRM: Open Source ETRM (Energy Trading and Risk Management)
 
 **An open source ETRM being built for front-to-back commodity trading.**
 
@@ -143,6 +143,13 @@ are included in the implemented inventory.
   futures margin, option expiry and swap determinations, with occurrence outcomes
   in Jobs. Interactive previews start the lifecycle worker; hosted scheduler
   installation remains separate. See [close-driven sweeps](docs/automation.md#close-triggered-lifecycle-sweeps-d493).
+  On branch `codex/lifecycle-eod` (pending merge), Administration → End of day
+  adds visual close/session status, missing enrollments and exception drill-downs;
+  fair worker-specific polling and scoped waiting reasons address stalled jobs.
+  See [end-of-day operations and setup coverage](docs/end-of-day.md).
+  The local D526 seed connects both synthetic markets to this workflow with
+  automatic listed-gas expiry and margin, swap and daily gas billing reviews;
+  see the [seed walkthrough](docs/end-of-day.md#seeded-end-of-day-walkthrough-d526-pending-merge).
 
 ### Gas trading, scheduling and storage
 
@@ -184,8 +191,15 @@ are included in the implemented inventory.
   monthly statement per legal entity, counterparty and agreement over issued gas
   trade bills, with receive/pay totals per due group, net only where elected, and
   each blocking trade named, in a new **Settlements → Statements** page; terms are
-  recorded under Reference Data → Parties. No document is issued yet. See
+  recorded under Reference Data → Parties. See
   [settlement statements](docs/settlement-statements.md).
+- **Counterparty documents:** gapless document series per legal entity and
+  revisioned billing details per party; the statement names the next invoice or
+  net statement, which a settlement officer previews and issues exactly as
+  reviewed, with adjustments for later bills; a **Settlements → Documents** page
+  lists and prints them. A document records the bills it covers and creates no
+  payable. Remittance instructions, full credit notes and dispatch are not built.
+  See [counterparty documents](docs/settlement-documents.md).
 - **Gas delivery desk:** before-flow, intraday and retro nominations, separate
   counterparty/pipeline acknowledgments, reviewed schedule adoption, statement
   balances and after-flow imbalance transfers. Two-location confirmations and
@@ -402,6 +416,27 @@ statement reconciliation and financial-accounting work for each.
   and assisted external lookup remain separate work. See
   [reference data](docs/reference-data.md) and
   [workspace scope](docs/reference-data-workspace.md).
+- **Exchange connectors, persisted intake workspace and margin adapters (D519 merged PR #468; D527 pending PR #471):**
+  unified managed interfaces, centralized contract-enforcement facades
+  (`ExchangeConnectors`, `MarginAssessment`) and clean-room wire adapters for CME
+  STP (FIXML), ICE Trade Capture (FIX 4.4), generic broker drop-copy, CME/ICE
+  settlements, unified ISO interval power and reference capture, and CME/ICE
+  clearing statement reconciliation, plus margin methodology adapters for native
+  `RiskEngine` futures PV scenario scans (`NativeScenarioScanMarginAdapter`),
+  legacy SPAN risk arrays, CME SPAN 2, ICE IRM 1/2, ISDA SIMM and BCBS–IOSCO
+  standardized schedule—each paired with explicitly labelled synthetic loopback
+  proxies (`SyntheticProxy`), an offline CLI demo (`tools/OpenEtrm.ExchangeDemo`),
+  and zero proprietary SDKs or parameter files. On branch
+  `exchange-intake-workspace` (D527, PR #471), `Markets → Exchange intake` and
+  migration `0478_exchange_intake.sql` persist CME/ICE settlement revisions and
+  clearing statements in private RLS tables with D375 temporal visibility, D238
+  idempotency, explicit contract mappings, atomic reviewed promotion into native
+  `market_data.observations` (with linked `corrects_id` chains) and
+  clearing-statement reconciliation (synthetic proxy routes gated off in hosted
+  mode). Persisted trade-capture STP booking, live internal-book reconciliation,
+  margin calls/collateral and live exchange/clearing qualification remain
+  planned. See [exchange connectors](docs/exchange-connectors.md) and
+  [margin adapters](docs/margin-adapters.md).
 
 ### P&L, scenarios and portfolio risk
 
@@ -479,19 +514,36 @@ statement reconciliation and financial-accounting work for each.
   consume each definition's pinned active default shock, and portfolio Risk offers
   explicit opt-in surface-backed option valuation (`vol_surface_bound_v1` /
   `surface-bound-v1`) with pinned worker replay and bit-for-bit parity against
-  default `option_implied_volatility_held_v1`. On the local branch
-  `vol-surface-portfolio-vega`
-  ([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-  Increment 4, not yet merged or deployed), surface definitions also support
+  default `option_implied_volatility_held_v1`. Under
+  [D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+  (merged on `master`, PR #461, Increment 4), surface definitions also support
   dated `relative` default shocks `(0, 0.5)` alongside `absolute`, D408 option
   fits/positions/strategies compute both `vega` and `relativeVega` from one
   parallel surface axis without doubling tree solves, and opt-in
   `vol_surface_bound_v1` portfolio Risk admits parallel `absolute` (`vega`,
   `CCY / vol pt`) and `relative` (`relativeVega`, `CCY / 1% vol`) surface shocks
   and sequential additive/multiplicative volatility stress layers with
-  volatility-layered `PriceSteps` refresh. The option strategy view combines legs
-  on one expiry/underlying and accepts an explicit volatility shift. See
-  [volatility surfaces](docs/vol-surfaces.md) and
+  volatility-layered `PriceSteps` refresh. Merged on `master` via PR #466
+  ([D521](docs/decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  Phase B, not yet deployed),
+  **Jobs → Volatility surface close sweep** (`vol_surface_close_sweep_v1`) adds
+  explicit per-session close-triggered fitting enrollments that dispatch
+  standard `vol_surface_fit_v1` jobs into `risk.jobs` under minimal
+  surface-fitting authority (no `AmendTrade`/`BookTrade`; no agents) while
+  unconfigured sessions fit nothing. On `master` (PR #466)
+  ([D522](docs/decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+  Increment 3, including PR #462; not yet deployed),
+  surface definitions add an explicit nullable `transport_wing_rule`
+  (`model_continuation_v1` or `refuse`, zero backfill), opt-in
+  `vol_surface_bound_v1` portfolio Risk (sensitivity, joint
+  scenarios/derivatives, interactive and queued) admits explicit
+  `volatilityDynamics` (`sticky_strike_v1` or `sticky_moneyness_model_v1`) with
+  smooth-model smile transport, curve-stress `PriceSteps` refresh and
+  dynamics-named Delta/Gamma/Cross-gamma measures, and Trading P&L offers
+  explicit opt-in fixed-strike versus fixed-moneyness option volatility
+  attribution (`opening_central_greeks_with_volatility_v1`). The option strategy
+  view combines legs on one expiry/underlying and accepts an explicit volatility
+  shift. See [volatility surfaces](docs/vol-surfaces.md) and
   [listed options](docs/futures-options.md).
 - **Correlation and stochastic risk modeling:** aligned historical factors feed
   explicit sample covariance/correlation estimation, parametric risk, correlated
@@ -670,12 +722,17 @@ and certified per-product surface bindings with explicit opt-in surface-backed
 option valuation (`vol_surface_bound_v1` / `surface-bound-v1`,
 [D514](docs/decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
 are merged on `master`; parallel `absolute`/`relative` surface volatility shocks,
-`relative` defaults and dual `vega`/`relativeVega` analytics are implemented
-locally on branch `vol-surface-portfolio-vega`
-([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-not yet merged or deployed). Scheduled close-triggered fitting, sticky-moneyness
-skew/smile dynamics, model-parameter/per-slice vegas and separate volatility,
-correlation and rate effects in P&L explain remain planned increments in
+`relative` defaults and dual `vega`/`relativeVega` analytics are **merged on `master`** (PR #461)
+([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
+not yet deployed), scheduled close-triggered fitting (Phase B) is merged on `master` via PR #466
+([D521](docs/decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+not yet deployed), and smooth-model sticky-moneyness dynamics plus
+explicit opt-in first-order fixed-strike / fixed-moneyness option volatility P&L
+attribution (Increment 3) are merged on `master` via PR #466
+([D522](docs/decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+not yet deployed). Model-parameter/per-slice vegas, SVI/OTC/structured
+bindings, and fuller vomma, skew-slope, correlation and rate effects in P&L
+explain remain planned increments in
 [D512](docs/decisions.md#d512--volatility-surfaces-as-priced-market-objects).
 See [currency scope](docs/currency-and-price-units.md),
 [volatility surfaces](docs/vol-surfaces.md) and
@@ -773,6 +830,9 @@ runs the same launcher; publish it on host loopback port 8080 exactly as shown:
 docker build -f deploy/preview.Dockerfile -t leanetrm-preview .
 docker run --rm -it -p 127.0.0.1:8080:8081 leanetrm-preview
 ```
+
+To develop in VS Code with the toolchains and PostgreSQL in a container, use the
+[development container](docs/dev-container.md).
 
 Add `--with-regional-seed` for [regional currency examples](docs/regional-seed.md):
 NYC and UK closes plus working GBP, EUR and CAD swaps with independent discount
@@ -872,6 +932,14 @@ The [hosted release baseline](docs/hosted-pilot.md#verified-release-baseline) re
 what was verified on leanetrm.com; committed features can be newer than that release.
 
 ## Development
+
+LeanETRM is built to be maintained primarily by AI, with human customization and
+contributions welcome. Explicit contracts, schema invariants and thorough behavior
+tests are the durable assets. We prioritize correct behavior, speed and exhaustive
+verification ahead of stylistic polish; internal code is meant to be improved or
+replaced, not treated as precious. Unit tests with independently derived
+expectations, backed by integration and end-to-end checks, let stronger models
+refactor or rewrite internals over time without breaking documented behavior.
 
 Read the [project instructions](AGENTS.md), [architecture](docs/architecture.md) and
 [delivery plan](docs/plan.md) before changing the application.

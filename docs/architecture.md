@@ -1,5 +1,14 @@
 # Architecture and domain contracts
 
+D524 and D525 (implemented locally, pending merge) add worker-specific lifecycle
+polling and an authorized [end-of-day status view](end-of-day.md). Calendar-aware
+close status and visible enrolled processing remain separate from financial sign-off.
+
+D526 (local implementation, pending merge) connects the two synthetic example
+markets to those operations with explicit product configuration, settlement
+evidence and enrollment. Seed preparation does not supply production defaults
+or qualify unsupported physical adapters. See the [walkthrough](end-of-day.md).
+
 ## Core architectural pillars
 
 Four baseline contracts anchor the entire application—jump straight to their
@@ -54,8 +63,10 @@ scope from implemented consumers. It does not qualify NGL operations or a full
 accounting engine by association with shared infrastructure.
 
 The proposed extension boundaries are [parcel/cargo accounting](parcel-cargo-accounting.md),
-[ISO settlement modules](iso-settlement-charges.md) and
-[margin methodology adapters](cross-trade-netting-margin-design.md#margin-methodology-adapters).
+[ISO settlement modules](iso-settlement-charges.md),
+[exchange/market connectors](exchange-connectors.md) and
+[margin methodology adapters](margin-adapters.md)
+([design](cross-trade-netting-margin-design.md#margin-methodology-adapters)).
 Shared authorized facts, temporal evidence, quantities and cash remain native;
 market-, contract- and method-specific behavior requires explicit supported
 consumers. These proposals select no plugin framework, table catalog, live
@@ -63,6 +74,41 @@ financial policy or external deployment. Instrument/Side pricing, independently
 owned booked schedules and the existing accounting-policy boundary remain in force.
 
 ## Decision and contract record
+
+D527 (**implemented on branch `exchange-intake-workspace`**,
+pending PR #471; migration `0478_exchange_intake.sql`) adds
+immutable private PostgreSQL staging for exchange settlement revisions,
+explicit exchange-contract-to-native-series mappings, atomic reviewed promotion
+into native `market_data.observations` (with linked `corrects_id` chains,
+currency/unit/date-proximity checks and native `guard_observation()` clearing
+increment enforcement), persisted clearing-statement intake and reconciliation
+(`ExplicitInputs` and local-only `SyntheticMarginProxy` gated out of hosted
+mode), D375 commit-certified visibility, D238 no-phantom-batch idempotency, and
+the presentation-only shared-table `Markets → Exchange intake` workspace.
+Persisted trade-capture STP staging/booking, live internal book-position
+clearing reconciliation, margin calls, collateral operations and live venue
+qualification remain planned work. See
+[D527](decisions.md#d527--persisted-exchange-settlement-and-clearing-statement-intake-reviewed-native-observation-promotion-and-shared-table-workspace)
+and [exchange connectors](exchange-connectors.md).
+
+D519 (**merged on master in PR #468**, not deployed; zero
+schema migrations or external packages) adds unified managed
+[exchange/market/clearing connector contracts](exchange-connectors.md)
+(`IExchangeTradeCaptureConnector`, `IMarketSettlementConnector`,
+`IIntervalPriceConnector`, `IReferenceDataConnector`,
+`IClearingStatementConnector`, centralized `ExchangeConnectors` facade) and
+[margin methodology adapters](margin-adapters.md) (`IMarginMethodologyAdapter`,
+`MarginAssessment` facade, `MarginAdapterRegistry`), clean-room CME STP FIXML /
+ICE Trade Capture FIX 4.4 / broker drop-copy / settlement / clearing statement /
+unified ISO and reference adapters, clean-room local legacy SPAN risk-array,
+BCBS–IOSCO standardized schedule, deterministic fixed-point SIMM and native
+`RiskEngine` futures PV scenario-scan (`NativeScenarioScanMarginAdapter` +
+offline `tools/OpenEtrm.ExchangeDemo`) evaluators, external HTTP/JSON proxy
+clients for CME SPAN 2, ICE IRM 1/2 and external SIMM, and explicitly labelled
+synthetic loopback proxies (`SyntheticProxy`). Official-mode adapters enforce
+HTTPS (blocking loopback hosts), reject synthetic-proxy header spoofing and
+never fall back silently to a proxy or alternate methodology. See
+[D519](decisions.md#d519--unified-exchangemarket-connector-contracts-margin-methodology-adapters-and-synthetic-loopback-proxies).
 
 D499 adds [bounded retained risk reports](risk-engine.md#large-retained-reports-d499).
 Queued calculations publish immutable, owner-authorized chunks under the same
@@ -137,9 +183,9 @@ with PR #448 integrated; not yet deployed):
   (`risk.job_vol_surfaces`) and attempt-fenced worker reads
   (`risk.read_job_vol_surfaces`), strict solver-policy parity and staleness
   refusal, and lifecycle/pilot-close refusal (`option_policy`).
-- Increment 4 (**implemented locally on branch `vol-surface-portfolio-vega`**,
+- Increment 4 (**merged on `master`** (PR #461),
   [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-  migration `0470_vol_surface_shocks.sql`, not yet merged or deployed):
+  migration `0470_vol_surface_shocks.sql`; not yet deployed):
   `relative` `(0, 0.5)` half-divisible default shocks on
   `market_data.vol_surface_shock_defaults`, single-axis dual `vega` and
   `relativeVega` D408 option analytics without doubling tree solves, parallel
@@ -151,10 +197,37 @@ with PR #448 integrated; not yet deployed):
   `option_implied_volatility_held_v1` with `vol_surface_shock_policy`), and
   `RiskEngine.WithLayer` / `PortfolioRiskPreview.RequireTwoPriceSteps`
   refreshing declared `PriceSteps` under volatility stress layers.
+- Phase B — scheduled close-triggered fitting (**merged on `master` via PR #466**, [D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  migration `0472_vol_surface_close_sweeps.sql`, not yet deployed):
+  dedicated `vol_surface_close_sweep_v1` operation reusing the D493 close-sweep
+  pattern under minimal surface-fitting authority (`RunJobs`, `ReadMarketData`,
+  `ReadTrades`, `PublishMarketData`; no `AmendTrade`/`BookTrade`; no agents),
+  exact-version surface definition enrollments, statement-level non-fit write
+  guards and deferred `risk.jobs` commit sealing, live owner-authority wrapping
+  of `risk.authorized(risk.jobs)` for queued child fits, unconfigured-session
+  no-op, replacement-close refit, and standard `vol_surface_fit_v1` execution by
+  `openetrm_risk_worker`.
+- Increment 3 — sticky-moneyness dynamics and P&L option volatility attribution
+  (**merged on `master` via PR #466**,
+  [D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+  migration `0473_vol_surface_sticky_moneyness.sql`, including PR #462;
+  not yet deployed): nullable `transport_wing_rule`
+  (`model_continuation_v1` | `refuse`, zero backfill on pre-0473 rows) on
+  `market_data.vol_surface_definition_versions`, smooth-model
+  `sticky_moneyness_model_v1` volatility transport in `ConnectedScenario`
+  (`σ′ = σ_base + σ̂(k′) − σ̂(k)`, scaled by `(1 + h)` under combined relative
+  shifts in exact `SignedRatio`) keeping `FuturesOptionInstrument`
+  surface-unaware, zero fallback on missing wing rules (`vol_dynamics_wing_rule_missing`)
+  or gap expiries (`vol_dynamics_unfitted`), curve-stress `DeclaredPriceSteps`
+  refresh, dynamics-named Delta/Gamma/Cross-gamma measures, and explicit opt-in
+  fixed-strike versus fixed-moneyness option volatility P&L attribution
+  (`opening_central_greeks_with_volatility_v1`) with saved-report bound-surface
+  reauthorization.
 Default booked-option valuation remains `option_implied_volatility_held_v1`;
-scheduled close-triggered fitting, Increment 3 and Increments 5–8 remain planned
-work. See [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
-and [volatility surfaces](vol-surfaces.md).
+Increments 5–8 remain planned work. See
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects),
+[volatility surfaces](vol-surfaces.md) and
+[automation](automation.md#close-triggered-volatility-surface-sweeps-d521).
 
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
 states: per currency, unpaid and paid commission beside gross execution P&L or
@@ -1015,16 +1088,22 @@ remain a performance item.
 D405 adds conservative [CI impact selection](ci-impact.md): shared behavior checks
 run once across the matrix, and pull requests select explicitly declared path
 consumers. Unknown/shared changes and unavailable comparison history require the
-full gate. Master publication retains the complete same-commit gate and exact-head
-release contract. Integration jobs retain independent builds and disposable state.
+full gate. Master publication retains the exact-head release contract and the
+complete same-commit gate, except that a documentation push is published on the
+gate of the last verified push whose runtime inputs it shares. Integration jobs retain independent builds and disposable state.
 
-A neutral default public page lives in `site/` (D385), separately from the authenticated
-workspace assets. The hosted gateway serves only its exact homepage, two public
-assets and one bounded images folder (D382, D388); `/app` forwards to the application's native root with its query intact.
-Only successful sign-in redirects to that native root are rewritten to `/app`.
-All other application and API paths retain the authenticated upstream routing.
-The site and gateway configuration require a separately reviewed installation;
-the application-image updater does not deploy them (D163).
+A neutral default public page and `robots.txt` live in `site/` (D385, D520),
+separately from the authenticated workspace assets. The hosted gateway serves
+only the exact homepage, `robots.txt`, optional `sitemap.xml`, optional bounded
+single-slug subpages under `pages/`, two public assets and one bounded images
+folder (D382, D388, D520); `/app` forwards to the application's native root with
+its query intact. Only successful sign-in redirects to that native root are
+rewritten to `/app`. Explicit workspace assets, `/auth` and API routes retain
+authenticated upstream routing with `X-Robots-Tag: noindex, nofollow` (plus a
+`noindex, nofollow` meta tag on the sign-in page), while unknown paths return
+404 without reaching the application. The site and gateway configuration require
+a separately reviewed installation; the application-image updater does not
+deploy them (D163).
 
 Schema releases retain the immutable reference-intake migration before the
 durable-job and Swarm migrations (D141). Import and scheduling executor roles

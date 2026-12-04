@@ -13,14 +13,15 @@ publication or production deployment.
 | C — Settlement workspace | Implemented: shared-table inspection, agreement authoring, review/record/status and existing trade-ledger attribution. Broader reporting and release qualification remain work. |
 | D — Bilateral assessments | Planned. No margin-set calculation or internal IM assessment is installed. |
 | E — Calls and cash collateral | Planned. No call/transfer/collateral workflow is installed. |
-| F — Cleared accounts | Planned. No account-level cross-margining or external requirement reconciliation is installed. |
-| G — Qualified methods and extensions | Planned; requires selected contractual methods, authorized inputs and independent reference results. |
+| F — Cleared accounts | Partial/planned: managed clearing-statement connector and reconciler merged in PR #468 under D519 ([exchange connectors](exchange-connectors.md)); persisted clearing-statement intake and reconciliation (`Markets → Exchange intake`, local synthetic CME SPAN 2 / ICE IRM 2 proxy mode gated off in hosted mode) pending in PR #471 under D527; live internal-book clearing reconciliation, clearing accounts and calls remain planned. |
+| G — Qualified methods and extensions | Planned for live official conformance; managed adapter interfaces, centralized `MarginAssessment` facade, native `RiskEngine` futures PV scenario scan (`NativeScenarioScanMarginAdapter` / `tools/OpenEtrm.ExchangeDemo`), clean-room local SPAN/schedule/SIMM evaluators and CME SPAN 2 / ICE IRM 1–2 / SIMM proxy clients with synthetic loopback proxies merged in PR #468 under D519 ([margin adapters](margin-adapters.md)). |
 
 The intended front-to-back scope includes recognized margin methodologies through
 [qualified adapters](cross-trade-netting-margin-design.md#margin-methodology-adapters).
-Native futures VM exists; SPAN, SPAN 2 (SPAN2), ICE IRM methods, SIMM, operational
-IM/collateral and broker/clearing statement reconciliation remain unimplemented.
-They are planned scope, not supplied by the synthetic scenario assessment.
+Native futures VM exists, and D519 adds the managed adapter interfaces, clean-room
+local evaluators and synthetic loopback proxies. Persisted operational IM/collateral,
+margin calls, UI workflows and certified official SPAN, SPAN 2, ICE IRM or ISDA SIMM
+conformance remain planned scope.
 
 ## Delivery sequence
 

@@ -3,6 +3,7 @@ import {friendly,publicText,referenceName} from './market-view.js';
 
 export type VolSurfaceProductRef={referenceCatalogId:string;referenceRevisionId:string;code:string;name?:string;exerciseStyle?:string};
 export type VolSurfaceShockBasis='absolute'|'relative';
+export type VolTransportWingRule='model_continuation_v1'|'refuse';
 export type VolSurfaceShockDefault={basis:VolSurfaceShockBasis;amount:string};
 export type VolSurfaceShockOwner={catalogId:string;definitionId:string;version:number};
 export type VolSurfaceShockDefaultRevision={id:string;owner?:VolSurfaceShockOwner;revision:number;previousId?:string|null;default:VolSurfaceShockDefault;effectiveAt:string|null;knownAt:string;reason:string};
@@ -10,11 +11,12 @@ export type VolSurfaceShockDefaultState={stated?:VolSurfaceShockOwner;owner?:Vol
 export type VolSurfaceDefinitionVersion={
  id:string;version:number;generation:number;state:'draft'|'published';code:string;name:string;
  product:VolSurfaceProductRef;model:string;solverPolicy:string;
+ transportWingRule?:VolTransportWingRule|null;
  publicationOrder:number|null;publishedAt:string|null;knownFrom:string|null;
  activeShockDefault?:VolSurfaceShockDefaultRevision|null;
 };
 export type VolSurfaceDefinitionSelection={id:string;version:number};
-export type VolSurfaceBindingDefinitionSummary={id:string;version:number;code:string;name:string;model:string;solverPolicy:string};
+export type VolSurfaceBindingDefinitionSummary={id:string;version:number;code:string;name:string;model:string;solverPolicy:string;transportWingRule?:VolTransportWingRule|null};
 export type VolSurfaceBindingRevision={
  id:string;product:VolSurfaceProductRef;revision:number;previousId?:string|null;
  definition:VolSurfaceBindingDefinitionSummary;effectiveAt:string|null;knownAt:string;reason:string;
@@ -31,6 +33,10 @@ const SOLVER_LABELS:Record<string,string>={
  american_futures_option_crr_v1:'Cox–Ross–Rubinstein binomial tree (American)',
  european_futures_option_black76_v1:'Black-76 formula (European)',
 };
+const WING_RULE_LABELS:Record<string,string>={
+ model_continuation_v1:'Model continuation (v1)',
+ refuse:'Refuse outside fitted strikes',
+};
 
 export function volModelLabel(modelId:string):string{
  if(!Object.hasOwn(MODEL_LABELS,modelId))throw Error(`Unsupported volatility model '${modelId}'.`);
@@ -40,6 +46,12 @@ export function volModelLabel(modelId:string):string{
 export function solverPolicyLabel(policyId:string):string{
  if(!Object.hasOwn(SOLVER_LABELS,policyId))throw Error(`Unsupported option solver policy '${policyId}'.`);
  return SOLVER_LABELS[policyId];
+}
+
+export function transportWingRuleLabel(rule:string|null|undefined):string{
+ if(rule==null||rule==='')return 'None (sticky strike only)';
+ if(!Object.hasOwn(WING_RULE_LABELS,rule))throw Error(`Unsupported transport wing rule '${rule}'.`);
+ return WING_RULE_LABELS[rule];
 }
 
 // Exact decimal string shift by 2 places (annualized fraction -> vol points or percent), half-to-even rounding. Display only.
@@ -109,6 +121,7 @@ export function volSurfaceDefinitionRows(
    publicText(referenceName(def.product.name??def.product.code,def.product.code)),
    volModelLabel(def.model),
    solverPolicyLabel(def.solverPolicy),
+   transportWingRuleLabel(def.transportWingRule),
    friendly(def.state),
    String(def.version),
    shock,

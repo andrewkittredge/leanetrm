@@ -703,12 +703,30 @@ class CheckAllTests(unittest.TestCase):
         runs = [c for c in commands if '--project' in c and c[c.index('--project') + 1] == market]
         self.assertEqual([c[c.index('--project') + 2:] for c in runs],
                          [[], ['--', '--futures-options'], ['--', '--spread-options'], ['--', '--unit-reuse'], ['--', '--exercise-rights'],
-                          ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--curve-shock-defaults'], ['--', '--vol-surface-definitions'], ['--', '--vol-surface-valuation'], ['--', '--vol-surface-shocks'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
+                          ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--curve-shock-defaults'], ['--', '--vol-surface-definitions'], ['--', '--vol-surface-valuation'], ['--', '--vol-surface-shocks'], ['--', '--vol-surface-sticky-moneyness'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
                           ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'], ['--', '--execution-commissions'],
+                          ['--', '--exchange-connectors'], ['--', '--margin-adapters'],
                           *[['--', flag] for flag in ('--power-flat', '--power-atc', '--power-product-averages',
                                                       '--power-interval-quantities', '--ppa-sides')]])
         restores = [c for c in commands if 'restore' in c and c[c.index('restore') + 1] == market]
         self.assertEqual(len(restores), 1)
+
+    def test_exchange_connectors_and_margin_adapters_run_once_in_managed(self):
+        expected = [
+            ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', '--exchange-connectors'),
+            ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', '--margin-adapters'),
+            ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', '--exchange-connectors'),
+            ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', '--margin-proxies'),
+        ]
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                           run=lambda command, **options: commands.append(command))
+            for project, flag in expected:
+                selected = [command for command in commands if project in command and flag in command]
+                self.assertEqual(selected, [['/sdk', 'run', '--no-restore', '--project', project, '--', flag]]
+                                 if group in ('all', 'managed') else [], (group, project, flag))
 
     def test_native_margin_consumers_use_selected_sdk_in_lifecycle_partition(self):
         helpers={f'tools/check_futures_margin_{name}.py' for name in ('sources','adoption','projection_sources')}|{'tools/check_trading_business_date.py'}
@@ -809,7 +827,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(executed, expected)
         schedule_commands = [c for c in commands if '--project' in c and 'Api.Checks' in c[c.index('--project') + 1]]
         self.assertEqual([c[-2:] for c in schedule_commands],
-                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--risk-report-encoding', '--position-adjustment', '--execution-broker-compatibility', '--close-risk', '--automation',
+                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--risk-report-encoding', '--position-adjustment', '--execution-broker-compatibility', '--exchange-connectors', '--margin-proxies', '--vol-surface-close-sweeps', '--vol-surface-sticky-moneyness', '--close-risk', '--automation',
                            '--live-calculation', '--reference-intake', '--issue-tracker', '--preview-data', '--side-observation-compatibility',
                        '--gas-park-custody','--gas-park-custody-ticket','--gas-park-custody-evidence',
                        '--gas-park-custody-actions','--gas-park-custody-effects','--gas-park-custody-handler',
@@ -962,7 +980,7 @@ class CheckAllTests(unittest.TestCase):
                      '--side-observation-check', '--demo-instruments-check', '--close-out-drafts-check', '--unified-trading-check'):
             self.assertEqual(group_of(flag), 'trading', flag)
         for flag in ('--swap-risk-holdings-check', '--pilot-close-check', '--connected-portfolio-check',
-                     '--valuation-status-check', '--desk-fields-check'):
+                     '--valuation-status-check', '--desk-fields-check', '--exchange-intake-check'):
             self.assertEqual(group_of(flag), 'portfolio', flag)
 
     def test_branch_pushes_rely_on_their_pull_request_run(self):
@@ -1005,7 +1023,20 @@ class CheckAllTests(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, impact == verification == 'success')
         publish = workflow.split('  publish:\n', 1)[1]
         self.assertIn('    needs: [impact, checks]\n', publish)
-        self.assertIn("needs.impact.outputs.full == 'true'", publish)
+        # Publication follows the selection's own admission: the complete gate, or
+        # a documentation push whose runtime inputs an earlier complete gate verified.
+        self.assertIn("needs.impact.outputs.publish == 'true'", publish)
+        self.assertNotIn('needs.impact.outputs.full', publish)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/master'", publish)
+
+    def test_impact_selection_reads_runs_only_and_passes_its_token_only_on_a_master_push(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        impact = workflow.split('  impact:\n', 1)[1].split('  verification:\n', 1)[0]
+        self.assertIn('    permissions:\n      contents: read\n      actions: read\n', impact)
+        self.assertIn('      publish: ${{ steps.plan.outputs.publish }}\n', impact)
+        self.assertIn("          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}\n", impact)
+        self.assertEqual(impact.count('github.token'), 1)
+        self.assertNotIn('write', impact)
 
     def test_unit_reuse_managed_and_upgrade_checks_run_in_gate(self):
         for group in ('all', *ALL_GROUPS):
@@ -1018,6 +1049,44 @@ class CheckAllTests(unittest.TestCase):
                 if group in ('all', 'managed') else [], group)
             upgrade = [command for command in commands if 'tools/check_unit_reuse_upgrade.py' in command]
             self.assertEqual(upgrade, [[sys.executable, 'tools/check_unit_reuse_upgrade.py', '--pg-bin', '/pg']]
+                if group in ('all', 'database') else [], group)
+
+    def test_vol_surface_close_sweep_checks_run_in_gate(self):
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                       run=lambda command, **options: commands.append(command))
+            managed = [command for command in commands if '--vol-surface-close-sweeps' in command]
+            self.assertEqual(managed, [['/sdk', 'run', '--no-restore', '--project',
+                'tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', '--', '--vol-surface-close-sweeps']]
+                if group in ('all', 'managed') else [], group)
+            native = [command for command in commands if 'tools/check_vol_surface_close_sweeps.py' in command]
+            self.assertEqual(native, [[sys.executable, 'tools/check_vol_surface_close_sweeps.py', '--pg-bin', '/pg']]
+                if group in ('all', 'database') else [], group)
+
+    def test_vol_surface_sticky_moneyness_checks_run_in_gate(self):
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                       run=lambda command, **options: commands.append(command))
+            managed = [command for command in commands if '--vol-surface-sticky-moneyness' in command]
+            self.assertEqual(managed, [
+                ['/sdk', 'run', '--no-restore', '--project',
+                 'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', '--', '--vol-surface-sticky-moneyness'],
+                ['/sdk', 'run', '--no-restore', '--project',
+                 'tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', '--', '--vol-surface-sticky-moneyness'],
+            ] if group in ('all', 'managed') else [], group)
+            native = [command for command in commands if 'tools/check_vol_surface_sticky_moneyness.py' in command]
+            self.assertEqual(native, [[sys.executable, 'tools/check_vol_surface_sticky_moneyness.py', '--pg-bin', '/pg']]
+                if group in ('all', 'database') else [], group)
+
+    def test_single_pass_permission_dispatch_check_runs_in_gate(self):
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                       run=lambda command, **options: commands.append(command))
+            native = [command for command in commands if 'tools/check_permission_dispatch.py' in command]
+            self.assertEqual(native, [[sys.executable, 'tools/check_permission_dispatch.py', '--pg-bin', '/pg']]
                 if group in ('all', 'database') else [], group)
 
 

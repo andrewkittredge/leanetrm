@@ -4,9 +4,12 @@ Status: proposed under P46 on 2 December 2026 and revised the same day after an
 independent adversarial review. The owner then selected the eight policies under
 [Selected policies](#selected-policies), each the maintainer's recommendation.
 Phase A's terms, statement read and screens are implemented and merged under D515
-(PR #455); see [the contract](../../settlement-statements.md). Everything else
-here is proposed: names in later phases are not
-APIs, and each phase needs its own checks and review before publication.
+(PR #455); see [the contract](../../settlement-statements.md). Phase B's first
+slice (series, billing details, issuing and reading documents) is implemented on
+`master` under D523 in PR #463; see [the documents
+contract](../../settlement-documents.md). Everything else here is proposed: names
+in later phases are not APIs, and each phase needs its own checks and review before
+publication.
 
 ## Intent
 
@@ -270,6 +273,22 @@ trades, with each blocking reason named, before any document exists.
 
 ## Phase B: documents
 
+The first slice is implemented under D523; remittance instructions, dispatch and
+the full credit note are not. Building it changed these points, and the sections
+below are revised to match:
+
+- a series dates its documents by an exact published clock capture, as the terms'
+  due grouping does, not by a zone name;
+- a document pins its one governing terms revision, since terms take effect by
+  delivery month, so no terms table is needed;
+- a net statement keeps its label whatever the sign of its net;
+- refusal codes keep their operation's prefix: `settlement_statement_incomplete`,
+  `settlement_statement_later_document`, `settlement_document_stale_preview`,
+  `settlement_document_date_out_of_order` and `settlement_billing_details_required`;
+- the preview names the series and reads working data only;
+- until the full credit note exists, a bill direction is on at most one document
+  outright.
+
 ### Issuing
 
 `settlement/documents/issue` takes these inputs:
@@ -294,11 +313,13 @@ The issue rules:
   - the document date;
   - the layout version.
 
-  A change to any of them between review and issue refuses with `stale_preview`.
+  A change to any of them between review and issue refuses with
+  `settlement_document_stale_preview`.
   Nobody can issue bank details they did not review.
 - **Coverage is a set, not a time.**
   - Ordinal 1 of a scope and kind is the original. Every expected trade must hold
-    an issued monthly bill; otherwise issue refuses with `statement_incomplete`.
+    an issued monthly bill; otherwise issue refuses with
+    `settlement_statement_incomplete`.
   - Each later ordinal is an adjustment document. It covers every in-scope gas
     bill (monthly bill or adjustment note) that no current document of that kind
     covers, and names its predecessor. A trade booked or backdated into the
@@ -313,9 +334,10 @@ The issue rules:
   groups. "Current" excludes a document that a full credit note reverses.
 - **Time and order.**
   - A document's effective time is the issue's working business time.
-  - Its document date is that instant's date in the series' declared zone.
+  - Its document date is that instant's local date under the series' clock
+    capture.
   - A working view older than an existing document of the scope refuses with
-    `statement_later_document`.
+    `settlement_statement_later_document`.
 - **Idempotency (D238).** As for gas bills:
   - a retried operation returns its first outcome;
   - a new operation over identical content and evidence for the next ordinal
@@ -327,7 +349,8 @@ The issue rules:
 ### Numbering
 
 A series belongs to one of our legal entities. It holds a code, a prefix, a
-zero-padded width, a first number and the IANA zone that dates its documents.
+zero-padded width, a first number and the exact published clock capture that
+dates its documents.
 An entity may hold several series, each independently gapless.
 
 - **Immutable.** Series never change; a changed format is a new series.
@@ -337,7 +360,7 @@ An entity may hold several series, each independently gapless.
   consumes nothing, and a retry returns its original number.
 - **Chronology.** Numbers follow document dates. An issue whose document date
   is earlier than the series' latest document date refuses with
-  `document_date_out_of_order`.
+  `settlement_document_date_out_of_order`.
 
 ### Parties and billing details
 
@@ -354,7 +377,7 @@ counterparty. Each is effective-dated with knowledge time and holds:
 - for legal entities only, remittance instructions.
 
 A document pins the exact details revisions in force at its effective time. If
-either party has none, issuing refuses with `billing_details_required`.
+either party has none, issuing refuses with `settlement_billing_details_required`.
 
 **Remittance instructions** are a fraud target: redirecting payment by changing
 bank details is a common invoice fraud.
@@ -491,10 +514,9 @@ These are proposals; implementation may combine compatible headers.
 | Proposed record | Phase | Named consumer | Key relationships |
 | --- | --- | --- | --- |
 | `desk.settlement_terms` | A | Statement read and issue | Agreement code; exact agreement revision as evidence; revision chain; effective time; knowledge time |
-| `settlement_data.document_series` | B | Issue | Our legal entity; unique code; zone |
+| `settlement_data.document_series` | B | Issue | Our legal entity; unique code; exact clock capture |
 | `desk.legal_entity_billing_details`, `desk.counterparty_billing_details` | B | Issue and document read | Exact party; revision chain; effective time; knowledge time |
 | `settlement_data.counterparty_documents` | B | Issue, credit, document read, statement of account | Series and number; scope; exact currency revision; kind; ordinal and predecessor; the document a credit note reverses (unique); exact party and billing-details revisions; document date; layout version; content digest |
-| `settlement_data.counterparty_document_terms` | B | Document read and adjustment check | Document; each governing terms revision |
 | `settlement_data.counterparty_document_due_rows` | B | Document read | Document; due group; receive, pay and (netting only) net totals |
 | `settlement_data.counterparty_document_gas_lines` | B | Issue and document read | Document; exact `trading.gas_bills` row; direction; due group; amount; unique on bill and direction among current documents |
 | `settlement_data.counterparty_document_exclusions` | B | Document read | Document; each payment not covered, with its reason |
@@ -615,7 +637,7 @@ bill, so the next adjustment ordinal carries it.
 - T5, admitted under `SYN-GAS-01`, has a November gas day without a
   determination. The scope is `incomplete`; the preview lists T5 with
   `trade_bill_missing` and the missing day, and issuing ordinal 1 refuses with
-  `statement_incomplete`.
+  `settlement_statement_incomplete`.
 - A terms revision effective from December elects `due_instant_v1`. November
   keeps its earlier revision; December uses the new one.
 - A further revision for December with a higher revision number, restating

@@ -7,7 +7,7 @@ import {compareDecimalStrings} from './analytics-model.js';
 import type {ChartPoint,ChartSpec} from './chart-view.js';
 import {signOf,signedText} from './desk-model.js';
 import {displayInstant} from './market-view.js';
-import {sensitivityFactors,type ExcludedPosition,type RiskReport} from './risk-report.js';
+import {sensitivityFactors,volatilityDynamicsLabel,type ExcludedPosition,type RiskReport} from './risk-report.js';
 import type {RunView} from './risk-view.js';
 import {valuationReason} from './valuation-status.js';
 
@@ -216,6 +216,8 @@ export function runBar(run:RunView,o:{zone:string;knowledge:string|null;results:
     when=states.size===1&&states.has('completed')?`${jobs}, completed ${finished?instant(finished):'at an unstated time'}`:`${jobs}: ${[...states].map(([state,n])=>`${n} ${state}`).join(', ')}`;
   }
   const notes:RunNote[]=[...new Set(reports.flatMap(report=>projectionPolicyLabels(report.projectionPolicies)))].map(text=>({kind:'note',text}));
+  const dynamics=[...new Set(reports.flatMap(report=>report.volatilityDynamics?[report.volatilityDynamics]:[]))];
+  if(dynamics.length===1)notes.push({kind:'note',text:`Option volatility dynamics: ${volatilityDynamicsLabel(dynamics[0])}.`});
   const depth=reports[0]?.scenario.depth??0;
   if(depth>0)notes.push({kind:'note',text:`Around ${depth} nested ${depth===1?'stress':'stresses'}: the base, up and down values all include them.`});
   if((o.results.state==='shown'||o.results.state==='pivot'||o.results.state==='joint'||o.results.state==='statistical')&&o.results.excluded.length){

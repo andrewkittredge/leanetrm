@@ -185,6 +185,13 @@ public sealed class JobWorkerStore(NpgsqlDataSource source,bool pilotEnabled=fal
         return Equals(await command.ExecuteScalarAsync(ct),true);
     }
 
+    public async Task<bool> VolSurfaceSweepCompleted(JobClaim claim,CancellationToken ct)
+    {
+        await using var command=source.CreateCommand("SELECT automation.vol_surface_sweep_completed($1,$2,$3)");
+        command.Parameters.AddWithValue(claim.Id);command.Parameters.AddWithValue(claim.Fence);command.Parameters.AddWithValue(claim.WorkerId);
+        return Equals(await command.ExecuteScalarAsync(ct),true);
+    }
+
     public async Task<JobClaim?> Claim(Guid workerId, int leaseSeconds, CancellationToken ct)
     {
         if(pilotEnabled)
@@ -194,6 +201,11 @@ public sealed class JobWorkerStore(NpgsqlDataSource source,bool pilotEnabled=fal
             if(await lifecycle.ExecuteScalarAsync(ct) is string selected)
                 return JsonSerializer.Deserialize<JobClaim>(selected,new JsonSerializerOptions(JsonSerializerDefaults.Web))
                     ??throw new AutomationException("job_protocol","The lifecycle claim is incomplete.");
+            await using var volSweep=source.CreateCommand("SELECT automation.claim_vol_surface_sweep_next($1,$2)::text");
+            volSweep.Parameters.AddWithValue(workerId);volSweep.Parameters.AddWithValue(leaseSeconds);
+            if(await volSweep.ExecuteScalarAsync(ct) is string sweepSelected)
+                return JsonSerializer.Deserialize<JobClaim>(sweepSelected,new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                    ??throw new AutomationException("job_protocol","The volatility surface sweep claim is incomplete.");
         }
         await using var command = source.CreateCommand("SELECT automation.claim_next($1,$2,$3::text[])::text");
         command.Parameters.AddWithValue(workerId); command.Parameters.AddWithValue(leaseSeconds);command.Parameters.AddWithValue(pilotEnabled?new[]{"worker_check","swarm_job","generated_pilot_close_v1","close_book_risk_v1"}:new[]{"worker_check","swarm_job"});

@@ -7,8 +7,9 @@ D515 implements Phase A of the [counterparty statements design](superpowers/spec
 - **A statement read**: for one delivery month, what each party owes under each agreement, built from the gas trade bills
   already issued.
 
-Nothing here issues a document, records a payable or moves a payment. Counterparty invoices, numbering, billing details
-and dispatch are Phase B. Every amount is a sum of daily determinations the gas ledger already rounded.
+Nothing here records a payable or moves a payment. [Counterparty documents](settlement-documents.md) (D523) add the
+numbered invoices and net statements, their series and billing details; the statement read names each scope's documents
+and the next one to issue. Every amount is a sum of daily determinations the gas ledger already rounded.
 
 ## Settlement terms
 
@@ -76,7 +77,9 @@ and native due instant. A line's direction is its payment's booked direction, so
 | --- | --- |
 | `refused` | The statement cannot be stated. `refusal` names why. |
 | `incomplete` | Some trade of the agreement has no issued monthly bill for the month. |
-| `ready` | Every trade of the agreement holds its issued monthly bill. |
+| `ready` | Every trade of the agreement holds its issued monthly bill, and no document is issued yet. |
+| `documented` | Documents are issued and nothing remains to document (D523). |
+| `adjustment_due` | Documents are issued and some line is not on one (D523). |
 
 **Exceptions**, each naming its trade:
 
@@ -88,9 +91,10 @@ and native due instant. A line's direction is its payment's booked direction, so
 | `trade_adjustment_pending` | Does not block. Determinations made after the trade's bill await its adjustment note. |
 
 Refusals take precedence in this order: `agreement_unresolved`, `bill_spans_agreements`, `settlement_terms_required`,
-`currency_revision_mismatch` (the same currency code under two reference revisions) and `settlement_clock_coverage` (a
-due instant outside the governing clock's captured coverage). A refusal belongs to its statement; the rest of the read is
-unaffected.
+`settlement_statement_later_document` and `settlement_terms_changed_after_issue` (both D523, see
+[documents](settlement-documents.md#which-document-comes-next)), `currency_revision_mismatch` (the same currency code under
+two reference revisions) and `settlement_clock_coverage` (a due instant outside the governing clock's captured coverage).
+A refusal belongs to its statement; the rest of the read is unaffected.
 
 The payments of each trade in the statement that monthly bills do not cover are listed as `notCovered`, with their reason:
 charges, imbalance cash-outs, receipt and fuel stages, right-governed payments and unsupported index conventions.
@@ -103,11 +107,14 @@ charges, imbalance cash-outs, receipt and fuel stages, right-governed payments a
 - No month is assumed: the page reads nothing until a delivery month is chosen and read.
 - The statements appear in the shared filterable table: legal entity, counterparty, agreement, state, reason,
   procedure and due grouping.
-- Opening a statement shows its terms revision and four tables, as the backend returned them:
+- Opening a statement shows its terms revision and these tables, as the backend returned them:
   - due rows, with receive, pay and net (net only where elected);
-  - lines by trade document, direction and due;
+  - lines by trade document, direction and due, with the counterparty document covering each;
+  - the statement's issued documents;
   - exceptions;
   - payments not covered.
+- Where the backend names a next document and the reader may issue, the details offer its preview and issue
+  ([documents](settlement-documents.md#screens)).
 - The page computes no amount. A state, reason or code it does not know is shown exactly as the backend named it.
 - A changed header context clears the page until the month is read again.
 
@@ -124,7 +131,9 @@ Migration 0467 adds `ReadSettlementStatements` and an opt-in `settlement_officer
 plus the trade-reader prerequisites D501's roles carry: `ReadMarketData`, `ReadTrades`, `ReadTradeParties`,
 `ReadPhysical`, `ReadRecInventory` and `ReadGasOwnedHoldings`. No existing principal receives the role. Saving terms
 stays with `ManageAgreements`. Historical reads use the selected business time and knowledge cutoff and never restore old
-permissions. Neither operation is in the assistant's catalog yet.
+permissions. Neither operation is in the assistant's catalog yet. Migration 0474 gives `settlement_officer`
+`IssueSettlementDocuments` and adds the opt-in `settlement_administrator` role for series and billing details
+([documents](settlement-documents.md#authority)).
 
 ## Departures from the design, decided while building
 
@@ -136,12 +145,13 @@ The [design](superpowers/specs/2026-12-02-counterparty-statements-design.md) has
   currency in Phase B.
 - **Agreement membership comes from admissions:** the latest visible revision for the trade, and each determination's own
   trade revision for its line. The per-binding rule was dropped.
-- **One read** returns every statement with its details. The next document's preview arrives with Phase B.
+- **One read** returns every statement with its details. The next document's preview is its own operation (D523).
 
 ## Remaining work
 
-- **Phase B:** document series, billing details, issuing invoices and net statements, the full credit note and
-  replacement, and dispatch evidence.
+- **Phase B, later slices:** remittance instructions with second-person approval, the full credit note and
+  replacement, and dispatch evidence. Series, billing details and issuing are [implemented](settlement-documents.md)
+  under D523.
 - **Later phases:** statement of account, cash application, received invoices and disputes, and other products.
 - **Old trades:** trades booked before migration 0377 refuse their parties' statements until an admission backfill is
   designed.

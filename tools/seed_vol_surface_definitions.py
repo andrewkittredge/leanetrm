@@ -11,7 +11,7 @@ SOLVERS = {
 }
 
 
-def publish_definition(query, manifest, product_code, code, name, *, amount='0.01', exercise_style='american', model=MODEL):
+def publish_definition(query, manifest, product_code, code, name, *, amount='0.01', exercise_style='american', model=MODEL, transport_wing_rule=None):
     catalog, tenant, workspace = (manifest[k] for k in ('catalogId', 'tenantId', 'workspaceId'))
     issuer = manifest['identityIssuer']
     product = {
@@ -29,9 +29,12 @@ def publish_definition(query, manifest, product_code, code, name, *, amount='0.0
     def jlit(value):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
+    definition = {'code': code, 'name': name, 'product': product, 'model': model, 'solverPolicy': solver}
+    if transport_wing_rule is not None:
+        definition['transportWingRule'] = transport_wing_rule
     save_body = {
         'requestId': str(uuid4()),
-        'definition': {'code': code, 'name': name, 'product': product, 'model': model, 'solverPolicy': solver},
+        'definition': definition,
         'id': None, 'version': None, 'generation': None, 'expectedState': None,
     }
     saved = json.loads(run_as('editor', f"SELECT security.save_vol_surface_definition('{catalog}',{jlit(save_body)})::text;"))

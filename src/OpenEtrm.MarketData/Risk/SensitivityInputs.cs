@@ -74,3 +74,20 @@ public sealed record ParallelVolatilitySensitivityInput(Guid SurfaceId,ExactDeci
         ([],[new VolatilityShift(SurfaceId,size,Basis==VolSurfaceShockDefault.Relative
             ?VolatilityShift.ParentMultiplicative:VolatilityShift.ParentAdditive){ParallelSurface=true}]);
 }
+public sealed record RelativeVolatilitySensitivityInput(Guid InputId,ExactDecimal BumpSize,string Policy):SensitivityInput
+{
+    public const string Convention="single_relative_annualized_volatility_axis_v1";
+    private static readonly ExactDecimal Half=ExactDecimal.Parse("0.5");
+    public override ExactDecimal Size=>BumpSize;
+    public override ScenarioFactorUnit Unit=>ScenarioFactorUnit.RelativeVolatility;
+    internal override bool Valid=>Policy==Convention&&InputId!=Guid.Empty&&Size.CompareTo(default)>0&&Size.CompareTo(Half)<0;
+    internal override HashSet<SensitivityCoordinate> Coordinates(PreparedConnectedPortfolioRisk prepared,CancellationToken cancellation)
+    {
+        var declared=prepared.Contracts.SelectMany(g=>g).SelectMany(c=>c.Volatility).Select(v=>v.Id).ToHashSet();
+        if(!declared.Contains(InputId))throw new MarketDataException("risk_dependency","The selected volatility axis is outside the declared input closure.");
+        cancellation.ThrowIfCancellationRequested();
+        return [new SensitivityCoordinate("volatility",0,InputId)];
+    }
+    internal override (ImmutableArray<CurveShift>,ImmutableArray<VolatilityShift>) Edits(ExactDecimal size)=>
+        ([],[new VolatilityShift(InputId,size,VolatilityShift.ParentMultiplicative)]);
+}
