@@ -130,7 +130,7 @@ public sealed class ConnectedValuation
                 throw new MarketDataException("ppa_context","Native interval inputs must name this exact scenario.");
             this.nativeScenario=nativeScenario;
             nativeProgramBasis=nativeScenario is null?null:nativeScenario.Graph.Depth==0?nativeScenario:
-                nativeScenario.BindConnected(valuation.WithScenario(ConnectedScenario.Base(valuation.Scenario.Plan)),bindings,cancellation);
+                nativeScenario.BindConnected(valuation.WithScenario(ConnectedScenario.Base(valuation.Scenario.Plan,volatilityDynamics:valuation.Scenario.VolatilityDynamics)),bindings,cancellation);
             this.valuation=valuation;this.bindings=bindings;this.authority=authority;
             evidence=new(valuation.Scenario.Plan);
             var primitives=valuation.Scenario.Plan.Primitives.Select(p=>p.Node).ToHashSet();
@@ -159,7 +159,8 @@ public sealed class ConnectedValuation
         public override string ScenarioId=>valuation.Scenario.Id;
         public override DateTimeOffset CalculationAt=>valuation.Scenario.CalculationAt;
         public override string? ClockPolicy=>valuation.Scenario.ClockPolicy;
-        internal override OpenEtrm.Shared.Numerics.SignedRatio Volatility(VolatilityInput input)=>valuation.Scenario.ApplyVolatility(input);
+        internal override OpenEtrm.Shared.Numerics.SignedRatio Volatility(VolatilityInput input)=>
+            valuation.Scenario.ApplyVolatility(input,request=>Price(request,default));
         internal override ImmutableHashSet<Guid> ShiftedVolatilityInputs
         {
             get
@@ -208,7 +209,8 @@ public sealed class ConnectedValuation
             })).OrderBy(f=>f.Input.Series.Id).ToImmutableArray();
         internal override bool Compatible(PreparedValuationEnvironment prior)=>prior is ConnectedMarket connected&&
             ReferenceEquals(bindings,connected.bindings)&&ReferenceEquals(valuation.Scenario.Plan,connected.valuation.Scenario.Plan)&&
-            ReferenceEquals(authority,connected.authority)&&Snapshot.HasSameInputs(connected.Snapshot);
+            ReferenceEquals(authority,connected.authority)&&Snapshot.HasSameInputs(connected.Snapshot)&&
+            valuation.Scenario.VolatilityDynamics==connected.valuation.Scenario.VolatilityDynamics;
         internal override bool Unchanged(PreparedValuationEnvironment prior,ImmutableArray<CurveRequest> requests,CancellationToken cancellation)
         {
             if(prior is not ConnectedMarket connected)return false;

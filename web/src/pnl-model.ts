@@ -15,11 +15,14 @@ export type Values={openingUnassessedDays?:number;closingUnassessedDays?:number;
  unavailableEstimates:number};
 // A price factor of the opening holdings. It has no closing price, and so no change, when the closing endpoint states none.
 export type Factor={unit:{currency:Currency;quantity:Currency;multiplier:string};unitLabel:string;axis:string;label:string;priceTick:string;opening:{price:string};closing:{price:string}|null;change:{price:string}|null;unavailableReason:string|null};
-export type Contribution={formula:string;label:string;axes:string[];amount:Money|null;unavailableReason:string|null};
+export type Contribution={formula:string;measure?:string;label:string;axes:string[];amount:Money|null;unavailableReason:string|null};
+export type VolatilityFactor={axis:string;label:string;seriesCode:string;productCode:string;basis:string;measure:string;dynamics:string;
+ opening:{volatility:string;futures:string};closing:{volatility:string;futures?:string}|null;smileSlide:string|null;change:{volatility:string}|null;unavailableReason:string|null};
 export type MissingAssessment={sourceSlot:number;day:string;owner:string;ownerOrdinal:number;reason:string};
 export type Position={position:{tradeId:string;bindingId:string;bookId:string};tradeReference:string|null;instrumentReference:string|null;state:string;values:Values;
  openingMissingAssessments?:MissingAssessment[];closingMissingAssessments?:MissingAssessment[];contributions:Contribution[]};
-export type Total={currency:Currency;currencyLabel:string;values:Values;bridge:Step[];factorEffects:{axis:string;delta:GreekEffect;gamma:GreekEffect}[];greekCoverage:string};
+export type Total={currency:Currency;currencyLabel:string;values:Values;bridge:Step[];factorEffects:{axis:string;delta:GreekEffect;gamma:GreekEffect}[];
+ volatilityFactorEffects?:{axis:string;vega:GreekEffect}[];greekCoverage:string};
 // A date a report compares. A recorded close states its convention and the business day it closes; a working snapshot, and a
 // report saved before closes were stated, states neither.
 export type Endpoint={at:string;context:{knownAt:string};close?:{session:string;name:string;businessDate:string}|null};
@@ -31,10 +34,11 @@ export type CommissionBridge={openingComplete:boolean;closingComplete:boolean;op
  rows:{bookId:string;currency:Currency;openingUnpaid:Money;restatedOpeningUnpaid:Money;priorKnowledgeAdjustment:Money;periodDeterminations:Money;periodReversals:Money;
   periodPayments:Money;closingUnpaid:Money;openingPaid:Money;restatedOpeningPaid:Money;closingPaid:Money}[]};
 export type Report={id:string;version:string;scope:{books:{id:string;name:string}[];tradeSelection:string};
+ volatilityDynamics?:string|null;deltaMeasure?:string|null;gammaMeasure?:string|null;mixedGammaMeasure?:string|null;vegaMeasure?:string|null;
  commissions?:CommissionBridge;
  opening:Endpoint;closing:Endpoint;
  time:{mode:string;status:string;clock?:CalendarClock|null;totals:{currency:Currency;value:Money}[]|null;partitions:{status:string;detail?:string;clock:{at:string;calendar?:{zone:string}}}[]};
- policies:{coverage:string;timeModes:{id:string;label:string}[]};factors:Factor[];totals:Total[];positions:Position[]};
+ policies:{coverage:string;volatilityDynamics?:string|null;timeModes:{id:string;label:string}[]};factors:Factor[];volatilityFactors?:VolatilityFactor[];totals:Total[];positions:Position[]};
 export const reportVersion='trading_pnl_report_v2';
 
 export const isZero=(m:Money)=>compareDecimalStrings(m.amount,'0')===0;

@@ -68,6 +68,8 @@ if(args is ["--option-sensitivity-request"]){OptionSensitivityRequestChecks.Run(
 if(args is ["--vol-surface-definitions"]){VolSurfaceDefinitionApiChecks.Run();return;}
 if(args is ["--vol-surface-bindings"]){VolSurfaceBindingApiChecks.Run();return;}
 if(args is ["--vol-surface-shocks"]){VolSurfaceShockApiChecks.Run();return;}
+if(args is ["--vol-surface-close-sweeps"]){VolSurfaceCloseSweepApiChecks.Run();return;}
+if(args is ["--vol-surface-sticky-moneyness"]){VolSurfaceStickyMoneynessApiChecks.Run();return;}
 if(args is ["--option-position-analytics"]){OptionPositionAnalyticsChecks.Run();return;}
 if(args is ["--option-strategy-request"]){OptionStrategyRequestChecks.Run();return;}
 if(args is ["--cash-option-value",var cashOptionPath]){await CashOptionValueChecks.Run(cashOptionPath);return;}

@@ -181,18 +181,32 @@ enforcing solver-policy parity (`vol_surface_solver_policy`) and freshness
 (`vol_surface_stale`) while producing base PV and sticky-strike shocked values
 bit-for-bit identical to `option_implied_volatility_held_v1`;
 `FuturesOptionInstrument` stays unaware of surfaces and reads volatility only
-through `PricingInputs.Volatility`. On the local branch
-`vol-surface-portfolio-vega`
-([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)),
-`vol_surface_bound_v1` also admits parallel `absolute` (`vega`) and `relative`
-(`relativeVega`) volatility surface shocks and additive/multiplicative volatility
-stress layers (refused under `option_implied_volatility_held_v1` with
-`vol_surface_shock_policy`). Under both policies the option's declared pricing
-dependency is its underlying only. Its settlement curve is a calibration input
-read from the base market, not a risk factor, so no scenario shocks it; this is
-intentional. A new settlement revision changes the snapshot, and every run
-recalibrates from its pinned inputs (or refuses a stale surface under
-`vol_surface_bound_v1` until refitted).
+through `PricingInputs.Volatility`. Under
+[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+(merged on `master`, PR #461), `vol_surface_bound_v1` also admits parallel
+`absolute` (`vega`) and `relative` (`relativeVega`) volatility surface shocks
+and additive/multiplicative volatility stress layers (refused under
+`option_implied_volatility_held_v1` with `vol_surface_shock_policy`). On the
+local branch `vol-surface-sticky-moneyness`
+([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+not yet merged or deployed), `vol_surface_bound_v1` additionally admits an
+explicit `volatilityDynamics` choice (`sticky_strike_v1` or
+`sticky_moneyness_model_v1`). Under `sticky_moneyness_model_v1`,
+`ConnectedScenario` transports each solved anchor volatility along the bound
+slice's smooth fitted model `σ̂` (`σ′ = σ_base + σ̂(k′) − σ̂(k)`, scaling to
+`(σ_base + σ̂(k′) − σ̂(k)) · (1 + h)` under a combined relative volatility shift)
+in exact `SignedRatio` rounded once half-even to 30 places at `LatticeDecimal`,
+enforcing the definition's explicit `transport_wing_rule`
+(`model_continuation_v1` or `refuse`) and refusing gap expiries
+(`vol_dynamics_unfitted`), missing wing rules (`vol_dynamics_wing_rule_missing`),
+wing breaches (`vol_dynamics_wing_refused`) and non-positive continuation
+(`vol_dynamics_nonpositive`); `FuturesOptionInstrument` remains unaware of smile
+transport and continues to price solely from `PricingInputs.Volatility`. Under
+all policies the option's declared pricing dependency is its underlying only. Its
+settlement curve is a calibration input read from the base market, not a risk
+factor, so no scenario shocks it; this is intentional. A new settlement revision
+changes the snapshot, and every run recalibrates from its pinned inputs (or
+refuses a stale surface under `vol_surface_bound_v1` until refitted).
 
 **Price step.** The rebuilt tree is laid out around each scenario futures price,
 so its value is piecewise linear in that price. It bends where a lattice level
@@ -201,8 +215,11 @@ changes. The strike crossings lie one price step apart: the futures
 price times exp(2 · volatility · √(years ÷ steps)) − 1, which is 63 to 165 trading
 ticks for the example's at-the-money calls. A solved option declares its tree's
 step on its underlying futures dependency, at its base futures price and active
-scenario volatility (under D518 on the local branch, applying volatility stress
-layers refreshes `DeclaredPriceSteps` before any downstream curve bump check).
+scenario volatility (under D518 merged on `master`, applying volatility stress
+layers refreshes `DeclaredPriceSteps`, and under D522 locally on
+`vol-surface-sticky-moneyness`, curve stress layers under
+`sticky_moneyness_model_v1` also re-resolve `DeclaredPriceSteps` at the
+transported volatility before downstream two-step bump validation).
 An option valued at intrinsic has no lattice and declares none. A
 second difference of the value is meaningful only across whole steps. The
 [trading P&L bump](trading-pnl.md#price-bump) is sized from the step, and the
@@ -555,22 +572,25 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   Increment 1) and certified per-product surface bindings with explicit opt-in
   surface-backed option valuation (`vol_surface_bound_v1` / `surface-bound-v1`,
   [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
-  Increment 2) are **merged on `master`**. On the local branch
-  `vol-surface-portfolio-vega`
-  ([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-  Increment 4, not yet merged or deployed), `relative` default shocks `(0, 0.5)`,
+  Increment 2) are **merged on `master`**. Under
+  [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+  (merged on `master`, PR #461, Increment 4), `relative` default shocks `(0, 0.5)`,
   single-axis dual `vega` and `relativeVega` analytics, parallel portfolio
   surface shocks (`vega` and `relativeVega`), additive/multiplicative volatility
   stress layers and volatility-layered `PriceSteps` refresh are implemented.
-  Scheduled close-triggered fitting, sticky-moneyness dynamics, model-parameter
-  vegas and interpolated values for unsettled series remain planned increments in
+  Scheduled close-triggered fitting (Phase B) is implemented locally on branch
+  `vol-surface-close-sweep`
+  ([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  not yet merged or deployed). Sticky-moneyness dynamics,
+  model-parameter vegas and interpolated values for unsettled series remain
+  planned increments in
   [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
   ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
   Strategies on one expiry and their
   payoff are analysed and drawn (D409); strategies across expiries, futures
   legs, saved strategies and booking a strategy in one action remain. The shared valuation layer
   supports held calibrated-series IV, opt-in bound surface anchor IV (D514),
-  parallel additive/multiplicative surface shocks (D518, local) and
+  parallel additive/multiplicative surface shocks (D518, merged on `master`) and
   weighted-node shocks with explicit annualized-volatility units. See
   [valuation layers](valuation-context-layers.md).
 - **Tick-sized risk bumps.** Parametric VaR and the PCA hybrid bump futures by

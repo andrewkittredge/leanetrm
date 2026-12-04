@@ -115,6 +115,12 @@ internal static class VolSurfaceStore
     // Admits a fit job at the view's context, captured from current knowledge over the working frame.
     internal static async Task<object> Submit(NpgsqlConnection connection,PreviewDatabase database,TradingView view,VolSurfaceFitRequest body,CancellationToken ct)
     {
+        var (jobId,state)=await SubmitFit(connection,database,view,body,ct);
+        return new{jobId,state};
+    }
+
+    internal static async Task<(Guid JobId,string State)> SubmitFit(NpgsqlConnection connection,PreviewDatabase database,TradingView view,VolSurfaceFitRequest body,CancellationToken ct)
+    {
         if(body.RequestId==Guid.Empty)throw new MarketDataException("vol_surface_input","Supply a stable request identity for the fit.");
         VolModels.Require(body.Model);
         if(body.SurfaceDefinition is not {Id:var defId,Version:var defVersion}||defId==Guid.Empty||defVersion is <1 or >VolSurfaceDefinitions.MaxVersion)
@@ -183,7 +189,7 @@ internal static class VolSurfaceStore
         await using var command=ScheduleStore.Command(connection,"SELECT risk.submit_vol_surface_fit($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb)::text",
             manifest.CatalogId,body.RequestId,contextId,manifest.RevisionId,view.Frame.At,request.ToJsonString(),frame.ToJsonString(RiskJobs.Json));
         var job=JsonNode.Parse((string)(await command.ExecuteScalarAsync(ct))!)!;
-        return new{jobId=job["jobId"]!.GetValue<Guid>(),state=job["state"]!.GetValue<string>()};
+        return(job["jobId"]!.GetValue<Guid>(),job["state"]!.GetValue<string>());
     }
 
     // The stored surface of a key fitted at the view's own close (or working snapshot), instant and pins, known at its bound
@@ -438,7 +444,8 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
         var defNode=pinnedDef["definition"]!.AsObject();
         var shockNode=pinnedDef["shockDefault"]!.AsObject();
         var surfaceDefRef=new SurfaceDefinitionRef(defNode["id"]!.GetValue<Guid>(),defNode["version"]!.GetValue<int>(),
-            defNode["code"]!.GetValue<string>(),defNode["name"]!.GetValue<string>());
+            defNode["code"]!.GetValue<string>(),defNode["name"]!.GetValue<string>(),
+            defNode["transportWingRule"]?.GetValue<string>());
         var shockDefaultRef=new SurfaceShockDefaultRef(shockNode["revisionId"]!.GetValue<Guid>(),shockNode["revision"]!.GetValue<int>(),
             shockNode["basis"]!.GetValue<string>(),ExactDecimal.Parse(shockNode["amount"]!.GetValue<string>()));
         if(defNode["model"]?.GetValue<string>()!=model.Id||defNode["solverPolicy"]?.GetValue<string>()!=request["solverPolicy"]?.GetValue<string>())

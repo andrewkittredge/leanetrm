@@ -27,7 +27,7 @@ export type SurfaceSeries={series:{code:string;right:Right;strike:string;expiryA
  logMoneyness:string|null;fitted:string|null;richCheap:string|null;fitPoint:boolean;inTheMoney:boolean|null;analytics:SeriesAnalytics|null;axisValue:string|null};
 export type AxisPoint={id:string;value:string;label:string};
 export type AxisPolicy={id:string;label:string;unit:string;preset:{name:string;points:AxisPoint[]};reversed:boolean};
-export type SurfaceDefinitionRef={id:string;version:number;code:string;name:string};
+export type SurfaceDefinitionRef={id:string;version:number;code:string;name:string;transportWingRule?:string|null};
 export type SurfaceShockDefaultRef={revisionId:string;revision:number;basis:'absolute'|'relative';amount:string;effectiveAt?:string|null};
 export type AxisOffer={definitionRevisionId:string;snapshotId:string;model:string;initialAxis:string;axes:AxisPolicy[];requiresRefit:boolean;canFit:boolean;sensitivities:SensitivityOffer;job:Job|null;
  legacy?:boolean;surfaceDefinition?:SurfaceDefinitionRef|null;shockDefault?:SurfaceShockDefaultRef|null;definitions?:VolSurfaceDefinitionVersion[];selectedDefinition?:VolSurfaceDefinitionVersion|null};

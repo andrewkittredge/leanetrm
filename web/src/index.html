@@ -638,6 +638,7 @@
    <label class="risk-choice"><input type="radio" name="risk-choice" value="scenarios" required><span><strong>Named joint scenarios</strong><small>Move several factors together and compare full repricing losses</small></span></label>
    <label class="risk-choice"><input type="radio" name="risk-choice" value="derivatives" required><span><strong>Greeks and selected cross-gamma</strong><small>Choose axes and mixed pairs, with half / nominal / double step agreement</small></span></label>
   </fieldset>
+  <div id="risk-vol-dynamics-box" class="risk-vol-dynamics" hidden><label for="risk-vol-dynamics">Option volatility dynamics</label><select id="risk-vol-dynamics"><option value="">Choose volatility dynamics…</option></select><p id="risk-vol-dynamics-help" class="field-help"></p></div>
   <fieldset id="risk-preset" class="risk-preset" hidden disabled>
    <p id="risk-preset-summary" class="field-help"></p>
    <label class="risk-use-defaults"><input type="checkbox" id="risk-use-defaults" checked> Shock each target by its curve's default shock, where it has one</label>

@@ -222,9 +222,9 @@ def check_publication_expiry(client,query,manifest,positions,principal,grants):
       PERFORM nextval('security.publication_expiry_barrier');
       PERFORM pg_sleep(GREATEST(0,extract(epoch FROM ((SELECT granted_to FROM security.role_grants WHERE id='{market_grant}')-clock_timestamp())))+0.05);
     END IF;"""
-    # The lifecycle wrapper delegates ordinary callers to this existing reader.
+    # The volatility-surface sweep wrapper delegates ordinary callers to the prior permission reader.
     # Match that exact handoff rather than whitespace around its BEGIN token.
-    handoff='RETURN security.has_permission_pre_lifecycle_jobs(permission);'
+    handoff='RETURN security.has_permission_pre_vol_surface_sweeps(permission);'
     assert original.count(handoff)==1
     try:
         query(f"""CREATE SEQUENCE security.publication_expiry_barrier;

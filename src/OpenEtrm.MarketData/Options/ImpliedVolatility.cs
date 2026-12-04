@@ -20,7 +20,10 @@ public sealed record SolvedVolatility(LatticeDecimal Volatility, LatticeDecimal 
 
 // Stored solved volatility read from an exact certified volatility surface revision (D512 Increment 2).
 // Does not claim bisection iterations or bracket metadata, which a stored surface does not keep.
-public sealed record SurfaceAnchorVolatility(LatticeDecimal Volatility, VolSurfaceAnchorRef Source) : OptionCalibration;
+public sealed record SurfaceAnchorVolatility(LatticeDecimal Volatility, VolSurfaceAnchorRef Source) : OptionCalibration
+{
+    public SurfaceSliceTransport? Transport { get; init; }
+}
 
 // Intrinsic is the model's value at zero volatility at the base futures price: intrinsic
 // for an American series, the discount factor times intrinsic for a European one.
