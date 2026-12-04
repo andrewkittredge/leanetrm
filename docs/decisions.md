@@ -11647,8 +11647,9 @@ financial sign-off remain separate work.
 ## D527 — Persisted exchange settlement and clearing-statement intake, reviewed native observation promotion and shared-table workspace
 
 Date: 2026-12-03. Status: implemented on branch `exchange-intake-workspace`
-(pending PR #471; over merged PR #468 / D519, PR #462 / D521, PR #466 / D522,
-PR #463 / D523, PR #476 / `0475`, and stacked on pending PR #469 / D524–D526).
+(pending PR #471; over merged `master` `ba89382` including PR #468 / D519,
+PR #462 / D521, PR #466 / D522, PR #463 / D523, PR #476 / `0475`, and
+PR #469 / D524–D526).
 
 Context. D519 introduced managed exchange/clearing connector contracts, clean-room
 wire adapters, clearing-statement reconciliation and margin methodology proxies,
