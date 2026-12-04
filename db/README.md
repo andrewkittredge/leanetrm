@@ -1935,7 +1935,7 @@ bounded to 256 trades. The migration adds the opt-in `settlement_officer` role.
 
 See [settlement statements](../docs/settlement-statements.md).
 
-## Migration 0472 — counterparty document series, billing details and documents
+## Migration 0474 — counterparty document series, billing details and documents
 
 `settlement_data.document_series` retains one legal entity's immutable numbering
 format and the exact published clock capture that dates its documents.

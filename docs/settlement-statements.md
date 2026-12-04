@@ -131,7 +131,7 @@ Migration 0467 adds `ReadSettlementStatements` and an opt-in `settlement_officer
 plus the trade-reader prerequisites D501's roles carry: `ReadMarketData`, `ReadTrades`, `ReadTradeParties`,
 `ReadPhysical`, `ReadRecInventory` and `ReadGasOwnedHoldings`. No existing principal receives the role. Saving terms
 stays with `ManageAgreements`. Historical reads use the selected business time and knowledge cutoff and never restore old
-permissions. Neither operation is in the assistant's catalog yet. Migration 0472 gives `settlement_officer`
+permissions. Neither operation is in the assistant's catalog yet. Migration 0474 gives `settlement_officer`
 `IssueSettlementDocuments` and adds the opt-in `settlement_administrator` role for series and billing details
 ([documents](settlement-documents.md#authority)).
 

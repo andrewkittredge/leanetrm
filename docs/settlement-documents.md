@@ -248,7 +248,7 @@ sent as none.
 
 ## Authority
 
-Migration 0472 adds `IssueSettlementDocuments`, `ManageDocumentSeries` and
+Migration 0474 adds `IssueSettlementDocuments`, `ManageDocumentSeries` and
 `ManageBillingDetails`.
 
 - `settlement_officer` gains `IssueSettlementDocuments`.

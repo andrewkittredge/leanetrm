@@ -1,6 +1,6 @@
 import type {SwingRiskSample} from './risk-report-elements.js';
 import type {ChartSpec} from './chart-view.js';
-import type {RiskFactor,RiskReport} from './risk-report.js';
+import {riskDeltaLabel,riskGammaLabel,riskMixedGammaLabel,type RiskFactor,type RiskReport} from './risk-report.js';
 import type {ScenarioShift} from './risk-scenarios.js';
 
 export type RiskTolerance={absolute:string;relative:string};
@@ -13,12 +13,15 @@ type Position=RowIdentity&{tradeId:string;bindingId:string;tradeReference:string
 export type JointValues={base:string;value:string;pnl:string;loss:string;currency:string;currencyReference:unknown;display:{base:string;value:string;pnl:string;loss:string}};
 export type JointEstimate={half:string;nominal:string;double:string;stable:boolean;currency:string;currencyReference:unknown;unit:string;tolerance:RiskTolerance;display:{half:string;nominal:string;double:string}};
 export type JointSample={id:string;label:string;shifts:{factor:RiskFactor;size:string}[];volatility?:JointVolatilityShift[];totals:(RowIdentity&{values:JointValues})[];positions:(Position&{values:JointValues;swingRights?:Record<'base'|'value',SwingRiskSample[]>})[]};
-export type JointDerivative={id:string;formula:string;axes:string[];factorUnits:{unit:string;priceUnit:unknown}[];totals:(RowIdentity&{values:JointEstimate})[];positions:(Position&{values:JointEstimate})[]};
+export type JointDerivative={id:string;formula:string;measure?:string|null;axes:string[];factorUnits:{unit:string;priceUnit:unknown}[];totals:(RowIdentity&{values:JointEstimate})[];positions:(Position&{values:JointEstimate})[]};
 export type JointReport={kind:'scenarios'|'derivatives';request:JointRequest;baseTotals:(RowIdentity&{value:string;display:string;currency:string;currencyReference:unknown})[];
  axes:{id:string;factor:RiskFactor;bump:string}[];samples:JointSample[];derivatives:JointDerivative[];
  partitions:{definitions:{revisionId:string};applicableAxes:string[];work:{scenarioCount:number};samples:{id:string;unchanged:boolean;scenario:unknown}[]}[]};
 export type JointMetric='loss'|'pnl'|'delta'|'gamma'|'mixedGamma';
 export const jointLabels={loss:'Scenario loss',pnl:'Scenario P&L',delta:'Delta',gamma:'Gamma',mixedGamma:'Cross-gamma'};
+export function jointLabelsFor(volatilityDynamics?:string|null):Record<JointMetric,string>{
+ return {loss:'Scenario loss',pnl:'Scenario P&L',delta:riskDeltaLabel(volatilityDynamics),gamma:riskGammaLabel(volatilityDynamics),mixedGamma:riskMixedGammaLabel(volatilityDynamics)};
+}
 const formulas={delta:'central_first_difference_v1',gamma:'central_diagonal_second_difference_v1',mixedGamma:'central_mixed_second_difference_v1'};
 const canonical=(value:unknown):string=>JSON.stringify(value,(_key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v);
 const same=(a:string[],b:string[])=>{const x=[...a].sort(),y=[...b].sort();return x.length===y.length&&x.every((v,i)=>v===y[i]);};
@@ -67,7 +70,8 @@ export function validateJoint(report:RiskReport):JointReport{
 }
 
 /** Graph coordinates use exact server strings; no totals or sensitivities are calculated here. */
-export function jointCharts(j:JointReport,metric:JointMetric):{key:string;spec:ChartSpec}[]{
+export function jointCharts(j:JointReport,metric:JointMetric,volatilityDynamics?:string|null):{key:string;spec:ChartSpec}[]{
+ const labels=jointLabelsFor(volatilityDynamics);
  type Entry={id:string;label:string;rows:(RowIdentity&{values:JointValues|JointEstimate})[]};
  const scenarios=j.kind==='scenarios';
  const entries:Entry[]=scenarios?j.samples.map(s=>({id:s.id,label:s.label,rows:s.totals})):j.derivatives.filter(d=>d.formula===formulas[metric as keyof typeof formulas]).map(d=>({
@@ -80,7 +84,7 @@ export function jointCharts(j:JointReport,metric:JointMetric):{key:string;spec:C
   const series=group.books.get(row.bookId)??{name:row.book,points:new Map()};group.books.set(row.bookId,series);
   series.points.set(entry.id,{value:(v as unknown as Record<string,string>)[field],text:(v.display as Record<string,string>)[field]});
  }
- return [...groups].map(([key,g])=>({key,spec:{title:`${jointLabels[metric]} · ${g.measure}`,unit:g.unit,axis:'category',categoryTitle:scenarios?'Named scenario':'Selected derivative',kind:metric==='mixedGamma'?'heatmap':'bar',colorBySign:scenarios,positiveTone:scenarios&&metric==='loss'?'loss':'gain',
+ return [...groups].map(([key,g])=>({key,spec:{title:`${labels[metric]} · ${g.measure}`,unit:g.unit,axis:'category',categoryTitle:scenarios?'Named scenario':'Selected derivative',kind:metric==='mixedGamma'?'heatmap':'bar',colorBySign:scenarios,positiveTone:scenarios&&metric==='loss'?'loss':'gain',
   subtitle:scenarios?'Deterministic stresses have no assigned probabilities. Native measures and currencies remain separate.':'Half, nominal and double estimates and agreement are retained in the table below.',
   series:[...g.books].map(([id,b])=>({id,name:b.name,points:entries.map(e=>({x:e.id,label:e.label,y:b.points.get(e.id)?.value??null,text:b.points.get(e.id)?.text}))}))}}));
 }

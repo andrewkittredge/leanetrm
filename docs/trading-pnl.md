@@ -49,21 +49,56 @@ separately and does not substitute this shape for gross economic P&L.
 
 P&L explain is incomplete. Current reporting reconciles endpoint value, cash and
 adjustments, estimates opening primitive-price delta/gamma and selected mixed
-price effects, and provides the explicitly selected time diagnostic. Unavailable
-estimates stay unavailable and unexplained changes remain in the residual.
-Separate cross-close volatility level, skew/smile, correlation, rate, fixing,
-model and state contributions are not a completed attribution decomposition.
-Stored option vega/theta on the Options page does not establish those P&L components.
+price effects, provides the explicitly selected time diagnostic, and—when a
+caller explicitly opts into `vol_surface_bound_v1` with
+`opening_central_greeks_with_volatility_v1` and an explicit `volatilityDynamics`
+selection on local branch `vol-surface-sticky-moneyness`
+([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+not yet merged or deployed)—attributes first-order listed-option volatility
+moves under fixed-strike (`sticky_strike_v1`) or fixed-moneyness
+(`sticky_moneyness_model_v1`) dynamics. Unavailable estimates stay unavailable
+and unexplained changes remain in the residual. Separate vomma, skew-slope /
+model-parameter changes, cross-close correlation, rate, fixing, model and state
+contributions are not a completed attribution decomposition. Stored option
+vega/theta on the Options page does not establish those P&L components.
 
-For listed options, each series is calibrated from the pinned unshocked base.
-Ordinary curve up/down PV uses that held volatility; it neither recalibrates to
-a shocked settlement nor samples a fitted smile at the new moneyness. A new base
-close can have a new calibration, so volatility movement can affect actual
-close-to-close P&L without being separately explained. Dedicated volatility
-shifts for supported declared inputs, including listed options, gas rights and
-heat-rate calls, are explicit scenarios, not automatic smile movement. Their
-existence does not supply general portfolio volatility/skew attribution. The
-approved roadmap for surface-backed valuation, sticky-moneyness dynamics and
+Under default `option_implied_volatility_held_v1` (`opening_central_greeks_v1`),
+each listed option series is calibrated from the pinned unshocked base and
+ordinary curve up/down PV holds that volatility; a new base close can have a new
+calibration so volatility movement affects actual close-to-close P&L without
+being separately explained. Under explicit opt-in `vol_surface_bound_v1` with
+`opening_central_greeks_with_volatility_v1` and explicit `volatilityDynamics`
+(D522, local on `vol-surface-sticky-moneyness`):
+
+- **Dynamics-qualified opening Greeks and surface-default vega.** Opening
+  finite differences measure dynamics-named price delta, gamma and mixed gamma
+  (`sticky_strike_*` versus `sticky_moneyness_*`) plus per-series opening vega
+  sized by each opening bound surface definition's active default shock
+  (`absolute` or `relative`, exact in `SignedRatio`, zero silent fallback).
+- **Fixed-strike versus fixed-moneyness volatility moves.** For each continuing
+  solved listed option series with a closing bound surface anchor:
+  - `sticky_strike_v1` attributes fixed-strike volatility change
+    `Δσ = σ_close − σ_open` (smile slide `0`).
+  - `sticky_moneyness_model_v1` attributes fixed-moneyness volatility change net
+    of the opening smile slide already captured by sticky-moneyness delta:
+    `Δσ = σ_close − (σ_open + σ̂_open(k_close) − σ̂_open(k_open))`, enforcing the
+    opening definition's explicit `transport_wing_rule` and fitted-expiry checks
+    so a pure slide along the opening smile attributes ~0 to vega rather than
+    double-counting skew P&L.
+- **Known limitation — closed options and remaining unattributed terms.** An
+  option held at opening and closed before closing has no closing surface
+  binding in the closing endpoint's prepared options (`closing_volatility_unavailable`),
+  so its volatility move is marked unavailable and remains in the visible
+  Residual alongside higher-order volatility (vomma), skew-slope/model-parameter
+  changes, rate, fixing and correlation effects.
+- **Saved-report surface reauthorization.** `PnlEndpointReceipt` retains the
+  bound surface definition/binding/surface pins for both endpoints, and
+  `TradingPnlReport.Reauthorize` verifies each definition's source frame, pin
+  match, freshness, model and solver policy under current authority on saved
+  reads (while `GET /api/portfolio/pnl/saved` omits saved reports whose bound
+  surfaces are no longer visible rather than failing the list).
+
+The approved roadmap for surface-backed valuation, sticky-moneyness dynamics and
 fixed-strike versus fixed-moneyness volatility attribution is recorded in
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
@@ -74,10 +109,17 @@ Increment 2 certified per-product bindings and opt-in `vol_surface_bound_v1`
 sticky-strike option valuation are merged on `master` under
 [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation),
 Increment 4 parallel `absolute`/`relative` surface shocks and `relative`
-defaults are implemented locally on branch `vol-surface-portfolio-vega` under
+defaults are **merged on `master`** (PR #461) under
 [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-while scheduled close-triggered fitting, sticky-moneyness dynamics,
-model-parameter vegas and P&L volatility/skew attribution remain planned). See
+Phase B scheduled close-triggered fitting is pending review in PR #462 on branch
+`vol-surface-close-sweep` under
+[D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+and Increment 3 sticky-moneyness dynamics and opt-in fixed-strike /
+fixed-moneyness option volatility attribution are implemented locally on branch
+`vol-surface-sticky-moneyness` under
+[D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+while model-parameter/per-slice vegas and broader skew/rate/correlation explain
+remain planned). See
 [listed options](futures-options.md), [surfaces](vol-surfaces.md) and
 [heat-rate marks](heat-rate-call-option.md#marks).
 
@@ -281,11 +323,16 @@ early on a Sunday, so from a weekday close there the day is always 24 hours;
 from 17:00 on Saturday 2026-10-31, a close only a calendar with Saturdays has,
 it is 25 hours on that clock and 24 on UTC.
 
-The initial
-report attributes opening primitive-price delta, gamma and mixed gamma only.
-Generic calibrated-IV/weighted-node sensitivities exist in the shared engine;
-cross-close volatility, rate, fixing, model, state and other effects remain in the
-visible residual until exact factor correspondence and ordering are qualified.
+The default report (`opening_central_greeks_v1`) attributes opening
+primitive-price delta, gamma and mixed gamma only; on the local branch
+`vol-surface-sticky-moneyness` (D522), explicitly opting into
+`opening_central_greeks_with_volatility_v1` with `vol_surface_bound_v1` and an
+explicit `volatilityDynamics` choice additionally attributes first-order
+continuing listed-option volatility moves (fixed-strike or fixed-moneyness).
+Higher-order volatility (vomma), skew-slope/model-parameter changes, closed
+options without closing surface bindings (`closing_volatility_unavailable`),
+rate, fixing, correlation, model, state and other effects remain in the visible
+residual.
 
 ## Run and save
 
@@ -475,5 +522,7 @@ Recorded currency payments have an independent complete known ledger, including
 facts whose owner is not held at an endpoint. Complete accounting capability is
 required across the selected scope; unsupported futures variation margin,
 exercise transfers and other lifecycle gaps refuse a full report. General
-source composition, non-price worker requests, executable surfaces and complete
-non-price attribution remain later scope. This is not a production qualification.
+source composition, non-price worker requests, broader surface models/bindings
+and complete non-price attribution (vomma, skew-slope, closed-option closing
+volatility, rate, fixing and correlation effects) remain later scope. This is
+not a production qualification.

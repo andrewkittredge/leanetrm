@@ -1,20 +1,21 @@
 import {node,table,swingRiskSamples,type Cells} from './risk-report-elements.js';
 import {renderChart} from './chart-view.js';
-import {jointCharts,jointLabels,type JointReport,type JointMetric,type JointDerivative} from './joint-risk.js';
+import {jointCharts,jointLabelsFor,type JointReport,type JointMetric,type JointDerivative} from './joint-risk.js';
 
 export type JointViewState={metric:JointMetric;kind:'bar'|'heatmap';selected?:string;group?:string;bookPage:number};
 export const newJointView=():JointViewState=>({metric:'loss',kind:'bar',bookPage:0});
 const amount=(exact:string,display:string)=>{const value=node('span',display);value.dataset.exact=exact;if(exact!==display){const receipt=node('small','Exact: '+exact);receipt.className='risk-exact-value';value.append(receipt);}return value;};
 const formulas={delta:'central_first_difference_v1',gamma:'central_diagonal_second_difference_v1',mixedGamma:'central_mixed_second_difference_v1'};
-export function renderJointResults(host:HTMLElement,joint:JointReport,state:JointViewState,redraw:()=>void,plots:HTMLElement[]){
+export function renderJointResults(host:HTMLElement,joint:JointReport,state:JointViewState,redraw:()=>void,plots:HTMLElement[],volatilityDynamics?:string|null){
  const scenarios=joint.kind==='scenarios';
+ const labels=jointLabelsFor(volatilityDynamics);
  const metrics:JointMetric[]=scenarios?['loss','pnl']:['delta','gamma','mixedGamma'];
  if(!metrics.includes(state.metric))state.metric=metrics[0];
  const controls=node('div');controls.className='risk-result-controls';
- for(const metric of metrics){const button=node('button',jointLabels[metric]);button.type='button';button.className='secondary';button.dataset.jointMetric=metric;button.setAttribute('aria-pressed',String(metric===state.metric));button.onclick=()=>{state.metric=metric;state.selected=undefined;state.bookPage=0;redraw();};controls.append(button);}
+ for(const metric of metrics){const button=node('button',labels[metric]);button.type='button';button.className='secondary';button.dataset.jointMetric=metric;button.setAttribute('aria-pressed',String(metric===state.metric));button.onclick=()=>{state.metric=metric;state.selected=undefined;state.bookPage=0;redraw();};controls.append(button);}
  const graphic=node('label','Graphic '),kind=node('select');kind.setAttribute('aria-label','Joint risk graphic');kind.append(new Option('Scenario / derivative ladder','bar'),new Option('Book heatmap','heatmap'));kind.value=state.kind;kind.onchange=()=>{state.kind=kind.value as typeof state.kind;redraw();};graphic.append(kind);controls.append(graphic);host.append(controls);
  host.append(node('p',scenarios?'Each named scenario moves its selected factors together from the same captured parent. These deterministic stresses have no assigned probabilities.':'Half, nominal and double bump estimates use the selected absolute and relative tolerances. Agreement describes these three steps; full repricing remains available separately.'));
- const charts=jointCharts(joint,state.metric),group=charts.find(g=>g.key===state.group)??charts[0];state.group=group?.key;
+ const charts=jointCharts(joint,state.metric,volatilityDynamics),group=charts.find(g=>g.key===state.group)??charts[0];state.group=group?.key;
  if(charts.length>1){const label=node('label','Measure and native unit '),choose=node('select');choose.setAttribute('aria-label','Joint risk measure and native unit');choose.append(...charts.map(c=>new Option(c.spec.title+' · '+c.spec.unit,c.key)));choose.value=group!.key;choose.onchange=()=>{state.group=choose.value;state.bookPage=0;redraw();};label.append(choose);controls.append(label);}
  if(group){
   if(state.bookPage*16>=group.spec.series.length)state.bookPage=0;
@@ -26,7 +27,7 @@ export function renderJointResults(host:HTMLElement,joint:JointReport,state:Join
  const detail=node('section');detail.className='risk-factor-detail';
  const choose=(id:string,label:string)=>{const button=node('button',label);button.type='button';button.className='text-button';button.dataset.jointResult=id;button.onclick=()=>{state.selected=id;redraw();};return button;};
  if(scenarios){
-  host.append(table(['Scenario','Book','Measure','Base','Stressed value',jointLabels[state.metric],'Currency'],joint.samples.flatMap(s=>s.totals.map(t=>[
+  host.append(table(['Scenario','Book','Measure','Base','Stressed value',labels[state.metric],'Currency'],joint.samples.flatMap(s=>s.totals.map(t=>[
    choose(s.id,s.label),t.book,t.measureLabel,amount(t.values.base,t.values.display.base),amount(t.values.value,t.values.display.value),amount(t.values[state.metric==='pnl'?'pnl':'loss'],t.values.display[state.metric==='pnl'?'pnl':'loss']),t.values.currency]))));
   const selected=joint.samples.find(s=>s.id===state.selected)??joint.samples[0];state.selected=selected?.id;
   if(selected){

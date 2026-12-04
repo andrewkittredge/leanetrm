@@ -1,4 +1,4 @@
-# LeanETRM
+# LeanETRM: Open Source ETRM (Energy Trading and Risk Management)
 
 **An open source ETRM being built for front-to-back commodity trading.**
 
@@ -500,19 +500,38 @@ statement reconciliation and financial-accounting work for each.
   consume each definition's pinned active default shock, and portfolio Risk offers
   explicit opt-in surface-backed option valuation (`vol_surface_bound_v1` /
   `surface-bound-v1`) with pinned worker replay and bit-for-bit parity against
-  default `option_implied_volatility_held_v1`. On the local branch
-  `vol-surface-portfolio-vega`
-  ([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-  Increment 4, not yet merged or deployed), surface definitions also support
+  default `option_implied_volatility_held_v1`. Under
+  [D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+  (merged on `master`, PR #461, Increment 4), surface definitions also support
   dated `relative` default shocks `(0, 0.5)` alongside `absolute`, D408 option
   fits/positions/strategies compute both `vega` and `relativeVega` from one
   parallel surface axis without doubling tree solves, and opt-in
   `vol_surface_bound_v1` portfolio Risk admits parallel `absolute` (`vega`,
   `CCY / vol pt`) and `relative` (`relativeVega`, `CCY / 1% vol`) surface shocks
   and sequential additive/multiplicative volatility stress layers with
-  volatility-layered `PriceSteps` refresh. The option strategy view combines legs
-  on one expiry/underlying and accepts an explicit volatility shift. See
-  [volatility surfaces](docs/vol-surfaces.md) and
+  volatility-layered `PriceSteps` refresh. Pending review in PR #462 on branch
+  `vol-surface-close-sweep`
+  ([D521](docs/decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  Phase B, not yet merged or deployed),
+  **Jobs → Volatility surface close sweep** (`vol_surface_close_sweep_v1`) adds
+  explicit per-session close-triggered fitting enrollments that dispatch
+  standard `vol_surface_fit_v1` jobs into `risk.jobs` under minimal
+  surface-fitting authority (no `AmendTrade`/`BookTrade`; no agents) while
+  unconfigured sessions fit nothing. On the local branch
+  `vol-surface-sticky-moneyness`
+  ([D522](docs/decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+  Increment 3, stacked on pending PR #462; not yet merged or deployed),
+  surface definitions add an explicit nullable `transport_wing_rule`
+  (`model_continuation_v1` or `refuse`, zero backfill), opt-in
+  `vol_surface_bound_v1` portfolio Risk (sensitivity, joint
+  scenarios/derivatives, interactive and queued) admits explicit
+  `volatilityDynamics` (`sticky_strike_v1` or `sticky_moneyness_model_v1`) with
+  smooth-model smile transport, curve-stress `PriceSteps` refresh and
+  dynamics-named Delta/Gamma/Cross-gamma measures, and Trading P&L offers
+  explicit opt-in fixed-strike versus fixed-moneyness option volatility
+  attribution (`opening_central_greeks_with_volatility_v1`). The option strategy
+  view combines legs on one expiry/underlying and accepts an explicit volatility
+  shift. See [volatility surfaces](docs/vol-surfaces.md) and
   [listed options](docs/futures-options.md).
 - **Correlation and stochastic risk modeling:** aligned historical factors feed
   explicit sample covariance/correlation estimation, parametric risk, correlated
@@ -691,12 +710,19 @@ and certified per-product surface bindings with explicit opt-in surface-backed
 option valuation (`vol_surface_bound_v1` / `surface-bound-v1`,
 [D514](docs/decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation))
 are merged on `master`; parallel `absolute`/`relative` surface volatility shocks,
-`relative` defaults and dual `vega`/`relativeVega` analytics are implemented
-locally on branch `vol-surface-portfolio-vega`
-([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-not yet merged or deployed). Scheduled close-triggered fitting, sticky-moneyness
-skew/smile dynamics, model-parameter/per-slice vegas and separate volatility,
-correlation and rate effects in P&L explain remain planned increments in
+`relative` defaults and dual `vega`/`relativeVega` analytics are **merged on `master`** (PR #461)
+([D518](docs/decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
+not yet deployed), scheduled close-triggered fitting (Phase B) is pending review
+in PR #462 on branch `vol-surface-close-sweep`
+([D521](docs/decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+not yet merged or deployed), and smooth-model sticky-moneyness dynamics plus
+explicit opt-in first-order fixed-strike / fixed-moneyness option volatility P&L
+attribution (Increment 3) are implemented locally on branch
+`vol-surface-sticky-moneyness`
+([D522](docs/decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+not yet merged or deployed). Model-parameter/per-slice vegas, SVI/OTC/structured
+bindings, and fuller vomma, skew-slope, correlation and rate effects in P&L
+explain remain planned increments in
 [D512](docs/decisions.md#d512--volatility-surfaces-as-priced-market-objects).
 See [currency scope](docs/currency-and-price-units.md),
 [volatility surfaces](docs/vol-surfaces.md) and

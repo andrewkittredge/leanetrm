@@ -221,20 +221,20 @@ public sealed class PortfolioValuation(PreviewDatabase database)
     // a failure that remains fails the run.
     public async Task<Prepared> PrepareValued(NpgsqlConnection connection,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         ScheduleContext context,ImmutableArray<Guid> bookIds,PortfolioValuationPolicy policy,
-        ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental,CancellationToken ct,RiskTradeSelection? selection=null)
+        ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental,CancellationToken ct,RiskTradeSelection? selection=null,string? volatilityDynamics=null)
     {
         var operation=new PreparationScope(data.DefinitionRevision,frame,snapshot,context,bookIds,selection);
         if(FuturesMarginValuationPolicy.IsNative(policy.FuturesConvention))
-            return await PrepareCore(connection,data,frame,snapshot,context,bookIds,policy,supplemental,[],ct,operation:operation,selection:selection);
-        try{return await PrepareCore(connection,data,frame,snapshot,context,bookIds,policy,supplemental,[],ct,operation:operation,selection:selection);}
+            return await PrepareCore(connection,data,frame,snapshot,context,bookIds,policy,supplemental,[],ct,operation:operation,selection:selection,volatilityDynamics:volatilityDynamics);
+        try{return await PrepareCore(connection,data,frame,snapshot,context,bookIds,policy,supplemental,[],ct,operation:operation,selection:selection,volatilityDynamics:volatilityDynamics);}
         catch(MarketDataException error) when(FuturesOptionMarket.Excludable(error.Code)){}
-        var excluded=await Unvalued(connection,data,frame,snapshot,context,bookIds,policy,supplemental,operation,ct,selection);
-        return await PrepareCore(connection,data,frame,snapshot,context,bookIds,policy,supplemental,excluded,ct,operation:operation,selection:selection);
+        var excluded=await Unvalued(connection,data,frame,snapshot,context,bookIds,policy,supplemental,operation,ct,selection,volatilityDynamics);
+        return await PrepareCore(connection,data,frame,snapshot,context,bookIds,policy,supplemental,excluded,ct,operation:operation,selection:selection,volatilityDynamics:volatilityDynamics);
     }
     // The held futures, swaps, gas and options the Blotter reports unvalued at the selected close, by trade reference, each in its book.
     private async Task<ImmutableArray<ExcludedPosition>> Unvalued(NpgsqlConnection connection,PreviewData data,InputFrame frame,
         MarketSnapshot snapshot,ScheduleContext context,ImmutableArray<Guid> bookIds,PortfolioValuationPolicy policy,
-        ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental,PreparationScope operation,CancellationToken ct,RiskTradeSelection? selection)
+        ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental,PreparationScope operation,CancellationToken ct,RiskTradeSelection? selection,string? volatilityDynamics=null)
     {
         var exact=PinnedContext.Exact(context);
         snapshot=MarketSnapshotBinding.Bind(snapshot,exact.ContextId!.Value,SchedulePreview.ParseAt(exact.KnownAt));
@@ -291,7 +291,7 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         foreach(var source in await FuturesOptionPortfolio.Inputs(connection,database,frame,options,MarketInputSelection.WithRoot(data,frame,supplemental),false,ct))
         {
             var selected=MarketSnapshotBinding.Bind(source.Data.Snapshot(source.Frame),exact.ContextId!.Value,SchedulePreview.ParseAt(exact.KnownAt));
-            optionExclusions.AddRange((await OptionMarket(connection,source.Data,source.Frame,selected,businessDate,source.Positions,policy,operation,null,ct)).Unvalued(source.Positions));
+            optionExclusions.AddRange((await OptionMarket(connection,source.Data,source.Frame,selected,businessDate,source.Positions,policy,operation,null,volatilityDynamics,ct)).Unvalued(source.Positions));
         }
         ExcludedPosition Listed(JsonElement row,string instrumentType,string reason)=>
             new(row.Id("trade_id"),row.Id("binding_id"),row.Id("book_id"),TradingReference.Trade(row),instrumentType,reason);
@@ -306,17 +306,20 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         ScheduleContext context,ImmutableArray<Guid> bookIds,PortfolioValuationPolicy policy,
         ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental,ImmutableArray<ExcludedPosition> excluded,CancellationToken ct,
         ImmutableArray<ConnectedMarketEvidence>? retainedGraphs=null,CloseBookRiskDefinition? closePolicy=null,RiskTradeSelection? selection=null,bool accounting=false,
-        ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerVolSurfaces=null)
-        =>await PrepareCore(connection,data,frame,snapshot,context,bookIds,policy,supplemental,excluded,ct,retainedGraphs,closePolicy,selection:selection,accounting:accounting,workerVolSurfaces:workerVolSurfaces);
+        ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerVolSurfaces=null,string? volatilityDynamics=null)
+        =>await PrepareCore(connection,data,frame,snapshot,context,bookIds,policy,supplemental,excluded,ct,retainedGraphs,closePolicy,selection:selection,accounting:accounting,workerVolSurfaces:workerVolSurfaces,volatilityDynamics:volatilityDynamics);
 
     private async Task<Prepared> PrepareCore(NpgsqlConnection connection,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         ScheduleContext context,ImmutableArray<Guid> bookIds,PortfolioValuationPolicy policy,
         ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental,ImmutableArray<ExcludedPosition> excluded,CancellationToken ct,
         ImmutableArray<ConnectedMarketEvidence>? retainedGraphs=null,CloseBookRiskDefinition? closePolicy=null,PreparationScope? operation=null,RiskTradeSelection? selection=null,bool accounting=false,
-        ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerVolSurfaces=null)
+        ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerVolSurfaces=null,string? volatilityDynamics=null)
     {
         // Only an existing-close operation sizes its bumps by curve defaults (D506).
         ValidatePolicy(policy,curveDefaults:closePolicy is not null);ct.ThrowIfCancellationRequested();
+        VolSurfaceDynamics.ValidateOptional(volatilityDynamics);
+        if(volatilityDynamics is not null&&policy.FuturesOptions?.ScenarioPolicy!=FuturesOptionPricing.SurfaceBoundScenarioPolicy)
+            throw new MarketDataException("vol_dynamics_policy",VolSurfaceBindingStore.Refusal("vol_dynamics_policy"));
         if(policy.FuturesOptions?.Physical is not null)await FuturesOptionPhysicalPermissionAdmission.Capture(connection,database,ct);
         operation?.Require(data,frame,snapshot,context,bookIds,selection);
         if(excluded.IsDefault||excluded.Any(e=>e is null||(e.InstrumentType==FuturesOptionPositions.Type?!FuturesOptionMarket.Excludable(e.Reason):
@@ -561,7 +564,7 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         {
             optionSourceMarkets.Add((source.Data,source.Frame));
             var selected=MarketSnapshotBinding.Bind(source.Data.Snapshot(source.Frame),exact.ContextId!.Value,known);
-            var options=await OptionMarket(connection,source.Data,source.Frame,selected,optionBusinessDate,source.Positions,policy,operation,workerVolSurfaces,ct);
+            var options=await OptionMarket(connection,source.Data,source.Frame,selected,optionBusinessDate,source.Positions,policy,operation,workerVolSurfaces,volatilityDynamics,ct);
             optionMarkets.Add(options);allOptionExclusions.AddRange(options.Unvalued(source.Positions));
             var work=options.Work(source.Positions);
             optionWork=new(optionWork.Positions+work.Positions,optionWork.UniqueSeries+work.UniqueSeries,optionWork.SolvedSeries+work.SolvedSeries,
@@ -649,7 +652,8 @@ public sealed class PortfolioValuation(PreviewDatabase database)
             var connected=await CustomCurves.PrepareMarket(connection,database,first.Data,first.Frame,first.Snapshot,exact,instruments,dependencies,CustomCurves.MarketPreparation.ScenarioUniverse,ct,retained,activePrices,operation?.Histories,
                 calculationContext:materialized.Any(m=>m.Measure==FuturesEconomicValuationPolicy.Version||!m.Portfolio.Setup.PhysicalOptionValueBindings.IsEmpty)
                     ?CustomCurves.CompleteContext(first.Frame,first.Snapshot,exact):null,
-                linkedMarkets:[..inputMarkets.Where(m=>m.Snapshot.Definitions!=first.Snapshot.Definitions).Select(m=>m.Market)]);
+                linkedMarkets:[..inputMarkets.Where(m=>m.Snapshot.Definitions!=first.Snapshot.Definitions).Select(m=>m.Market)],
+                volatilityDynamics:volatilityDynamics);
             var exerciseMarkets=gas.Where(g=>g.Snapshot.Definitions==first.Snapshot.Definitions&&!g.ExerciseHoldings.IsEmpty).ToArray();
             if(exerciseMarkets.Length!=0)
             {
@@ -680,7 +684,7 @@ public sealed class PortfolioValuation(PreviewDatabase database)
     // The option market of the held options, calibrated once per operation: a retried preparation reuses its calibration.
     private async Task<FuturesOptionMarket> OptionMarket(NpgsqlConnection connection,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         DateOnly businessDate,ImmutableArray<FuturesOptionPosition> positions,PortfolioValuationPolicy policy,PreparationScope? operation,
-        ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerVolSurfaces,CancellationToken ct)
+        ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerVolSurfaces,string? volatilityDynamics,CancellationToken ct)
     {
         if(operation is not null&&operation.Options.TryGetValue(data.DefinitionRevision,out var prepared))
         {
@@ -692,7 +696,7 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         }
         var market=await FuturesOptionPortfolio.Prepare(connection,database.Manifest.CatalogId,data,frame,snapshot,positions,
             policy.FuturesOptions??throw new MarketDataException("option_policy","Books holding futures options require an explicit futures-option valuation policy."),ct,
-            businessDate,workerVolSurfaces);
+            businessDate,workerVolSurfaces,volatilityDynamics);
         if(operation is not null)operation.Options.Add(data.DefinitionRevision,(snapshot,positions,market));
         return market;
     }

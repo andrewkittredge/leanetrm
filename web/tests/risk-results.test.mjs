@@ -173,3 +173,32 @@ test('volatility surface shocks stay strictly separated from curve factors and s
  assert.throws(()=>reportPresentation(run([report([],{volatilityFactors:[vf('bad','relative','vega','0.05',absVal)]})]),'delta'),/inconsistent volatility shock basis/i);
  assert.throws(()=>reportPresentation(run([report([],{volatilityFactors:[absFactor,absFactor]})]),'delta'),/volatility factor more than once/i);
 });
+
+test('dynamics-named Delta and Gamma labels distinguish sticky moneyness from sticky strike and refuse mixed parts',()=>{
+ const stickyMoneyness=report([factor('jan',[total()])],{
+  scenarioPolicy:'vol_surface_bound_v1',
+  volatilityDynamics:'sticky_moneyness_model_v1',
+  deltaMeasure:'sticky_moneyness_delta',
+  gammaMeasure:'sticky_moneyness_gamma',
+  optionCalibrations:[{mode:'solved',surface:{bindingId:'b1',definitionId:'d1',definitionVersion:1,surfaceRevisionId:'s1'}}],
+  inputs:{positions:[],markets:[],pricingPolicy:{futuresOptions:{...optionPolicy,scenarioPolicy:'vol_surface_bound_v1'}}},
+ });
+ const stickyStrike=report([factor('feb',[total()])],{
+  scenarioPolicy:'vol_surface_bound_v1',
+  volatilityDynamics:'sticky_strike_v1',
+  deltaMeasure:'sticky_strike_delta',
+  gammaMeasure:'sticky_strike_gamma',
+ });
+ const smDelta=reportPresentation(run([stickyMoneyness]),'delta');
+ assert.equal(smDelta.volatilityDynamics,'sticky_moneyness_model_v1');
+ assert.match(smDelta.charts[0].spec.title,/Sticky-moneyness delta/);
+ const smGamma=reportPresentation(run([stickyMoneyness]),'gamma');
+ assert.match(smGamma.charts[0].spec.title,/Sticky-moneyness gamma/);
+ const ssDelta=reportPresentation(run([stickyStrike]),'delta');
+ assert.equal(ssDelta.volatilityDynamics,'sticky_strike_v1');
+ assert.match(ssDelta.charts[0].spec.title,/Sticky-strike delta/);
+ assert.match(optionValuation(run([stickyMoneyness]))[0],/volatility dynamics sticky_moneyness_model_v1/);
+ assert.throws(()=>reportPresentation(run([stickyMoneyness,stickyStrike]),'delta'),/do not share one option volatility dynamics model/i);
+ assert.throws(()=>reportPresentation(run([{...stickyMoneyness,volatilityDynamics:'sticky_delta_v1'}]),'delta'),/Unsupported option volatility dynamics/);
+ assert.throws(()=>reportPresentation(run([{...stickyMoneyness,deltaMeasure:'sticky_strike_delta'}]),'delta'),/Greek measures do not match/);
+});

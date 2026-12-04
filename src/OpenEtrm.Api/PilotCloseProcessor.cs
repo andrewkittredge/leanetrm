@@ -21,6 +21,10 @@ public sealed class PilotCloseProcessor(NpgsqlDataSource scheduler,NpgsqlDataSou
         {
             await new LifecycleScheduleProcessor(scheduler,runtime,manifest).Process(claim,ct);return;
         }
+        if(claim.Operation==VolSurfaceCloseSweepJobs.Operation)
+        {
+            await new VolSurfaceCloseSweepProcessor(scheduler,runtime,manifest).Process(claim,ct);return;
+        }
         if(claim.Operation==CloseBookRiskJobs.Operation)
         {
             var prepared=await WithRun(claim,(connection,database,cancellation)=>PrepareReport(connection,database,claim,cancellation),ct,RunPhase.Preparation);
