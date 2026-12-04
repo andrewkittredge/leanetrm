@@ -1,4 +1,4 @@
-"""End-to-end PostgreSQL + API verification for persisted exchange intake (D520).
+"""End-to-end PostgreSQL + API verification for persisted exchange intake (D527).
 
 Verifies:
 - RLS private_storage refusal and immutability triggers on all 6 exchange intake tables.

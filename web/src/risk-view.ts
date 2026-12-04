@@ -9,11 +9,11 @@ import {projectionPolicyLabels} from './projection-policy.js';
 // is a part of, and shown as one run. Each factor's results are its own, so no arithmetic combines parts, and a part that fails is said to
 // have failed. What the report holds outlives the panel's other modes; a new read of the Blotter clears it.
 import {riskContextLabel} from './risk-time.js';
-import {pricerCallText,requirePricerCalls,riskWorkDetails,type ExcludedPosition,type RiskReport} from './risk-report.js';
+import {pricerCallText,requirePricerCalls,riskWorkDetails,volatilityDynamicsLabel,type ExcludedPosition,type RiskReport} from './risk-report.js';
 import {PendingCommand} from './pending-command.js';
 import {publicText,timeLabels,friendly} from './market-view.js';
-import {scenarioShift,volSurfaceBump,volSurfaceShift,knownRiskRejection,type ScenarioTarget,type ScenarioShift,type VolSurfaceShockTarget,type VolSurfaceBump,type VolSurfaceShift} from './risk-scenarios.js';
-import {volShockDefaultText} from './vol-surface-definitions-model.js';
+import {scenarioShift,volSurfaceBump,volSurfaceShift,knownRiskRejection,type ScenarioTarget,type ScenarioShift,type VolSurfaceShockTarget,type VolSurfaceBump,type VolSurfaceShift,type VolDynamicsChoice,type VolSurfaceDynamics} from './risk-scenarios.js';
+import {transportWingRuleLabel,volShockDefaultText} from './vol-surface-definitions-model.js';
 import {ownersWithoutDefault,presetGaps,presetRequest,presetSizing,presetTargets,runParts,sizesByUnit,splitBumps,riskLimits,type RiskLimits,type Preset} from './risk-presets.js';
 import {emptyGridLayout,renderDataGrid} from './data-grid.js';
 import {shockDefaultPanel} from './shock-default-panel.js';
@@ -32,6 +32,7 @@ type Api=<T>(path:string,body?:unknown,signal?:AbortSignal)=>Promise<T>;
 export type FinancialContext={contextId:string;effectiveOn:string;knownAt?:string;knownThrough:number};
 type Catalog={limits:RiskLimits;pricingPolicy:unknown;scenarioTargets:ScenarioTarget[];
   volSurfaceTargets?:VolSurfaceShockTarget[];
+  volatilityDynamicsChoices?:VolDynamicsChoice[];
   volatilityBumpConventions?:{absolute:string;relative:string};
   volatilityStressConventions?:{absolute:string;relative:string};
   heldContractTargets:string[];heldCurveTargets:string[];
@@ -41,6 +42,7 @@ type Scope={context:unknown;bookIds:string[];portfolioIds:string[];tradeIds?:str
 type StressLayer={kind:'curve';id:string;shift:ScenarioShift;label:string;unit:string}|{kind:'vol';id:string;basis:'absolute'|'relative';shift:VolSurfaceShift;label:string};
 type StagedVolBump={id:string;basis:'absolute'|'relative';bump:VolSurfaceBump;label:string};
 export type RiskCalculationRequest=Scope&{pricingPolicy:unknown;bumps:ScenarioShift[];stress:ScenarioShift[];convention:string;numericalPolicy:string;
+  volatilityDynamics?:VolSurfaceDynamics;
   volatilityBumps?:VolSurfaceBump[];volatilityStress?:VolSurfaceShift[];
   joint?:JointRequest;parametric?:ParametricRequest;historical?:HistoricalRequest;monteCarlo?:MonteCarloRequest;detail?:string};
 type Request=RiskCalculationRequest;
@@ -88,6 +90,7 @@ export type RunView={key:number;queued:boolean;running:boolean;retained:boolean;
  */
 type Choices={choice:Choice|null;useDefaults:boolean;sizes:Map<string,{value:string;prefilled:boolean}>;fields:Record<string,string>;stressOpen:boolean;
   targets:Record<'risk'|'risk-stress',{id:string;label:string}|null>;stress:StressLayer[];
+  volDynamics?:string;
   volBumps:StagedVolBump[];volTarget:{id:string;label:string}|null;volStressTarget:{id:string;label:string}|null;
   joint?:JointChoices};
 
@@ -135,6 +138,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
   const volSection=get('risk-vol-custom'),volTarget=get<HTMLSelectElement>('risk-vol-target'),volBasis=get<HTMLSelectElement>('risk-vol-basis'),volSize=get<HTMLInputElement>('risk-vol-size');
   const volUseDefault=get<HTMLButtonElement>('risk-vol-use-default'),volAdd=get<HTMLButtonElement>('risk-vol-add'),volClear=get<HTMLButtonElement>('risk-vol-clear'),volBumpsList=get('risk-vol-bumps');
   const volStressSection=get('risk-vol-stress'),volStressTarget=get<HTMLSelectElement>('risk-vol-stress-target'),volStressBasis=get<HTMLSelectElement>('risk-vol-stress-basis'),volStressSize=get<HTMLInputElement>('risk-vol-stress-size'),volStressAdd=get<HTMLButtonElement>('risk-vol-stress-add');
+  const volDynamicsBox=get('risk-vol-dynamics-box'),volDynamics=get<HTMLSelectElement>('risk-vol-dynamics'),volDynamicsHelp=get('risk-vol-dynamics-help');
   const currentScopeText=get('risk-scope').textContent;
   // The person's own choices and entries in the setup, which leaving it would lose. Prefilled sizes are not theirs until they change one.
   const edits=trackEdits(form,[],()=>{options.edited?.();});
@@ -176,6 +180,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     select.replaceChildren(new Option('Choose a scenario target…',''));stressFactor.replaceChildren(new Option('Choose a scenario target…',''));
     bump.value='';stressSize.value='';get('risk-unit').textContent='';get('risk-stress-unit').textContent='';
     volSection.hidden=true;volStressSection.hidden=true;
+    volDynamicsBox.hidden=true;volDynamics.required=false;volDynamics.replaceChildren(new Option('Choose option volatility dynamics…',''));volDynamics.value='';volDynamicsHelp.textContent='';
     volTarget.replaceChildren(new Option('Choose a bound volatility surface…',''));volStressTarget.replaceChildren(new Option('Choose a bound volatility surface…',''));
     volBasis.value='';volSize.value='';get('risk-vol-unit').textContent='';volUseDefault.hidden=true;
     volStressBasis.value='';volStressSize.value='';get('risk-vol-stress-unit').textContent='';
@@ -388,16 +393,36 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     const vTarget=(control:HTMLSelectElement)=>{const found=catalog?.volSurfaceTargets?.find(t=>t.id===control.value);return found?{id:found.id,label:found.label}:null;};
     return {choice:chosen(),useDefaults:useDefaults(),sizes:new Map(sizes),fields:Object.fromEntries(customFields.map(id=>[id,get<HTMLInputElement|HTMLSelectElement>(id).value])),
       stressOpen:get<HTMLDetailsElement>('risk-stress').open,targets:{risk:target('risk'),'risk-stress':target('risk-stress')},stress:[...stress],
+      volDynamics:!volDynamicsBox.hidden&&volDynamics.value?volDynamics.value:undefined,
       volBumps:[...volBumps],volTarget:vTarget(volTarget),volStressTarget:vTarget(volStressTarget),joint:jointEditor.choices()};
   }
   function volTargets():VolSurfaceShockTarget[]{return catalog?.volSurfaceTargets??[];}
+  function volDynamicsChoices():VolDynamicsChoice[]{return catalog?.volatilityDynamicsChoices??[];}
+  function volDynamicsDetails(){
+    const value=volDynamics.value;
+    if(!value){volDynamicsHelp.textContent='';return;}
+    if(value==='sticky_moneyness_model_v1'){
+      const targets=volTargets();
+      const wingInfo=targets.length
+        ?targets.map(t=>`${t.definitionName} v${t.definitionVersion}: ${transportWingRuleLabel(t.transportWingRule)}`).join('; ')
+        :'No bound volatility surface in this scope.';
+      volDynamicsHelp.textContent=publicText(`Smooth smile transport along log-moneyness on fitted expiries (gap expiries and missing wing rules are explicitly refused). Surface wing rules: ${wingInfo}.`);
+    }else{
+      volDynamicsHelp.textContent='Holds each option’s bound surface volatility at its opening strike under futures shifts.';
+    }
+  }
   function populateVolTargets(){
     const offered=volTargets(),hasVol=offered.length>0;
+    const dynamicsOffered=volDynamicsChoices(),showDynamics=hasVol&&dynamicsOffered.length>0;
     volSection.hidden=!hasVol;volStressSection.hidden=!hasVol;
+    volDynamicsBox.hidden=!showDynamics;
+    volDynamics.required=showDynamics;
+    volDynamics.replaceChildren(new Option('Choose option volatility dynamics…',''),...(showDynamics?dynamicsOffered.map(d=>new Option(publicText(d.label),d.id)):[]));
+    volDynamics.value='';
     for(const control of [volTarget,volStressTarget]){
       control.replaceChildren(new Option('Choose a bound volatility surface…',''),...offered.map(t=>new Option(publicText(t.label),t.id)));
     }
-    volTargetDetails();volStressDetails();
+    volDynamicsDetails();volTargetDetails();volStressDetails();
   }
   function volTargetDetails(){
     const target=volTargets().find(t=>t.id===volTarget.value);
@@ -450,6 +475,11 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     volBumps=kept.volBumps.filter(item=>{if(offeredVol.has(item.id))return true;gone.push(item.label);return false;});
     stress=kept.stress.filter(layer=>{if((layer.kind==='curve'?offered:offeredVol).has(layer.id))return true;gone.push(layer.label);return false;});
     populateVolTargets();
+    const dynamicsOffered=volDynamicsChoices(),showDynamics=offeredVol.size>0&&dynamicsOffered.length>0;
+    if(kept.volDynamics){
+      if(showDynamics&&dynamicsOffered.some(d=>d.id===kept.volDynamics))volDynamics.value=kept.volDynamics;
+      else{volDynamics.value='';gone.push(`option volatility dynamics (${volatilityDynamicsLabel(kept.volDynamics)})`);}
+    }
     if(!offeredVol.size){volTarget.value='';volBasis.value='';volSize.value='';volStressTarget.value='';volStressBasis.value='';volStressSize.value='';}
     if(kept.volTarget){
       if(offeredVol.has(kept.volTarget.id))volTarget.value=kept.volTarget.id;
@@ -459,7 +489,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
       if(offeredVol.has(kept.volStressTarget.id))volStressTarget.value=kept.volStressTarget.id;
       else{volStressTarget.value='';volStressBasis.value='';volStressSize.value='';gone.push(kept.volStressTarget.label);}
     }
-    volTargetDetails();volStressDetails();
+    volDynamicsDetails();volTargetDetails();volStressDetails();
     if(kept.choice==='held'||kept.choice==='parallel'){
       const shown=preset(kept.choice),sized='error' in shown?undefined:sizing(shown.targets),units=!sized||'error' in sized?[]:sizesByUnit(sized.entered);
       for(const [unit,entry] of kept.sizes)if(!entry.prefilled&&entry.value.trim()&&!units.includes(unit))gone.push(`the shock size for ${unit}`);
@@ -517,6 +547,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
   function edit(){generation++;forgetRun();sync();}
   select.onchange=()=>{edit();targetDetails('risk');};
   bump.oninput=()=>{syncCustomRequired();edit();};
+  volDynamics.onchange=()=>{edit();volDynamicsDetails();};
   volTarget.onchange=()=>{edit();volTargetDetails();};
   volBasis.onchange=()=>{edit();volTargetDetails();};
   volSize.oninput=()=>{syncCustomRequired();edit();};
@@ -564,7 +595,9 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
   function requests():{parts:Request[];setup:RunSetup;sizes?:Record<string,string>}{
     if(!catalog||!scope)throw Error('Read the risk catalog for the selected scope first.');
     options.scope(); // Revalidate the owning screen's source fence before reusing the captured catalog.
-    const base={...scope,pricingPolicy:catalog.pricingPolicy,convention:catalog.convention,numericalPolicy:catalog.numericalPolicy};
+    if(!volDynamicsBox.hidden&&!volDynamics.value)throw Error('Choose the option volatility dynamics (sticky strike or sticky moneyness).');
+    const chosenDynamics=!volDynamicsBox.hidden&&volDynamics.value?volDynamics.value as VolSurfaceDynamics:undefined;
+    const base={...scope,pricingPolicy:catalog.pricingPolicy,convention:catalog.convention,numericalPolicy:catalog.numericalPolicy,...(chosenDynamics?{volatilityDynamics:chosenDynamics}:{})};
     const curveStress=stress.filter((layer):layer is Extract<StressLayer,{kind:'curve'}>=>layer.kind==='curve').map(layer=>layer.shift);
     const volStress=stress.filter((layer):layer is Extract<StressLayer,{kind:'vol'}>=>layer.kind==='vol').map(layer=>layer.shift);
     const stressPayload={stress:curveStress,...(volStress.length?{volatilityStress:volStress}:{})};
@@ -954,7 +987,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
       if(version!==generation)return;
       if(!report)throw Error('The completed job result is unavailable. Refresh its retained outcome.');
       if(!sameTradeSelection(report.tradeIds,current.scope?.tradeIds))throw Error('The exported report must match the run’s selected trades.');
-      if(report.snapshotId!==part.report?.snapshotId||report.context.contextId!==part.report?.context.contextId||JSON.stringify(report.joint?.request)!==JSON.stringify(part.report?.joint?.request)||JSON.stringify(report.parametric?.request)!==JSON.stringify(part.report?.parametric?.request)||JSON.stringify(report.historical?.request)!==JSON.stringify(part.report?.historical?.request)||JSON.stringify(report.monteCarlo?.request)!==JSON.stringify(part.report?.monteCarlo?.request))throw Error('The exported report must retain the captured close, context and calculation request.');
+      if(report.snapshotId!==part.report?.snapshotId||report.context.contextId!==part.report?.context.contextId||(report.volatilityDynamics??null)!==(part.report?.volatilityDynamics??null)||JSON.stringify(report.joint?.request)!==JSON.stringify(part.report?.joint?.request)||JSON.stringify(report.parametric?.request)!==JSON.stringify(part.report?.parametric?.request)||JSON.stringify(report.historical?.request)!==JSON.stringify(part.report?.historical?.request)||JSON.stringify(report.monteCarlo?.request)!==JSON.stringify(part.report?.monteCarlo?.request))throw Error('The exported report must retain the captured close, context and calculation request.');
       projectionPolicyLabels(report.projectionPolicies);
       parts.push(report);
     }

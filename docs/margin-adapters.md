@@ -2,10 +2,11 @@
 
 Status: managed margin adapter interfaces, clean-room local evaluators
 (`OpenEtrm.MarketData.Margin`), external HTTP/JSON proxy clients and
-explicitly synthetic loopback proxies (`OpenEtrm.Api.Margin`) are implemented
-on pending PR #468 (D519). This fulfills the managed adapter boundary proposed
-in [cross-trade netting and cross margining](cross-trade-netting-margin-design.md#margin-methodology-adapters).
-On stacked branch `exchange-intake-workspace` (D520), persisted clearing
+explicitly synthetic loopback proxies (`OpenEtrm.Api.Margin`) are
+**merged on master in PR #468** (D519), without hosted deployment. This fulfills the managed adapter
+boundary proposed in
+[cross-trade netting and cross margining](cross-trade-netting-margin-design.md#margin-methodology-adapters).
+On branch `exchange-intake-workspace` (D527, pending PR #471), persisted clearing
 statements and local-only synthetic CME SPAN 2 / ICE IRM 2 statement
 reconciliation are wired into `Markets → Exchange intake` (gated off in hosted
 mode). Database persistence of bilateral margin agreements, clearing accounts,
@@ -115,12 +116,12 @@ Malformed records, wrong scenario counts, duplicate contracts, invalid cover
 fractions or undeclared combined commodities fail closed with
 `margin_parameter_format`.
 
-## Remaining work (not implemented by D519–D520)
+## Remaining work (not implemented by D519 / D527)
 
 - PostgreSQL persistence for bilateral margin agreements, clearing accounts,
   retained margin assessments, margin calls, disputes and collateral movements
   (Phases D–F; external clearing statements and local synthetic CME/ICE
-  reconciliation are persisted in D520).
+  reconciliation are persisted in D527).
 - Official qualification of live CME SPAN 2, ICE IRM 2 or licensed ISDA SIMM
   endpoints against authorized reference portfolios and data entitlements
   (Phase G).

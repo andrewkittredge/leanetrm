@@ -115,7 +115,7 @@ const newRequestId=()=>{
 };
 const labelOf=(map:Record<string,string>,value:string)=>map[value]??value;
 
-/** Persisted exchange settlement intake, explicit contract mappings, native observation promotion and clearing-statement reconciliation (D520). */
+/** Persisted exchange settlement intake, explicit contract mappings, native observation promotion and clearing-statement reconciliation (D527). */
 export function setupExchangeIntake(root:HTMLElement,o:{api:Api;snapshotId:()=>string;zone:()=>string;busy:()=>boolean}){
  let epoch=0,actionToken=0,activeTab:TabName='settlements',workspace:ExchangeIntakeWorkspace|undefined;
  let selectedSettlementId:string|undefined,selectedStatementId:string|undefined;

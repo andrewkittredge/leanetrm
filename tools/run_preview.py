@@ -362,6 +362,7 @@ def main():
             parser.error(f'Missing installed binary: {binary}')
     # Interactive standard previews and their dedicated check run the real lifecycle scheduler (D492).
     scheduler_enabled=args.example=='standard' and (not args.check or args.scheduler_check)
+    if scheduler_enabled:fixing_frames=True
     env = {k:v for k,v in os.environ.items() if not k.startswith(('PG','OPENETRM_PREVIEW_','ASPNETCORE_','DOTNET_'))}
     env.update({'PGTZ':'UTC','DOTNET_CLI_TELEMETRY_OPTOUT':'1','DOTNET_NOLOGO':'1'})
     if not args.no_build:
@@ -423,6 +424,8 @@ def main():
         startup_attempted=True
         safe_to_remove=False
         diagnostics=['-c','log_min_duration_statement=0','-c','log_line_prefix=%u %p '] if args.market_dates_reads_check or args.custom_curves_check else []
+        if args.scheduler_check:
+            diagnostics=['-c','log_min_duration_statement=1000','-c','log_line_prefix=%u %p %e ']
         started_result=run([bins['pg_ctl'],'-D',data,'-w','-t','15','-l',temporary/'postgres.log','-o',shlex.join(['-k',str(temporary),'-h','','-p','55439','-c','track_commit_timestamp=on','-c','track_activity_query_size=16384',*diagnostics]),'start'])
         if started_result.returncode:
             raise RuntimeError(started_result.stderr)
@@ -934,7 +937,8 @@ def main():
             swap_market,swap_manifest=swap_fixture(fixing_frames=fixing_frames,observation_guards=args.side_calendar_check or args.side_observation_check or args.scheduled_swap_check,
                 scheduled_periods=args.side_calendar_check or args.scheduled_swap_check,
                 closes=[*(['2020-12-31T16:00:00Z'] if args.valuation_status_check else []),
-                        *(['2021-01-24T08:00:00Z'] if args.gas_exercise_check else [])],
+                        *(['2021-01-24T08:00:00Z'] if args.gas_exercise_check else []),
+                        *(['2021-02-01T16:00:00Z'] if scheduler_enabled else [])],
                 effective_from='2020-12-16' if args.retained_schedule_check else '2020-01-01')
             if args.index_fixing_check:
                 from check_swap_settlement_selection import prepare_daily
@@ -973,6 +977,9 @@ def main():
         if args.exchange_check or args.exchange_intake_check or args.with_exchange or args.scheduler_check:
             from exchange_fixture import fixture as exchange_fixture
             er,em,es,et,exchange_manifest=exchange_fixture(ROOT)
+            if scheduler_enabled:
+                from seed_lifecycle_demo import prepare_market
+                em=prepare_market(em,exchange_manifest,'exchange')
             if args.blotter_option_benchmark:
                 from benchmark_blotter_options import prepare as prepare_option_benchmark
                 em=prepare_option_benchmark(em,exchange_manifest)
@@ -983,8 +990,11 @@ def main():
             query(f"SELECT security.initialize_operating_policies('{exchange_manifest['tenantId']}','{exchange_manifest['workspaceId']}');")
             query(catalogue_fixture(exchange_manifest,exchange_manifest['identityIssuer']))
             from seed_vol_surface_definitions import publish_definition as publish_vol_surface_definition
-            publish_vol_surface_definition(query,exchange_manifest,'nymex_on','nymex_on_default','NYMEX Natural Gas Option Surface')
-            publish_vol_surface_definition(query,exchange_manifest,'nymex_lo','nymex_lo_default','NYMEX Crude Oil Option Surface')
+            publish_vol_surface_definition(query,exchange_manifest,'nymex_on','nymex_on_default','NYMEX Natural Gas Option Surface',transport_wing_rule='model_continuation_v1')
+            publish_vol_surface_definition(query,exchange_manifest,'nymex_lo','nymex_lo_default','NYMEX Crude Oil Option Surface',transport_wing_rule='model_continuation_v1')
+            if scheduler_enabled:
+                from seed_lifecycle_demo import finish_market,install_close
+                finish_market(query,exchange_manifest,'exchange');install_close(query,exchange_manifest)
             (temporary/'exchange-manifest.json').write_text(json.dumps(exchange_manifest))
             (temporary/'exchange-manifest.json').chmod(0o600)
             if args.exchange_check:
@@ -997,8 +1007,9 @@ def main():
         # The interactive example covers only the products it already books. New facility
         # business needs the user's own agreement and credit decisions.
         products=example_products(args.example,gas=gas_demo,regional=args.with_regional_seed,ppa=args.with_ppa)
+        if scheduler_enabled:products=sorted(set(products)|{'financial_swap','physical_gas'})
         query(trading_fixture(manifest['catalogId'], swap_defaults=args.example=='standard',
-                              bilateral_products=None if args.check else products))
+                              bilateral_products=products if scheduler_enabled or not args.check else None))
         curve_sources = [m['revisionId'] for m in manifest['inputMarkets']] if args.swap_risk_holdings_check else []
         query(catalogue_fixture(manifest,'https://preview.invalid',curve_sources=curve_sources,role_revisions=catalogue_roles))
         if args.side_calendar_check or args.ppa_bookings_check or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
@@ -1094,7 +1105,13 @@ def main():
             ('2020-12-18',) if args.factor_history_check or args.context_read_check or args.curve_marks_check else ())
         if args.gas_swing_workload_check:
             working_days=(*working_days,'2040-12-31','2041-01-02')
+        if scheduler_enabled:
+            from seed_lifecycle_demo import finish_market
+            finish_market(query,manifest,'baseline')
         seed_session_closes(query,manifest,working=working_days,input_markets=close_inputs)
+        if scheduler_enabled:
+            from seed_lifecycle_demo import install_close
+            install_close(query,manifest)
         if swing_chain:
             from check_gas_swing_upgrade import install_chain
             # Both databases start at the committed published prefix with the same synthetic inputs and receipts.
@@ -1209,7 +1226,7 @@ def main():
                     print(f'WORKLOAD fresh Debug worker first observed RSS {first_sample} KiB, peak {peak} KiB',flush=True)
                 return peak
             return run
-        if (args.regional_seed_check or not gas_demo and not args.check or args.jobs_check or args.live_calculation_check or args.unit_check or args.risk_jobs_check or args.async_workbench_check or args.factor_history_check or args.parametric_risk_check or args.historical_risk_check or args.monte_carlo_risk_check or args.valuation_status_check or args.desk_fields_check or args.ephemeral_context_check) and args.example=='standard':
+        if (scheduler_enabled or args.regional_seed_check or not gas_demo and not args.check or args.jobs_check or args.live_calculation_check or args.unit_check or args.risk_jobs_check or args.async_workbench_check or args.factor_history_check or args.parametric_risk_check or args.historical_risk_check or args.monte_carlo_risk_check or args.valuation_status_check or args.desk_fields_check or args.ephemeral_context_check) and args.example=='standard':
             if not args.check and date_plan is not None:
                 from demo_date_plan import verify_instrument_dates
                 count=verify_instrument_dates(query,date_plan,manifest['catalogId'],manifest['revisionId'],manifest.get('contractsOutsideDatePlan',()))
@@ -1219,7 +1236,7 @@ def main():
             from seed_preview_swaps import seed_swaps
             seed_swaps(url,run_id,temporary)
             print('Loaded eight futures and sixteen financial swap examples across four weekdays.',flush=True)
-            if not args.check:
+            if not args.check or args.scheduler_check:
                 from seed_demo_instruments import owned_client,seed_heat_rates
                 seed_heat_rates(owned_client(url,run_id,temporary))
                 print('Loaded eight synthetic heat-rate swaps with explicit side quantities and native-unit rates.',flush=True)
@@ -1264,10 +1281,10 @@ def main():
             from seed_gas_basis_demo import seed as seed_gas_demo
             gas_demo_fixture=seed_gas_demo(url,run_id,temporary)
             print('Loaded synthetic gas benchmark, basis and history plus three gas trades and a facility allocation plan.',flush=True)
-        if args.with_exchange and not args.check:
+        if args.with_exchange and not args.check or args.scheduler_check:
             from seed_exchange_positions import seed_positions as seed_exchange
             seed_exchange(url,run_id,temporary)
-            print('Loaded twelve source-listed monthly futures examples with original synthetic execution prices.',flush=True)
+            print('Loaded thirteen source-listed monthly futures examples with original synthetic execution prices.',flush=True)
         if args.with_ppa:
             from seed_preview_ppa import seed_ppa
             seed_ppa(url,manifest)
@@ -1277,11 +1294,20 @@ def main():
         if scheduler_enabled:
             from scheduler_fixture import DEMO_POLICIES,environment as scheduler_environment,provision as provision_scheduler,seed_policies,start as start_scheduler,watch as watch_scheduler
             examples=[('baseline',manifest,temporary/'manifest.json')]+([('exchange',exchange_manifest,temporary/'exchange-manifest.json')] if exchange_manifest else [])
+            schedulers_ready=[]
             for example,selected,manifest_file in examples:
                 logins=provision_scheduler(query,selected,f'preview_{example}')
                 seed_policies(url,example,selected['catalogId'])
+                from seed_lifecycle_demo import seed as seed_eod
+                seeded_eod=seed_eod(url,run_id,temporary,query,selected,example)
+                print(f"Enrolled {example} EOD on {seeded_eod['day']}; {seeded_eod['configuredFutures']} futures configured, {len(seeded_eod['setupGaps'])} explicit setup gaps.",flush=True)
                 scheduler_env=scheduler_environment(env,temporary,logins,manifest_file,application=f'preview-{example}-scheduler')
                 scheduler_log=temporary/f'{example}-scheduler.log'
+                schedulers_ready.append((example,scheduler_env,scheduler_log))
+            # Bulk fixture loading and enrollment need current planner statistics before bounded workers begin.
+            query('ANALYZE;')
+            # Provisioning either catalog changes the shared authorization epoch. Activate workers only after both setups commit.
+            for example,scheduler_env,scheduler_log in schedulers_ready:
                 scheduler_processes.append(start_scheduler(dotnet,temporary/'worker'/worker_dll.name,scheduler_env,scheduler_log))
                 watch_scheduler(scheduler_processes[-1],scheduler_log,example,schedulers_stopping)
                 print(f'Started the {example} lifecycle scheduler with demo policies: '+', '.join(f'{a} {m}' for a,m in DEMO_POLICIES[example])+'.',flush=True)
@@ -1309,7 +1335,7 @@ def main():
             elif args.scheduler_check:
                 from check_preview_scheduler import run_checks as check_scheduler
                 manifests={'baseline':manifest,'exchange':exchange_manifest}
-                check_scheduler(url,query,manifests,lambda example:seed_policies(url,example,manifests[example]['catalogId']))
+                check_scheduler(url,query,manifests,lambda example:seed_eod(url,run_id,temporary,query,manifests[example],example))
             elif args.structured_power_check:
                 from check_structured_power import run_checks as check_structured_power
                 structured=check_structured_power(url,query,manifest,operating_predecessors=operating_predecessors)
@@ -2427,6 +2453,9 @@ def main():
             raise
     except Exception:
         print_failure_identifiers(temporary/'app.log')
+        if args.scheduler_check:
+            from preview_diagnostics import print_database_command_diagnostics
+            print_database_command_diagnostics(temporary/'postgres.log')
         from scheduler_fixture import tail
         for scheduler_log in sorted(temporary.glob('*-scheduler.log')):
             print(f'{scheduler_log.name}:\n'+tail(scheduler_log),flush=True)

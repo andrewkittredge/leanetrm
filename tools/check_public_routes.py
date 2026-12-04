@@ -112,6 +112,15 @@ def run_checks(nginx):
         (site / 'index.html').write_text('SYNTHETIC PUBLIC LANDING')
         (site / 'site.css').write_text('/* SYNTHETIC PUBLIC STYLE */')
         (site / 'favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+        (site / 'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /auth\n')
+        (site / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://public.example.test/</loc></url></urlset>\n')
+        (site / 'pages').mkdir()
+        (site / 'pages/synthetic-page.html').write_text('SYNTHETIC PUBLIC SUBPAGE')
+        (site / 'pages/Upper.html').write_text('SYNTHETIC WITHHELD PAGE')
+        (site / 'pages/-lead.html').write_text('SYNTHETIC WITHHELD PAGE')
+        (site / 'pages/app.html').write_text('SYNTHETIC SHADOWING ATTEMPT')
+        (site / 'pages/folder.html').mkdir()
+        (site / 'pages/link.html').symlink_to(site / 'headers.inc')
         shutil.copyfile(ROOT / 'site/headers.inc', site / 'headers.inc')
         media = {'images/synthetic-image.webp': b'SYNTHETIC PUBLIC IMAGE', 'images/synthetic-image.png': b'SYNTHETIC PNG IMAGE',
                  'images/synthetic-image.jpg': b'SYNTHETIC JPG IMAGE'}
@@ -144,6 +153,7 @@ def run_checks(nginx):
             f'pid {temporary}/nginx.pid; error_log {temporary}/error.log;\n'
             'events { worker_connections 64; }\nhttp { access_log off; '
             f'client_body_temp_path {temporary}/body; proxy_temp_path {temporary}/proxy;\n'
+            f'fastcgi_temp_path {temporary}/fastcgi; uwsgi_temp_path {temporary}/uwsgi; scgi_temp_path {temporary}/scgi;\n'
             'types { text/html html; text/css css; image/svg+xml svg; }\n' + servers + '\n}\n')
         command = [str(nginx), '-p', str(temporary) + '/', '-c', 'nginx.conf']
         subprocess.run([*command, '-t'], check=True, stdout=subprocess.DEVNULL,
@@ -185,35 +195,52 @@ def run_checks(nginx):
             if location is not None:
                 assert headers.get('Location') == location, label + ': unexpected redirect'
             assert 'X-Powered-By' not in headers, label + ': upstream implementation header exposed'
-            if kwargs.get('secure', True) and not path.startswith('/_landing/'):
-                assert 'no-store' in headers.get('Cache-Control', ''), label + ': private or homepage response must not be cached'
+            cacheable_public = path.startswith('/_landing/') or path in ('/robots.txt', '/sitemap.xml')
+            if kwargs.get('secure', True) and not cacheable_public:
+                assert 'no-store' in headers.get('Cache-Control', ''), label + ': private or HTML response must not be cached'
             checked += 1
             return headers
 
-        expect('public homepage', '/', 200, b'SYNTHETIC PUBLIC LANDING')
+        home_headers = expect('public homepage', '/', 200, b'SYNTHETIC PUBLIC LANDING')
+        assert 'X-Robots-Tag' not in home_headers, 'Public homepage must remain indexable.'
         for cookie in ['synthetic=forged', 'synthetic=accepted']:
             headers = expect('public homepage ignores application cookies', '/', 200,
                              b'SYNTHETIC PUBLIC LANDING', headers={'Cookie': cookie})
             assert 'Set-Cookie' not in headers, 'The public page must not create application sessions.'
-        for path, kind in [('/', 'text/html'), ('/_landing/site.css', 'text/css'),
-                           ('/_landing/favicon.svg', 'image/svg+xml')]:
+        for path, kind in [('/', 'text/html'), ('/synthetic-page', 'text/html'),
+                           ('/robots.txt', 'text/plain'), ('/sitemap.xml', 'application/xml'),
+                           ('/_landing/site.css', 'text/css'), ('/_landing/favicon.svg', 'image/svg+xml')]:
             headers = expect('public HEAD ' + path, path, 200, method='HEAD')
-            assert headers['Content-Type'].split(';')[0] == kind
+            assert headers['Content-Type'].split(';')[0] == kind, f'{path}: unexpected Content-Type {headers["Content-Type"]}'
             assert "default-src 'none'" in headers.get('Content-Security-Policy', '')
             assert headers.get('X-Content-Type-Options') == 'nosniff'
-            if path != '/':
+            assert 'X-Robots-Tag' not in headers, f'{path}: public route must not carry X-Robots-Tag'
+            if path not in ('/', '/synthetic-page'):
                 assert headers.get('Cache-Control') == 'public, max-age=300'
             expect('public method restriction ' + path, path, 403, method='POST', body='synthetic')
+        expect('public robots.txt', '/robots.txt', 200, b'Disallow: /app')
+        expect('public sitemap.xml', '/sitemap.xml', 200, b'<urlset')
+        subpage_headers = expect('public subpage', '/synthetic-page', 200, b'SYNTHETIC PUBLIC SUBPAGE',
+                                 headers={'Cookie': 'synthetic=accepted'})
+        assert 'Set-Cookie' not in subpage_headers and 'X-Robots-Tag' not in subpage_headers
         expect('public stylesheet', '/_landing/site.css', 200, b'SYNTHETIC PUBLIC STYLE')
         expect('public icon', '/_landing/favicon.svg', 200, b'<svg')
         expect('unknown public asset', '/_landing/private.json', 404)
-        stylesheet = site / 'site.css'
-        content = stylesheet.read_bytes()
-        stylesheet.unlink()
-        try:
-            expect('missing public file has no upstream fallback', '/_landing/site.css', 404)
-        finally:
-            stylesheet.write_bytes(content)
+        for removable, path in [(site / 'site.css', '/_landing/site.css'),
+                                (site / 'robots.txt', '/robots.txt'),
+                                (site / 'sitemap.xml', '/sitemap.xml')]:
+            content = removable.read_bytes()
+            removable.unlink()
+            try:
+                expect('missing public file has no upstream fallback ' + path, path, 404)
+            finally:
+                removable.write_bytes(content)
+        # Unknown public paths and invalid subpage slugs return 404 without reaching the application.
+        for path in ['/pilot', '/does-not-exist', '/index', '/Upper', '/-lead', '/folder',
+                     '/synthetic-page/', '/pages/synthetic-page.html', '/foo/bar', '/wp-login.php',
+                     '/app/other?synthetic=1', '/favicon.ico']:
+            expect('unknown path returns 404 ' + path, path, 404)
+        expect('symbolic link public subpage refused', '/link', 404)
         kinds = {'webp': 'image/webp', 'png': 'image/png', 'jpg': 'image/jpeg'}
         def public_headers(label, headers):
             assert "default-src 'none'" in headers.get('Content-Security-Policy', ''), label + ': public policy missing'
@@ -242,21 +269,29 @@ def run_checks(nginx):
                      '/_landing/images/..%2findex.html', '/_landing/images/%2e%2e%2fheaders.inc']:
             expect('rejected media path ' + path, path, 404)
         unopened = [line for line in (temporary / 'error.log').read_bytes().splitlines()
-                    if b'failed (2:' in line and b'/images/' in line]
-        assert not unopened, 'An anonymous request for an absent media name must write nothing.'
-        assert not upstream.requests, 'Public files and rejected public paths must never reach the application.'
+                    if b'failed (2:' in line and (b'/images/' in line or b'/pages/' in line)]
+        assert not unopened, 'An anonymous request for an absent media or page name must write nothing.'
+        assert not upstream.requests, 'Public files, absent subpages and unknown paths must never reach the application.'
         expect('HTTP canonical origin', '/app?synthetic=1', 308,
                location='https://public.example.test/app?synthetic=1', secure=False)
         query = 'x=a%2Fb&x=c+z'
         expect('application slash canonicalization', '/app/?' + query, 308,
                location=f'https://public.example.test:{https_port}/app?' + query)
-        expect('private application unauthenticated', '/app?' + query, 302, location='/auth')
+        app_redirect = expect('private application unauthenticated (cannot be shadowed by pages/app.html)',
+                              '/app?' + query, 302, location='/auth')
+        assert app_redirect.get('X-Robots-Tag') == 'noindex, nofollow', '/app must carry X-Robots-Tag: noindex, nofollow'
         assert upstream.requests[-1][1] == '/?' + query, 'Application query must reach its native root unchanged.'
-        expect('private API', '/api/private', 401, b'sign_in_required')
-        expect('private application asset', '/app.js', 302, location='/auth')
-        expect('sign-in form', '/auth', 200, b'SYNTHETIC SIGN IN')
+        api_unauth = expect('private API', '/api/private', 401, b'sign_in_required')
+        assert api_unauth.get('X-Robots-Tag') == 'noindex, nofollow'
+        for asset in ['/app.js', '/app.css', '/curve-mark.css', '/end-of-day.css', '/blotter.html', '/blotter-window.js',
+                      '/position.html', '/position-window.js', '/position-window.css', '/vendor/tabulator.js']:
+            asset_headers = expect('private application asset ' + asset, asset, 302, location='/auth')
+            assert asset_headers.get('X-Robots-Tag') == 'noindex, nofollow', asset + ': private route must carry noindex'
+        auth_headers = expect('sign-in form', '/auth', 200, b'SYNTHETIC SIGN IN')
+        assert auth_headers.get('X-Robots-Tag') == 'noindex, nofollow', '/auth must stay out of search indexes'
         headers = expect('successful login', '/auth/login', 302, location='/app', method='POST', body='valid=1')
         assert headers.get('Set-Cookie', '').startswith('synthetic=accepted;')
+        assert headers.get('X-Robots-Tag') == 'noindex, nofollow'
         expect('failed login', '/auth/login', 302, location='/auth?failed=1', method='POST', body='valid=0')
         expect('other auth redirect', '/auth/claim', 302, location='/', method='POST', body='synthetic')
         private = {'Cookie': 'synthetic=accepted'}
@@ -269,13 +304,13 @@ def run_checks(nginx):
             assert forwarded.get('X-Forwarded-Proto') == 'https', label + ': forwarding headers must be the gateway\'s'
             assert forwarded.get('X-Forwarded-For') == '127.0.0.1', label + ': forwarding headers must be the gateway\'s'
             assert 'Forwarded' not in forwarded and 'X-Forwarded-Host' not in forwarded, label + ': untrusted forwarding headers must be cleared'
-        expect('authenticated application', '/app?synthetic=1', 200, b'SYNTHETIC PRIVATE APPLICATION', headers={**private, **untrusted})
+        app_ok = expect('authenticated application', '/app?synthetic=1', 200, b'SYNTHETIC PRIVATE APPLICATION', headers={**private, **untrusted})
+        assert app_ok.get('X-Robots-Tag') == 'noindex, nofollow'
         forwarded_as('authenticated application', '/?synthetic=1')
-        expect('authenticated application asset', '/app.js', 200, b'SYNTHETIC PRIVATE APPLICATION', headers=private)
+        for asset in ['/app.js', '/end-of-day.css', '/blotter.html', '/position.html', '/vendor/tabulator.js']:
+            expect('authenticated application asset ' + asset, asset, 200, b'SYNTHETIC PRIVATE APPLICATION', headers=private)
         expect('application redirect is unchanged', '/api/redirect', 302, location='/', headers=private)
-        expect('nested application path is unchanged', '/app/other?synthetic=1', 200,
-               b'SYNTHETIC PRIVATE APPLICATION', headers=private)
-        assert upstream.requests[-1][1] == '/app/other?synthetic=1'
+        expect('unknown nested path returns 404 even when authenticated', '/app/other?synthetic=1', 404, headers=private)
         # The gateway keeps the API's body limits and refuses a larger API body as the API does, so a page can
         # tell that nothing was written.
         too_large = b'{"code":"request_too_large","message":"The request body exceeds its %d KiB limit."}'

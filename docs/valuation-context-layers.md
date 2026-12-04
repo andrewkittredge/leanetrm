@@ -408,19 +408,30 @@ and
 [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks)
 (merged on `master`), explicit opt-in `vol_surface_bound_v1` supplies listed
 option anchor volatilities through the same `PricingInputs.Volatility` boundary
-from a certified bound surface revision. On the local branch
-`vol-surface-portfolio-vega`
-([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps),
-Increment 4 of
+from a certified bound surface revision. Under
+[D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
+(merged on `master`, PR #461, Increment 4 of
 [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)),
 `ConnectedScenario` folds sequential root-to-leaf additive
 (`annualized_volatility_parent_additive_v1`) and parent-multiplicative
 (`relative_annualized_volatility_parent_multiplicative_v1`) parallel surface
 shifts in exact `SignedRatio`, `RiskEngine.WithLayer` refreshes declared
 `PriceSteps` under volatility layers, and portfolio Risk reports separate
-`vega` (`CCY / vol pt`) and `relativeVega` (`CCY / 1% vol`). Smooth-model
-sticky-moneyness transport, scheduled close-triggered fitting and
-model-parameter/per-slice vegas remain planned increments in D512
+`vega` (`CCY / vol pt`) and `relativeVega` (`CCY / 1% vol`). Scheduled
+close-triggered fitting (Phase B) is merged on `master` via PR #466
+([D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+not yet deployed). On `master` (PR #466)
+([D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution),
+Increment 3 of D512; not yet deployed), `ConnectedScenario` also
+supports explicit `sticky_moneyness_model_v1` volatility dynamics on
+`vol_surface_bound_v1`: futures price shifts transport each solved anchor along
+the bound slice's smooth fitted model `σ̂` (`σ′ = σ_base + σ̂(k′) − σ̂(k)`,
+scaled by `(1 + h)` under combined relative volatility shifts) in exact
+`SignedRatio` while enforcing the definition's explicit `transport_wing_rule`
+(`model_continuation_v1` or `refuse`) and refusing unfitted slices, and
+`RiskEngine.WithLayer` refreshes declared `PriceSteps` under curve stress layers
+as well as volatility stress layers. Model-parameter/per-slice vegas and SVI /
+OTC / structured-extrinsic surface bindings remain planned increments in D512
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
 Recalibration from shocked market quotes is another explicit
 dependency path with its own cost and failure policy; it must not silently replace

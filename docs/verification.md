@@ -1,14 +1,15 @@
 # Local verification and continuous integration
 
-## Persisted exchange intake, native observation promotion and workspace (D520, local)
+## Persisted exchange intake, native observation promotion and workspace (D527, local)
 
-Verified on 3 December 2026 on stacked branch `exchange-intake-workspace` over
-PR #468 (`e796c04`, D519). Adds migration `db/migrations/0472_exchange_intake.sql`,
-`ExchangeIntakeStore` / `ExchangeIntakeRoutes`, and the `Markets → Exchange intake`
-shared-table workspace (`web/src/exchange-intake.ts`). Runs used a Linux x86-64
-container with stock PostgreSQL `19.0`, .NET SDK `10.0.402`, Node.js `22`,
-Python `3.12`, and headless Google Chrome on a fresh owned disposable preview
-database with synthetic offline fixtures.
+Verified on 3 December 2026 on branch `exchange-intake-workspace` over
+PR #468 (`e796c04`, D519; initially numbered `0472_exchange_intake.sql` / D520,
+renumbered to `0478_exchange_intake.sql` / D527 upon integration with D520–D526).
+Adds `ExchangeIntakeStore` / `ExchangeIntakeRoutes` and the
+`Markets → Exchange intake` shared-table workspace (`web/src/exchange-intake.ts`).
+Runs used a Linux x86-64 container with stock PostgreSQL `19.0`, .NET SDK
+`10.0.402`, Node.js `22`, Python `3.12`, and headless Google Chrome on a fresh
+owned disposable preview database with synthetic offline fixtures.
 
 Checks run after the final code edits (all passed with 0 build warnings and 0 errors):
 
@@ -22,7 +23,7 @@ Checks run after the final code edits (all passed with 0 build warnings and 0 er
 | `dotnet run --project tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj -c Release -- --margin-proxies` | Passed |
 | `python3 tools/check_standalone.py` | Passed (13 managed projects; zero new package references) |
 | `python3 -m unittest tests/test_check_all.py -q` | Passed (59 tests; `--exchange-intake-check` scheduled in `portfolio` partition) |
-| `python3 tools/run_preview.py --no-build --pg-bin /usr/lib/postgresql/19/bin --dotnet "$HOME/.dotnet/dotnet" --browser /usr/bin/google-chrome --exchange-intake-check --browser-check` | Passed (all 472 migrations + schema-upgrade invariants, all 9 PostgreSQL/API checks in `tools/check_exchange_intake.py`, and all 10 owned Chrome E2E browser checks in `tests/browser/exchange-intake.mjs`) |
+| `python3 tools/run_preview.py --no-build --pg-bin /usr/lib/postgresql/19/bin --dotnet "$HOME/.dotnet/dotnet" --browser /usr/bin/google-chrome --exchange-intake-check --browser-check` | Passed (all 472 migrations at that commit + schema-upgrade invariants, all 9 PostgreSQL/API checks in `tools/check_exchange_intake.py`, and all 10 owned Chrome E2E browser checks in `tests/browser/exchange-intake.mjs`) |
 
 Two independent adversarial code reviews were conducted across SQL RLS, D238
 command/natural-key idempotency, D375 commit-certified visibility, unit/currency/
@@ -38,6 +39,175 @@ Remaining verification gaps (not run locally):
 - Live CME/ICE settlement feeds, clearing statements, CME SPAN 2 and ICE IRM 2
   endpoints require private operator credentials, entitlements and licensed
   sandbox access outside this public repository.
+
+### Integration with `0472`–`0477` and D527 renumbering (4 December 2026)
+
+Integrated `0472`–`0477` (`D520`–`D526` and single-pass permission dispatch
+`0475`), renumbered `0478_exchange_intake.sql` / `D527`, added `'exchangeIntake'`
+to `web/tests/account-read-refresh.test.mjs`, and verified locally on Ubuntu
+24.04 with stock PostgreSQL `19.0`, .NET SDK `10.0.402`, Node `22.23.5` and
+Google Chrome (disposable databases and synthetic fixtures):
+
+- `python3 -m unittest discover -s tests -p 'test_*.py'` (`287` tests,
+  including `test_migration_identity.py` across `0001`–`0478` and
+  `test_check_all.py`), `python3 tools/check_standalone.py`, and
+  `python3 tools/check_deployment.py`: passed.
+- `npm run build --prefix web` and focused browser/navigation/theme tests
+  (`account-read-refresh`, `navigation-groups`, `exchange-intake-browser`,
+  `end-of-day-browser`, `settlement-documents-browser`, `theme`): `50/50`
+  passed.
+- `dotnet build` (Debug and Release for `OpenEtrm.Api`, 0 warnings / 0 errors)
+  and `OpenEtrm.Api.Checks -c Release` (`--exchange-connectors`,
+  `--margin-proxies`): passed.
+- `python3 tools/run_preview.py --no-build --pg-bin /usr/lib/postgresql/19/bin --dotnet "$HOME/.dotnet/dotnet" --check --exchange-intake-check --browser-check --browser /usr/bin/google-chrome`:
+  passed (all 478 migrations + schema-upgrade invariants, `9/9` PostgreSQL/API
+  checks in `tools/check_exchange_intake.py`, and `10/10` owned Chrome E2E
+  checks in `tests/browser/exchange-intake.mjs`; owned disposable database
+  removed).
+- Independent adversarial integration review inspected `0478` interactions with
+  `0472`–`0477`, frontend conflict resolution, `Program.cs` route/exception
+  wiring, static asset allowlisting and docs, reporting zero Critical/High
+  issues.
+
+## Single-pass permission dispatch consolidation (`0475`, local)
+
+Verified on 4 December 2026 on branch `fix/single-pass-permission-dispatch`
+(merged with `master` `bebb683`, migration
+`0475_single_pass_permission_dispatch.sql`), in a Linux x86-64 virtual machine
+with 2 vCPUs, .NET SDK 10.0.402 and stock PostgreSQL 19.0. All database and API
+checks ran against isolated disposable PostgreSQL clusters and synthetic
+examples after all five adversarial-review findings were resolved.
+
+| Check | Result |
+| --- | --- |
+| Native PostgreSQL 19 permission dispatch suite (`python3 tools/check_permission_dispatch.py --pg-bin /usr/lib/postgresql/19/bin`) | **45/45 passed (exit 0)**: all 11 upgrade guard tamper tests (`work_mem` config, `PUBLIC` grant, revoked `openetrm_runtime` grant, owner, `SECURITY INVOKER`, `STRICT`, `STABLE`, `PARALLEL SAFE`, body drift, missing predecessor, independent caller `search_path`); metadata/ACL preservation; unbound, mismatched `runtime_login`, expired context, disabled principal/membership, revoked/expired/future grants; delegated agent valid/revoked/expired/future/wrong-agent/missing-delegation/missing-`CreateDelegations`/missing-delegator-permission/NULL and non-agent delegation refusal; rename safety (`ALTER FUNCTION ... RENAME TO` under agent caller); all three `automation.pilot_run_contexts` dispatch paths (`generated_pilot_close_v1` `pilot_publication` false/true & expired lease, `vol_surface_close_sweep_v1` & owner revocation without fallthrough, `lifecycle_action_v1` & owner revocation without fallthrough); and `pg_stat_user_functions` proving zero stacked wrapper calls across every path |
+| Stock database security & schema regression (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173/173 checks passed |
+| Live physical-crude preview & grant-expiry barrier (`python3 tools/run_preview.py --pg-bin /usr/lib/postgresql/19/bin --dotnet $HOME/.dotnet/dotnet --check --physical-crude-check`) | Passed (`check_publication_expiry` verified independent market grant expiring during `Rights` refused `trading/positions` with `403`, plus all native crude and risk-worker checks) |
+| 40-swap scheduled blotter benchmark (disposable PG19, `track_functions=all`, 40 booked 2-period scheduled swaps) | Reduced `trading/blotter` from **14,581 ms** (`security.has_permission` 7,939 ms over 54,775 calls after `0472`) to **9,334 ms** (`security.has_permission` 4,009 ms over 56,312 calls, −36%), recovering the `0472` wrapper regression that pushed `check_scheduled_swaps.py` past the 15 s `requestSeconds` deadline |
+| Repository Python unit tests & standalone boundary (`python3 -m unittest discover -s tests -p 'test_*.py'`, `python3 tools/check_standalone.py`) | Passed (`test_migration_identity.py` with `0475_single_pass_permission_dispatch.sql` and `test_check_all.py` gate registration for `tools/check_permission_dispatch.py` under `database`) |
+
+## Sticky-moneyness volatility dynamics and P&L option volatility attribution (D522, local)
+
+Verified on 3 December 2026 on local branch `vol-surface-sticky-moneyness`
+(stacked on pending PR #462 `vol-surface-close-sweep` / `origin/master`
+`993b968`, migration `0473_vol_surface_sticky_moneyness.sql`, decision
+[D522](decisions.md#d522--sticky-moneyness-volatility-dynamics-transport-wing-rules-dynamics-named-greeks-and-pl-option-volatility-attribution)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Playwright Chromium. All database, API,
+worker and browser checks ran against isolated disposable PostgreSQL clusters
+and synthetic examples after all 11 adversarial-review fixes were applied.
+
+| Check | Result |
+| --- | --- |
+| Debug & Release builds (`dotnet build src/OpenEtrm.Api`, `src/OpenEtrm.Worker`, `OpenEtrm.MarketData.Checks`, `OpenEtrm.Api.Checks`) | Passed, 0 warnings, 0 errors (re-verified on the renumbered `0473` tree) |
+| Managed market-data checks (`OpenEtrm.MarketData.Checks --vol-surface-sticky-moneyness`, `--vol-surface-shocks`, `--vol-surface-valuation`, `--pnl-attribution`) | All suites passed (8/8 sticky-moneyness, 8/8 shocks, 7/7 valuation, 2/2 P&L attribution: `Scenario.Id` continuity, `[JsonIgnore]` `UnitPricingContract` purity, bit-for-bit base PV parity, finite-difference Delta/Gamma shifts, exact `SignedRatio` combined smile-slide + parent-multiplicative volatility folding, `vol_dynamics_wing_rule_missing` / `vol_dynamics_unfitted` / `vol_dynamics_wing_refused` / `vol_dynamics_nonpositive` refusals, `RiskEngine.WithLayer` curve-stress `DeclaredPriceSteps` refresh, dynamics-named Greeks, and pure smile-slide ~0 fixed-moneyness vega P&L) |
+| Managed API checks (`OpenEtrm.Api.Checks --vol-surface-sticky-moneyness`) | 6/6 passed (`transportWingRule` normalization & D238 null-omission compatibility, `VolSurfaceStore.Encode`/`DecodeContent` `SurfaceDefinitionRef.TransportWingRule` parity & pre-0473 omission decode compatibility, all `vol_dynamics_*` refusal mappings, `PortfolioRiskRequest` wire round-trip, `PortfolioJointRisk.Resolve` curve-only/stressed-parent/multi-partition sticky-moneyness queue admission, `TradingPnlReport.Admit` pairing & `PnlEndpointReceipt` bound-surface retention) |
+| Native PostgreSQL 19 migration & SQL suite (`python3 tools/check_vol_surface_sticky_moneyness.py --pg-bin /usr/lib/postgresql/19/bin`) | **19/19 passed (exit 0)** on the renumbered `0473_vol_surface_sticky_moneyness.sql` tree stacked on `0471` + `0472`: clean apply over pre-0473 definitions with zero synthetic backfill, D238 exact replay/conflict, CHECK constraint refusal, branched v2 wing rule, `transportWingRule` echo on definition/fit/bound/worker-fenced reads, queued admission validation (`vol_dynamics`, `vol_dynamics_policy`, `vol_dynamics_wing_rule_missing` even for `at_intrinsic`, `vol_dynamics_unfitted` on gap expiries), F2 malformed/unpinned `optionCalibrations` `surfaceRevisionId` refusals, and summary echo |
+| Native PostgreSQL 19 regressions (`check_vol_surface_bindings.py`, `check_vol_surface_shocks.py`, `check_reference_schema.py --market --security`) | 33/33 bindings passed; 17/17 shocks passed; 173/173 combined-schema checks passed |
+| Repository Python unit tests & standalone boundary (`python3 -m unittest discover -s tests -p 'test_*.py'`, `python3 tools/check_standalone.py`) | 247/247 unit tests passed (including `test_migration_identity.py` with `0473_vol_surface_sticky_moneyness.sql` and `test_check_all.py`); standalone boundary passed |
+| Live Release HTTP API + `--risk-worker once` end-to-end suite (`tools/check_vol_surface_valuation_api.py` + `tools/check_vol_surface_sticky_moneyness_api.py`, executed across Phases 1 and 2a–2d on disposable PG19) | **All checks passed**: 21/21 Increment 2 + Increment 4 valuation/shock checks (including `CalibrationTreePrices == 0`, pinned worker replay, vol-only/mixed shocks, joint validation, options positions/strategies) plus all Increment 3 steps: `transportWingRule` 422 refusal & echo, catalog `volatilityDynamicsChoices` gating under `vol_surface_bound_v1`, `vol_dynamics` / `vol_dynamics_policy` refusals, `sticky_moneyness_model_v1` vs `sticky_strike_v1` bit-for-bit base PV + shifted Delta/Gamma + dynamics-named measures + 0 calibration solves, combined curve+vol stress/bumps, joint derivatives & named scenarios, queued worker replay bit-for-bit, NULL-wing `vol_dynamics_wing_rule_missing`, `refuse`-wing small move success vs out-of-range curve move & synchronous vol-only stressed admission refusal (`vol_dynamics_wing_refused`), 2-close Trading P&L Explain legacy vs fixed-strike vs fixed-moneyness option volatility attribution with exact smile-slide decomposition (`opening + smileSlide + change == closing`), save/list/reload bound-surface reauthorization, observation-revision `vol_surface_stale`, and D375 historical readability |
+| Frontend build, Node unit tests & Playwright Chromium browser checks (`npm run build --prefix web`, `npm test --prefix web`, `vol-surface-definitions.test.mjs`, `risk-results-view-browser.test.mjs`, `pnl-view-browser.test.mjs`) | Build passed; 1,893/1,893 Node unit tests passed, 0 failed; all 5 `vol-surface-definitions`, all 6 `risk-results-view-browser`, and the new Increment 3 `pnl-view-browser` checks passed (zero silent defaults on Transport wing rule & Option volatility dynamics, dynamics-named Delta/Gamma/Cross-gamma labels, dynamics-mismatch guards, opt-in P&L Option volatility attribution table) |
+
+Independent adversarial review inspected the migration, SQL admission/pinning
+guards, `VolSurfaceTransport`, `ConnectedScenario`/`ConnectedPortfolioRisk`,
+`TradingPnlAttribution`, API/worker wiring, and Workbench UI, surfacing 11
+findings across SQL, domain pricing, API and frontend. Every finding was
+resolved and regression-tested above:
+
+- **SQL pinning & null-wing admission hardening (F1, F2):** Enforced
+  `vol_dynamics_wing_rule_missing` at admission even when held series are
+  `at_intrinsic`, and hardened `risk.retain_vol_surfaces` and
+  `risk.read_job_vol_surfaces` to verify every solved `optionCalibrations` entry
+  is an object carrying a valid pinned UUID `surface.surfaceRevisionId`.
+- **Single-scale curve-stress `PriceSteps`, synchronous stress admission & wing
+  safety (F3, F4, F5, F6, F7):** Verified fitted strike bounds strictly from
+  `FitPoint` series alongside `Grid` consistency; enforced `DeclaredPriceStep.AtPrice`
+  once without double-scaling when curve `stress` layers are active; validated
+  curve and volatility stress layers synchronously before queuing vol-only and
+  joint-derivative jobs; rejected `sticky_moneyness_model_v1` on non-surface
+  volatility inputs; and guarded `PnlReportArtifacts.List` against visibility
+  refusals on saved reports.
+- **UI & P&L presentation hardening (F8–F11):** Kept `transportWingRule` and
+  `volatilityDynamics` strictly blank-initial without silent defaults; gated
+  saved/interactive P&L option volatility attribution on explicit backend policy
+  tokens; added dynamics-mismatch guards when combining or downloading multi-part
+  risk results; and explicitly documented/surfaced `closing_volatility_unavailable`
+  for closed options lacking closing surface bindings (left in Residual).
+
+Remaining limits noted explicitly: live HTTP end-to-end runs executed across
+five sequential phases against the Release API on this 2-vCPU VM (each full
+131-series American CRR `vol_surface_fit_v1` takes ~280 s in Release); closed
+options without closing surface bindings report `closing_volatility_unavailable`
+and stay in Residual; default booked-option valuation remains
+`option_implied_volatility_held_v1`; and Increments 5–8 remain planned work.
+
+## Scheduled close-triggered volatility surface sweeps (D521, local)
+
+Verified on 3 December 2026 on local branch `vol-surface-close-sweep`
+(merged with `origin/master` `993b968`, migration
+`0472_vol_surface_close_sweeps.sql`, decision
+[D521](decisions.md#d521--scheduled-close-triggered-volatility-surface-fitting-sweeps)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Google Chrome. All database, worker and
+browser checks ran against isolated disposable PostgreSQL clusters and synthetic
+examples after all 16 adversarial-review fixes were applied.
+
+| Check | Result |
+| --- | --- |
+| Debug & Release builds (`dotnet build src/OpenEtrm.Worker`, `dotnet build -c Release src/OpenEtrm.Worker`, `dotnet build -c Release src/OpenEtrm.Api`) | Passed, 0 warnings, 0 errors |
+| Managed API checks (`OpenEtrm.Api.Checks -c Release --vol-surface-close-sweeps`) | Passed (canonical enrollment target sorting & tolerance normalization, deterministic D238 request id with `priorFailedAttempts`, sensitivity/window/limit validation, `occurrence_` failure code classification) |
+| Native PostgreSQL 19 + live managed worker & risk-worker suite (`python3 tools/check_vol_surface_close_sweeps.py --pg-bin /usr/lib/postgresql/19/bin`) | **55 passed (exit 0)**: all 9 wrapped helper SHA-256 upgrade guards (including `risk.authorized(risk.jobs)`) and both `automation.jobs` CHECK guards; minimal authority (`RunJobs`, `ReadMarketData`, `ReadTrades`, `PublishMarketData` without `AmendTrade`/`BookTrade`; sweep run context denies `AmendTrade` even when service principal holds it); agent/delegation refusal on choices, enroll and job result; enrollment input/window/target/sensitivity/interval rejections; D238 exact replay, catalog-scoped alias replay, `job_conflict`, `edit_reason` update refusal and deferred commit trigger expiry refusal; unconfigured session fits nothing; backpressure paging (`dispatchLimit=1`) & `existing_job` reuse; same-session revision preserving `swept_order` vs session change resetting to `0`; replacement close triggering fresh refit; adversarial hardening regressions (human owner revocation & sweep cancellation denying `risk.authorized` on queued child fit, non-fit write triggers, `vol_surface_sweep_fit_guard` rejecting mismatched sensitivity ticks, deferred `vol_surface_sweep_fit_sealed` rejecting unsealed `risk.jobs` commit, self-enrollment refusal inside sweep context, mid-flight pause preserving `paused`, failed child retry exposing `priorFailedAttempts=1` without `23505`, Day 1 bound market context detecting waiting Day 2 close with `more=true`); and live end-to-end `OpenEtrm.Worker --once` + `OpenEtrm.Api --risk-worker once` calibrating and publishing a real fitted surface for close C3, ignoring an unconfigured session close, and refitting replacement close C4 |
+| D493 close-sweep regression (`DOTNET=$HOME/.dotnet/dotnet python3 tools/check_close_sweeps.py --pg-bin /usr/lib/postgresql/19/bin`) | Passed all 4 full PG19 + real worker passes (exit 0) with `0472_vol_surface_close_sweeps.sql` applied |
+| Stock database schema & `0470` shocks regressions (`check_reference_schema.py --market --security`, `check_vol_surface_shocks.py` on PG19) | 173 combined-schema checks passed after merge with `0471_blotter_retained_program_batches.sql` and renumbering to `0472_vol_surface_close_sweeps.sql`; 17 volatility surface shock checks passed |
+| Repository Python unit tests & standalone boundary (`python3 -m unittest discover -s tests -p 'test_*.py'`, `python3 tools/check_standalone.py`) | Passed (`test_migration_identity.py` with `0472_vol_surface_close_sweeps.sql` and `test_check_all.py` with `test_vol_surface_close_sweep_checks_run_in_gate`) |
+| Frontend build, Node tests & headless Chrome browser checks (`npm run build --prefix web`, `npm test --prefix web`, `CHROME_BIN=/usr/bin/google-chrome node --test --test-concurrency=1 web/tests/vol-surface-sweep-browser.test.mjs web/tests/close-sweep-browser.test.mjs`) | Build passed; 1,892 Node unit tests passed, 0 failed; 5/5 headless Chrome checks passed (zero silent defaults, enrollment save/revise & D238 retry/discard, post-mutate actor-switch stale guard, retry-scheduled empty scan label, D493 close-sweep regression) |
+
+Independent adversarial review inspected the migration, SQL authority/scope
+triggers, scheduler/worker processor, HTTP routes and TypeScript workbench,
+surfacing 16 findings (2 Critical, 6 High, 5 Medium, 3 Low). Every finding was
+resolved and regression-tested above:
+
+- **Retry-safe child tracking & multi-enrollment deduplication (F1):** Keyed
+  `automation.vol_surface_sweep_children` by `(run_id, definition_id, definition_version)`
+  with `UNIQUE(profile_id, risk_job_id)` and `priorFailedAttempts` in
+  `capture_vol_surface_sweep_source()` / `DeterministicRequestId` so failed or
+  cancelled child fits retry without `23505` collisions and concurrent
+  enrollments never collide on deduplicated `risk.jobs` rows.
+- **Write-scope triggers, deferred fit sealing & full dispatch verification (F2):**
+  Added `automation.vol_surface_sweep_context()`, statement-level `BEFORE INSERT`
+  guards blocking non-fit `PublishMarketData` writes (`market_closes`,
+  `observations`, `vol_surface_revisions`), `vol_surface_sweep_fit_guard`
+  (`BEFORE INSERT ON risk.jobs`), deferred `vol_surface_sweep_fit_sealed`
+  commit trigger on `risk.jobs`, and tightened `publish_vol_surface_sweep_result`
+  checks (`actor_id`, `delegation_id IS NULL`, `valuation_at`, `revision_id`,
+  `businessDate`, exact profile sensitivities, monotonic `deferred` with
+  `dispatch_limit`, refusal allowlist, `requested_more = has_more_targets`).
+- **Multi-day close chaining, owner revocation & finish-run locking (F3, F6, F7, F14):**
+  Queried current committed in-force closes directly in `vol_surface_sweep_close`
+  so Day 1's bound `market_context_id` never blinds Day 2 close discovery;
+  wrapped `risk.authorized(risk.jobs)` (guarded by exact SHA-256) so queued
+  child fits stay bound to live human owner authority and non-cancelled sweep
+  state; re-checked service authority after `finish_run` row locks; and
+  preserved `state = 'paused'` on mid-flight `job_paused`.
+- **Scope/oracle hardening, D238 canonicalization & UI/API polish (F4, F5, F8–F13, F15–F16):**
+  Restricted `42501` target refusal capture strictly to
+  `vol_surface_shock_default_source`; tightened `(tenant_id, workspace_id, owner_id)`
+  enrollment scoping, `jsonb_typeof` guards and catalog-scoped D238 payload
+  replay with canonical target sorting and decimal tolerance normalization;
+  refused agent/delegated reads in `require_vol_surface_sweep_result`, filtered
+  historical dispatches by `vol_surface_definition_visible` and bounded
+  `authorityUntil`; relaxed `admit_occurrence_inputs` retry check for shifted
+  business days; wired `automation_attempted` (`503 job_outcome_unknown`) and
+  `42501` mappings in `Program.cs`; removed unused `closeDatabase`; added
+  post-mutate stale-async guards, all missing target refusal labels, retry
+  status differentiation and the readable `Volatility surface close sweep` label
+  in `jobs-view.ts`.
+
+Not run locally on this 2-vCPU VM: full live preview HTTP browser run of the
+new sweep panel through `tools/run_preview.py` (component and live worker
+coverage ran via `vol-surface-sweep-browser.test.mjs` and
+`check_vol_surface_close_sweeps.py`), and hosted Compose/Swarm scheduler
+installation (remains separate from this branch).
 
 ## Exchange connectors, margin methodology adapters and synthetic proxies (D519, local)
 
@@ -10691,3 +10861,269 @@ An independent review found seven defects, all fixed in the branch:
 
 Not run: a benchmark, a browser check (there is no screen yet), and the other CI
 groups.
+
+## Counterparty document series, billing details and documents (D523)
+
+The current decision is D523 and the current migration is
+`0474_settlement_documents.sql`. Earlier dated qualification below used D519
+and migrations `0471`/`0472`; those original decision and migration labels are
+retained as history.
+
+Run on 3 December 2026 in a Linux container, with .NET SDK 10.0.402, PostgreSQL
+19.0 from the PostgreSQL apt repository, Node 24.22 and an unprivileged check
+user. All data is synthetic. These are local results on the feature branch, not
+production activation.
+
+| Check | Result |
+| --- | --- |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --counterparty-statement` | Passed ten times in a row: documented and adjustment states, the next document per procedure and currency, the ordinal-1 completeness refusal, later documents and changed elections. Before its trades had fixed ids it failed intermittently, because lines are listed by trade and the expected order assumed one |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks` | Passed: 819 managed core checks |
+| `tools/run_preview.py --check --settlement-statements-check` | Passed: 112 printed checks, of which 97 are the physical gas preview checks, six the statement checks and nine the document checks. The document checks cover permissions and roles; series validation, idempotency, immutability and clock coverage at its end instant; billing details revisions; preview; issue against the reviewed digest and predecessor, with retries and identical reviews; read-back and earlier knowledge and business time; a changed election; concurrent issues for one statement and in one series; document dates, the late flag and backdated details |
+| `tools/check_all.py --group repository` | Passed: 244 and 36 repository unit tests and the owned-process cleanup checks |
+| `web/tests/settlement-statements-browser`, `settlement-documents-browser`, `document-setup-browser`, `navigation-groups`, `party-view-browser`, `theme` | Passed. The due-precision and backend-numbering tests failed before their fixes |
+| Full web suite (`npm test`) | 2,751 of 2,761 passed. The ten failures are the `deal-ticket-browser.test.mjs` typed day-quantity tests, whose module and styles this change does not touch; they failed identically on unmodified master in this container on 2 December |
+
+After merging master `1baf348` (migrations 0468 to 0470 and decisions D516 to
+D518), with this migration renumbered 0471 and the decision D519, the integration
+check passed again (112 printed checks), as did the `--counterparty-statement`
+domain check and 56 Settlements, navigation, parties, account-refresh and theme
+web tests. The full web suite and the managed core checks were not rerun after
+that merge.
+
+Master `2b17532` then took migration 0471 for the Blotter's retained program
+batches, so this migration was renumbered 0472 at that point; the two define no
+common object. On that
+merged tree `tools/check_all.py --group repository` passed (245 and 36 unit
+tests, including the contiguous migration chain), the integration check passed
+again with 112 printed checks, and so did the `--counterparty-statement` domain
+check. No web tests were rerun; that merge changed no web code.
+
+The full web suite run before review found two fixtures that did not know the new
+page, both fixed: the account-refresh module list, and print colours that were not
+theme tokens.
+
+An independent review found no blocking defect. It found these, all fixed in the
+branch:
+
+- the document clock excluded its capture's end instant, which the statement's
+  clock includes, so a statement could offer a document no issue could place;
+- the digest did not bind the printed code of a payment not included;
+- the document read's bound counted documents the view cannot see;
+- series and billing details saves read the party evidence before the lock;
+- document assembly selected its trades with its own filter rather than the
+  statement read's;
+- due instants were shown to milliseconds, and a series' printed first number
+  was formatted in the browser;
+- the contract overstated what the conservation trigger checks.
+
+The new clock-boundary check was written before its fix but first run after it.
+The digest, read-bound, lock-order and membership fixes have no dedicated check:
+each would need an amended trade instrument, more than 500 documents or a timed
+race, and membership now comes from the statement read's own function.
+
+Not run: a benchmark, a browser layout check of the new pages, and the other CI
+groups.
+
+### PR #463 integration with the merged connector work
+
+The original PR head `09473019` passed every CI verification group and DCO;
+its remaining merge conflict was the decision record. Integration with master
+PR #468 preserved its D519 connector record and recorded counterparty documents
+as D523 (then avoiding D520–D522). Earlier dated
+qualification labels above remain historical evidence. Financial behavior is
+unchanged by the integration and reference renumbering.
+
+On that combined tree, the API check-project build, counterparty-statement domain
+checks, all 269 repository Python tests, 54 focused browser/navigation/theme
+checks and the complete PostgreSQL 19.0 statement/document integration passed.
+The database was disposable and synthetic; cleanup completed. Independent
+integration review found no actionable issues. This does not deploy the feature
+or claim a new benchmark or fresh audit of the original financial implementation.
+
+### PR #463 integration with master `f087369` (D520–D522, migrations `0472`–`0473`)
+
+Merging `origin/master` (`f087369`, which merged PR #472 / D520, PR #462 / D521
+migration `0472_vol_surface_close_sweeps.sql` and PR #466 / D522 migration
+`0473_vol_surface_sticky_moneyness.sql`) keeps D523 in order after D520–D522 and
+renumbers `db/migrations/0472_settlement_documents.sql` to
+`db/migrations/0474_settlement_documents.sql` with unchanged SQL body and updated
+contract references. On the merged tree (.NET SDK 10.0.402, PostgreSQL 19.0,
+headless Chrome, disposable synthetic database):
+
+- `python3 -m unittest tests/test_migration_identity.py tests/test_check_all.py tests/test_migration_spliced_conditions.py tests/test_public_routes.py tests/test_public_site.py` and `python3 tools/check_standalone.py`: passed.
+- `npm run build --prefix web` and 54 focused frontend/browser tests (`account-read-refresh`, `navigation-groups`, `settlement-documents-browser`, `settlement-statements-browser`, `document-setup-browser`, `party-view-browser`, `theme`): passed (54/54).
+- `dotnet build` (`OpenEtrm.Api`, `OpenEtrm.MarketData.Checks`: 0 warnings, 0 errors) and `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --counterparty-statement`: passed.
+- `python3 tools/run_preview.py --no-build --check --settlement-statements-check`: passed (all 474 migrations, upgrade invariants, and settlement statement/document integration checks; disposable database removed).
+- Independent integration review verified zero SQL/authorization/temporal/merge regressions and resolved the `docs/verification.md` status and `docs/decisions.md` spacing items above. Full CI runs on GitHub Actions; this does not deploy the feature or claim a benchmark.
+
+## Lifecycle dispatch and end-of-day status (D524–D525)
+
+Run on 3 December 2026 on the local `codex/lifecycle-eod` branch with .NET SDK
+10.0.402, stock PostgreSQL 18.7 and 19.0, Node 24.22.0 and Chrome for Testing
+158.0.8127.88 on macOS arm64. Databases, service identities, prices and trades
+were disposable and synthetic. These results do not activate a hosted scheduler
+or qualify an installation for financial sign-off.
+
+| Check | Result |
+| --- | --- |
+| Worker and API check-project builds; TypeScript and web asset build | Passed |
+| `tools/check_lifecycle_dispatch.py` on PostgreSQL 18.7 and 19.0 | Passed: 32 permission waits cannot starve eligible work; differently authorized workers traverse independently; waiting reasons invalidate on authority change; restored permission recovers work; a held run lock does not block polling; expiry fences a running attempt after the worker's market mapping is removed |
+| Migration 0472 upgrade checks | Passed: altered helper bodies, owner, ACL, security mode and configuration are refused; the supported caller search paths work |
+| `tools/check_end_of_day.py` on PostgreSQL 18.7 and 19.0 | Passed: actual/missing closes, holiday, absent enrollment, private job scope, refused child dispatch, reason-only exceptions without trade-read authority and original publication deadline |
+| Timed management-grant fault injection in the end-of-day check | Passed: a grant activates before row selection and expires before publication without widening the admitted scope. Removing the frozen scope predicates reproduces disclosure in the disposable fixture |
+| `tools/check_close_sweeps.py`, including all three regression fixtures, on PostgreSQL 18.7 | Passed: replacement closes, deferred cursors, revised enrollments, real scheduled option exercise, subsequent futures margin and physical-delivery exclusions |
+| `tools/run_preview.py --scheduler-check --no-build` on PostgreSQL 18.7 and 19.0 | Passed: both synthetic markets seed policies idempotently, start their own scheduler, complete readiness work and expose their registered scheduler and missing enrollments through the EOD HTTP route |
+| EOD, account refresh, navigation, Jobs paging, lifecycle report and close-sweep web tests | Passed: 42 tests, including detail paging and late success/error replies after an identity change |
+| Existing lifecycle view and scheduling browser tests | Passed: 22 tests |
+| Existing Jobs and infrastructure browser tests | Passed: 8 tests |
+| Dashboard at 1280 px and 390 px | Visually inspected; responsive cards, lanes and shared detail tables; no page-level horizontal overflow at phone width |
+| Repository group | 245 repository unit tests, 36 independent settlement specification checks, dependency boundary, owned-process cleanup and 59 browser-readiness tests passed. The final hosted diagnostic guard group has four failures |
+| The four hosted browser-fence failures repeated from an untouched `2b175325` snapshot | Same four failures: the synthetic `browser_ui` target is rejected by the existing browser fence. The failing files and helper are unchanged in this branch |
+
+The dispatch regression failed before the dispatch fix, and the EOD check failed
+before its native operation existed. A browser regression also failed when a
+superseded access-denied reply could surface after an identity change; the final
+handler ignores both superseded successes and superseded failures.
+
+Independent adversarial review covered queue traversal, run/job lock order,
+fencing, current authorization, close visibility, retained scan evidence and
+async identity changes. Reported findings were corrected and the final scoped
+review found no remaining actionable issues. Not run: the full frontend suite,
+other native CI groups, a large-portfolio benchmark or hosted deployment checks.
+
+## Executable example-market EOD seed (D526)
+
+Run locally on 3 December 2026 with stock PostgreSQL 19.0, .NET SDK 10.0.402
+and the pinned Node 24.22.0. Each preview owned its disposable database, API,
+workers and synthetic data. Nothing was deployed or run against an existing
+application. These results extend the earlier D492 readiness-only seed checks.
+
+| Check | Result |
+| --- | --- |
+| Updated `tools/run_preview.py --scheduler-check --no-build` | Passed on the complete interactive financial mix: eight baseline futures, sixteen ordinary swaps and eight heat-rate swaps; thirteen exchange futures and two listed gas calls |
+| Baseline configuration and execution | Eight futures adopted, 48 swap payment profiles, recurring daily gas review; every enrolled close item finished and the EOD scope reached review required |
+| Exchange configuration and execution | Twelve supported original futures adopted; the lower-strike call exercised against the independently supplied dated 3.25 settlement and the higher-strike call expired with native outcome `abandoned` |
+| Exercise continuation | Exactly one one-lot future booked at strike 3.15 with margin adoption; its own succeeded margin-review result is linked to the 1 December close. Thirteen futures adoptions include this generated future |
+| Review boundaries | Zero futures-margin determinations, swap determinations or gas cash determinations; automatic option expiry creates no owned physical lot |
+| Repeated seed from new client sessions | Passed: unchanged counts for trades, policies, profiles, adoptions, financial command receipts, quantities, option events, enrollments and jobs. Frame-first writes reconcile through public status operations; context-bearing configuration replays its native receipt |
+| Scheduler readiness and activation order | Both real schedulers completed readiness jobs. The first run starts no earlier than the last scheduler service grant; all catalogs finish setup before activation |
+| Repository Python unit suite | 249 tests passed before the final actor-fence check was added |
+| Final seed unit checks | Five passed: owner/API health before session creation, accepted status replay across sessions, preserving unresolved requests, exact timed bodies and rejecting a changed command actor |
+| Independent adversarial review and whitespace checks | Passed after correcting the timeout limits, interactive agreement coverage, enrollment response shape, cross-session replay and qualification assertions |
+
+The original check failed because no EOD enrollment existed. The full-mix
+qualification also exposed a `lifecycle_schedule_authority` failure with workers
+started between catalogs' provisioning phases. Setup and activation are now
+separate phases; the final qualification checks their real grant/run timestamps.
+No native permission, epoch, lease or deadline fence was relaxed.
+
+The physical crude future remains an explicit unsupported-continuation gap;
+it is not adopted to a gas profile or a cash-settled policy. General installation
+provisioning, other recurring product adapters, financial sign-off and hosted
+deployment remain outside this qualification. The full frontend and other
+native CI groups were not rerun for this seed-only increment.
+
+The first PR #469 trading CI run exposed a stale regional startup assertion:
+it required the entire session catalog to contain only the two regional sessions,
+rejecting the additional synthetic sessions now supplied by the EOD seed. The
+check now requires both regional sessions and preserves its independent selected
+NYC convention check. The full `--regional-seed-startup-check --no-build` passed
+locally on the same pinned toolchain and PostgreSQL 19.0 after this correction;
+its owned disposable database was removed.
+
+The next CI run passed every other verification group, then the EOD scheduler
+qualification rejected ready occurrences temporarily deferred by `owner_quota`.
+Native sweep quota recovery had already passed in that same run. The poller now
+waits only for supported ready/`owner_quota` or ready/`dispatch_limit` deferrals;
+zero issues, full scan evidence and completed children remain mandatory within
+the original 900-second deadline. Configuration refusals and terminal failures
+still fail immediately. The scheduler gate now runs before the other lifecycle
+integration checks, after its required builds.
+
+After this correction, the complete two-market PostgreSQL 19.0 scheduler check
+passed locally, including replay, both readiness jobs and activation order;
+the owned database was removed. Four new polling regressions pass, including
+quota recovery and deadline checks that failed before the correction. All 254
+repository Python checks passed, and all
+57 runner-selection checks passed again after moving the gate. Independent
+adversarial review found no remaining issues with the retry boundary or ordering.
+After integrating the concurrent master documentation/CI merge, all 277
+repository Python checks passed on the combined tree.
+
+A subsequent Linux run reached the strict terminal-job check and reported
+`lease_expired` children alongside Npgsql failures. Startup now runs ordinary
+`ANALYZE` after bulk fixture loading and both catalogs' configuration, before
+activating either worker. The five-second command budgets, 30-second occurrence
+deadlines, permissions and financial modes are unchanged. Scheduler-check
+failures can report bounded worker-only SQL phase summaries; worker warnings
+include the immediate exception type without messages or statements.
+
+With this initialization, the complete two-market PostgreSQL 19.0 scheduler
+qualification passed locally, including review boundaries, option exercise,
+replay, readiness and activation order; cleanup removed the owned database.
+The worker build and all 282 repository Python tests passed. Ten diagnostic
+tests cover argument/message exclusion, Parse/Bind/Execute records, worker-only
+attribution and the output bound. Independent review findings were reproduced
+and corrected. These local checks do not isolate the failing Linux command or
+establish the cause of its timing difference; no timing benchmark is claimed.
+
+Integration of master PR #468 preserved its D519 connector decision and initially
+renumbered this branch's dispatch, EOD view and seed decisions to D520–D522.
+On that combined tree, worker/API check builds, all 283 repository Python tests and the complete
+two-market scheduler qualification passed; owned-resource cleanup completed.
+
+Integration of PR #472's D520 public-routing decision subsequently moves these
+three decisions to D524–D526, preserving both contracts and their references.
+
+### Integration with public routing and volatility sweeps (4 December 2026)
+
+Integrated master `f0873696`, preserving D520–D522 and moving the lifecycle
+dispatch/EOD migrations to 0474/0475.
+Worker/API check builds, all 286 repository Python tests, five focused EOD/Jobs/
+surface-sweep web tests, native PostgreSQL 19 dispatch and EOD checks (including
+the renumbered upgrade guard), and managed hosted-configuration checks passed.
+
+Independent integration review found the hosted gateway blocked the new EOD
+stylesheet. An owned-nginx regression reproduced its 404 before the correction;
+the corrected allowlist passes both signed-out redirect and signed-in upstream
+checks, retaining `noindex`. The complete local routing run then stops at the
+existing `/Upper` subpage case check (expected 404, observed 200), also observed
+before this correction. No complete local routing pass is claimed.
+
+The complete two-market PostgreSQL 19 scheduler qualification also passed on
+this merged tree: both markets completed their enrolled EOD work, option
+exercise and the later successor-future margin review matched the selected
+policies, seed replay was idempotent, and both readiness jobs and activation
+ordering passed. Cleanup removed the owned disposable database.
+
+### Integration with settlement documents and permission dispatch (4 December 2026)
+
+Integrated D523 (`0474_settlement_documents.sql`, merged in PR #463) and
+single-pass permission dispatch (`0475_single_pass_permission_dispatch.sql`,
+PR #476), renumbering the lifecycle dispatch and EOD status migrations to
+`0476_lifecycle_dispatch.sql` and `0477_end_of_day_status.sql` and moving the
+`/end-of-day.css` checks in `tools/check_public_routes.py` after the public-route
+zero-upstream assertion so private stylesheet checks do not trip Linux CI's
+public isolation gate.
+
+Verified locally on Ubuntu 24.04 with stock PostgreSQL 19.0, .NET SDK 10.0.402,
+Node 22.23.5 and Google Chrome (disposable databases and synthetic data):
+
+- Repository Python unit suite (`287` tests), `tools/check_standalone.py`,
+  `tools/check_deployment.py`, and focused route/migration/check-all tests (`79`
+  tests): passed.
+- `.NET` builds (`OpenEtrm.Api`, `OpenEtrm.Worker`, `OpenEtrm.Api.Checks`):
+  passed with zero warnings.
+- Native PostgreSQL 19.0 checks: `tools/check_lifecycle_dispatch.py` (including
+  the `0476` upgrade guard and fair dispatch checks), `tools/check_end_of_day.py`
+  (including timed management-grant fault injection), and
+  `tools/check_permission_dispatch.py` (45 checks): passed.
+- Web build (`npm run build --prefix web`) and focused browser/navigation suites
+  (`account-read-refresh`, `navigation-groups`, `end-of-day-browser`,
+  `settlement-documents-browser`, `vol-surface-sweep-browser`, `theme`): passed
+  (`38/38` re-run after final `app.ts` status-line update).
+- Owned-nginx public route check (`tools/check_public_routes.py`): `126/126`
+  route assertions (including public zero-upstream isolation and both
+  unauthenticated/authenticated `/end-of-day.css` checks) passed against local
+  Ubuntu nginx 1.24.0 with only `http2 on;` stripped in memory; unmodified
+  nginx 1.25.1+ verification and full 20-group matrix run in Linux CI.

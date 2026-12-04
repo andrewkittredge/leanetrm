@@ -1,5 +1,5 @@
 -- Persisted exchange settlement and clearing-statement intake, explicit contract
--- mappings, and reviewed promotion into native market_data.observations (D520).
+-- mappings, and reviewed promotion into native market_data.observations (D527).
 -- Raw intake never activates products, books trades, or publishes closes by itself.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
