@@ -622,6 +622,11 @@ rows. It then starts `OpenEtrm.Worker` with private connection files and that
 catalog's manifest, and waits until the worker's host has started; a worker
 that exits during startup stops the preview with its log. A scheduler that stops
 later is reported with its log. Ctrl+C stops the schedulers with the preview.
+After bulk loading and configuring both catalogs, startup runs ordinary database
+`ANALYZE` before either worker starts. Planner statistics are initialization
+metadata; financial facts and authorization epochs are unchanged. Worker SQL
+commands retain their five-second bound and saved occurrences retain their
+original deadlines.
 
 The service role holds only the permissions lifecycle occurrences execute with:
 `RunJobs`, `ReadMarketData`, `ReadTrades`, `AmendTrade`, `BookTrade`,
@@ -663,6 +668,12 @@ no outstanding occurrence issues, complete scan evidence and completed child
 jobs; configuration refusals and terminal job failures fail immediately.
 This gate runs after the required builds and before the other lifecycle
 integration checks, so a failure surfaces without waiting for the full group.
+On failure, the check summarizes at most 16 SQL diagnostic groups for its four
+worker connections: public function name, SQL state, logged record count and
+maximum logged protocol-phase duration. Parse, Bind and Execute timings are
+separate records, not total command latency. Parameters, messages and connection
+identities stay in the owned private logs. Worker warnings identify the outer
+and immediate inner exception types without their messages.
 
 Remaining work:
 

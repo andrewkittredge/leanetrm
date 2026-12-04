@@ -10692,3 +10692,20 @@ repository Python checks passed, and all
 adversarial review found no remaining issues with the retry boundary or ordering.
 After integrating the concurrent master documentation/CI merge, all 277
 repository Python checks passed on the combined tree.
+
+A subsequent Linux run reached the strict terminal-job check and reported
+`lease_expired` children alongside Npgsql failures. Startup now runs ordinary
+`ANALYZE` after bulk fixture loading and both catalogs' configuration, before
+activating either worker. The five-second command budgets, 30-second occurrence
+deadlines, permissions and financial modes are unchanged. Scheduler-check
+failures can report bounded worker-only SQL phase summaries; worker warnings
+include the immediate exception type without messages or statements.
+
+With this initialization, the complete two-market PostgreSQL 19.0 scheduler
+qualification passed locally, including review boundaries, option exercise,
+replay, readiness and activation order; cleanup removed the owned database.
+The worker build and all 282 repository Python tests passed. Ten diagnostic
+tests cover argument/message exclusion, Parse/Bind/Execute records, worker-only
+attribution and the output bound. Independent review findings were reproduced
+and corrected. These local checks do not isolate the failing Linux command or
+establish the cause of its timing difference; no timing benchmark is claimed.

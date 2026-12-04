@@ -11213,6 +11213,8 @@ The demo uses the supported eight-item scan/dispatch limit, 60-second recurrence
 and 30-second attempt limit. Reviews remain outstanding for operator action.
 Both catalogs finish provisioning and configuration before either worker starts;
 the shared authorization epoch is not deliberately changed during a first sweep.
+Ordinary `ANALYZE` refreshes the bulk-loaded fixture's planner statistics before
+activation, with the existing worker connection budgets and job deadlines intact.
 Unqualified crude futures continuation is reported as a setup gap, not mapped to
 gas or silently treated as cash settlement. Deployment provisioning, other
 recurring product adapters, full installation setup coverage and retained

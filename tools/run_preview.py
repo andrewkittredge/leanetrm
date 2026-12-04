@@ -423,6 +423,8 @@ def main():
         startup_attempted=True
         safe_to_remove=False
         diagnostics=['-c','log_min_duration_statement=0','-c','log_line_prefix=%u %p '] if args.market_dates_reads_check or args.custom_curves_check else []
+        if args.scheduler_check:
+            diagnostics=['-c','log_min_duration_statement=1000','-c','log_line_prefix=%u %p %e ']
         started_result=run([bins['pg_ctl'],'-D',data,'-w','-t','15','-l',temporary/'postgres.log','-o',shlex.join(['-k',str(temporary),'-h','','-p','55439','-c','track_commit_timestamp=on','-c','track_activity_query_size=16384',*diagnostics]),'start'])
         if started_result.returncode:
             raise RuntimeError(started_result.stderr)
@@ -1301,6 +1303,8 @@ def main():
                 scheduler_env=scheduler_environment(env,temporary,logins,manifest_file,application=f'preview-{example}-scheduler')
                 scheduler_log=temporary/f'{example}-scheduler.log'
                 schedulers_ready.append((example,scheduler_env,scheduler_log))
+            # Bulk fixture loading and enrollment need current planner statistics before bounded workers begin.
+            query('ANALYZE;')
             # Provisioning either catalog changes the shared authorization epoch. Activate workers only after both setups commit.
             for example,scheduler_env,scheduler_log in schedulers_ready:
                 scheduler_processes.append(start_scheduler(dotnet,temporary/'worker'/worker_dll.name,scheduler_env,scheduler_log))
@@ -2440,6 +2444,9 @@ def main():
             raise
     except Exception:
         print_failure_identifiers(temporary/'app.log')
+        if args.scheduler_check:
+            from preview_diagnostics import print_database_command_diagnostics
+            print_database_command_diagnostics(temporary/'postgres.log')
         from scheduler_fixture import tail
         for scheduler_log in sorted(temporary.glob('*-scheduler.log')):
             print(f'{scheduler_log.name}:\n'+tail(scheduler_log),flush=True)
