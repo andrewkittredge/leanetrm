@@ -11009,7 +11009,8 @@ three decisions to D524–D526, preserving both contracts and their references.
 ### Integration with public routing and volatility sweeps (4 December 2026)
 
 Integrated master `f0873696`, preserving D520–D522 and moving the lifecycle
-dispatch/EOD migrations to 0474/0475.
+dispatch/EOD migrations to 0474/0475. At this qualification these numbers followed master; then-pending PR #463
+also used 0474. The later integrations below supersede this numbering.
 Worker/API check builds, all 286 repository Python tests, five focused EOD/Jobs/
 surface-sweep web tests, native PostgreSQL 19 dispatch and EOD checks (including
 the renumbered upgrade guard), and managed hosted-configuration checks passed.
@@ -11027,15 +11028,28 @@ exercise and the later successor-future margin review matched the selected
 policies, seed replay was idempotent, and both readiness jobs and activation
 ordering passed. Cleanup removed the owned disposable database.
 
+### Integration after invoice PR #463 merged (4 December 2026)
+
+Integrated master `bebb6834`, preserving the invoice and EOD pages, permission
+checks and identity-refresh resets. The unchanged lifecycle SQL followed
+invoice migration 0474 as 0475/0476 at that commit, with its upgrade guard updated accordingly.
+The API check build, all 286 repository Python tests, 44 focused EOD/invoice/
+navigation/account-refresh browser tests, and stock PostgreSQL 19 dispatch and
+EOD checks passed. Independent integration review found no remaining issues.
+The earlier full two-market scheduler qualification above was not repeated for
+this shared-UI and migration-order integration. No deployment was performed.
+
 ### Integration with settlement documents and permission dispatch (4 December 2026)
 
 Integrated D523 (`0474_settlement_documents.sql`, merged in PR #463) and
 single-pass permission dispatch (`0475_single_pass_permission_dispatch.sql`,
-merged in PR #476), renumbering the lifecycle dispatch and EOD status migrations to
-`0476_lifecycle_dispatch.sql` and `0477_end_of_day_status.sql` and moving the
-`/end-of-day.css` checks in `tools/check_public_routes.py` after the public-route
-zero-upstream assertion so private stylesheet checks do not trip Linux CI's
-public isolation gate.
+merged in PR #476 at `f2b917a`), renumbering the lifecycle dispatch and EOD
+status migrations to `0476_lifecycle_dispatch.sql` and
+`0477_end_of_day_status.sql`, restoring the `'end-of-day'` active-nav highlight
+and `loadIdentity` page hide alongside `pageStatus()` in `web/src/app.ts`, and
+moving the `/end-of-day.css` checks in `tools/check_public_routes.py` after the
+public-route zero-upstream assertion so private stylesheet checks do not trip
+Linux CI's public isolation gate.
 
 Verified locally on Ubuntu 24.04 with stock PostgreSQL 19.0, .NET SDK 10.0.402,
 Node 22.23.5 and Google Chrome (disposable databases and synthetic data):
