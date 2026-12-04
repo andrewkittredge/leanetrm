@@ -14,7 +14,7 @@ volatility-layered `PriceSteps` refresh) is **merged on `master`** (PR #461) und
 [D518](../../decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
 (not yet deployed). Scheduled close-triggered fitting (Phase B) is
 **implemented locally on branch `vol-surface-close-sweep`** under
-[D519](../../decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+[D520](../../decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps)
 (not yet merged or deployed). Default shipped valuation
 remains `option_implied_volatility_held_v1`; Increment 3 and Increments 5–8
 remain planned work. See [volatility surfaces](../../vol-surfaces.md) and
@@ -238,7 +238,7 @@ replay. Defaults are stored as their own revisioned owner family in `market_data
 ## Scheduled close-triggered fitting
 
 Implemented locally on branch `vol-surface-close-sweep` under
-[D519](../../decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+[D520](../../decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps)
 (migration `0472_vol_surface_close_sweeps.sql`, not yet merged or deployed):
 
 - Reuses the D493 close-sweep pattern on a dedicated

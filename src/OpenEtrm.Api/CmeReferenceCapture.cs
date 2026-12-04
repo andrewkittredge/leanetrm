@@ -161,6 +161,12 @@ public sealed class CmeReferenceCapture(HttpClient http,CmeReferenceSettings set
         }
         previousRequest=DateTimeOffset.UtcNow;
         var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);
+        if(response.Headers.Contains(OpenEtrm.Api.Connectors.ConnectorHttpGuard.SyntheticProxyHeader)||
+            response.Content.Headers.Contains(OpenEtrm.Api.Connectors.ConnectorHttpGuard.SyntheticProxyHeader))
+        {
+            response.Dispose();
+            throw new MarketDataException("connector_proxy_not_permitted","Official CME reference endpoint returned a synthetic proxy header; refusing to treat synthetic output as official.");
+        }
         if(response.IsSuccessStatusCode)return response;
         var status=response.StatusCode;response.Dispose();
         throw new MarketDataException(status switch{

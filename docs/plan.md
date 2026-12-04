@@ -102,9 +102,22 @@ explicit. Planned delivery areas include:
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
-- [Margin method integration](cross-trade-netting-margin-plan.md): qualified SPAN,
-  SPAN 2, ICE or bilateral method consumers, with independent calls, collateral,
-  account statement reconciliation and cross-margin eligibility.
+- [Exchange and clearing connectors](exchange-connectors.md) (D519, implemented
+  locally as managed interfaces, clean-room wire adapters and synthetic loopback
+  proxies): trade capture STP (CME FIXML, ICE FIX 4.4, generic broker drop-copy),
+  CME/ICE settlements, unified ISO power interval wrapper, unified CME/ICE
+  reference-capture wrappers and clearing statement intake/reconciliation.
+  Database staging tables, booking/publication workers and live venue
+  qualification remain planned.
+- [Margin method integration](margin-adapters.md)
+  ([plan](cross-trade-netting-margin-plan.md)): D519 implements locally the
+  managed adapter interfaces, centralized `MarginAssessment` facade, native
+  `RiskEngine` futures PV scenario-scan adapter (`NativeScenarioScanMarginAdapter`
+  and offline `tools/OpenEtrm.ExchangeDemo`), clean-room local SPAN risk-array /
+  BCBS–IOSCO schedule / SIMM evaluators, external CME SPAN 2 / ICE IRM 1–2 /
+  SIMM proxy clients and synthetic loopback proxies. Persisted bilateral/cleared
+  margin sets, calls, collateral, UI tables and official clearing conformance
+  remain planned.
 - [Settlements view](#settlements-view-d507) (D507, P47): one cross-product read
   of determined obligations and recorded cash in P46's Settlements group, then
   agent-proposed extraction from received documents and futures broker statements.
@@ -159,7 +172,7 @@ volatility-layered `PriceSteps` refresh are **merged on `master`** (PR #461)
 ([D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps);
 not yet deployed). Scheduled close-triggered fitting (Phase B) is
 implemented locally on branch `vol-surface-close-sweep`
-([D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+([D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 not yet merged or deployed). Smooth-model sticky-moneyness
 resampling, model-parameter/per-slice vegas and full skew/volatility/rate/correlation
 P&L explain remain planned work in
@@ -3250,7 +3263,7 @@ curves that have none. Remaining, each its own increment with its own checks:
 2. **Volatility surfaces as priced market objects and volatility defaults
    (D512; Increments 1 and 2 merged on `master` under D513 and D514;
    Increment 4 merged on `master` under D518; Phase B scheduled close-triggered
-   fitting local on branch `vol-surface-close-sweep` under D519).**
+   fitting local on branch `vol-surface-close-sweep` under D520).**
    Approved in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
    ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
    [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md);
@@ -3294,7 +3307,7 @@ curves that have none. Remaining, each its own increment with its own checks:
      tree solves, `PriceSteps` refresh under volatility layers, and Workbench
      UI controls and separate `Vega` / `Relative vega` displays.
    - **Phase B — Scheduled close-triggered fitting (implemented locally on
-     branch `vol-surface-close-sweep`, [D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+     branch `vol-surface-close-sweep`, [D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
      migration `0472_vol_surface_close_sweeps.sql`; not yet merged or deployed):**
      dedicated `vol_surface_close_sweep_v1` close-sweep enrollments per session
      and exact-version published surface definition list under minimal

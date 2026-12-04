@@ -20,7 +20,7 @@ and `relativeVega` from one parallel surface axis, and `vol_surface_bound_v1`
 portfolio Risk admits parallel `absolute`/`relative` surface shocks (`vega` and
 `relativeVega`) and sequential additive/multiplicative volatility stress layers.
 On the local branch `vol-surface-close-sweep`
-([D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+([D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 Phase B, not yet merged or deployed),
 **Jobs → Volatility surface close sweep** (`vol_surface_close_sweep_v1`) adds
 explicit per-session recurring enrollments that dispatch standard
@@ -39,7 +39,7 @@ Status: Increments 1 and 2 are merged on `master` (not yet deployed); Increment 
 is merged on `master` (PR #461, D518); Phase B scheduled
 close-triggered fitting is implemented locally on branch
 `vol-surface-close-sweep` (not yet merged or deployed), verified as recorded in
-[D519 verification](verification.md#scheduled-close-triggered-volatility-surface-sweeps-d519-local),
+[D520 verification](verification.md#scheduled-close-triggered-volatility-surface-sweeps-d520-local),
 [D518 verification](verification.md#parallel-volatility-surface-shocks-and-relative-defaults-d518-local),
 [D514 verification](verification.md#certified-product-surface-bindings-and-opt-in-surface-backed-option-valuation-d514),
 [D513 verification](verification.md#volatility-surface-definitions-and-dated-absolute-default-shocks-d513)
@@ -60,7 +60,7 @@ valuation and immutable worker-fenced surface pinning on retained risk jobs;
 (merged on `master`, PR #461, Increment 4 of D512) adds `relative` default shocks, dual
 `vega`/`relativeVega` analytics, parallel portfolio surface shocks/stress and
 volatility-layered `PriceSteps` refresh;
-[D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+[D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps)
 (local branch `vol-surface-close-sweep`, Phase B of D512) adds scheduled
 close-triggered fitting sweeps (`vol_surface_close_sweep_v1`).
 
@@ -680,7 +680,7 @@ the fit inside the risk worker took 15.9 to 20.9 s across runs. These are local
 observations, not a performance qualification; see
 [verification](verification.md#volatility-surfaces-d304).
 
-## Scheduled close-triggered fitting (D519)
+## Scheduled close-triggered fitting (D520)
 
 On local branch `vol-surface-close-sweep` (not yet merged or deployed), **Jobs → Volatility surface close sweep** enrolls one close
 session, a business-day window (`[from, to)`, at most 366 days), an explicit
@@ -709,7 +709,7 @@ seconds). Nothing is preselected or defaulted.
   per-target refusal without blocking sibling targets). Superseding a close
   with a replacement close mints a higher `publication_order` in force and
   triggers fresh refits. See
-  [close-triggered volatility surface sweeps](automation.md#close-triggered-volatility-surface-sweeps-d519).
+  [close-triggered volatility surface sweeps](automation.md#close-triggered-volatility-surface-sweeps-d520).
 
 ## Remaining work
 
@@ -736,7 +736,7 @@ volatility-layered `PriceSteps` refresh) is **merged on `master`** (PR #461) und
 [D518](decisions.md#d518--parallel-volatility-surface-shocks-relative-defaults-dual-vega-analytics-and-volatility-layered-price-steps)
 (not yet deployed). **Phase B scheduled close-triggered fitting** is
 **implemented locally on branch `vol-surface-close-sweep`** under
-[D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps)
+[D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps)
 (not yet merged or deployed). Default Risk, close
 automation and lifecycle projections continue to use
 `option_implied_volatility_held_v1`; Increment 3 and Increments 5–8 remain
@@ -749,7 +749,7 @@ planned work:
   Sticky-moneyness dynamics, model-parameter and per-slice vegas,
   volatility-history VaR and separate volatility/skew P&L attribution remain
   open.
-- **Default adoption of surface-backed valuation (planned, after D519 merges
+- **Default adoption of surface-backed valuation (planned, after D520 merges
   and hosted scheduler provisioning).** Switching books and close reports from
   `option_implied_volatility_held_v1` to `vol_surface_bound_v1` by default
   awaits hosted scheduler installation and explicit cutover qualification.

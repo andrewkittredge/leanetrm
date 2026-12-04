@@ -563,7 +563,7 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   stress layers and volatility-layered `PriceSteps` refresh are implemented.
   Scheduled close-triggered fitting (Phase B) is implemented locally on branch
   `vol-surface-close-sweep`
-  ([D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+  ([D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
   not yet merged or deployed). Sticky-moneyness dynamics,
   model-parameter vegas and interpolated values for unsettled series remain
   planned increments in

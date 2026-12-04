@@ -9,7 +9,7 @@ enrollments for futures margin, option expiry and swap determination. Enrollment
 select books, close session, day window, action policies and physical-delivery
 participation. Jobs displays assessed occurrence outcomes; replaced closes and
 pending/retried children retain their explicit rules. On the local branch
-`vol-surface-close-sweep` ([D519](decisions.md#d519--scheduled-close-triggered-volatility-surface-fitting-sweeps),
+`vol-surface-close-sweep` ([D520](decisions.md#d520--scheduled-close-triggered-volatility-surface-fitting-sweeps),
 not yet merged or deployed),
 **Jobs → Volatility surface close sweep** adds dedicated close-triggered
 volatility surface fitting enrollments (`vol_surface_close_sweep_v1`) that
@@ -42,9 +42,9 @@ The managed API exposes:
 | `POST /api/jobs/update` | Amend an idle active/paused job's name, next due time, expiry, interval and run limits, with its expected version |
 | `POST /api/jobs/lifecycle/create` | One exact source-derived lifecycle occurrence, saved product and action-policy versions, and explicit one-off execution terms |
 | `GET /api/jobs/lifecycle/{id}` | Current authorized read of the task’s retained source, mode, proposal or actual outcome |
-| `GET /api/vol-surfaces/sweeps/choices` | Visible close sessions, published exact-version surface definitions and caller enrollment eligibility (D519, local branch) |
-| `POST /api/vol-surfaces/sweeps/enroll` | Create or revise a D238-idempotent `vol_surface_close_sweep_v1` enrollment with explicit session, window, published definitions, sensitivity settings and schedule limits (D519, local branch) |
-| `GET /api/jobs/vol-surface-sweeps/{id}` | Current authorized read of a volatility surface close sweep's enrollment, swept-through close, recent scan receipts and dispatched `vol_surface_fit_v1` risk jobs (D519, local branch) |
+| `GET /api/vol-surfaces/sweeps/choices` | Visible close sessions, published exact-version surface definitions and caller enrollment eligibility (D520, local branch) |
+| `POST /api/vol-surfaces/sweeps/enroll` | Create or revise a D238-idempotent `vol_surface_close_sweep_v1` enrollment with explicit session, window, published definitions, sensitivity settings and schedule limits (D520, local branch) |
+| `GET /api/jobs/vol-surface-sweeps/{id}` | Current authorized read of a volatility surface close sweep's enrollment, swept-through close, recent scan receipts and dispatched `vol_surface_fit_v1` risk jobs (D520, local branch) |
 | `POST /api/jobs/control` | Pause, resume, cancel or run again, with expected job version |
 | `POST /api/jobs/collection/update` | Amend an existing collection job's name, schedule switch and inclusive delivery-day offsets, with its exact generation |
 | `POST /api/infrastructure/availability` | Pause/resume scheduling or drain an idle approved worker node, with exact node version |
@@ -726,7 +726,7 @@ a report of business days whose cutoff passed without a recorded close, an
 end-of-day status view across sessions, and the unclaimed-task starvation recorded
 under D492, which applies to sweep children too.
 
-## Close-triggered volatility surface sweeps (D519)
+## Close-triggered volatility surface sweeps (D520)
 
 Status: **implemented locally on branch `vol-surface-close-sweep`** (not yet merged or deployed; migration
 `0472_vol_surface_close_sweeps.sql`).
