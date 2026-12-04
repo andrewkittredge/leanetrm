@@ -351,10 +351,19 @@ profiles with their own eligibility and reconciliation gates.
 
 ## Margin methodology adapters
 
-Status as of 2026-11-30: native futures variation margin is implemented.
-Portfolio IM, SPAN, SPAN 2, ICE IRM methods, SIMM, operational margin calls and
-collateral management are not. The synthetic scenario scan above is a proposed
-internal assessment, not any of these methodologies.
+Status as of 2026-12-03: native futures variation margin is implemented.
+[D519](decisions.md#d519--unified-exchange-market-connector-contracts-margin-methodology-adapters-and-synthetic-loopback-proxies)
+implements the local managed adapter contracts, centralized `MarginAssessment`
+enforcement facade, clean-room local evaluators (native `RiskEngine` futures PV
+scenario scan, 16-scenario SPAN risk arrays, BCBS–IOSCO standardized schedule,
+deterministic fixed-point SIMM sensitivity aggregation), external HTTP/JSON
+proxy clients (CME SPAN 2, ICE IRM 1/2, external SIMM), synthetic loopback
+proxies and offline `tools/OpenEtrm.ExchangeDemo` in
+[margin adapters](margin-adapters.md), with zero schema migrations or
+proprietary parameter files. Persisted margin agreements/accounts, operational
+margin calls, collateral management, UI workspaces and official clearing-house
+conformance remain unimplemented. The synthetic scenario scan and synthetic
+proxies are not official clearing or regulatory requirements.
 
 Recognized methods belong in the intended front-to-back scope through separately
 qualified adapters. The application should own account/agreement admission,

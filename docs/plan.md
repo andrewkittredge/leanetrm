@@ -113,9 +113,22 @@ explicit. Planned delivery areas include:
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
   statements/determinants, bounded charge estimates, corrections, disputes and
   cash reconciliation before broader charge coverage.
-- [Margin method integration](cross-trade-netting-margin-plan.md): qualified SPAN,
-  SPAN 2, ICE or bilateral method consumers, with independent calls, collateral,
-  account statement reconciliation and cross-margin eligibility.
+- [Exchange and clearing connectors](exchange-connectors.md) (D519, implemented
+  locally as managed interfaces, clean-room wire adapters and synthetic loopback
+  proxies): trade capture STP (CME FIXML, ICE FIX 4.4, generic broker drop-copy),
+  CME/ICE settlements, unified ISO power interval wrapper, unified CME/ICE
+  reference-capture wrappers and clearing statement intake/reconciliation.
+  Database staging tables, booking/publication workers and live venue
+  qualification remain planned.
+- [Margin method integration](margin-adapters.md)
+  ([plan](cross-trade-netting-margin-plan.md)): D519 implements locally the
+  managed adapter interfaces, centralized `MarginAssessment` facade, native
+  `RiskEngine` futures PV scenario-scan adapter (`NativeScenarioScanMarginAdapter`
+  and offline `tools/OpenEtrm.ExchangeDemo`), clean-room local SPAN risk-array /
+  BCBS–IOSCO schedule / SIMM evaluators, external CME SPAN 2 / ICE IRM 1–2 /
+  SIMM proxy clients and synthetic loopback proxies. Persisted bilateral/cleared
+  margin sets, calls, collateral, UI tables and official clearing conformance
+  remain planned.
 - [Settlements view](#settlements-view-d507) (D507, P47): one cross-product read
   of determined obligations and recorded cash in P46's Settlements group, then
   agent-proposed extraction from received documents and futures broker statements.

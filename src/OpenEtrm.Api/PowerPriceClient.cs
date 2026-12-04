@@ -69,6 +69,11 @@ public sealed class PowerPriceClient(HttpClient http,Func<Task> requestSlot,Powe
     {
         await requestSlot();
         using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);
+        var finalUri=response.RequestMessage?.RequestUri??request.RequestUri;
+        if(finalUri is not null&&!OpenEtrm.Api.Connectors.ConnectorHttpGuard.IsLocalOrLoopbackHost(finalUri)&&
+            (response.Headers.Contains(OpenEtrm.Api.Connectors.ConnectorHttpGuard.SyntheticProxyHeader)||
+             response.Content.Headers.Contains(OpenEtrm.Api.Connectors.ConnectorHttpGuard.SyntheticProxyHeader)))
+            throw new MarketDataException("connector_proxy_not_permitted","Official ISO provider returned a synthetic proxy header; refusing to treat synthetic output as official.");
         if(!response.IsSuccessStatusCode)throw new MarketDataException("provider_http","Provider request failed with HTTP "+(int)response.StatusCode+"; no response content or credentials were logged.");
         // Bound each page before parsing; automatic redirects are disabled by the worker.
         await response.Content.LoadIntoBufferAsync(16*1024*1024,ct);
